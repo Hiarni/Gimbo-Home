@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.3.1
+
+- Gimbo Home is now licensed under the GPL-3.0 instead of MIT: modified versions may only be shared with open source code
+- New "Open-source licenses" page under About Gimbo Home, listing all included libraries with the full license texts, also offline
+
 ## 1.3.0
 
 - Your own order in the app drawer and in open folders by dragging; drawer folders with their own name, icon and colour

@@ -15,7 +15,7 @@ android {
         applicationId = "dev.hiarni.gimbo.home"
         minSdk = 26
         targetSdk = 36
-        versionName = "1.3.0"
+        versionName = "1.3.1"
         // Aus der Version berechnet (1.2.3 -> 10203): Android installiert nur höhere Nummern
         versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
@@ -60,24 +60,31 @@ kotlin {
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
 }
 
-// Changelog in die App, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release).
+// Changelog und Lizenztexte in die App, damit sie offline lesbar bleiben (auf GitHub bleibt nur das neueste Release).
 // AGP 9 verbietet Provider in sourceSets, darum über die Variant-API.
-abstract class ChangelogAssets : DefaultTask() {
+abstract class DocAssets : DefaultTask() {
     @get:InputFile abstract val de: RegularFileProperty
     @get:InputFile abstract val en: RegularFileProperty
+    @get:InputFile abstract val license: RegularFileProperty
+    @get:InputFile abstract val apache: RegularFileProperty
     @get:OutputDirectory abstract val out: DirectoryProperty
 
     @TaskAction fun copy() {
         val dir = out.get().asFile
         de.get().asFile.copyTo(dir.resolve("changelog.de.md"), overwrite = true)
         en.get().asFile.copyTo(dir.resolve("changelog.en.md"), overwrite = true)
+        license.get().asFile.copyTo(dir.resolve("licenses/GPL-3.0.txt"), overwrite = true)
+        apache.get().asFile.copyTo(dir.resolve("licenses/Apache-2.0.txt"), overwrite = true)
     }
 }
-val changelog = tasks.register<ChangelogAssets>("changelog") {
-    de.set(rootProject.layout.projectDirectory.file("../CHANGELOG.md"))
-    en.set(rootProject.layout.projectDirectory.file("../CHANGELOG.en.md"))
+val docAssets = tasks.register<DocAssets>("docAssets") {
+    val root = rootProject.layout.projectDirectory
+    de.set(root.file("../CHANGELOG.md"))
+    en.set(root.file("../CHANGELOG.en.md"))
+    license.set(root.file("../LICENSE"))
+    apache.set(root.file("../LICENSES/Apache-2.0.txt"))
 }
-androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(changelog, ChangelogAssets::out) }
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(docAssets, DocAssets::out) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")

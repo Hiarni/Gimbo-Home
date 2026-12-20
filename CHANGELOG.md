@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.3.1
+
+- Gimbo Home steht ab jetzt unter der GPL-3.0 statt MIT: Veränderte Fassungen dürfen nur mit offenem Quellcode weitergegeben werden
+- Neue Seite „Open-Source-Lizenzen“ unter Über Gimbo Home, mit allen enthaltenen Bibliotheken und den vollen Lizenztexten, auch offline
+
 ## 1.3.0
 
 - Eigene Reihenfolge in der App-Übersicht und im offenen Ordner per Ziehen; Ordner der Übersicht mit eigenem Namen, Symbol und eigener Farbe

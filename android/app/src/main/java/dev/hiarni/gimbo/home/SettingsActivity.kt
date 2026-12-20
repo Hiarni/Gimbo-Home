@@ -2,6 +2,7 @@ package dev.hiarni.gimbo.home
 
 import androidx.compose.material3.HorizontalDivider
 import android.content.Context
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.WindowInsets
@@ -230,7 +231,8 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "hidden" -> HiddenPage()
                 "access" -> AccessPage(tick)
                 "backup" -> BackupPage()
-                "about" -> AboutPage()
+                "about" -> AboutPage(go)
+                "licenses" -> LicensesPage()
             }
         }
     }
@@ -255,6 +257,7 @@ private fun title(p: String) = when (p) {
     "access" -> t("Berechtigungen & Akku", "Permissions & battery")
     "backup" -> t("Sicherung", "Backup")
     "about" -> t("Über Gimbo Home", "About Gimbo Home")
+    "licenses" -> t("Open-Source-Lizenzen", "Open-source licenses")
     else -> t("Einstellungen", "Settings")
 }
 
@@ -1391,7 +1394,7 @@ private fun day(f: File): String = runCatching {
 }.getOrDefault(f.name)
 
 @Composable
-private fun AboutPage() {
+private fun AboutPage(go: (String) -> Unit) {
     val ctx = LocalContext.current
     val s = Store.settings.value
     val uri = LocalUriHandler.current
@@ -1453,9 +1456,58 @@ private fun AboutPage() {
             uri.openUri("https://github.com/Hiarni/Gimbo-Home/blob/main/" + t("CHANGELOG.md", "CHANGELOG.en.md"))
         }
         Nav(Ic.Code, "GitHub", "github.com/Hiarni/Gimbo-Home") { uri.openUri("https://github.com/Hiarni/Gimbo-Home") }
+        Nav(Ic.Info, title("licenses"), "GPL-3.0 · Apache-2.0") { go("licenses") }
     }
-    Note(t("Updates sind mit dem Gimbo-Schlüssel signiert; ohne gültige Signatur installiert Gimbo Home nichts. Gefragt wird nur GitHub, ohne Konto und ohne Daten über dich. MIT-Lizenz.",
-        "Updates are signed with the Gimbo key; without a valid signature Gimbo Home installs nothing. Only GitHub is asked, without an account or data about you. MIT license."))
+    Note(t("Updates sind mit dem Gimbo-Schlüssel signiert; ohne gültige Signatur installiert Gimbo Home nichts. Gefragt wird nur GitHub, ohne Konto und ohne Daten über dich.",
+        "Updates are signed with the Gimbo key; without a valid signature Gimbo Home installs nothing. Only GitHub is asked, without an account or data about you."))
+}
+
+/** Lizenztexte sind auf 80 Zeichen umbrochen: Absätze zu einer Zeile zusammenziehen (Folgezeilen sind oft weniger eingerückt), Überschriften und Aufzählungen behalten ihre Zeile. */
+internal fun reflowLicense(text: String): String {
+    val marker = Regex("""^(\d+\.|\(?[a-z0-9]{1,3}\)|[-*=]).*""")
+    val out = mutableListOf<StringBuilder>()
+    var previous = ""
+    for (raw in text.replace("\r\n", "\n").trimEnd().lines()) {
+        val content = raw.trim()
+        if (content.isEmpty()) out += StringBuilder()
+        else if (out.isNotEmpty() && out.last().isNotEmpty() && previous.length >= 45 && !marker.matches(content)) out.last().append(' ').append(content)
+        else out += StringBuilder(content)
+        previous = raw.trimEnd()
+    }
+    return out.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+}
+
+/** Lizenz der App und der mitgelieferten Bibliotheken; die vollen Texte erst beim Aufklappen laden. */
+@Composable
+private fun LicensesPage() {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf<String?>(null) }
+    Note(t("Gimbo Home ist freie Software unter der GNU General Public License 3.0: Du darfst es nutzen, ändern und weitergeben, veränderte Fassungen aber nur mit Quellcode unter derselben Lizenz. Ohne Gewähr. Versionen bis 1.3.0 stehen unter MIT.",
+        "Gimbo Home is free software under the GNU General Public License 3.0: you may use, change and share it, but modified versions only with source code under the same license. No warranty. Versions up to 1.3.0 are under MIT."))
+    Group(t("Enthaltene Bibliotheken", "Included libraries")) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((name, by) in listOf(
+                "AndroidX Activity, Core, Lifecycle" to "The Android Open Source Project",
+                "Jetpack Compose (UI, Foundation, Material 3, Material Icons)" to "The Android Open Source Project",
+                t("Kotlin-Standardbibliothek", "Kotlin standard library") to "JetBrains s.r.o.",
+            )) Column {
+                Text(name, color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Apache-2.0 · © $by", color = c.onSurfaceVariant, fontSize = 12.sp)
+            }
+        }
+    }
+    Group(t("Lizenztexte", "License texts")) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            for ((file, name) in listOf("GPL-3.0.txt" to "GNU General Public License 3.0", "Apache-2.0.txt" to "Apache License 2.0")) {
+                Fold(name, null, open == file) { open = if (open == file) null else file }
+                if (open == file) {
+                    val text = remember(file) { runCatching { reflowLicense(ctx.assets.open("licenses/$file").bufferedReader().use { it.readText() }) }.getOrDefault("") }
+                    SelectionContainer { Text(text, color = c.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) }
+                }
+            }
+        }
+    }
 }
 
 /** Was ist neu: die installierte Version offen, ihre Fehlerbehebungen und frühere Versionen zum Aufklappen. */
