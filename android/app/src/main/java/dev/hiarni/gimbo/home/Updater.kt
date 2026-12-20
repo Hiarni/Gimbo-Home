@@ -21,9 +21,7 @@ import java.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 
-// App-Update von GitHub wie bei Gimbo Launcher (dort Updater.kt/ApkInstall.kt), gekürzt auf das eigene Update
-
-/** [signed]: Die Prüfsumme [sha256] trägt eine gültige Gimbo-Signatur (gemeinsamer Schlüssel aller Gimbo-Apps). */
+/** [signed]: Die Prüfsumme [sha256] trägt eine gültige Gimbo-Signatur. */
 data class UpdateInfo(val version: String, val url: String, val size: Long, val notes: List<String>, val sha256: String? = null, val signed: Boolean = false)
 
 sealed interface UpdateState {
@@ -41,7 +39,7 @@ object Updater {
     private const val EVERY = 3 * 60 * 60 * 1000L
     private const val ACTION = "dev.hiarni.gimbo.home.UPDATE"
 
-    /** Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256), derselbe wie in Gimbo Air und Gimbo Wall. Nie austauschen: sonst nimmt die App kein Update mehr an. */
+    /** Öffentlicher Release-Schlüssel (ECDSA P-256). Nie austauschen: sonst nimmt die App kein Update mehr an. */
     const val KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg=="
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
@@ -163,8 +161,8 @@ object Updater {
         sha != null && tag.isNotEmpty() && name.contains("-$tag", ignoreCase = true) && isSigned(body, name, sha, key)
 
     /**
-     * Am Ende der Release-Notizen steht ein versteckter Block, eine Zeile je Paket: „<Name> <Signatur base64>“, signiert über
-     * „<Name>\n<sha256 klein>“ (wie am PC). Die Signatur kommt aus .NET als r||s (64 Bytes), Java erwartet DER.
+     * Versteckter Block am Ende der Release-Notizen, je Paket „<Name> <Signatur base64>“, signiert über „<Name>\n<sha256 klein>“.
+     * Die Signatur kommt aus .NET als r||s (64 Bytes), Java erwartet DER.
      */
     fun isSigned(notes: String?, name: String, sha: String, key: String = KEY): Boolean {
         val m = Regex("^${Regex.escape(name)} ([A-Za-z0-9+/]+={0,2})\\s*$", RegexOption.MULTILINE).find(notes ?: return false) ?: return false

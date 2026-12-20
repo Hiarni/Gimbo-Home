@@ -80,7 +80,7 @@ import kotlinx.coroutines.launch
 import java.text.Normalizer
 import kotlin.math.roundToInt
 
-/** Suche in der Schublade: ohne Groß/Klein und Akzente; Treffer am Anfang vor Wortanfang vor irgendwo. */
+/** Ohne Groß/Klein und Akzente; Treffer am Anfang vor Wortanfang vor irgendwo. */
 object Search {
     private val marks = Regex("\\p{Mn}+")
     fun norm(s: String) = marks.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "")
@@ -111,7 +111,7 @@ object Search {
     fun letter(label: String): Char = norm(label).firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
 }
 
-/** Hintergrund und ob die Schublade dunkel ist (für Schriftfarbe und Suchfeld). */
+/** Hintergrund und ob er dunkel ist (für Schriftfarbe und Suchfeld). */
 @Composable
 private fun drawerLook(s: Settings): Pair<Color, Boolean> {
     val sys = isDark()
@@ -125,7 +125,7 @@ private fun drawerLook(s: Settings): Pair<Color, Boolean> {
     }
 }
 
-/** Apps der Schublade: ausgeblendete weg, nach Tab gefiltert, sortiert wie eingestellt. */
+/** Ohne ausgeblendete, nach Tab gefiltert, sortiert wie eingestellt. */
 private fun drawerApps(all: List<AppInfo>, s: Settings, tab: String, usage: Map<String, Pair<Int, Long>>): List<AppInfo> {
     val visible = all.filter { it.key !in s.hidden }
     val inTab = when (tab) {
@@ -276,7 +276,6 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 }
                 if (s.drawerSearch == "bottom") search()
             }
-            // Geöffneter Ordner der App-Übersicht
             tiles.firstOrNull { it.first == openGroup }?.let { (name, apps) ->
                 val sorted = remember(apps, s.names) { java.text.Collator.getInstance().let { c -> apps.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } } }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { openGroup = null } },
@@ -296,7 +295,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     }
 }
 
-/** Ordner der App-Übersicht: Vorschau der ersten vier Apps wie auf dem Startbildschirm, darunter der Name. */
+/** Ordner der App-Übersicht: die ersten vier Apps wie auf dem Startbildschirm, darunter der Name. */
 @Composable
 private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, onOpen: () -> Unit) {
     val face = @Composable {
@@ -386,7 +385,7 @@ private fun WebRow(query: String, text: Color) {
     }
 }
 
-/** Schublade als waagrechte Seiten (wie ein zweiter Startbildschirm), mit Punkten darunter. */
+/** Schublade als waagrechte Seiten mit Punkten darunter. */
 @Composable
 private fun PagedApps(
     apps: List<AppInfo>, s: Settings, state: HomeState, scope: CoroutineScope, spec: IconSpec, app: @Composable (AppInfo, Boolean) -> Unit,
@@ -466,7 +465,7 @@ private fun DrawerApp(
     }
 }
 
-/** Buchstaben-Leiste: tippen oder darüber ziehen springt zum Buchstaben. */
+/** Tippen oder darüber ziehen springt zum Buchstaben. */
 @Composable
 private fun Letters(
     apps: List<AppInfo>, offset: Int, grid: androidx.compose.foundation.lazy.grid.LazyGridState, list: androidx.compose.foundation.lazy.LazyListState,

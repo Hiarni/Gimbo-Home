@@ -94,7 +94,7 @@ fun openItem(ctx: Context, state: HomeState, item: Item, bounds: Rect, scope: Co
         Kind.SHORTCUT -> Apps.startShortcut(ctx, item.pkg, item.shortcut.orEmpty(), item.user, r)
         Kind.FOLDER -> {
             state.menu = null
-            // Als „Cover“: Antippen startet die erste App, der Ordner öffnet sich per Wischen nach oben
+            // Antippen startet die erste App, der Ordner öffnet sich per Wischen nach oben
             val first = if (item.cover) Layout.children(Store.items.value, item.id).firstOrNull() else null
             if (first != null) openItem(ctx, state, first, bounds, scope) else state.folder = item.id
         }
@@ -103,7 +103,7 @@ fun openItem(ctx: Context, state: HomeState, item: Item, bounds: Rect, scope: Co
     }
 }
 
-/** Interne Wischaktion: den Ordner öffnen (bei Ordnern als „Cover“). */
+/** Interne Wischaktion: Ordner öffnen. */
 private const val OPEN_FOLDER = "\u0000open"
 
 /** Faktor für endloses Blättern (so weit kommt niemand). */
@@ -120,7 +120,7 @@ fun tidyPages(items: List<Item>): List<Item> {
     return Layout.compactPages(items)
 }
 
-/** Menü eines Widget-Platzhalters (App fehlt oder nicht verbunden): wie bei einem echten Widget, damit man es entfernen kann. */
+/** Menü eines Widget-Platzhalters wie bei einem echten Widget, damit man ihn entfernen kann. */
 private fun placeholderMenu(state: HomeState, item: Item, haptic: androidx.compose.ui.hapticfeedback.HapticFeedback) {
     // Gesperrt bliebe das Menü eines Platzhalters leer (Rand und Entfernen gibt es dann nicht)
     if (state.busy || state.menu != null || Store.settings.value.lockLayout) return
@@ -133,10 +133,7 @@ private fun placeholderMenu(state: HomeState, item: Item, haptic: androidx.compo
         g.grid.left + (base.x + base.w) * g.cellW, g.grid.top + (base.y + base.h) * g.cellH), item = base)
 }
 
-/**
- * Grundausstattung, einmal: Dock mit Telefon, Nachrichten, App-Schublade (Mitte), Browser und Kamera, auf der ersten
- * Seite unten Galerie, Play Store, System-Einstellungen und das Symbol für die Home-Einstellungen. Nur auf freie Plätze.
- */
+/** Grundausstattung, einmal und nur auf freie Plätze: Dock mit Telefon, Nachrichten, Schublade, Browser, Kamera; erste Seite Galerie, Play Store, Einstellungen. */
 class Seed(val phone: AppInfo?, val sms: AppInfo?, val browser: AppInfo?, val camera: AppInfo?, val gallery: AppInfo?, val store: AppInfo?, val system: AppInfo?)
 
 /** Die passenden Apps suchen (Paketabfragen: im Hintergrund aufrufen). */
@@ -236,7 +233,6 @@ fun HomeScreen(state: HomeState) {
         }
     }
 
-    // Grundausstattung einmal anlegen (auch nach dem Update für alle, deren Dock beim ersten Start leer blieb)
     val apps = Apps.list.value
     LaunchedEffect(apps.isNotEmpty(), s.seeded) {
         if (apps.isEmpty() || s.seeded) return@LaunchedEffect
@@ -522,7 +518,7 @@ private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope) {
     }
 }
 
-/** Seitenanzeige: Punkte, Strich, Zahl oder nichts. Liest die Pager-Position nur beim Zeichnen. */
+/** Liest die Pager-Position nur beim Zeichnen. */
 @Composable
 private fun PageIndicator(style: String, pages: Int, pager: androidx.compose.foundation.pager.PagerState, loop: Boolean) {
     fun real() = if (loop) pager.currentPage % pages else pager.currentPage
@@ -591,8 +587,6 @@ fun Modifier.pageTransition(pager: androidx.compose.foundation.pager.PagerState,
         }
     }
 
-// ---------------------------------------------------------------- Ziehen und Ablegen
-
 /** Größe in Rasterzellen, die ein gezogener Eintrag auf dem Startbildschirm belegt. */
 fun dropSpan(item: Item, s: Settings): Pair<Int, Int> = if (item.kind == Kind.WIDGET) item.w to item.h else s.unit to s.unit
 
@@ -615,7 +609,6 @@ fun targetAt(state: HomeState, p: Offset, d: Drag, s: Settings): Target? {
     return Target.Cell(page, x.coerceIn(0, gr.cols - w.coerceAtMost(gr.cols)), y.coerceIn(0, gr.rows - h.coerceAtMost(gr.rows)))
 }
 
-/** Was die Leiste oben beim Ziehen anbietet (von links nach rechts). */
 /** Gibt es für [d] die Leiste oben (sonst ist dort ganz normal Startbildschirm)? Billig, ohne PackageManager. */
 private fun hasBar(d: Drag?) = d != null && (!d.fromDrawer || d.item.kind == Kind.APP)
 
@@ -753,8 +746,6 @@ private fun Ghost(state: HomeState, items: List<Item>) {
     }
 }
 
-// ---------------------------------------------------------------- Gesten auf dem Startbildschirm
-
 /** Eintrag unter einem Punkt (Fenster-Koordinaten): Rasterzelle der aktuellen Seite oder Dock-Platz. */
 fun itemAt(state: HomeState, p: Offset): Item? {
     val g = state.geo
@@ -769,10 +760,7 @@ fun itemAt(state: HomeState, p: Offset): Item? {
     return Layout.at(items, state.page, ((p.x - g.grid.left) / g.cellW).toInt(), ((p.y - g.grid.top) / g.cellH).toInt())
 }
 
-/**
- * Wischen nach oben/unten und Zusammenziehen mit zwei Fingern. Was Seitenwechsel, Symbole oder Widgets für sich
- * beanspruchen (verbraucht), bleibt bei ihnen. Die Schublade folgt beim Wischen nach oben dem Finger.
- */
+/** Wischen nach oben/unten und zwei Finger; was Seitenwechsel, Symbole oder Widgets verbrauchen, bleibt bei ihnen. Die Schublade folgt dem Finger. */
 private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: Context): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)

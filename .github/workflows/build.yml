@@ -10,11 +10,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versionsnummer fuer ein Release, z.B. v1.0.0 (leer = nur bauen)'
+        description: 'Release-Version vX.Y.Z (leer = nur bauen)'
         required: false
         default: ''
 
-# Ein neuer Push bricht den alten Lauf desselben Zweigs ab; Tag-Builds und Releases von Hand laufen immer zu Ende.
+# Neuer Push bricht den alten Lauf ab; Tag- und Release-Läufe laufen zu Ende
 concurrency:
   group: build-${{ github.ref }}-${{ inputs.version || 'ci' }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.version }}
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Versionsnummer pruefen (Tag oder Eingabe muss zur App-Version passen)
+      - name: Version muss zur App passen
         id: version
         if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
         working-directory: .
@@ -52,12 +52,12 @@ jobs:
           echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
           echo "Version $tag passt zur App $app (Vorabversion: $pre)"
 
-      # Schutz wie nach dem Fehler beim Launcher: ein Signierschlüssel oder Passwort im Repo stoppt den Bau sofort
+      # Ein Signierschlüssel oder Passwort im Repo stoppt den Bau
       - name: Keine Schluessel im Repo
         working-directory: .
         run: |
           files=$(git ls-files | grep -iE '\.(jks|keystore|p12|pfx)$|passwort|keystore\.properties' || true)
-          # fest eingetragene Passwörter (gimboStorePassword=…, storePassword = "…"); Werte nie ausgeben, nur die Datei
+          # Werte nie ausgeben, nur die Datei
           inline=$(git grep -lE '(gimboStorePassword *= *[^ ]|(store|key)Password *= *")' -- ':!.github/workflows' || true)
           [ -z "$files$inline" ] || { echo "::error::Geheimes im Repo gefunden: $files $inline"; exit 1; }
 
@@ -68,17 +68,16 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      # Layout-Regeln (auch 3000 zufällige Ziehvorgänge), Sicherung, Marken, Update-Signatur und die README-Bilder
       - name: Tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
-      # Signierschlüssel aus den Secrets (nicht im Repo); fehlt er, baut Gradle mit dem Debug-Schlüssel
+      # Ohne Secret baut Gradle mit dem Debug-Schlüssel
       - name: Schluessel
         env:
           KEY: ${{ secrets.GIMBO_KEYSTORE }}
           RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.version != '' }}
         run: |
-          # Ein Release braucht die echte Signatur, sonst liesse sich die APK nicht ueber eine aeltere installieren
+          # Release braucht die echte Signatur, sonst lässt sich die APK nicht über eine ältere installieren
           if [ -z "$KEY" ]; then
             [ "$RELEASE" = true ] && { echo "::error::Signierschluessel fehlt (Secrets GIMBO_KEYSTORE/GIMBO_KEYSTORE_PASSWORD)"; exit 1; }
             echo "::warning::Kein Signierschluessel, Build nur zum Pruefen"; exit 0
@@ -105,7 +104,7 @@ jobs:
     if: needs.android.outputs.version != ''
     runs-on: windows-latest
     timeout-minutes: 15
-    # Nur hier Schreibrecht: Release anlegen bzw. die Dateien ersetzen.
+    # Nur hier Schreibrecht
     permissions:
       contents: write
     steps:
@@ -123,7 +122,7 @@ jobs:
           VERSION: ${{ needs.android.outputs.version }}
           PRERELEASE: ${{ needs.android.outputs.prerelease }}
         run: |
-          # Notizen aus CHANGELOG.md (Deutsch) und CHANGELOG.en.md (Englisch), Abschnitt "## X.Y.Z"
+          # Notizen aus dem Abschnitt dieser Version in CHANGELOG.md und CHANGELOG.en.md
           $ver = $env:VERSION -replace '^v', ''
           function Get-Section($file) {
             $on = $false; $d = $false
@@ -161,26 +160,25 @@ jobs:
             $de
             ''
             Get-Fixes $defix
-            "``Gimbo-Home-$env:VERSION.apk`` am Handy öffnen und installieren (Android 8 oder neuer), dann beim ersten Start als Standard-Startbildschirm festlegen. Spätere Updates holt die App selbst.", ''
+            "``Gimbo-Home-$env:VERSION.apk`` am Handy installieren (ab Android 8) und als Startbildschirm festlegen. Updates holt die App selbst.", ''
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> English', ''
             $en
             ''
             Get-Fixes $enfix
-            "Open ``Gimbo-Home-$env:VERSION.apk`` on your phone and install it (Android 8 or newer), then set it as the default home app on first start. Later updates are fetched by the app itself.", ''
+            "Install ``Gimbo-Home-$env:VERSION.apk`` on your phone (Android 8+) and set it as home app. The app fetches updates itself.", ''
             '**SHA-256**', ''
             foreach ($f in $files) { "- ``$f`` ``$((Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant())``" }
             '', 'Signiert mit dem Gimbo-Schlüssel · Signed with the Gimbo key', ''
             '---', ''
             "<img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg' width='18' alt='DE'> [Anleitung]($url/README.md) · [Alle Änderungen]($url/CHANGELOG.md) &nbsp;·&nbsp; <img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg' width='18' alt='GB'> [Guide]($url/README.en.md) · [Changelog]($url/CHANGELOG.en.md)"
-            # Für das Update in der Handy-App: Hauptpunkte als „- Deutsch · English“, unsichtbar
+            # Für die App: Hauptpunkte als „- Deutsch · English“, unsichtbar
             '', '<!--'
             for ($i = 0; $i -lt $de.Count; $i++) { '- ' + ($de[$i] -replace '^\* ', '') + ' · ' + ($en[$i] -replace '^\* ', '') }
             '-->'
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
-          # Erst als Entwurf: veröffentlicht wird nach dem Signieren am PC (GitHub-Tools\release-signing\sign-release.py).
-          # Ohne Signatur nimmt die App das Update nicht an.
-          # Gibt es das Release schon (z. B. erneuter Lauf), Dateien ersetzen, Notizen erneuern und zurück auf Entwurf; der Tag bleibt.
+          # Nur als Entwurf: veröffentlicht wird erst nach dem Signieren, ohne Signatur nimmt die App kein Update an.
+          # Erneuter Lauf: Dateien und Notizen ersetzen, zurück auf Entwurf
           $PSNativeCommandUseErrorActionPreference = $false
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {

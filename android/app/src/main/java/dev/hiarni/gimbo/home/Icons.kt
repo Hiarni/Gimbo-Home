@@ -25,13 +25,10 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** Fertiges Symbol: Bild in Zielgröße, Hauptfarbe (für die Marke) und bei Verknüpfungen der Name. */
+/** Bild in Zielgröße, Hauptfarbe für die Marke, Name nur bei Verknüpfungen. */
 class Icon(val bitmap: ImageBitmap, val color: Int, val label: String? = null)
 
-/**
- * Symbole werden einmal in der benötigten Größe gerendert (Icon-Paket, Form, Arbeitsprofil-Abzeichen) und im Speicher
- * gehalten. Laden nur im Hintergrund, höchstens 4 gleichzeitig, damit das Scrollen der Schublade flüssig bleibt.
- */
+/** Einmal in Zielgröße rendern und behalten; laden nur im Hintergrund, höchstens 4 gleichzeitig (flüssiges Scrollen). */
 object Icons {
     @android.annotation.SuppressLint("StaticFieldLeak") // Application-Kontext, lebt so lange wie der Prozess
     private lateinit var app: Context
@@ -48,9 +45,7 @@ object Icons {
 
     fun init(ctx: Context) { app = ctx.applicationContext }
 
-    // ---------------------------------------------------------------- Speicher auf dem Gerät (schneller Kaltstart)
-
-    /** Fertige Symbole als PNG: nach einem Neustart ist die Schublade sofort voll, statt jedes Symbol neu zu rendern. */
+    /** Fertige Symbole als PNG, damit die Schublade nach einem Neustart sofort voll ist. */
     private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
 
     private fun diskName(key: String, stamp: Long): String {
@@ -82,12 +77,9 @@ object Icons {
 
     private fun clearDisk() = kotlin.concurrent.thread(name = "gimbo-icons") { disk.listFiles()?.forEach { it.delete() } }
 
-    // ---------------------------------------------------------------- Eigene Symbole
-
-    /** Ordner für eigene Bilder (Datei-Symbole). */
     val customDir by lazy { java.io.File(app.filesDir, "icons").apply { mkdirs() } }
 
-    /** Eigenes Symbol laden: aus einem Icon-Paket oder einer Datei, unverändert (nur auf Zielgröße). */
+    /** Eigenes Symbol unverändert, nur auf Zielgröße. */
     suspend fun custom(spec: String, px: Int): Icon? {
         val key = "cu|$spec|$px"
         cache.get(key)?.let { return it }
@@ -119,7 +111,7 @@ object Icons {
         return Icon(bmp.asImageBitmap(), dominant(bmp))
     }
 
-    /** Nur für die README-Bilder in den Tests: liefert Beispielsymbole zum Schlüssel, ohne Paketverwaltung. */
+    /** Nur für die README-Bilder in den Tests: Beispielsymbole ohne Paketverwaltung. */
     internal var preview: ((String) -> Icon?)? = null
 
     fun cached(key: String): Icon? = cache.get(key) ?: preview?.invoke(key)?.also { cache.put(key, it) }
@@ -127,7 +119,7 @@ object Icons {
     /** Nach Wechsel von Icon-Paket, Form oder Größe alles neu rendern. */
     fun clear() { cache.evictAll(); packFor = null; clearDisk(); generation.intValue++ }
 
-    /** Nach dem Ändern eines einzelnen Symbols: nur dessen Einträge neu (Speicher und Datei sind am Schlüssel erkennbar). */
+    /** Nach Änderung eines einzelnen Symbols; die Dateien bleiben, ihr Name enthält das eigene Symbol. */
     fun refresh() { cache.evictAll(); generation.intValue++ }
 
     fun trim() = cache.trimToSize(cache.maxSize() / 2)
@@ -244,7 +236,7 @@ object Icons {
 
     private fun sign(v: Double) = if (v < 0) -1.0 else 1.0
 
-    /** Kräftigste Farbe des Symbols (für den Markenpunkt wie bei Pixel); zu helle Farben ersetzt der Akzent. */
+    /** Kräftigste Farbe für den Markenpunkt; zu helle ersetzt der Akzent. */
     private fun dominant(b: Bitmap): Int {
         val small = Bitmap.createScaledBitmap(b, 12, 12, true)
         var best = 0
@@ -282,7 +274,7 @@ object IconPacks {
 
     class Pack(private val res: Resources, private val pkg: String, private val map: Map<String, String>) {
         val size get() = map.size
-        /** Alle Bildnamen des Pakets (für die Auswahl eines eigenen Symbols), sortiert. */
+        /** Alle Bildnamen des Pakets, sortiert. */
         val names: List<String> get() = map.values.distinct().sorted()
         fun drawable(component: String): Drawable? {
             val name = map[component] ?: return null

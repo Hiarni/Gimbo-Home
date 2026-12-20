@@ -14,10 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
-/**
- * Apps bitten darum, eine Verknüpfung oder ein Widget auf den Startbildschirm zu legen (z. B. „Zum Startbildschirm“
- * im Browser). Android schickt die Anfrage nur an den Standard-Startbildschirm; hier wird nachgefragt und abgelegt.
- */
+/** „Zum Startbildschirm“-Anfragen anderer Apps; Android schickt sie nur an den Standard-Startbildschirm. */
 class PinActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

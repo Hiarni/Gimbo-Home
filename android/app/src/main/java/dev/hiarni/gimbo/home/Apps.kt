@@ -27,7 +27,7 @@ data class AppInfo(val pkg: String, val cls: String, val user: UserHandle, val s
     val component get() = ComponentName(pkg, cls)
 }
 
-/** Alle startbaren Apps über LauncherApps; Änderungen (Installieren, Entfernen, Update) kommen per Rückruf, ohne Abfragen im Hintergrund. */
+/** Änderungen kommen per LauncherApps-Rückruf, ohne Abfragen im Hintergrund. */
 object Apps {
     val list = mutableStateOf<List<AppInfo>>(emptyList())
     /** Steigt, wenn sich App-Verknüpfungen ändern (angeheftete neu laden). */
@@ -48,7 +48,6 @@ object Apps {
     @Volatile var loaded = false
         private set
 
-    /** Application-Kontext (für Teile ohne eigenen). */
     val context: Context get() = app
 
     fun init(ctx: Context) {
@@ -141,10 +140,7 @@ object Apps {
         }
     }
 
-    /** Angezeigter Name: eigener Name aus den Einstellungen, sonst der der App. */
     fun label(a: AppInfo) = Store.settings.value.names[a.key] ?: a.label
-
-    // ---------------------------------------------------------------- Starten und Verwalten
 
     fun launch(ctx: Context, pkg: String, cls: String, serial: Long, bounds: Rect? = null) {
         val user = user(serial) ?: return toast(ctx, t("App nicht gefunden", "App not found"))
@@ -171,8 +167,6 @@ object Apps {
     }
 
     fun isSystem(pkg: String, serial: Long) = list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.system ?: true
-
-    // ---------------------------------------------------------------- App-Verknüpfungen (lange drücken)
 
     /** Erst nutzbar, wenn Gimbo Home der Standard-Startbildschirm ist. */
     fun canShortcuts() = runCatching { la.hasShortcutHostPermission() }.getOrDefault(false)
@@ -213,10 +207,7 @@ object Apps {
     fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
 }
 
-/**
- * Wie oft und wann zuletzt eine App über Gimbo Home gestartet wurde (nur lokal, für „Zuletzt benutzt“ und die
- * Sortierung nach Nutzung). Kein Nutzungszugriff aufs System nötig; gespeichert gebündelt im Hintergrund.
- */
+/** Starts über Gimbo Home, nur lokal: kein Nutzungszugriff aufs System nötig; gebündelt im Hintergrund gespeichert. */
 object Usage {
     /** Schlüssel zu (Anzahl, zuletzt in ms). */
     val data = mutableStateOf<Map<String, Pair<Int, Long>>>(emptyMap())

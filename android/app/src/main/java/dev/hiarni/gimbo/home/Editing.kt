@@ -68,17 +68,11 @@ import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlin.math.roundToInt
 
-// Bearbeiten von Symbolen (Name, eigenes Symbol, Wischgeste, Ordnerfarbe), Aktionen wählen und die Seitenübersicht.
-
-/** Ordnerfarben zur Wahl (dezent, passend zu Gimbo). */
 val FOLDER_COLORS = listOf("#4A68C9", "#2FA36B", "#E5484D", "#F08A24", "#8B5CF6", "#0EA5B7", "#D9468F", "#5A6378")
 
-/**
- * Eigenes Bild als Symbol übernehmen: höchstens 4 MB lesen, mittig quadratisch zuschneiden, auf 192 px verkleinern und
- * als PNG im App-Speicher ablegen. Liefert den Verweis ([CustomIcon]) oder null.
- */
+/** Höchstens 4 MB lesen, mittig quadratisch auf 192 px als PNG ablegen; liefert den [CustomIcon]-Verweis oder null. */
 fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatching {
-    // Dreimal öffnen statt alles zu puffern: erst die Größe, dann verkleinert dekodieren, dann die Drehung (auch große Kamerafotos)
+    // Dreimal öffnen statt puffern (große Kamerafotos): Größe, verkleinert dekodieren, Drehung
     val cr = ctx.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
@@ -103,17 +97,14 @@ fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatchi
     CustomIcon.file(name)
 }.getOrNull()
 
-/**
- * Eigene Bilder löschen, die kein Symbol mehr benutzt. Erst nach 8 Tagen: so lange können die automatischen Sicherungen
- * (7 Tage) noch darauf verweisen.
- */
+/** Ungenutzte Bilder erst nach 8 Tagen löschen: die automatischen Sicherungen (7 Tage) verweisen noch darauf. */
 fun cleanupCustomIcons() {
     val used = (Store.settings.value.icons.values + Store.items.value.mapNotNull { it.icon })
         .filter { it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
     kotlin.concurrent.thread(name = "gimbo-icons") {
         val now = System.currentTimeMillis()
         val old = now - 8L * 24 * 3600 * 1000
-        // Benutzte Bilder bekommen das heutige Datum: das Datum heißt so „zuletzt in Gebrauch gesehen“
+        // Benutzte Bilder bekommen das heutige Datum, es heißt so „zuletzt in Gebrauch gesehen“
         for (f in Icons.customDir.listFiles() ?: emptyArray()) {
             if (f.name in used) f.setLastModified(now) else if (f.lastModified() < old) f.delete()
         }
@@ -126,7 +117,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     val density = LocalDensity.current
     val s = Store.settings.value
     val item = e.item
-    // App hinter dem Eintrag: Name und Symbol gelten dann für die App überall (Startbildschirm, Dock, Ordner, Schublade)
+    // App hinter dem Eintrag: Name und Symbol gelten dann überall für die App
     val app: AppInfo? = e.app ?: item?.takeIf { it.kind == Kind.APP }?.let { Apps.find(it.pkg, it.cls, it.user) ?: AppInfo(it.pkg, it.cls, Apps.myUser, it.user, itemLabel(it), false) }
     val folder = item?.kind == Kind.FOLDER
     val original = when {
@@ -148,7 +139,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     var hasPacks by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { hasPacks = withContext(Dispatchers.IO) { IconPacks.installed(ctx).isNotEmpty() } }
     val scope = rememberCoroutineScope()
-    // Bild lesen und verkleinern im Hintergrund (Fotos aus der Cloud brauchen dauern)
+    // Im Hintergrund: Fotos aus der Cloud können dauern
     val image = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             val saved = withContext(Dispatchers.IO) { saveCustomImage(ctx, uri) }
@@ -192,7 +183,6 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Vorschau
                         when {
                             folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
                             icon != null -> IconImage(customIcon(icon, px), spec)
@@ -283,7 +273,7 @@ private fun Line(icon: androidx.compose.ui.graphics.vector.ImageVector, text: St
     }
 }
 
-/** Play Store mit der Suche nach Icon-Paketen öffnen (ohne Play Store im Browser). */
+/** Play Store mit der Suche nach Icon-Paketen, ohne Play Store im Browser. */
 fun openPackStore(ctx: android.content.Context) {
     val q = Uri.encode("icon pack")
     val flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
@@ -293,7 +283,7 @@ fun openPackStore(ctx: android.content.Context) {
 
 private val GLYPH_STYLE_NAMES get() = listOf("fill" to t("Farbig", "Filled"), "tonal" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
 
-/** Eingebautes Symbol wählen: Stil, Farbe, Zeichen. Funktioniert ohne Icon-Paket. */
+/** Eingebautes Symbol (Stil, Farbe, Zeichen); braucht kein Icon-Paket. */
 @Composable
 fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -340,7 +330,6 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     )
 }
 
-/** Das Symbol einer anderen installierten App übernehmen (mit Suche). */
 @Composable
 fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -374,7 +363,6 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     )
 }
 
-/** Ein Symbol aus einem installierten Icon-Paket wählen (mit Suche). */
 @Composable
 fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val ctx = LocalContext.current
@@ -442,7 +430,7 @@ private fun PackCell(pkg: String, name: String, onClick: () -> Unit) {
     }
 }
 
-/** Aktion wählen (für Aktions-Symbole, Gesten auf Symbolen), wahlweise auch eine App. */
+/** Für Aktions-Symbole und Gesten auf Symbolen, wahlweise auch eine App. */
 @Composable
 fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<String> = emptyList(), onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -466,7 +454,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
     )
 }
 
-/** Name und Zeichen einer Wischaktion (auch „erste App starten“ bei Ordnern). */
+/** Auch „erste App starten“ bei Ordnern. */
 fun swipeLabel(v: String) = if (v == Action.FIRST) t("Erste App starten", "Start the first app") else Actions.label(v)
 fun swipeIcon(v: String?) = when (v) { null -> Ic.Gesture; Action.FIRST -> Ic.Apps; else -> Actions.icon(v) }
 
@@ -478,12 +466,7 @@ private fun PickRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text:
     }
 }
 
-// ---------------------------------------------------------------- Seitenübersicht
-
-/**
- * Alle Startbildschirme verkleinert: antippen springt hin, darunter verschieben, als Startseite festlegen und
- * entfernen; die Karte „+“ legt eine neue Seite an.
- */
+/** Alle Startbildschirme verkleinert; die Karte „+“ legt eine neue Seite an. */
 @Composable
 fun PageOverview(state: HomeState, scope: CoroutineScope) {
     if (!state.overview) return
@@ -588,7 +571,7 @@ private fun MiniPage(items: List<Item>, s: Settings) {
     }
 }
 
-/** Eine App den Gruppen (Tabs der Schublade) zuordnen; neue Gruppe gleich hier anlegen. */
+/** Eine App den Gruppen (Tabs der Schublade) zuordnen. */
 @Composable
 fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
     val s = Store.settings.value

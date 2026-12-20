@@ -13,11 +13,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
 
-/**
- * Eingebaute Symbole für „Bearbeiten › Symbol“, ohne Icon-Paket: ein Zeichen (Material, abgerundet) in einer Farbe und
- * einem Stil, in der gewählten Symbolform. Gespeichert als „glyph:name:RRGGBB:stil“; die Namen nie umbenennen
- * (sie stehen in Sicherungen), ein unbekannter Name zeigt einfach das normale Symbol.
- */
+/** Eingebaute Symbole, gespeichert als „glyph:name:RRGGBB:stil“; Namen nie umbenennen (stehen in Sicherungen), ein unbekannter zeigt das normale Symbol. */
 object Glyphs {
     val ALL: List<Pair<String, ImageVector>> by lazy {
         listOf(

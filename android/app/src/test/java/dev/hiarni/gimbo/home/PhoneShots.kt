@@ -45,9 +45,8 @@ import java.util.Locale
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
-// README-Bild: Startbildschirm, Schublade (dunkel, mit Gruppen und „Zuletzt benutzt“), offener Ordner, Einstellungen
-// und die Designs der Schublade nebeneinander,
-// Deutsch (docs/handy.png) und Englisch (docs/en/handy.png). Schreibt nur bei ./gradlew :app:recordPaparazziDebug.
+// README-Bild (docs/handy.png, docs/en/handy.png): Startbildschirm, Schublade, Ordner, Einstellungen, Schubladen-Designs.
+// Schreibt nur bei ./gradlew :app:recordPaparazziDebug.
 class PhoneShots {
     private val shots = LinkedHashMap<String, BufferedImage>()
 
@@ -277,7 +276,7 @@ class PhoneShots {
     private val Wifi = path("M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
     private val Battery = path("M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z")
 
-    // Fünf Handys nebeneinander auf dunklem Grund mit runden Ecken (wie Gimbo Air)
+    // Fünf Handys nebeneinander auf dunklem Grund mit runden Ecken
     private fun combine(images: List<BufferedImage>): BufferedImage {
         val w = images[0].width
         val h = images[0].height

@@ -1,4 +1,3 @@
-// Gimbo Home: schlanker Startbildschirm (Launcher) für Android-Handys.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -20,8 +19,7 @@ android {
         versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
-    // Signatur wie in der Gimbo-Familie: Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret).
-    // Ohne Schlüssel baut Gradle mit dem Debug-Schlüssel.
+    // Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret); ohne ihn baut Gradle mit dem Debug-Schlüssel.
     val gimboKey = providers.gradleProperty("gimboStoreFile").orNull
     signingConfigs {
         if (gimboKey != null) create("gimbo") {
@@ -84,7 +82,6 @@ dependencies {
     testImplementation("org.json:json:20240303") // org.json gibt es auf dem Handy, in Unit-Tests nur als Attrappe
 }
 
-// Unit-Tests nur für Debug
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
 }

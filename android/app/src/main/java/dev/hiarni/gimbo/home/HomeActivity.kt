@@ -202,8 +202,6 @@ class HomeActivity : ComponentActivity() {
         override fun dragCancel() = drop(state, lifecycleScope, this@HomeActivity, true)
     }
 
-    // ---------------------------------------------------------------- Widgets verbinden und einrichten
-
     private fun bind(p: Pending) {
         // Ein noch offenes Vorhaben gibt seine ID frei, bevor ein neues beginnt
         pending?.let { old -> if (old.id != p.id) runCatching { Widgets.host.deleteAppWidgetId(old.id) } }
@@ -297,8 +295,6 @@ class HomeActivity : ComponentActivity() {
             REQ_CONFIG -> if (resultCode == RESULT_OK) place() else cancel()
         }
     }
-
-    // ---------------------------------------------------------------- Update-Hinweis
 
     private fun notifyUpdate(info: UpdateInfo) {
         val prefs = getSharedPreferences("home", MODE_PRIVATE)

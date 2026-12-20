@@ -3,7 +3,7 @@ package dev.hiarni.gimbo.home
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Das Layout des Startbildschirms: eine flache Liste von Einträgen. Reine Logik ohne Android, darum in Unit-Tests prüfbar.
+// Layout als flache Liste von Einträgen; reine Logik ohne Android, damit in Unit-Tests prüfbar.
 
 const val DESKTOP = -100L
 const val DOCK = -101L
@@ -11,9 +11,9 @@ const val DOCK = -101L
 enum class Kind { APP, SHORTCUT, FOLDER, WIDGET, ACTION }
 
 /**
- * Ein Eintrag auf dem Startbildschirm, im Dock oder in einem Ordner ([container] = Ordner-ID, [x] = Reihenfolge).
- * APP/WIDGET: [pkg]/[cls] = Aktivität bzw. Widget-Anbieter. SHORTCUT: [pkg] + [shortcut]. [user] = Seriennummer des Profils.
- * FOLDER: [label] = Name. ACTION: [shortcut] = Aktion aus [Action] (App-Schublade, Einstellungen …). WIDGET: [widget] = ID beim AppWidgetHost (-1 = muss neu eingerichtet werden, z. B. nach Wiederherstellung).
+ * Eintrag auf Startbildschirm, Dock oder in einem Ordner ([container] = Ordner-ID, [x] = Reihenfolge), [user] = Seriennummer des Profils.
+ * APP/WIDGET: [pkg]/[cls] = Aktivität bzw. Widget-Anbieter. SHORTCUT: [pkg] + [shortcut]. FOLDER: [label] = Name. ACTION: [shortcut] = [Action].
+ * WIDGET: [widget] = ID beim AppWidgetHost, -1 = neu einzurichten (z. B. nach Wiederherstellung).
  */
 data class Item(
     val id: Long,
@@ -32,13 +32,13 @@ data class Item(
     val widget: Int = -1,
     /** Eigenes Symbol für Verknüpfung oder Aktion ([CustomIcon]); bei Ordnern die Farbe als Hex „#RRGGBB“. */
     val icon: String? = null,
-    /** Aktion beim Wischen nach oben auf diesem Symbol ([Action] oder „app:…“), sonst die Geste des Startbildschirms. */
+    /** Wischen nach oben ([Action] oder „app:…“); null = Geste des Startbildschirms. */
     val swipe: String? = null,
     /** Nur Widgets: eigener Rand in dp (0–32), null = Vorgabe aus den Einstellungen. */
     val pad: Int? = null,
-    /** Aktion beim Wischen nach unten auf diesem Symbol (wie [swipe]). */
+    /** Wischen nach unten (wie [swipe]). */
     val swipeDown: String? = null,
-    /** Nur Ordner: Antippen startet die erste App, Wischen nach oben öffnet den Ordner (wie „Cover“ bei Nova). */
+    /** Nur Ordner: Antippen startet die erste App, Wischen nach oben öffnet den Ordner. */
     val cover: Boolean = false,
 ) {
     val onDesktop get() = container == DESKTOP
@@ -51,7 +51,6 @@ data class Item(
 /** Raster in Zellen; [unit] = Zellen je Symbol (2 = feines Halbraster: Symbole lassen sich um halbe Zellen versetzen). */
 data class Grid(val cols: Int, val rows: Int, val unit: Int = 1)
 
-/** Wohin ein gezogener Eintrag fällt. */
 sealed interface Target {
     data class Cell(val page: Int, val x: Int, val y: Int) : Target
     data class Dock(val slot: Int) : Target
@@ -72,9 +71,8 @@ object Layout {
 
     fun children(items: List<Item>, folder: Long) = items.filter { it.container == folder }.sortedBy { it.x }
 
-    // ---------------------------------------------------------------- Widget-Stapel
-    // Ein Stapel ist ein Widget auf dem Startbildschirm (die Basis: Platz, Größe, Rand) plus weitere Widgets mit
-    // container = ID der Basis ([x] = Reihenfolge). Sie teilen sich den Platz, sichtbar ist jeweils eins.
+    // Widget-Stapel: Basis auf dem Startbildschirm (Platz, Größe, Rand) plus Widgets mit container = ID der Basis,
+    // [x] = Reihenfolge; sichtbar ist jeweils eins.
     const val MAX_STACK = 8
 
     /** Alle Widgets eines Stapels, die Basis zuerst. */
@@ -138,10 +136,7 @@ object Layout {
 
     fun nextId(items: List<Item>) = (items.maxOfOrNull { it.id } ?: 0) + 1
 
-    /**
-     * Nimmt [id] aus dem Layout. Bleibt ein Ordner mit einem Eintrag zurück, tritt dieser an die Stelle des Ordners,
-     * ein leerer Ordner verschwindet. Ein entfernter Ordner nimmt seinen Inhalt mit.
-     */
+    /** Nimmt [id] heraus: ein Ordner mit einem Eintrag löst sich auf, ein leerer verschwindet, ein entfernter nimmt seinen Inhalt mit. */
     fun remove(items: List<Item>, id: Long): List<Item> {
         val item = items.firstOrNull { it.id == id } ?: return items
         var out = items.filter { it.id != id && it.container != id }
@@ -173,11 +168,7 @@ object Layout {
         }
     }
 
-    /**
-     * Legt [moving] (neu oder schon im Layout) bei [target] ab. App/Verknüpfung auf App/Verknüpfung = neuer Ordner,
-     * auf einen Ordner = hinein. Ist der Platz sonst belegt, der nächste freie; ist die Seite voll, die erste freie Stelle.
-     * Widgets gehen nicht ins Dock (dann bleibt alles, wie es war).
-     */
+    /** Legt [moving] bei [target] ab: auf App/Verknüpfung neuer Ordner, auf Ordner hinein, sonst nächster freier Platz; Widgets nie ins Dock. */
     fun drop(items: List<Item>, moving: Item, target: Target, grid: Grid, dockSlots: Int): List<Item> {
         val existing = items.firstOrNull { it.id == moving.id }
         val icon = moving.kind == Kind.APP || moving.kind == Kind.SHORTCUT
@@ -190,7 +181,7 @@ object Layout {
                     // Halbraster: nur genau auf ein anderes Symbol gelegt wird ein Ordner, halb daneben nicht
                     else -> items.firstOrNull { it.onDesktop && it.page == target.page && it.x == target.x && it.y == target.y }
                 }?.takeIf { it.id != moving.id }
-                // Zurück auf den eigenen Ordner gelegt: bleibt, wo es war (sonst löst sich ein Zweier-Ordner auf und Name und Farbe gehen verloren)
+                // Zurück auf den eigenen Ordner: bleibt, sonst löst sich ein Zweier-Ordner auf und Name und Farbe gehen verloren
                 if (existing != null && occupant != null && existing.container == occupant.id) return items
                 if (icon && occupant != null && occupant.kind != Kind.WIDGET && occupant.kind != Kind.ACTION) return merge(items, moving, occupant)
                 val base = detach(items, moving.id)
@@ -258,10 +249,7 @@ object Layout {
         return out.map { if (it.onDesktop && it.page > page) it.copy(page = it.page - 1) else it }
     }
 
-    /**
-     * Neue Dock-Aufteilung: jedes Symbol behält Reihe und Spalte (Platz = Reihe × Plätze + Spalte). Was nicht mehr hineinpasst,
-     * bekommt einen ungültigen Platz und wandert beim anschließenden [fit] auf den Startbildschirm.
-     */
+    /** Neue Dock-Aufteilung: Reihe und Spalte bleiben; was nicht mehr passt, bekommt einen ungültigen Platz und wandert beim [fit] auf den Startbildschirm. */
     fun reflowDock(items: List<Item>, oldSlots: Int, newSlots: Int, newRows: Int, oldRows: Int = 3, newPages: Int = 1): List<Item> = items.map {
         if (!it.inDock) it
         else {
@@ -274,7 +262,6 @@ object Layout {
         }
     }
 
-    /** Zwei Seiten tauschen (in der Seitenübersicht verschieben). */
     fun swapPages(items: List<Item>, a: Int, b: Int): List<Item> = items.map {
         when {
             !it.onDesktop -> it
@@ -284,7 +271,7 @@ object Layout {
         }
     }
 
-    /** Leere Seiten zwischendrin schließen (nach dem Ziehen), Seite 0 bleibt immer. */
+    /** Leere Seiten zwischendrin schließen; Seite 0 bleibt immer. */
     fun compactPages(items: List<Item>): List<Item> {
         val used = items.filter { it.onDesktop }.map { it.page }.distinct().sorted()
         val map = used.mapIndexed { i, p -> p to i }.toMap()
@@ -326,8 +313,6 @@ object Layout {
 
     private fun fitsInGrid(it: Item, grid: Grid) = it.x >= 0 && it.y >= 0 && it.x + it.w <= grid.cols && it.y + it.h <= grid.rows
 
-    // ---------------------------------------------------------------- JSON (Speichern und Sicherung)
-
     fun toJson(items: List<Item>): JSONArray = JSONArray().apply {
         for (it in items) put(JSONObject().apply {
             put("id", it.id); put("kind", it.kind.name); put("c", it.container); put("p", it.page)
@@ -346,10 +331,7 @@ object Layout {
         })
     }
 
-    /**
-     * Liest ein Layout aus einer Sicherung oder Datei (Vertrauensgrenze: alles prüfen). Ungültige Einträge fallen weg,
-     * Einträge in nicht vorhandenen Ordnern ebenso. [keepWidgetIds] = false bei Sicherungen von anderswo: alte IDs gelten nicht.
-     */
+    /** Vertrauensgrenze (Sicherung, Datei): Ungültiges und Einträge in fehlenden Ordnern fallen weg. [keepWidgetIds] = false bei fremden Sicherungen. */
     fun fromJson(arr: JSONArray, keepWidgetIds: Boolean = true): List<Item> {
         val raw = mutableListOf<Item>()
         val ids = HashSet<Long>()

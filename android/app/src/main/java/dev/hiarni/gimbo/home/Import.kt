@@ -7,11 +7,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
-/**
- * Startbildschirm aus einem anderen Launcher übernehmen: Nova-Sicherung (.novabackup, ein ZIP mit der Datenbank) oder eine
- * Launcher3-Datenbank (Tabelle „favorites“, wie bei Pixel, Lawnchair, Niagara-Exporten u. a.). Nur lesen, alles prüfen,
- * nach bestem Wissen: was nicht passt (fehlende App, alte Verknüpfungsart), fällt weg und wird gezählt.
- */
+/** Nova-Sicherung (.novabackup: ZIP mit Datenbank) oder Launcher3-Datenbank (Tabelle „favorites“); nur lesen, Unpassendes fällt weg und wird gezählt. */
 object LauncherImport {
     /** Eine Zeile der Tabelle „favorites“ (Launcher3-Aufbau). */
     data class Row(
@@ -68,10 +64,7 @@ object LauncherImport {
 
     private val NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
 
-    /**
-     * Zeilen in Einträge umrechnen. [resolve] findet zur App (Paket, Klasse oder null, Profil) die startbare Aktivität
-     * (Klasse) oder null, wenn sie hier nicht installiert ist. [me] = eigenes Profil.
-     */
+    /** [resolve] liefert zu (Paket, Klasse oder null, Profil) die startbare Klasse oder null, wenn nicht installiert; [me] = eigenes Profil. */
     fun convert(rows: List<Row>, me: Long, screens: Map<Long, Int>? = null, resolve: (String, String?, Long) -> String?): Result? {
         if (rows.isEmpty()) return null
         var skipped = 0
@@ -154,7 +147,7 @@ object LauncherImport {
         return Result(out, cols, rowsN, sub, dock.coerceIn(3, 7), skipped)
     }
 
-    /** Datei lesen (ZIP oder Datenbank), im Hintergrund aufrufen. null = nichts Brauchbares gefunden. */
+    /** ZIP oder Datenbank; im Hintergrund aufrufen, null = nichts Brauchbares gefunden. */
     fun read(ctx: Context, uri: Uri): Result? {
         val work = File(ctx.cacheDir, "import").apply { deleteRecursively(); mkdirs() }
         try {
@@ -181,9 +174,8 @@ object LauncherImport {
     }
 
     /**
-     * Datenbanken (*.db) aus einem ZIP nach [work] entpacken (Vertrauensgrenze: fremde Datei). Höchstens 5 Datenbanken
-     * zu je [MAX_DB], [MAX_ENTRIES] Einträge und [MAX_UNZIPPED] entpackt; mehr wirft eine IOException. Die Dateien heißen
-     * immer db<n>.db, ein Pfad aus dem Archiv wird nie benutzt.
+     * Vertrauensgrenze: höchstens 5 Datenbanken zu je [MAX_DB], [MAX_ENTRIES] Einträge und [MAX_UNZIPPED] entpackt,
+     * sonst IOException. Dateinamen immer db<n>.db, nie ein Pfad aus dem Archiv.
      */
     internal fun unzipDbs(input: InputStream, work: File): List<Pair<String, File>> {
         val dbs = mutableListOf<Pair<String, File>>()

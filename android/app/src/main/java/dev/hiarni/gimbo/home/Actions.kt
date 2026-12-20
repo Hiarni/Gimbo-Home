@@ -20,13 +20,10 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.mutableStateOf
 import java.util.Locale
 
-/** Deutsch bei deutscher Systemsprache, sonst Englisch (wie in der ganzen Gimbo-Familie). */
+/** Deutsch bei deutscher Systemsprache, sonst Englisch. */
 fun t(de: String, en: String) = if (Locale.getDefault().language == "de") de else en
 
-/**
- * Was Gesten auslösen. Sperren, Übersicht und (zuverlässig) Benachrichtigungen gehen nur über die Bedienungshilfe
- * [LockService]; ohne sie klappt die Statusleiste über den Systemdienst auf, das Sperren fragt nach der Freigabe.
- */
+/** Sperren, Übersicht und (zuverlässig) Benachrichtigungen nur über [LockService]; ohne ihn klappt die Statusleiste per Systemdienst auf. */
 object Actions {
     /** Gesetzt, wenn eine Aktion die Bedienungshilfe braucht, die noch fehlt: der Startbildschirm erklärt es dann. */
     val needAccessibility = mutableStateOf(false)
@@ -102,7 +99,6 @@ object Actions {
         }
     }
 
-    /** Symbol für Aktions-Einträge und Auswahllisten. */
     fun icon(a: String): ImageVector = when (a) {
         Action.DRAWER -> Ic.Apps
         Action.SEARCH -> Ic.Search
@@ -139,8 +135,6 @@ object Actions {
     }
 
     fun openAccessibility(ctx: Context) = open(ctx, Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS))
-
-    // ---------------------------------------------------------------- Standard-Startbildschirm und Rechte
 
     fun isDefaultHome(ctx: Context): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= 29) return@runCatching ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
@@ -193,10 +187,6 @@ object Actions {
     } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
 }
 
-/**
- * Bedienungshilfe nur für Sperren, Übersicht und Benachrichtigungen per Geste. Sie liest keine Bildschirminhalte
- * und empfängt keine Ereignisse (siehe res/xml/lock_service.xml); sie führt nur die drei globalen Aktionen aus.
- */
 /** Taschenlampe ohne Kamera-Recht: CameraManager schaltet nur das Blitzlicht; der Zustand kommt per Rückruf (auch wenn andere schalten). */
 object Torch {
     private val state = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
@@ -226,6 +216,7 @@ object Torch {
     }
 }
 
+/** Führt nur globale Aktionen aus: liest keine Bildschirminhalte, empfängt keine Ereignisse (res/xml/lock_service.xml). */
 class LockService : AccessibilityService() {
     override fun onServiceConnected() { instance = this; Actions.needAccessibility.value = false }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit

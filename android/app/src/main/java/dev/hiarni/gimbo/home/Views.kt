@@ -53,7 +53,6 @@ val LabelStyle = TextStyle(
     shadow = Shadow(Color(0xAA000000), Offset(0f, 1.5f), 4f),
 )
 
-/** Name eines Eintrags wie angezeigt. */
 fun itemLabel(item: Item): String = when (item.kind) {
     Kind.FOLDER -> item.label?.takeIf { it.isNotBlank() } ?: t("Ordner", "Folder")
     Kind.APP -> Store.settings.value.names["${item.pkg}/${item.cls}#${item.user}"]
@@ -114,7 +113,6 @@ fun labelWeight(): FontWeight = when (Store.settings.value.labelWeight) {
     else -> FontWeight.Medium
 }
 
-/** Beschriftung auf dem Startbildschirm: Farbe, Schatten und Größe wie eingestellt. */
 @Composable
 fun homeLabelStyle(): TextStyle {
     val s = Store.settings.value
@@ -136,7 +134,6 @@ fun iconShape(dp: Dp): androidx.compose.ui.graphics.Shape = when (Store.settings
     else -> CircleShape
 }
 
-/** Symbol mit Marke. */
 @Composable
 fun IconImage(icon: Icon?, spec: IconSpec, badge: Int = 0) {
     Box(Modifier.size(spec.dp)) {
@@ -157,7 +154,7 @@ fun badgeColor(app: Color?): Color = when (Store.settings.value.badgeColor) {
     else -> app ?: Color(0xFF4A68C9)
 }
 
-/** Marke als Punkt oder Zahl, an der eingestellten Ecke, in Größe, Farbe und mit oder ohne Ring. */
+/** Marke als Punkt oder Zahl, wie eingestellt (Ecke, Größe, Farbe, Ring). */
 @Composable
 fun androidx.compose.foundation.layout.BoxScope.Badge(count: Int, appColor: Color?, iconDp: Dp) {
     val s = Store.settings.value
@@ -212,7 +209,7 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
                 val ic = customIcon(item.icon, spec.px) ?: shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)
                 Box(Modifier.size(spec.dp)) {
                     IconImage(ic, spec, badge)
-                    // Kleines App-Symbol unten rechts wie bei Pixel: zeigt, dass es eine Verknüpfung ist
+                    // Kleines App-Symbol unten rechts (wie Pixel) kennzeichnet eine Verknüpfung
                     val owner = Apps.list.value.firstOrNull { it.pkg == item.pkg && it.serial == item.user }
                     if (owner != null && item.icon == null) appIcon(owner.pkg, owner.cls, owner.serial, spec.px)?.let {
                         Image(it.bitmap, null, Modifier.size(spec.dp * 0.38f).align(Alignment.BottomEnd))

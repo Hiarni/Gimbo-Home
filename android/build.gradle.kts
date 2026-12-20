@@ -1,4 +1,4 @@
-// Versionen wie im Gimbo Launcher, damit beide mit demselben Gradle-Cache bauen
+// Gleiche Versionen wie die anderen Gimbo-Apps: ein gemeinsamer Gradle-Cache
 plugins {
     id("com.android.application") version "8.7.3" apply false
     id("org.jetbrains.kotlin.android") version "2.1.0" apply false

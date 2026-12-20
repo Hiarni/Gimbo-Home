@@ -13,11 +13,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Hält Einstellungen und Layout (Compose-Zustand, nur auf dem Hauptthread ändern) und schreibt sie gebündelt
- * im Hintergrund: settings.json und layout.json, atomar. Dazu einmal am Tag eine Sicherung des vorigen Stands
- * (die letzten 7 Tage) und, falls gewählt, eine Kopie in einen eigenen Ordner, die eine Neuinstallation übersteht.
- */
+/** Zustand nur auf dem Hauptthread ändern; geschrieben wird gebündelt und atomar im Hintergrund. */
 object Store {
     const val FORMAT = 1
     private const val KEEP = 7
@@ -28,7 +24,7 @@ object Store {
 
     val settings = mutableStateOf(Settings())
     val items = mutableStateOf<List<Item>>(emptyList())
-    /** Letzter Fehler beim Sichern in den eigenen Ordner (für die Einstellungen), sonst null. */
+    /** Letzter Fehler beim Sichern in den eigenen Ordner, sonst null. */
     val folderError = mutableStateOf<String?>(null)
 
     @android.annotation.SuppressLint("StaticFieldLeak") // Application-Kontext, lebt so lange wie der Prozess
@@ -96,8 +92,7 @@ object Store {
             atomic(File(dir, "layout.json"), JSONObject().put("items", Layout.toJson(list)).toString())
         // Gescheitert: beim nächsten Anlass (Änderung, flush) erneut versuchen
         if (!ok) written = null
-        // In den eigenen Ordner (oft ein Cloud-Ordner) höchstens einmal je Stunde, nicht bei jedem Verschieben;
-        // Änderungen innerhalb der Stunde holt ein Nachzügler am Ende der Stunde nach
+        // Eigener Ordner (oft Cloud) höchstens stündlich; Änderungen dazwischen holt ein Nachzügler nach
         if (s.autoBackup && s.backupFolder.isNotEmpty()) {
             val wait = 3_600_000L - (System.currentTimeMillis() - folderAt)
             if (s.backupFolder != folderFor || wait <= 0) writeFolder(s, list)
@@ -121,10 +116,7 @@ object Store {
     /** Schon gemeldet, dass Speichern scheitert (bis es wieder klappt): nicht bei jeder Änderung erneut. */
     @Volatile private var warned = false
 
-    /**
-     * Atomar schreiben: die alte Datei bleibt heil, wenn es scheitert (z. B. Speicher voll). Bei [warn] (Startbildschirm
-     * und Einstellungen, nicht die Sicherungen) wird das einmal gemeldet, bis es wieder klappt. true = geschrieben.
-     */
+    /** Scheitert es (z. B. Speicher voll), bleibt die alte Datei heil; [warn] meldet das einmal, bis es wieder klappt. */
     private fun atomic(f: File, text: String, warn: Boolean = true): Boolean {
         val af = AtomicFile(f)
         try {
@@ -150,12 +142,7 @@ object Store {
 
     private fun read(f: File): String? = runCatching { if (f.length() > MAX_FILE) null else AtomicFile(f).readFully().decodeToString() }.getOrNull()
 
-    // ---------------------------------------------------------------- Sicherung
-
-    /**
-     * [images] = die eigenen Symbol-Bilder mitnehmen (Sicherung von Hand und im eigenen Ordner, damit ein Umzug aufs neue
-     * Gerät nichts verliert). Die täglichen Sicherungen hier brauchen sie nicht, die Bilder liegen ja auf dem Gerät.
-     */
+    /** [images] = eigene Symbol-Bilder mitnehmen (für den Umzug); tägliche Sicherungen brauchen sie nicht. */
     fun backupJson(s: Settings = settings.value, list: List<Item> = items.value, images: Boolean = false): JSONObject = JSONObject().apply {
         put("app", "Gimbo Home")
         put("format", FORMAT)
@@ -179,10 +166,7 @@ object Store {
         }
     }
 
-    /**
-     * Die Symbol-Bilder aus einer Sicherung (Vertrauensgrenze): nur gültige Dateinamen, nur echte PNG bis 512 KB und 1024 px.
-     * Reine Funktion, schreibt nichts.
-     */
+    /** Vertrauensgrenze: nur gültige Dateinamen, nur echte PNG bis 512 KB und 1024 px; schreibt nichts. */
     fun imagesFrom(text: String): Map<String, ByteArray> = runCatching {
         val o = JSONObject(text).optJSONObject("images") ?: return emptyMap()
         val out = LinkedHashMap<String, ByteArray>()
@@ -208,16 +192,13 @@ object Store {
         return w in 1..1024 && h in 1..1024
     }
 
-    /**
-     * Fertige Sicherungsdatei. Wird sie mit den Bildern zu groß zum Wiederherstellen, ohne Bilder (Startbildschirm und
-     * Einstellungen sind wichtiger). Im Hintergrund aufrufen: liest die Bilder von der Platte.
-     */
+    /** Zu groß mit Bildern: ohne Bilder (Layout geht vor). Im Hintergrund aufrufen, liest von der Platte. */
     fun backupBytes(s: Settings, list: List<Item>, images: Boolean): ByteArray {
         val full = backupJson(s, list, images).toString(2).toByteArray()
         return if (full.size <= MAX_FILE - 64 * 1024 || !images) full else backupJson(s, list, false).toString(2).toByteArray()
     }
 
-    /** Bilder aus einer Sicherung ablegen (vorhandene gleichen Namens bleiben, die Namen sind zufällig und eindeutig). */
+    /** Vorhandene gleichen Namens bleiben (Namen sind zufällig und eindeutig). */
     fun restoreImages(images: Map<String, ByteArray>) {
         for ((n, b) in images) {
             val f = File(Icons.customDir, n)
@@ -227,7 +208,7 @@ object Store {
 
     private val backups get() = File(dir, "backups").apply { mkdirs() }
 
-    /** Einmal am Tag den Stand vor der ersten Änderung des Tages aufheben (die letzten [KEEP] Tage). */
+    /** Stand vor der ersten Änderung des Tages aufheben (die letzten [KEEP] Tage). */
     private fun dailyBackup() {
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
         val f = File(backups, "auto-$day.json")
@@ -239,7 +220,7 @@ object Store {
         autoBackups().drop(KEEP).forEach { it.delete() }
     }
 
-    /** Den jetzigen Stand sofort aufheben (vor einem Umzug aus einem anderen Launcher); zählt zu den automatischen Sicherungen. */
+    /** Vor einem Umzug aus einem anderen Launcher; zählt zu den automatischen Sicherungen. */
     fun snapshot() {
         val s = settings.value
         val list = items.value
@@ -253,13 +234,10 @@ object Store {
         }
     }
 
-    /** Automatische Sicherungen, neueste zuerst. */
+    /** Neueste zuerst. */
     fun autoBackups(): List<File> = backups.listFiles { f -> f.name.startsWith("auto-") && f.name.endsWith(".json") }?.sortedByDescending { it.name } ?: emptyList()
 
-    /**
-     * Text einer Sicherung prüfen; null, wenn es keine Gimbo-Home-Sicherung ist. [local] = eigene tägliche Sicherung
-     * auf diesem Gerät: Widget-IDs bleiben (gehören sie noch zum selben Anbieter, sind die Widgets sofort wieder da).
-     */
+    /** null, wenn keine Gimbo-Home-Sicherung; [local] = Sicherung von diesem Gerät, Widget-IDs bleiben. */
     fun parseBackup(text: String, local: Boolean = false): Pair<Settings, List<Item>>? = runCatching {
         if (text.length > MAX_FILE) return null
         val o = JSONObject(text)
@@ -269,7 +247,7 @@ object Store {
 
     fun readBackup(f: File): String? = read(f)
 
-    /** Sicherung übernehmen; Widgets werden danach von [Widgets.rebind] neu verbunden. */
+    /** Widgets verbindet danach [Widgets.rebind] neu. */
     fun restore(data: Pair<Settings, List<Item>>) {
         val cur = settings.value
         settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = true)
@@ -277,7 +255,6 @@ object Store {
         save()
     }
 
-    /** Eine Datei im gewählten Ordner (Speicherzugriffs-Framework) anlegen oder überschreiben. */
     private fun toFolder(tree: Uri, bytes: ByteArray) {
         val cr = app.contentResolver
         val name = "Gimbo-Home-Sicherung.json"

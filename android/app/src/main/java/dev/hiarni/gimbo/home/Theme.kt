@@ -33,8 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Design wie Gimbo Air und Gimbo Auth: ruhige Flächen, Karten mit feinem Rand. Bedienelemente und Symbole in einer gedämpften
-// Akzentfarbe (colorScheme.primary, hell/dunkel abgestimmt); der Verlauf Himmelblau -> Violett -> Minze nur noch in der Wortmarke.
+// Akzentfarbe gedämpft (colorScheme.primary, hell/dunkel abgestimmt); der Verlauf Himmelblau -> Violett -> Minze nur in der Wortmarke.
 
 val Sky = Color(0xFF4F8CFF)
 val Violet = Color(0xFF7B6CFF)
@@ -67,7 +66,7 @@ fun isDark(): Boolean = when (Store.settings.value.theme) {
 fun HomeTheme(dark: Boolean = isDark(), content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
 
-// ---------------------------------------------------------------- Symbole (Material-Pfade, 24 × 24)
+// Material-Pfade, 24 × 24
 
 private fun icon(path: String) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
     .addPath(PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black)).build()
@@ -115,8 +114,6 @@ object Ic {
     val Code = icon("M9.4,16.6L4.8,12l4.6,-4.6L8,6l-6,6 6,6 1.4,-1.4zM14.6,16.6l4.6,-4.6 -4.6,-4.6L16,6l6,6 -6,6 -1.4,-1.4z")
 }
 
-// ---------------------------------------------------------------- Bausteine wie in Gimbo Air
-
 /** Symbol vor einer Zeile: nur das Zeichen in der Akzentfarbe, ohne Fläche (Stil „Nur Symbol“). */
 @Composable
 fun Orb(icon: ImageVector, size: androidx.compose.ui.unit.Dp = 40.dp, tint: Color = Accent) {
@@ -125,7 +122,7 @@ fun Orb(icon: ImageVector, size: androidx.compose.ui.unit.Dp = 40.dp, tint: Colo
     }
 }
 
-/** Schalter wie in Gimbo Auth: an in der Akzentfarbe, aus als Umriss. */
+/** An in der Akzentfarbe, aus als Umriss. */
 @Composable
 fun HomeSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -150,7 +147,7 @@ fun AirButton(text: String, modifier: Modifier = Modifier, primary: Boolean = tr
     }
 }
 
-/** Kopfzeile wie bei Gimbo Air: Wortmarke im Verlauf, darunter der große Titel. */
+/** Wortmarke im Verlauf, darunter der große Titel. */
 @Composable
 fun Header(title: String, onBack: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme

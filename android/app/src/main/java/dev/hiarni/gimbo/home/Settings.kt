@@ -3,7 +3,7 @@ package dev.hiarni.gimbo.home
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Was eine Geste, die Home-Taste oder ein Aktions-Symbol auslöst. „app:<Schlüssel>“ öffnet eine App. */
+/** Ziel einer Geste, der Home-Taste oder eines Aktions-Symbols; „app:<Schlüssel>“ öffnet eine App. */
 object Action {
     const val NONE = "none"
     const val DRAWER = "drawer"
@@ -31,9 +31,8 @@ object Action {
     val ITEMS = ALL - NONE
 }
 
-/** Alle Einstellungen; unveränderlich, jede Änderung ist eine Kopie (so sieht Compose sie sofort). */
+/** Unveränderlich: jede Änderung ist eine Kopie, so bemerkt Compose sie sofort. */
 data class Settings(
-    // Startbildschirm
     val cols: Int = 5,
     val rows: Int = 6,
     /** Feines Halbraster: Symbole und Widgets in halben Zellen setzen. */
@@ -43,7 +42,6 @@ data class Settings(
     val labelColor: String = "white",
     val labelShadow: Boolean = true,
     val labelSize: Int = 100,
-    /** Schrift der Namen: Art und Stärke. */
     val labelFont: String = "default",
     val labelWeight: String = "medium",
     val searchBar: String = "off",
@@ -51,7 +49,7 @@ data class Settings(
     val lockLayout: Boolean = false,
     val autoAdd: Boolean = true,
     val rotate: Boolean = false,
-    /** Zusätzlicher Rand um das Raster in dp (links/rechts, oben/unten). */
+    /** Zusätzlicher Rand um das Raster in dp. */
     val marginX: Int = 0,
     val marginY: Int = 0,
     /** Rand um Widgets in dp; [widgetFree] = Größe frei ändern, auch gegen die Vorgaben des Widgets. */
@@ -59,24 +57,20 @@ data class Settings(
     val widgetFree: Boolean = false,
     /** Widget-Stapel von selbst weiterschalten: alle n Sekunden, 0 = aus. */
     val stackAuto: Int = 0,
-    // Seiten
     val pages: Int = 1,
     val homePage: Int = 0,
     val indicator: String = "dots",
     val transition: String = "slide",
     val keepEmptyPages: Boolean = true,
     val loopPages: Boolean = false,
-    // Dock
     val dock: Boolean = true,
     val dockSlots: Int = 5,
     val dockRows: Int = 1,
-    /** Seiten im Dock (waagrecht wischen). */
     val dockPages: Int = 1,
     val dockStyle: String = "glass",
     val dockAlpha: Int = 40,
     val dockIconScale: Int = 100,
     val dockLabels: Boolean = false,
-    // App-Schublade
     val drawerStyle: String = "grid",
     val drawerBg: String = "theme",
     val drawerCols: Int = 5,
@@ -95,7 +89,6 @@ data class Settings(
     val drawerBlur: Boolean = false,
     /** Eigene Gruppen (Tabs) in der Schublade: Name zu App-Schlüsseln, in Reihenfolge. */
     val groups: List<Pair<String, Set<String>>> = emptyList(),
-    // Symbole
     val iconPack: String = "",
     val shape: String = "system",
     val folderStyle: String = "grid",
@@ -105,13 +98,12 @@ data class Settings(
     val folderShape: String = "icon",
     val folderBg: String = "glass",
     val folderScale: Int = 100,
-    /** Geöffneter Ordner: als Fenster, von unten oder ganzer Bildschirm; Fläche, Deckkraft, Spalten (0 = automatisch), Name oben. */
+    /** Geöffneter Ordner; [folderCols] 0 = automatisch. */
     val folderOpen: String = "popup",
     val folderPanel: String = "theme",
     val folderAlpha: Int = 97,
     val folderCols: Int = 0,
     val folderTitle: Boolean = true,
-    // Marken
     val badges: String = "dot",
     val badgeColor: String = "app",
     val badgePos: String = "topEnd",
@@ -120,7 +112,6 @@ data class Settings(
     val badgeDock: Boolean = true,
     val badgeDrawer: Boolean = true,
     val badgeFolders: Boolean = true,
-    // Gesten
     val swipeUp: String = Action.DRAWER,
     val swipeDown: String = Action.NOTIFICATIONS,
     val twoUp: String = Action.SEARCH,
@@ -129,20 +120,16 @@ data class Settings(
     val pinch: String = Action.PAGES,
     val spread: String = Action.SETTINGS,
     val homePress: String = Action.NONE,
-    // Hintergrundbild
     val wallpaperScroll: Boolean = true,
     val dim: Int = 0,
     val scrimTop: Boolean = false,
     val scrimBottom: Boolean = false,
     val barIcons: String = "auto",
-    // Darstellung
     val theme: String = "system",
-    // Apps
     val hidden: Set<String> = emptySet(),
     val names: Map<String, String> = emptyMap(),
     /** Eigene Symbole je App (Schlüssel wie [names]): „pack:<Paket>:<Bild>“ aus einem Icon-Paket oder „file:<Name>“ (eigenes Bild). */
     val icons: Map<String, String> = emptyMap(),
-    // Sonstiges
     val updates: Boolean = true,
     val autoBackup: Boolean = true,
     val backupFolder: String = "",
@@ -153,8 +140,7 @@ data class Settings(
     /** Zellen je Symbol im Layout (2 im Halbraster). */
     val unit get() = if (subgrid) 2 else 1
     val grid get() = Grid(cols * unit, rows * unit, unit)
-    /** Plätze im Dock insgesamt (Reihen × Plätze; Platz = Reihe × Plätze + Spalte). */
-    /** Plätze je Dock-Seite und insgesamt. */
+    /** Platz im Dock = Reihe × Plätze + Spalte. */
     val dockPerPage get() = dockSlots * dockRows
     val dockCapacity get() = dockSlots * dockRows * dockPages
 
@@ -206,7 +192,7 @@ data class Settings(
         val BAR_ICONS = listOf("auto", "light", "dark")
         const val MAX_PAGES = 12
 
-        /** Liest Einstellungen (auch aus fremden Dateien): fehlende oder ungültige Werte nehmen den Standard. */
+        /** Auch für fremde Dateien: fehlende oder ungültige Werte nehmen den Standard. */
         fun fromJson(o: JSONObject?): Settings {
             val d = Settings()
             if (o == null) return d
@@ -225,7 +211,7 @@ data class Settings(
                     n to apps
                 }.distinctBy { it.first }
             } ?: d.groups
-            // Ältere Fassungen (1.0.0): Seitenpunkte und Dock-Hintergrund als Schalter
+            // Alte Schlüssel: Seitenpunkte und Dock-Hintergrund als Schalter
             val indicatorDef = if (o.has("pageDots") && !o.optBoolean("pageDots", true)) "none" else d.indicator
             val dockStyleDef = if (o.has("dockBg") && !o.optBoolean("dockBg", true)) "none" else d.dockStyle
             val pages = int("pages", d.pages, 1..50)
@@ -275,7 +261,7 @@ data class Settings(
     }
 }
 
-/** Verweis auf ein eigenes Symbol: aus einem Icon-Paket oder eine Datei im App-Speicher (nur eigene, geprüfte Namen). */
+/** Verweis auf ein eigenes Symbol (Icon-Paket, Datei, eingebaut, andere App); nur geprüfte Namen. */
 object CustomIcon {
     private val PKG = Regex("[A-Za-z0-9_.]{1,200}")
     private val RES = Regex("[a-z0-9_]{1,200}")
@@ -287,7 +273,7 @@ object CustomIcon {
     fun valid(v: String): Boolean = when {
         v.startsWith("pack:") -> v.removePrefix("pack:").split(':').let { it.size == 2 && PKG.matches(it[0]) && RES.matches(it[1]) }
         v.startsWith("file:") -> FILE.matches(v.removePrefix("file:"))
-        // Eingebautes Symbol (Glyphs) oder das Symbol einer anderen App im eigenen Profil
+        // Eingebautes Symbol oder das einer anderen App im eigenen Profil
         v.startsWith("glyph:") -> GLYPH.matches(v)
         v.startsWith("app:") -> v.removePrefix("app:").split('/').let { it.size == 2 && PKG.matches(it[0]) && CLS.matches(it[1]) }
         else -> false

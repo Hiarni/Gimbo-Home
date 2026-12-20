@@ -82,8 +82,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-// ---------------------------------------------------------------- Menü beim langen Drücken
-
 private class Entry(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val run: () -> Unit)
 
 private class Shortcut(val info: ShortcutInfo, val icon: ImageBitmap?)
@@ -132,7 +130,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 add(Entry(Ic.Wallpaper, t("Hintergrundbild", "Wallpaper")) {
                     close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java).putExtra("page", "wallpaper"))
                 })
-                // Abkürzung zu „Layout sperren“: nichts mehr versehentlich verschieben, entfernen oder ablegen
+                // Abkürzung zu „Layout sperren“, damit nichts mehr versehentlich verrutscht
                 add(Entry(Ic.Lock, if (s.lockLayout) t("Layout entsperren", "Unlock layout") else t("Layout sperren", "Lock layout")) {
                     close()
                     val locked = !Store.settings.value.lockLayout
@@ -222,7 +220,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 Modifier.widthIn(min = 200.dp, max = 280.dp).heightIn(max = maxMenuHeight).clip(RoundedCornerShape(22.dp)).background(c.surface)
                     .border(1.dp, c.outlineVariant, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
             ) {
-                // Antippen startet; lange drücken und ziehen legt die Verknüpfung genau dorthin, loslassen ohne Ziehen an den ersten freien Platz
+                // Antippen startet; ziehen legt die Verknüpfung dorthin, loslassen ohne Ziehen an den ersten freien Platz
                 fun pinned(sc: Shortcut) = Item(0, Kind.SHORTCUT, pkg = sc.info.`package`, user = target!!.third, shortcut = sc.info.id,
                     label = (sc.info.shortLabel ?: sc.info.longLabel)?.toString())
                 for (sc in shortcuts) Row(
@@ -236,7 +234,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                             state.menuDragging = true
                             state.folder = null // ein offener Ordner läge sonst über dem gezogenen Symbol
                             state.pointer.value = p
-                            // Gezogen wird ein Symbol in Zellgröße, der Finger in seiner Mitte (nicht die ganze Menüzeile)
+                            // Gezogen wird ein Symbol in Zellgröße mit dem Finger in der Mitte, nicht die Menüzeile
                             val g = state.geo
                             val cw = g.cellW * g.unit
                             val ch = g.cellH * g.unit
@@ -275,8 +273,6 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
         }
     }
 }
-
-// ---------------------------------------------------------------- Ordner
 
 @Composable
 fun FolderView(state: HomeState, scope: CoroutineScope) {
@@ -355,8 +351,6 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
     }
 }
 
-// ---------------------------------------------------------------- Widgets wählen
-
 private class Group(val label: String, val pkg: String, val list: List<AppWidgetProviderInfo>)
 
 @Composable
@@ -433,8 +427,6 @@ private fun WidgetCard(info: AppWidgetProviderInfo, size: String, onClick: () ->
     }
 }
 
-// ---------------------------------------------------------------- Widget-Größe ändern
-
 @Composable
 fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
     val id = state.resize ?: return
@@ -443,7 +435,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
     if (item == null || item.page != state.page) { state.resize = null; return }
     val density = LocalDensity.current
     val info = Widgets.info(item.widget)
-    // Frei: jede Richtung, ab einer Zelle (das Widget bekommt seine echte Größe mitgeteilt und richtet sich danach)
+    // Frei: jede Richtung, ab einer Zelle (das Widget erfährt seine echte Größe)
     val free = s.widgetFree
     val (minW, minH) = if (free) 1 to 1 else Widgets.minSpan(info, cellW.value, cellH.value, density.density)
     val horizontal = free || info == null || info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
@@ -494,9 +486,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
     }
 }
 
-// ---------------------------------------------------------------- Dialoge
-
-/** Rand um ein einzelnes Widget; wirkt sofort, „Standard“ nimmt wieder die Vorgabe aus den Einstellungen. */
+/** Rand um ein einzelnes Widget; „Standard“ nimmt wieder die Vorgabe aus den Einstellungen. */
 @Composable
 private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
     val item = Store.items.value.firstOrNull { it.id == id && it.kind == Kind.WIDGET }
@@ -550,8 +540,6 @@ fun Dialogs(state: HomeState) {
         )
     }
 }
-
-// ---------------------------------------------------------------- Erster Start
 
 @Composable
 fun Welcome(state: HomeState) {

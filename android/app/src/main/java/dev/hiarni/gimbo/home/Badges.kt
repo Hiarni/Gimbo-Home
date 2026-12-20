@@ -12,12 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Benachrichtigungsmarken. Zuverlässig, weil:
- * - gezählt wird nur, was Android selbst als „Marke erlaubt“ führt (Kanal-Einstellung canShowBadge), ohne laufende
- *   Dienste, Gruppen-Zusammenfassungen und stille Hinweise, die die App selbst ausgeblendet hat;
- * - nach jeder (Wieder-)Verbindung wird komplett neu gezählt, danach nur die eine geänderte Meldung nachgetragen
- *   (im Hintergrund-Thread): genau und trotzdem sparsam;
- * - verliert Android die Verbindung (Update, Speicher knapp), fordert die App sie beim nächsten Anzeigen neu an.
+ * Zählt nur, was Android als „Marke erlaubt“ führt (canShowBadge), ohne laufende Dienste, Gruppen-Zusammenfassungen
+ * und von der App ausgeblendete stille Hinweise. Nach jeder Verbindung komplett neu, danach nur die geänderte Meldung;
+ * verliert Android die Verbindung (Update, Speicher knapp), wird sie beim nächsten Anzeigen neu angefordert.
  */
 object Badges {
     /** Paket + Profil-Seriennummer → Anzahl. Ein Wert für alle, unveränderlich: Compose sieht jede Änderung. */

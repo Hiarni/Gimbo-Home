@@ -163,8 +163,6 @@ private fun title(p: String) = when (p) {
     else -> t("Einstellungen", "Settings")
 }
 
-// ---------------------------------------------------------------- Bausteine
-
 @Composable
 private fun Group(title: String? = null, content: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -246,8 +244,6 @@ private fun Note(text: String) {
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
 }
 
-// ---------------------------------------------------------------- Seiten
-
 @Composable
 private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     val ctx = LocalContext.current
@@ -298,7 +294,6 @@ private fun Hint(icon: ImageVector, text: String, action: String, onClick: () ->
 private fun badgeLabel(b: String) = when (b) { "off" -> t("Aus", "Off"); "count" -> t("Zahl", "Number"); else -> t("Punkt", "Dot") }
 private fun themeLabel(v: String) = when (v) { "light" -> t("Hell", "Light"); "dark" -> t("Dunkel", "Dark"); else -> t("Wie das System", "System") }
 
-// Anzeigenamen der Auswahlwerte
 private val LABEL_COLOR_NAMES get() = listOf("white" to t("Weiß", "White"), "dark" to t("Dunkel", "Dark"))
 private val SEARCH_BAR_NAMES get() = listOf("off" to t("Aus", "Off"), "top" to t("Oben", "Top"), "bottom" to t("Unter dem Dock", "Below dock"))
 private val INDICATOR_NAMES get() = listOf("dots" to t("Punkte", "Dots"), "line" to t("Strich", "Line"), "number" to t("Zahl", "Number"), "none" to t("Keine", "None"))
@@ -329,10 +324,7 @@ private val FOLDER_PANEL_NAMES get() = listOf("theme" to t("Wie das Design", "Li
 
 private fun label(list: List<Pair<String, String>>, v: String) = list.firstOrNull { it.first == v }?.second ?: v
 
-/**
- * Designs zum Durchschalten: waagrechte Karten mit kleiner Vorschau, die gewählte mit Akzent-Rand.
- * Wischen blättert durch, Antippen übernimmt sofort (der Startbildschirm zeigt es gleich).
- */
+/** Wischen blättert durch, Antippen übernimmt sofort. */
 @Composable
 private fun StylePicker(options: List<Pair<String, String>>, value: String, preview: @Composable (String) -> Unit, onChange: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -832,7 +824,6 @@ private fun GesturesPage() {
         "Lock, recent apps, screenshot, power menu and split screen need the Gimbo Home accessibility service (see Permissions). It reads no content."))
 }
 
-/** Unter den Aktionen: eine App als Ziel wählen. */
 @Composable
 private fun AppPick(onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -854,7 +845,7 @@ private fun BadgesPage(tick: Int) {
     val ctx = LocalContext.current
     val s = Store.settings.value
     val allowed = remember(tick) { Badges.allowed(ctx) }
-    // Live-Vorschau: drei Beispiel-Symbole mit der Marke, wie sie gerade eingestellt ist
+    // Vorschau der Marke, wie gerade eingestellt
     if (s.badges != "off") Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(110.dp).clip(RoundedCornerShape(24.dp)).background(Wall), contentAlignment = Alignment.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             for ((col, n) in listOf(0xFF2FA36B to 3, 0xFF4F8CFF to 12, 0xFFE5484D to 1)) Box(Modifier.size(56.dp)) {
@@ -928,17 +919,13 @@ private fun AccessPage(tick: Int) {
     ))
 }
 
-/**
- * „Als Standard festlegen“: die Rollen-Abfrage braucht startActivityForResult (mit NEW_TASK schließt sie sich sofort).
- * Zeigt Android sie nicht mehr (nach zweimaligem Ablehnen), führt der Weg zu den Standard-Apps.
- */
+/** Rollen-Abfrage braucht startActivityForResult (mit NEW_TASK schließt sie sofort); nach zweimaligem Ablehnen zeigt Android sie nicht mehr. */
 @Composable
 private fun rememberSetHome(): () -> Unit {
     val ctx = LocalContext.current
     val started = remember { longArrayOf(0L) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         // Nur wenn Android die Abfrage gar nicht gezeigt hat (kommt sofort zurück); wer bewusst ablehnt, bleibt hier.
-        // Unter Android 10 ist die Abfrage ohnehin schon die Einstellungsseite.
         if (Build.VERSION.SDK_INT >= 29 && !Actions.isDefaultHome(ctx) && System.currentTimeMillis() - started[0] < 700) Actions.openHomeSettings(ctx)
     }
     return { started[0] = System.currentTimeMillis(); runCatching { launcher.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.openHomeSettings(ctx) } }

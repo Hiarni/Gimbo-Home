@@ -47,7 +47,7 @@ class Geometry {
     var height = 1f
 }
 
-/** Zustand der Oberfläche des Startbildschirms (nicht gespeichert: nach einem Neustart ist alles zu). */
+/** Nicht gespeichert: nach einem Neustart ist alles zu. */
 class HomeState {
     /** 0 = zu, 1 = offen; folgt beim Wischen dem Finger. */
     var drawer by mutableFloatStateOf(0f)
@@ -57,7 +57,6 @@ class HomeState {
     /** Fingerposition beim Ziehen; eigener Zustand, damit nur Geist und Ziel-Markierung neu zeichnen. */
     val pointer = mutableStateOf(Offset.Zero)
     var resize by mutableStateOf<Long?>(null)
-    /** Sichtbare Seite des Docks (bei mehreren Dock-Seiten). */
     var dockPage by mutableStateOf(0)
     /** Widget-Auswahl legt das neue Widget auf diesen Stapel (ID der Basis), sonst null. */
     var stackOn by mutableStateOf<Long?>(null)
@@ -179,10 +178,7 @@ class HomeState {
     }
 }
 
-/**
- * Antippen, langes Drücken (Menü) und Ziehen nach langem Drücken für Symbole. Bewegt sich der Finger vor dem
- * langen Drücken, gibt das Symbol die Geste ab (Seite wechseln, Schublade). Positionen in Fenster-Koordinaten.
- */
+/** Tippen, langes Drücken (Menü) und Ziehen danach; bewegt sich der Finger vorher, gibt das Symbol die Geste ab. Fenster-Koordinaten. */
 fun Modifier.itemGestures(
     key: Any?,
     onTap: (Rect) -> Unit,
@@ -265,10 +261,7 @@ fun Modifier.itemGestures(
     }
 }
 
-/**
- * Merkt, wann zuletzt zwei Finger gleichzeitig auf dem Startbildschirm lagen. Ein Symbol sieht nur die Finger, die auf ihm
- * landen; so erkennt es trotzdem, dass gerade zusammengezogen oder mit zwei Fingern gewischt wird.
- */
+/** Wann zuletzt zwei Finger lagen: ein Symbol sieht nur seine eigenen Finger und erkennt so trotzdem Zusammenziehen oder Zwei-Finger-Wischen. */
 object Touch {
     @Volatile var multiAt = -1L
 }

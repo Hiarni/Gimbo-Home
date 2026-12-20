@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keine Cloud-Sicherung und keine Übertragung auf ein neues Gerät: Widget-IDs gelten nur hier.
-     Dafür gibt es die eigene Sicherung (Einstellungen › Sicherung). -->
+<!-- Keine Cloud-Sicherung oder Geräte-Übertragung: Widget-IDs gelten nur hier (dafür die eigene Sicherung). -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />
