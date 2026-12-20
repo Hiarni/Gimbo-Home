@@ -46,6 +46,12 @@ data class Settings(
     val lockLayout: Boolean = false,
     val autoAdd: Boolean = true,
     val rotate: Boolean = false,
+    /** Zusätzlicher Rand um das Raster in dp (links/rechts, oben/unten). */
+    val marginX: Int = 0,
+    val marginY: Int = 0,
+    /** Rand um Widgets in dp; [widgetFree] = Größe frei ändern, auch gegen die Vorgaben des Widgets. */
+    val widgetPad: Int = 4,
+    val widgetFree: Boolean = false,
     // Seiten
     val pages: Int = 1,
     val homePage: Int = 0,
@@ -130,7 +136,7 @@ data class Settings(
         put("cols", cols); put("rows", rows); put("iconScale", iconScale); put("labels", labels); put("labelColor", labelColor)
         put("labelShadow", labelShadow); put("labelSize", labelSize); put("searchBar", searchBar)
         put("statusBar", statusBar); put("lockLayout", lockLayout); put("autoAdd", autoAdd); put("rotate", rotate)
-        put("pages", pages); put("homePage", homePage); put("indicator", indicator); put("transition", transition); put("keepEmptyPages", keepEmptyPages); put("loopPages", loopPages)
+        put("marginX", marginX); put("marginY", marginY); put("widgetPad", widgetPad); put("widgetFree", widgetFree); put("pages", pages); put("homePage", homePage); put("indicator", indicator); put("transition", transition); put("keepEmptyPages", keepEmptyPages); put("loopPages", loopPages)
         put("dock", dock); put("dockSlots", dockSlots); put("dockRows", dockRows); put("dockStyle", dockStyle); put("dockAlpha", dockAlpha); put("dockIconScale", dockIconScale); put("folderIconScale", folderIconScale); put("folderLabels", folderLabels)
         put("dockLabels", dockLabels)
         put("drawerStyle", drawerStyle); put("drawerBg", drawerBg); put("drawerCols", drawerCols); put("drawerLabels", drawerLabels)
@@ -196,6 +202,8 @@ data class Settings(
                 labelSize = int("labelSize", d.labelSize, 80..130), searchBar = pick("searchBar", d.searchBar, SEARCH_BARS),
                 statusBar = bool("statusBar", d.statusBar), lockLayout = bool("lockLayout", d.lockLayout), autoAdd = bool("autoAdd", d.autoAdd),
                 rotate = bool("rotate", d.rotate),
+                marginX = int("marginX", d.marginX, 0..48), marginY = int("marginY", d.marginY, 0..64),
+                widgetPad = int("widgetPad", d.widgetPad, 0..32), widgetFree = bool("widgetFree", d.widgetFree),
                 pages = pages, homePage = int("homePage", d.homePage, 0 until 50), indicator = pick("indicator", indicatorDef, INDICATORS),
                 transition = pick("transition", d.transition, TRANSITIONS), keepEmptyPages = bool("keepEmptyPages", d.keepEmptyPages),
                 loopPages = bool("loopPages", d.loopPages),

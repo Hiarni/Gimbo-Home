@@ -34,6 +34,8 @@ data class Item(
     val icon: String? = null,
     /** Aktion beim Wischen nach oben auf diesem Symbol ([Action] oder „app:…“), sonst die Geste des Startbildschirms. */
     val swipe: String? = null,
+    /** Nur Widgets: eigener Rand in dp (0–32), null = Vorgabe aus den Einstellungen. */
+    val pad: Int? = null,
 ) {
     val onDesktop get() = container == DESKTOP
     val inDock get() = container == DOCK
@@ -273,6 +275,7 @@ object Layout {
             if (it.widget != -1) put("wid", it.widget)
             it.icon?.let { i -> put("icon", i) }
             it.swipe?.let { w -> put("swipe", w) }
+            it.pad?.let { p -> put("pad", p) }
         })
     }
 
@@ -300,6 +303,7 @@ object Layout {
                 widget = if (keepWidgetIds) o.optInt("wid", -1) else -1,
                 icon = o.optString("icon").takeIf { v -> if (kind == Kind.FOLDER) COLOR.matches(v) else CustomIcon.valid(v) },
                 swipe = o.optString("swipe").takeIf { v -> v in Action.ITEMS || (v.startsWith(Action.APP) && v.length < 600) },
+                pad = if (kind == Kind.WIDGET && o.has("pad")) o.optInt("pad").coerceIn(0, 32) else null,
             )
             val valid = when (kind) {
                 Kind.APP -> NAME.matches(it.pkg) && it.cls.isNotEmpty()

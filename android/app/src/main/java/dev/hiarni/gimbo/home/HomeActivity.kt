@@ -165,6 +165,8 @@ class HomeActivity : ComponentActivity() {
         super.onStop()
         runCatching { Widgets.host.stopListening() }
         state.drag = null
+        // Ein unsichtbares Menü (Verknüpfung wurde herausgezogen) nicht zurücklassen
+        if (state.menuDragging) { state.menu = null; state.menuDragging = false }
         Store.flush()
     }
 

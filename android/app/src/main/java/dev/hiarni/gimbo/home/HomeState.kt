@@ -55,6 +55,8 @@ class HomeState {
     /** Fingerposition beim Ziehen; eigener Zustand, damit nur Geist und Ziel-Markierung neu zeichnen. */
     val pointer = mutableStateOf(Offset.Zero)
     var resize by mutableStateOf<Long?>(null)
+    /** Widget, dessen Rand gerade eingestellt wird. */
+    var widgetPad by mutableStateOf<Long?>(null)
     var widgets by mutableStateOf(false)
     /** Seitenübersicht: alle Startbildschirme verkleinert (hinzufügen, verschieben, Startseite, entfernen). */
     var overview by mutableStateOf(false)
@@ -64,6 +66,8 @@ class HomeState {
     var addAction by mutableStateOf<Triple<Int, Int, Int>?>(null)
     /** App einer Gruppe (Tab der Schublade) zuordnen. */
     var groupApp by mutableStateOf<AppInfo?>(null)
+    /** Eine Verknüpfung wird gerade aus dem Menü gezogen: Menü unsichtbar, aber noch da (sonst bricht die Geste ab). */
+    var menuDragging by mutableStateOf(false)
     var query by mutableStateOf("")
     /** Steigt, wenn die Suche den Fokus bekommen soll. */
     var focusSearch by mutableIntStateOf(0)
@@ -139,6 +143,7 @@ class HomeState {
         resize = null
         widgets = false
         overview = false
+        menuDragging = false
     }
 
     /** Was eine Aktion auf dem Startbildschirm selbst öffnet (alles andere erledigt [Actions.run]). */
@@ -175,6 +180,8 @@ fun Modifier.itemGestures(
     onDragStart: (pointer: Offset, grab: Offset, size: IntSize) -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: (cancelled: Boolean) -> Unit,
+    /** Lange gedrückt und losgelassen, ohne zu ziehen. */
+    onRelease: (() -> Unit)? = null,
 ): Modifier = composed {
     val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // Immer die neuesten Rückrufe (z. B. umbenannter Ordner), ohne die laufende Geste neu zu starten
@@ -184,6 +191,7 @@ fun Modifier.itemGestures(
     val start by rememberUpdatedState(onDragStart)
     val move by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onDragEnd)
+    val release by rememberUpdatedState(onRelease)
     onGloballyPositioned { holder[0] = it }.pointerInput(key) {
         awaitEachGesture {
             val down = awaitFirstDown()
@@ -225,6 +233,7 @@ fun Modifier.itemGestures(
                         // Abgebrochene Berührung (Bildschirm aus, Anruf, Systemgeste) kommt als schon verbrauchtes „Loslassen“: kein Ablegen
                         val cancelled = c.isConsumed
                         c.consume()
+                        if (!dragging && !cancelled) release?.invoke()
                         finish(cancelled)
                         return@awaitEachGesture
                     }

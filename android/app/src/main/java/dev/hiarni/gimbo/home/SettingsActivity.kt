@@ -69,6 +69,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
@@ -442,7 +445,15 @@ private fun HomePage() {
     Group(t("Raster", "Grid")) {
         Steps(t("Spalten", "Columns"), s.cols, 3..8) { v -> set { it.copy(cols = v) } }
         Steps(t("Reihen", "Rows"), s.rows, 3..10) { v -> set { it.copy(rows = v) } }
+        Steps(t("Rand links und rechts", "Side margin"), s.marginX, 0..48, 4, { "$it dp" }) { v -> set { it.copy(marginX = v) } }
+        Steps(t("Rand oben und unten", "Top and bottom margin"), s.marginY, 0..64, 4, { "$it dp" }) { v -> set { it.copy(marginY = v) } }
         Note(t("Was nicht mehr passt, rückt an den nächsten freien Platz.", "Whatever no longer fits moves to the next free spot."))
+    }
+    Group(t("Widgets", "Widgets")) {
+        Steps(t("Rand um Widgets", "Widget margin"), s.widgetPad, 0..32, 2, { "$it dp" }) { v -> set { it.copy(widgetPad = v) } }
+        Toggle(t("Größe frei ändern", "Free resizing"), t("Auch kleiner, größer oder in Richtungen, die das Widget nicht vorsieht", "Also smaller, larger or in directions the widget does not intend"), s.widgetFree) { v -> set { it.copy(widgetFree = v) } }
+        Note(t("Lange drücken auf ein Widget: Größe ändern, eigener Rand, Widget einstellen, Entfernen.",
+            "Long press a widget: resize, own margin, widget settings, remove."))
     }
     Group(t("Symbole und Namen", "Icons and labels")) {
         Steps(t("Symbolgröße", "Icon size"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
@@ -853,24 +864,40 @@ private fun BackupPage() {
     val ctx = LocalContext.current
     val s = Store.settings.value
     var pending by remember { mutableStateOf<Pair<Settings, List<Item>>?>(null) }
+    // Bilder aus der geladenen Datei (schon geprüft), werden erst beim Übernehmen geschrieben
+    var pendingImages by remember { mutableStateOf<Map<String, ByteArray>>(emptyMap()) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var list by remember { mutableStateOf(Store.autoBackups()) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val ok = runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.backupJson().toString(2).toByteArray()) } }.isSuccess
-        Apps.toast(ctx, if (ok) t("Gesichert", "Saved") else t("Speichern fehlgeschlagen", "Saving failed"))
+        val s0 = Store.settings.value
+        val l0 = Store.items.value
+        // Bilder lesen und in einen Cloud-Ordner schreiben kann dauern: nicht auf dem Hauptthread
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.backupBytes(s0, l0, images = true)) } }.isSuccess
+            }
+            Apps.toast(ctx, if (ok) t("Gesichert", "Saved") else t("Speichern fehlgeschlagen", "Saving failed"))
+        }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        // Höchstens 2 MB lesen (Vertrauensgrenze: fremde Datei)
-        val text = runCatching {
-            ctx.contentResolver.openInputStream(uri)!!.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(64 * 1024)
-                while (out.size() <= 2 * 1024 * 1024) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
-                out.toString(Charsets.UTF_8.name())
+        scope.launch {
+            // Höchstens 8 MB lesen (Vertrauensgrenze: fremde Datei; mit eigenen Symbol-Bildern), im Hintergrund prüfen
+            val got = withContext(Dispatchers.IO) {
+                val text = runCatching {
+                    ctx.contentResolver.openInputStream(uri)!!.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(64 * 1024)
+                        while (out.size() <= Store.MAX_FILE) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }.getOrNull()
+                text?.let(Store::parseBackup)?.let { it to Store.imagesFrom(text) }
             }
-        }.getOrNull()
-        pending = text?.let(Store::parseBackup) ?: run { Apps.toast(ctx, t("Keine gültige Gimbo-Home-Sicherung", "Not a valid Gimbo Home backup")); null }
+            pendingImages = got?.second ?: emptyMap()
+            pending = got?.first ?: run { Apps.toast(ctx, t("Keine gültige Gimbo-Home-Sicherung", "Not a valid Gimbo Home backup")); null }
+        }
     }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -884,7 +911,7 @@ private fun BackupPage() {
         Store.flush()
     }
     Group(t("Von Hand", "Manual")) {
-        Nav(Ic.Upload, t("Sicherung speichern", "Save backup"), t("Startbildschirm und alle Einstellungen in eine Datei", "Home screen and all settings to a file")) {
+        Nav(Ic.Upload, t("Sicherung speichern", "Save backup"), t("Startbildschirm, alle Einstellungen und eigene Symbole in eine Datei", "Home screen, all settings and custom icons to a file")) {
             export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json")
         }
         Nav(Ic.Download, t("Sicherung laden", "Load backup"), t("Ersetzt Startbildschirm und Einstellungen", "Replaces home screen and settings")) {
@@ -906,6 +933,7 @@ private fun BackupPage() {
     }
     if (list.isNotEmpty()) Group(t("Zurück zu einem Stand", "Restore a state")) {
         for (f in list) Nav(Ic.History, day(f), t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
+            pendingImages = emptyMap()
             pending = Store.readBackup(f)?.let { Store.parseBackup(it, local = true) }
         }
     }
@@ -915,7 +943,17 @@ private fun BackupPage() {
             title = { Text(t("Sicherung übernehmen?", "Restore backup?")) },
             text = { Text(t("Startbildschirm und Einstellungen werden ersetzt (${data.second.size} Einträge). Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“.",
                 "Home screen and settings will be replaced (${data.second.size} items). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
-            confirmButton = { TextButton({ Store.restore(data); Widgets.rebind(); Widgets.cleanup(Store.items.value); Icons.clear(); Badges.refresh(); pending = null; list = Store.autoBackups(); Apps.toast(ctx, t("Übernommen", "Restored")) }) { Text(t("Übernehmen", "Restore")) } },
+            confirmButton = { TextButton({
+                val images = pendingImages
+                pending = null
+                pendingImages = emptyMap()
+                scope.launch {
+                    withContext(Dispatchers.IO) { Store.restoreImages(images) }
+                    Store.restore(data); Widgets.rebind(); Widgets.cleanup(Store.items.value); Icons.clear(); Badges.refresh()
+                    list = Store.autoBackups()
+                    Apps.toast(ctx, t("Übernommen", "Restored"))
+                }
+            }) { Text(t("Übernehmen", "Restore")) } },
             dismissButton = { TextButton({ pending = null }) { Text(t("Abbrechen", "Cancel")) } },
         )
     }

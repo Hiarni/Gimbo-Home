@@ -21,7 +21,10 @@ import java.util.Locale
 object Store {
     const val FORMAT = 1
     private const val KEEP = 7
-    private const val MAX_FILE = 2 * 1024 * 1024
+    /** Sicherungen mit eigenen Symbol-Bildern werden größer (je Bild etwa 30–60 KB). */
+    const val MAX_FILE = 8 * 1024 * 1024
+    /** Rohbytes aller Bilder; als Base64 (×4/3) samt Rest bleibt die Datei sicher unter [MAX_FILE]. */
+    private const val MAX_IMAGES = 4 * 1024 * 1024
 
     val settings = mutableStateOf(Settings())
     val items = mutableStateOf<List<Item>>(emptyList())
@@ -109,7 +112,7 @@ object Store {
         io.removeCallbacks(folderLater)
         folderAt = System.currentTimeMillis()
         folderFor = s.backupFolder
-        val err = runCatching { toFolder(Uri.parse(s.backupFolder), backupJson(s, list).toString(2)) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+        val err = runCatching { toFolder(Uri.parse(s.backupFolder), backupBytes(s, list, images = true)) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
         Handler(android.os.Looper.getMainLooper()).post { folderError.value = err }
     }
 
@@ -128,7 +131,11 @@ object Store {
 
     // ---------------------------------------------------------------- Sicherung
 
-    fun backupJson(s: Settings = settings.value, list: List<Item> = items.value): JSONObject = JSONObject().apply {
+    /**
+     * [images] = die eigenen Symbol-Bilder mitnehmen (Sicherung von Hand und im eigenen Ordner, damit ein Umzug aufs neue
+     * Gerät nichts verliert). Die täglichen Sicherungen hier brauchen sie nicht, die Bilder liegen ja auf dem Gerät.
+     */
+    fun backupJson(s: Settings = settings.value, list: List<Item> = items.value, images: Boolean = false): JSONObject = JSONObject().apply {
         put("app", "Gimbo Home")
         put("format", FORMAT)
         put("version", BuildConfig.VERSION_NAME)
@@ -136,6 +143,65 @@ object Store {
         // Der eigene Ordner gilt nur auf diesem Gerät (Android gibt das Recht nicht weiter)
         put("settings", s.toJson().apply { remove("backupFolder"); remove("onboarded") })
         put("items", Layout.toJson(list))
+        if (images) {
+            val names = (s.icons.values + list.mapNotNull { it.icon }).filter { CustomIcon.valid(it) && it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
+            val o = JSONObject()
+            var total = 0
+            for (n in names.sorted()) {
+                val f = File(Icons.customDir, n)
+                if (!f.isFile || f.length() > 512 * 1024 || total + f.length() > MAX_IMAGES) continue
+                val b = runCatching { f.readBytes() }.getOrNull() ?: continue
+                total += b.size
+                o.put(n, java.util.Base64.getEncoder().encodeToString(b))
+            }
+            if (o.length() > 0) put("images", o)
+        }
+    }
+
+    /**
+     * Die Symbol-Bilder aus einer Sicherung (Vertrauensgrenze): nur gültige Dateinamen, nur echte PNG bis 512 KB und 1024 px.
+     * Reine Funktion, schreibt nichts.
+     */
+    fun imagesFrom(text: String): Map<String, ByteArray> = runCatching {
+        val o = JSONObject(text).optJSONObject("images") ?: return emptyMap()
+        val out = LinkedHashMap<String, ByteArray>()
+        var total = 0
+        for (k in o.keys().asSequence().take(500)) {
+            if (!CustomIcon.valid("file:$k")) continue
+            val b = runCatching { java.util.Base64.getDecoder().decode(o.optString(k)) }.getOrNull() ?: continue
+            if (b.size > 512 * 1024 || total + b.size > MAX_IMAGES || !isPng(b)) continue
+            total += b.size
+            out[k] = b
+        }
+        out
+    }.getOrDefault(emptyMap())
+
+    /** PNG-Kennung und Größe aus dem Kopf (IHDR) prüfen, ohne zu dekodieren. */
+    fun isPng(b: ByteArray): Boolean {
+        val sig = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        if (b.size < 33 || !b.copyOfRange(0, 8).contentEquals(sig)) return false
+        if (String(b, 12, 4, Charsets.US_ASCII) != "IHDR") return false
+        fun int(at: Int) = ((b[at].toInt() and 0xFF) shl 24) or ((b[at + 1].toInt() and 0xFF) shl 16) or ((b[at + 2].toInt() and 0xFF) shl 8) or (b[at + 3].toInt() and 0xFF)
+        val w = int(16)
+        val h = int(20)
+        return w in 1..1024 && h in 1..1024
+    }
+
+    /**
+     * Fertige Sicherungsdatei. Wird sie mit den Bildern zu groß zum Wiederherstellen, ohne Bilder (Startbildschirm und
+     * Einstellungen sind wichtiger). Im Hintergrund aufrufen: liest die Bilder von der Platte.
+     */
+    fun backupBytes(s: Settings, list: List<Item>, images: Boolean): ByteArray {
+        val full = backupJson(s, list, images).toString(2).toByteArray()
+        return if (full.size <= MAX_FILE - 64 * 1024 || !images) full else backupJson(s, list, false).toString(2).toByteArray()
+    }
+
+    /** Bilder aus einer Sicherung ablegen (vorhandene gleichen Namens bleiben, die Namen sind zufällig und eindeutig). */
+    fun restoreImages(images: Map<String, ByteArray>) {
+        for ((n, b) in images) {
+            val f = File(Icons.customDir, n)
+            if (!f.exists()) runCatching { f.writeBytes(b) }
+        }
     }
 
     private val backups get() = File(dir, "backups").apply { mkdirs() }
@@ -177,7 +243,7 @@ object Store {
     }
 
     /** Eine Datei im gewählten Ordner (Speicherzugriffs-Framework) anlegen oder überschreiben. */
-    private fun toFolder(tree: Uri, text: String) {
+    private fun toFolder(tree: Uri, bytes: ByteArray) {
         val cr = app.contentResolver
         val name = "Gimbo-Home-Sicherung.json"
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
@@ -187,6 +253,6 @@ object Store {
             while (c.moveToNext()) if (c.getString(1) == name) { target = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)); break }
         }
         val uri = target ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
-        cr.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error("openOutputStream")
+        cr.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("openOutputStream")
     }
 }

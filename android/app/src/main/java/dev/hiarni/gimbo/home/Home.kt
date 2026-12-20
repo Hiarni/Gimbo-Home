@@ -253,7 +253,7 @@ fun HomeScreen(state: HomeState) {
             val p = state.pointer.value
             val g = state.geo
             val dir = when {
-                p.y < g.barBottom || p.y > g.grid.bottom -> 0
+                (hasBar(state.drag) && p.y < g.barBottom) || p.y > g.grid.bottom -> 0
                 p.x < g.width * 0.07f -> -1
                 p.x > g.width * 0.93f -> 1
                 else -> 0
@@ -280,7 +280,7 @@ fun HomeScreen(state: HomeState) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (s.searchBar == "top") SearchBar(state, scope, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
             BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = (6 + s.marginX).dp, vertical = (4 + s.marginY).dp)
                     .onGloballyPositioned { state.geo.grid = it.boundsInRoot() },
             ) {
                 val cellW = maxWidth / s.cols
@@ -351,7 +351,10 @@ private fun Cell(
     val haptic = LocalHapticFeedback.current
     val hidden = state.drag?.item?.id == item.id
     if (item.kind == Kind.WIDGET) {
-        Box(Modifier.fillMaxSize().padding(4.dp)) { WidgetBox(item, w - 8.dp, h - 8.dp, hidden) { state.setupWidget(item) } }
+        val pad = (item.pad ?: s.widgetPad).dp
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            WidgetBox(item, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2).coerceAtLeast(1.dp), hidden) { state.setupWidget(item) }
+        }
         return
     }
     ItemFace(
@@ -501,6 +504,9 @@ fun targetAt(state: HomeState, p: Offset, d: Drag, s: Settings): Target? {
 }
 
 /** Was die Leiste oben beim Ziehen anbietet (von links nach rechts). */
+/** Gibt es für [d] die Leiste oben (sonst ist dort ganz normal Startbildschirm)? Billig, ohne PackageManager. */
+private fun hasBar(d: Drag?) = d != null && (!d.fromDrawer || d.item.kind == Kind.APP)
+
 private fun barActions(d: Drag): List<String> = buildList {
     if (!d.fromDrawer) add("remove")
     if (d.item.kind == Kind.APP) {
@@ -516,7 +522,7 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
     if (cancelled) return
     val s = Store.settings.value
     val p = state.pointer.value
-    if (p.y < state.geo.barBottom) {
+    if (hasBar(d) && p.y < state.geo.barBottom) {
         val acts = barActions(d)
         if (acts.isEmpty()) return
         when (acts[(p.x / state.geo.width * acts.size).toInt().coerceIn(0, acts.size - 1)]) {
@@ -529,6 +535,8 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
     val target = targetAt(state, p, d, s) ?: return
     val moving = if (d.fromDrawer) d.item.copy(id = Layout.nextId(Store.items.value)) else d.item
     Store.edit { tidyPages(Layout.drop(it, moving, target, s.grid, s.dockCapacity)) }
+    // Neu abgelegte Verknüpfung beim System anheften, damit sie auch nach einem App-Update gültig bleibt
+    if (moving.kind == Kind.SHORTCUT && d.fromDrawer) Apps.syncPins(Store.items.value, moving.pkg, moving.user)
     if (fromFolder) state.folder = null
     // Nach dem Aufräumen der Seiten dorthin blättern, wo der Eintrag jetzt liegt
     val placed = Store.items.value.firstOrNull { it.id == moving.id }
@@ -571,7 +579,7 @@ private fun DropBar(state: HomeState) {
 @Composable
 private fun DropHighlight(state: HomeState, s: Settings) {
     val d = state.drag ?: return
-    val target by remember(d, s) { derivedStateOf { if (state.pointer.value.y < state.geo.barBottom) null else targetAt(state, state.pointer.value, d, s) } }
+    val target by remember(d, s) { derivedStateOf { if (hasBar(d) && state.pointer.value.y < state.geo.barBottom) null else targetAt(state, state.pointer.value, d, s) } }
     val g = state.geo
     val density = LocalDensity.current
     val r = when (val t = target) {

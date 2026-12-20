@@ -94,4 +94,36 @@ class LogicTest {
         assertEquals(full, Settings.fromJson(full.toJson()))
     }
 
+    @Test fun bilderInDerSicherung() {
+        // Kleinstes gültiges PNG-Kopfstück (8 Byte Kennung + IHDR 16×16)
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 16, 0, 0, 0, 16, 8, 6, 0, 0, 0, 0, 0, 0, 0)
+        assertTrue(Store.isPng(png))
+        val huge = png.copyOf().also { it[16] = 0x7F } // Breite weit über 1024
+        assertFalse(Store.isPng(huge))
+        assertFalse(Store.isPng("kein Bild".toByteArray()))
+        val b64 = { b: ByteArray -> java.util.Base64.getEncoder().encodeToString(b) }
+        val text = JSONObject().put("images", JSONObject()
+            .put("0123456789abcdef.png", b64(png))       // gültig
+            .put("../../evil.png", b64(png))             // Pfad: verboten
+            .put("fedcba9876543210.png", b64(huge))      // zu groß
+            .put("aaaaaaaaaaaaaaaa.png", "%%kein-base64%%")
+        ).toString()
+        val got = Store.imagesFrom(text)
+        assertEquals(setOf("0123456789abcdef.png"), got.keys)
+        assertTrue(Store.imagesFrom("{}").isEmpty())
+        assertTrue(Store.imagesFrom("Müll").isEmpty())
+    }
+
+    @Test fun widgetRandUndFreieGröße() {
+        val w = Item(1, Kind.WIDGET, pkg = "a.b", cls = "a.b.W", w = 2, h = 2, pad = 12)
+        val back = Layout.fromJson(Layout.toJson(listOf(w, w.copy(id = 2, pad = null), Item(3, Kind.APP, pkg = "a.b", cls = "a.b.M", pad = 5))))
+        assertEquals(12, back[0].pad)
+        assertNull(back[1].pad)
+        assertNull(back[2].pad) // nur Widgets haben einen Rand
+        val bad = Layout.fromJson(org.json.JSONArray("""[{"id":1,"kind":"WIDGET","pkg":"a.b","cls":"a.b.W","pad":999}]"""))
+        assertEquals(32, bad[0].pad)
+        val s = Settings(widgetPad = 10, widgetFree = true, marginX = 16, marginY = 24)
+        assertEquals(s, Settings.fromJson(s.toJson()))
+        assertEquals(Settings().widgetPad, Settings.fromJson(JSONObject("""{"widgetPad":-4}""")).widgetPad)
+    }
 }

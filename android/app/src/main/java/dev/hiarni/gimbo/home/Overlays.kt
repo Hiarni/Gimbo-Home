@@ -76,6 +76,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -101,7 +103,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val s = Store.settings.value
     val item = m.item
     val app = m.app
-    val close = { state.menu = null }
+    val close = { state.menu = null; state.menuDragging = false }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     // Paket, Klasse, Profil der App hinter dem Eintrag
     val target: Triple<String, String, Long>? = when {
         app != null -> Triple(app.pkg, app.cls, app.serial)
@@ -135,8 +139,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
             }
             item?.kind == Kind.WIDGET -> {
                 val info = Widgets.info(item.widget)
-                if (!s.lockLayout && info != null && info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE)
+                if (!s.lockLayout && info != null && (s.widgetFree || info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE))
                     add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
+                if (!s.lockLayout) add(Entry(Ic.Edit, t("Rand", "Margin")) { close(); state.widgetPad = item.id })
                 if (Build.VERSION.SDK_INT >= 28 && info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
                     add(Entry(Ic.Settings, t("Widget einstellen", "Widget settings")) { close(); state.reconfigure(item) })
                 if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
@@ -168,14 +173,14 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
         }
     }
 
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } })
+    if (!state.menuDragging) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } })
     HomeTheme {
         val c = MaterialTheme.colorScheme
         val margin = with(density) { 10.dp.toPx() }
         // Viele Verknüpfungen im Querformat: das Menü scrollt, statt oben aus dem Bild zu ragen
         val maxMenuHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.8f).dp
         Box(
-            Modifier.fillMaxSize().layout { measurable, constraints ->
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (state.menuDragging) 0f else 1f }.layout { measurable, constraints ->
                 val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     val a = m.anchor
@@ -192,20 +197,35 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 Modifier.widthIn(min = 200.dp, max = 280.dp).heightIn(max = maxMenuHeight).clip(RoundedCornerShape(22.dp)).background(c.surface)
                     .border(1.dp, c.outlineVariant, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
             ) {
+                // Antippen startet; lange drücken und ziehen legt die Verknüpfung genau dorthin, loslassen ohne Ziehen an den ersten freien Platz
+                fun pinned(sc: Shortcut) = Item(0, Kind.SHORTCUT, pkg = sc.info.`package`, user = target!!.third, shortcut = sc.info.id,
+                    label = (sc.info.shortLabel ?: sc.info.longLabel)?.toString())
                 for (sc in shortcuts) Row(
-                    Modifier.fillMaxWidth().combinedClickable(
-                        onClick = { close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third) },
-                        onLongClick = {
-                            // Lange drücken legt die Verknüpfung auf den Startbildschirm
+                    Modifier.fillMaxWidth().itemGestures(
+                        key = sc.info.id,
+                        onTap = { close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third) },
+                        onLong = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+                        canDrag = { !Store.settings.value.lockLayout },
+                        onDragStart = { p, _, _ ->
+                            focusManager.clearFocus() // Tastatur weg, sonst verdeckt sie Dock und Ablageziel
+                            state.menuDragging = true
+                            state.folder = null // ein offener Ordner läge sonst über dem gezogenen Symbol
+                            state.pointer.value = p
+                            // Gezogen wird ein Symbol in Zellgröße, der Finger in seiner Mitte (nicht die ganze Menüzeile)
+                            val g = state.geo
+                            state.drag = Drag(pinned(sc), Offset(g.cellW / 2f, g.cellH / 2f), IntSize(g.cellW.roundToInt(), g.cellH.roundToInt()), true)
+                            state.drawer = 0f
+                        },
+                        onDrag = { state.pointer.value = it },
+                        onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled); close(); state.query = "" },
+                        onRelease = {
                             close()
-                            if (s.lockLayout) return@combinedClickable
-                            val u = target!!.third
+                            if (Store.settings.value.lockLayout) return@itemGestures
                             Store.edit { list ->
                                 val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.page)
-                                list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, pkg = sc.info.`package`, user = u,
-                                    shortcut = sc.info.id, label = (sc.info.shortLabel ?: sc.info.longLabel)?.toString())
+                                list + pinned(sc).copy(id = Layout.nextId(list), page = pg, x = x, y = y)
                             }
-                            Apps.syncPins(Store.items.value, sc.info.`package`, u)
+                            Apps.syncPins(Store.items.value, sc.info.`package`, target!!.third)
                             Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
                         },
                     ).padding(horizontal = 16.dp, vertical = 11.dp),
@@ -372,9 +392,11 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
     if (item == null || item.page != state.page) { state.resize = null; return }
     val density = LocalDensity.current
     val info = Widgets.info(item.widget)
-    val (minW, minH) = Widgets.minSpan(info, cellW.value, cellH.value, density.density)
-    val horizontal = info == null || info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
-    val vertical = info == null || info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
+    // Frei: jede Richtung, ab einer Zelle (das Widget bekommt seine echte Größe mitgeteilt und richtet sich danach)
+    val free = s.widgetFree
+    val (minW, minH) = if (free) 1 to 1 else Widgets.minSpan(info, cellW.value, cellH.value, density.density)
+    val horizontal = free || info == null || info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
+    val vertical = free || info == null || info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
     val cur by rememberUpdatedState(item)
 
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { state.resize = null } })
@@ -395,7 +417,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
         var acc by remember(h) { mutableStateOf(0f) }
         Box(
             Modifier.offset(hx - 14.dp, hy - 14.dp).size(28.dp).clip(CircleShape).background(Color.White).padding(6.dp).clip(CircleShape).background(Accent)
-                .pointerInput(h) {
+                .pointerInput(h, minW, minH, s.grid, horizontal, vertical) {
                     detectDragGestures(onDragStart = { acc = 0f }) { change, d ->
                         change.consume()
                         acc += if (h == "l" || h == "r") d.x else d.y
@@ -423,12 +445,36 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
 
 // ---------------------------------------------------------------- Dialoge
 
+/** Rand um ein einzelnes Widget; wirkt sofort, „Standard“ nimmt wieder die Vorgabe aus den Einstellungen. */
+@Composable
+private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
+    val item = Store.items.value.firstOrNull { it.id == id && it.kind == Kind.WIDGET }
+    if (item == null) { androidx.compose.runtime.LaunchedEffect(id) { onDismiss() }; return }
+    val s = Store.settings.value
+    var v by remember(id) { mutableStateOf((item.pad ?: s.widgetPad).toFloat()) }
+    // Erst beim Loslassen übernehmen: jede Änderung schickt dem Widget eine neue Größe
+    fun apply(p: Int?) = Store.edit { list -> list.map { if (it.id == id) it.copy(pad = p) else it } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Rand um das Widget", "Widget margin")) },
+        text = {
+            Column {
+                Text("${v.roundToInt()} dp", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.Slider(v, { n -> v = n }, onValueChangeFinished = { apply(v.roundToInt()) }, valueRange = 0f..32f, steps = 15)
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(t("Fertig", "Done")) } },
+        dismissButton = { TextButton({ apply(null); onDismiss() }) { Text(t("Standard", "Default")) } },
+    )
+}
+
 @Composable
 fun Dialogs(state: HomeState) {
     val ctx = LocalContext.current
     HomeTheme {
         state.edit?.let { e -> EditDialog(e) { state.edit = null } }
         state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
+        state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
         state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->
             state.addAction = null
             val s = Store.settings.value
