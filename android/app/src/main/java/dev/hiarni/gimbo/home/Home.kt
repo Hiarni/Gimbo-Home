@@ -838,7 +838,7 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
                     openItem(ctx, state, k, Rect(down.position.x, down.position.y, down.position.x + 1f, down.position.y + 1f), scope)
                 }
                 OPEN_FOLDER -> state.folder = ownItem?.id
-                else -> Actions.run(ctx, own!!, state.ui(scope))
+                else -> Actions.run(ctx, own, state.ui(scope))
             }
         } else if (up && s.swipeUp == Action.DRAWER) {
             val open = v < -600f || (v < 600f && state.drawer > 0.3f)

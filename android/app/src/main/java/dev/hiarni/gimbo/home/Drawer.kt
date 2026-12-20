@@ -1,5 +1,11 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
@@ -35,7 +41,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -352,13 +357,18 @@ private fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequ
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
             if (state.query.isEmpty()) Text(t("Apps suchen", "Search apps"), color = c.onSurfaceVariant, fontSize = 16.sp)
+            val field = rememberTextFieldState(state.query)
+            // Beide Richtungen abgleichen: Tippen setzt die Suche, Schließen der Übersicht leert das Feld
+            LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (it != state.query) state.query = it } }
+            LaunchedEffect(state.query) { if (field.text.toString() != state.query) field.setTextAndPlaceCursorAtEnd(state.query) }
             BasicTextField(
-                state.query, { state.query = it.take(60) },
-                singleLine = true,
+                field,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                inputTransformation = InputTransformation.maxLengthTrim(60),
                 textStyle = TextStyle(color = text, fontSize = 16.sp),
                 cursorBrush = SolidColor(Accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let(onFirst) ?: webSearch(ctx, state.query) }),
+                onKeyboardAction = { shown.firstOrNull()?.let(onFirst) ?: webSearch(ctx, state.query) },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }

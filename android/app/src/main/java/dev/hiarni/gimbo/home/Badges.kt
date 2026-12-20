@@ -30,7 +30,10 @@ object Badges {
         val pi = n.intent ?: return false
         val ok = runCatching {
             if (android.os.Build.VERSION.SDK_INT >= 34) {
-                val o = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                // Der Launcher ist beim Antippen sichtbar: mehr Recht als „wenn sichtbar“ braucht es nicht
+                val mode = if (android.os.Build.VERSION.SDK_INT >= 36) android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+                    else @Suppress("DEPRECATION") android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                val o = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode)
                 pi.send(ctx, 0, null, null, null, null, o.toBundle())
             } else pi.send()
             true

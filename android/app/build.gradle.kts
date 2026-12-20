@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     // Screenshots für die README (nur Unit-Tests, nicht in der APK)
     id("app.cash.paparazzi")
@@ -8,12 +7,14 @@ plugins {
 
 android {
     namespace = "dev.hiarni.gimbo.home"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "dev.hiarni.gimbo.home"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionName = "1.2.0"
         // Aus der Version berechnet (1.2.3 -> 10203): Android installiert nur höhere Nummern
         versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
@@ -46,9 +47,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     lint {
         fatal += setOf("NewApi", "InlinedApi")
     }
@@ -56,35 +54,49 @@ android {
         compose = true
         buildConfig = true
     }
-    // Changelog in die App, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release)
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/changelog"))
 }
 
-val changelog = tasks.register<Copy>("changelog") {
-    from(rootDir.resolve("../CHANGELOG.md")) { rename { "changelog.de.md" } }
-    from(rootDir.resolve("../CHANGELOG.en.md")) { rename { "changelog.en.md" } }
-    into(layout.buildDirectory.dir("generated/changelog"))
+kotlin {
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
 }
-tasks.named("preBuild") { dependsOn(changelog) }
+
+// Changelog in die App, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release).
+// AGP 9 verbietet Provider in sourceSets, darum über die Variant-API.
+abstract class ChangelogAssets : DefaultTask() {
+    @get:InputFile abstract val de: RegularFileProperty
+    @get:InputFile abstract val en: RegularFileProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val dir = out.get().asFile
+        de.get().asFile.copyTo(dir.resolve("changelog.de.md"), overwrite = true)
+        en.get().asFile.copyTo(dir.resolve("changelog.en.md"), overwrite = true)
+    }
+}
+val changelog = tasks.register<ChangelogAssets>("changelog") {
+    de.set(rootProject.layout.projectDirectory.file("../CHANGELOG.md"))
+    en.set(rootProject.layout.projectDirectory.file("../CHANGELOG.en.md"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(changelog, ChangelogAssets::out) }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     // Eingebaute Symbole (nur die benutzten bleiben nach dem Schrumpfen im APK)
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("net.sf.kxml:kxml2:2.3.0") // XmlPullParser für den Test der Icon-Pakete, auf dem Handy eingebaut
-    testImplementation("org.json:json:20240303") // org.json gibt es auf dem Handy, in Unit-Tests nur als Attrappe
+    testImplementation("org.json:json:20261213") // org.json gibt es auf dem Handy, in Unit-Tests nur als Attrappe
 }
 
 androidComponents {
-    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+    beforeVariants(selector().withBuildType("release")) { it.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = false }
 }
 // Das Zusammensetzen der README-Bilder braucht java.awt aus dem JDK, das Android sonst beim Kompilieren ausblendet
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

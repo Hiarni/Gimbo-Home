@@ -200,7 +200,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
         val c = MaterialTheme.colorScheme
         val margin = with(density) { 10.dp.toPx() }
         // Viele Verknüpfungen im Querformat: das Menü scrollt, statt oben aus dem Bild zu ragen
-        val maxMenuHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.8f).dp
+        val maxMenuHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.8f).toDp() }
         Box(
             Modifier.fillMaxSize().graphicsLayer { alpha = if (state.menuDragging) 0f else 1f }.layout { measurable, constraints ->
                 val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -350,7 +350,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
             val shape = if (sheet) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
             val outer = when {
                 full -> Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)
-                sheet -> Modifier.fillMaxWidth().heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.75f).dp)
+                sheet -> Modifier.fillMaxWidth().heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.75f).toDp() })
                 else -> Modifier.padding(24.dp).widthIn(max = if (cols > 4) 480.dp else 360.dp)
             }
             Column(
@@ -528,7 +528,7 @@ private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
     val item = Store.items.value.firstOrNull { it.id == id && it.kind == Kind.WIDGET }
     if (item == null) { androidx.compose.runtime.LaunchedEffect(id) { onDismiss() }; return }
     val s = Store.settings.value
-    var v by remember(id) { mutableStateOf((item.pad ?: s.widgetPad).toFloat()) }
+    val st = remember(id) { androidx.compose.material3.SliderState((item.pad ?: s.widgetPad).toFloat(), 15, 0f..32f) }
     // Erst beim Loslassen übernehmen: jede Änderung schickt dem Widget eine neue Größe
     fun apply(p: Int?) = Store.edit { list -> list.map { if (it.id == id) it.copy(pad = p) else it } }
     GimboDialog(
@@ -536,8 +536,8 @@ private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
         title = { Text(t("Rand um das Widget", "Widget margin")) },
         text = {
             Column {
-                Text("${v.roundToInt()} dp", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.material3.Slider(v, { n -> v = n }, onValueChangeFinished = { apply(v.roundToInt()) }, valueRange = 0f..32f, steps = 15)
+                Text("${st.value.roundToInt()} dp", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.Slider(st, { n -> st.value = n }, onValueChangeFinished = { apply(st.value.roundToInt()) })
             }
         },
         confirmButton = { DialogButton(t("Fertig", "Done"), onClick = onDismiss) },

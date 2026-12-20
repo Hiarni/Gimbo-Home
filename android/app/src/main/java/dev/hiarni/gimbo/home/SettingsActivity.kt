@@ -289,16 +289,17 @@ private fun Toggle(title: String, sub: String? = null, value: Boolean, onChange:
 @Composable
 private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, format: (Int) -> String = { it.toString() }, onChange: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
-    var v by remember(value) { mutableStateOf(value.toFloat()) }
+    val st = remember(value, range, step) {
+        androidx.compose.material3.SliderState(value.toFloat(), (range.last - range.first) / step - 1, range.first.toFloat()..range.last.toFloat())
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
         Row {
             Text(title, color = c.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Text(format(v.roundToInt()), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(format(st.value.roundToInt()), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         Slider(
-            v, { v = it }, valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first) / step - 1,
-            onValueChangeFinished = { onChange((v / step).roundToInt() * step) },
+            st, { st.value = it },
+            onValueChangeFinished = { onChange((st.value / step).roundToInt() * step) },
             colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
         )
     }
@@ -788,7 +789,7 @@ private fun HiddenPage() {
             Modifier.fillMaxWidth().clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val spec = IconSpec(36.dp, (36 * LocalContext.current.resources.displayMetrics.density).roundToInt())
+            val spec = IconSpec(36.dp, (36 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt())
             IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec)
             Text(Apps.label(app), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 14.dp))
             Checkbox(app.key in s.hidden, null, colors = CheckboxDefaults.colors(checkedColor = Accent))
@@ -1486,7 +1487,7 @@ private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppI
 
 @Composable
 private fun PreviewIcon(id: String, a: AppInfo) {
-    val px = (40 * LocalContext.current.resources.displayMetrics.density).roundToInt()
+    val px = (40 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt()
     val gen = Icons.generation.intValue
     val dark = isDark()
     val mono = IconStyle.tone(Store.settings.value)

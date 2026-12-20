@@ -184,7 +184,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         when {
-                            folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
+                            folder -> FolderIcon(item.copy(icon = icon), Store.items.value, spec, 0)
                             icon != null -> IconImage(customIcon(icon, px), spec)
                             app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px)) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
                             item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
