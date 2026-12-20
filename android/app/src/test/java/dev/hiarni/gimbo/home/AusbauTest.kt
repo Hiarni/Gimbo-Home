@@ -215,7 +215,7 @@ class AusbauTest {
             assertEquals(1, dbs.size)
             assertEquals(work, dbs[0].second.parentFile)
             assertEquals("db0.db", dbs[0].second.name)
-            assertFalse(java.io.File(work.parentFile.parentFile, "boese.db").exists())
+            assertFalse(java.io.File(work.parentFile?.parentFile, "boese.db").exists())
             // Mehr als 500 Einträge: was danach kommt, wird nicht mehr gelesen
             val viele = (1..600).map { "x$it.txt" to 1 }.toTypedArray()
             assertTrue(LauncherImport.unzipDbs(zip(*viele, "spaet.db" to 10), work).isEmpty())
