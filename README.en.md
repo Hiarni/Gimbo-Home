@@ -13,7 +13,7 @@ Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no a
 ![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Home?label=Version&color=5b6cff)
 ![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-f5a623)
+![License](https://img.shields.io/badge/License-GPL--3.0-f5a623)
 
 [**Download APK**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
@@ -77,7 +77,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 ## License
 
-[MIT](LICENSE), without warranty. Contains AndroidX and Jetpack Compose by Google (Apache-2.0), whose terms apply. Other launchers are named only because their icon packs and backups work; no affiliation. Use only on your own devices or with permission.
+[GPL-3.0](LICENSE), without warranty: anyone who passes on a modified Gimbo Home must publish the source under the same license. Versions up to 1.3.0 are under MIT. Contains AndroidX and Jetpack Compose by Google (Apache-2.0), whose terms apply. Other launchers are named only because their icon packs and backups work; no affiliation. Use only on your own devices or with permission.
 
 ## Building
 
@@ -91,4 +91,4 @@ Tests and README images: `./gradlew testDebugUnitTest` and `./gradlew :app:recor
 
 ---
 
-<div align="center"><sub>Made by <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">MIT license</a></sub></div>
+<div align="center"><sub>Made by <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">GPL-3.0</a></sub></div>
