@@ -33,7 +33,7 @@ object Actions {
 
     fun label(a: String): String = when {
         a == Action.NONE -> t("Nichts", "Nothing")
-        a == Action.DRAWER -> t("App-Schublade", "App drawer")
+        a == Action.DRAWER -> t("App-Übersicht", "App drawer")
         a == Action.SEARCH -> t("Apps suchen", "Search apps")
         a == Action.NOTIFICATIONS -> t("Benachrichtigungen", "Notifications")
         a == Action.QUICK -> t("Schnelleinstellungen", "Quick settings")

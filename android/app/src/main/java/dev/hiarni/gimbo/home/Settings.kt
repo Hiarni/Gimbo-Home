@@ -89,6 +89,16 @@ data class Settings(
     val folderStyle: String = "grid",
     val folderIconScale: Int = 100,
     val folderLabels: Boolean = true,
+    /** Ordnersymbol: Form („icon“ = wie die App-Symbole), Fläche, Größe in %. */
+    val folderShape: String = "icon",
+    val folderBg: String = "glass",
+    val folderScale: Int = 100,
+    /** Geöffneter Ordner: als Fenster, von unten oder ganzer Bildschirm; Fläche, Deckkraft, Spalten (0 = automatisch), Name oben. */
+    val folderOpen: String = "popup",
+    val folderPanel: String = "theme",
+    val folderAlpha: Int = 97,
+    val folderCols: Int = 0,
+    val folderTitle: Boolean = true,
     // Marken
     val badges: String = "dot",
     val badgeColor: String = "app",
@@ -143,7 +153,8 @@ data class Settings(
         put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort)
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
-        put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle)
+        put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle); put("folderShape", folderShape); put("folderBg", folderBg); put("folderScale", folderScale)
+        put("folderOpen", folderOpen); put("folderPanel", folderPanel); put("folderAlpha", folderAlpha); put("folderCols", folderCols); put("folderTitle", folderTitle)
         put("badges", badges); put("badgeColor", badgeColor); put("badgePos", badgePos); put("badgeSize", badgeSize); put("badgeRing", badgeRing)
         put("badgeDock", badgeDock); put("badgeDrawer", badgeDrawer); put("badgeFolders", badgeFolders)
         put("swipeUp", swipeUp); put("swipeDown", swipeDown); put("twoUp", twoUp); put("twoDown", twoDown); put("doubleTap", doubleTap)
@@ -154,7 +165,11 @@ data class Settings(
     }
 
     companion object {
-        val FOLDER_STYLES = listOf("grid", "stack", "plain")
+        val FOLDER_STYLES = listOf("grid", "grid9", "stack", "plain")
+        val FOLDER_SHAPES = listOf("icon", "circle", "squircle", "rounded", "square")
+        val FOLDER_BGS = listOf("glass", "dark", "accent", "none")
+        val FOLDER_OPENS = listOf("popup", "sheet", "full")
+        val FOLDER_PANELS = listOf("theme", "light", "dark", "glass")
         val SHAPES = listOf("system", "circle", "squircle", "rounded", "square")
         val BADGES = listOf("off", "dot", "count")
         val BADGE_COLORS = listOf("app", "red", "orange", "accent", "green", "purple", "white")
@@ -218,6 +233,10 @@ data class Settings(
                 drawerKeyboard = bool("drawerKeyboard", d.drawerKeyboard), drawerLetters = bool("drawerLetters", d.drawerLetters), drawerBlur = bool("drawerBlur", d.drawerBlur), groups = groups,
                 iconPack = o.optString("iconPack", d.iconPack).takeIf { it.isEmpty() || it.length < 256 } ?: d.iconPack,
                 shape = pick("shape", d.shape, SHAPES), folderStyle = pick("folderStyle", d.folderStyle, FOLDER_STYLES),
+                folderShape = pick("folderShape", d.folderShape, FOLDER_SHAPES), folderBg = pick("folderBg", d.folderBg, FOLDER_BGS),
+                folderScale = int("folderScale", d.folderScale, 70..115), folderOpen = pick("folderOpen", d.folderOpen, FOLDER_OPENS),
+                folderPanel = pick("folderPanel", d.folderPanel, FOLDER_PANELS), folderAlpha = int("folderAlpha", d.folderAlpha, 40..100),
+                folderCols = o.optInt("folderCols", d.folderCols).let { v -> if (v == 0 || v in 2..6) v else d.folderCols }, folderTitle = bool("folderTitle", d.folderTitle),
                 badges = pick("badges", d.badges, BADGES), badgeColor = pick("badgeColor", d.badgeColor, BADGE_COLORS),
                 badgePos = pick("badgePos", d.badgePos, BADGE_POS), badgeSize = int("badgeSize", d.badgeSize, 60..160),
                 badgeRing = bool("badgeRing", d.badgeRing), badgeDock = bool("badgeDock", d.badgeDock), badgeDrawer = bool("badgeDrawer", d.badgeDrawer),
@@ -241,11 +260,16 @@ object CustomIcon {
     private val PKG = Regex("[A-Za-z0-9_.]{1,200}")
     private val RES = Regex("[a-z0-9_]{1,200}")
     private val FILE = Regex("[a-z0-9]{8,64}\\.png")
+    private val CLS = Regex("[A-Za-z0-9_.$]{1,300}")
+    private val GLYPH = Regex("glyph:[a-z0-9]{1,30}:[0-9A-Fa-f]{6}:(fill|tonal|dark)")
     fun pack(pkg: String, drawable: String) = "pack:$pkg:$drawable"
     fun file(name: String) = "file:$name"
     fun valid(v: String): Boolean = when {
         v.startsWith("pack:") -> v.removePrefix("pack:").split(':').let { it.size == 2 && PKG.matches(it[0]) && RES.matches(it[1]) }
         v.startsWith("file:") -> FILE.matches(v.removePrefix("file:"))
+        // Eingebautes Symbol (Glyphs) oder das Symbol einer anderen App im eigenen Profil
+        v.startsWith("glyph:") -> GLYPH.matches(v)
+        v.startsWith("app:") -> v.removePrefix("app:").split('/').let { it.size == 2 && PKG.matches(it[0]) && CLS.matches(it[1]) }
         else -> false
     }
 }

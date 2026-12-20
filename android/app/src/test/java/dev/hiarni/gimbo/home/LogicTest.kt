@@ -126,4 +126,32 @@ class LogicTest {
         assertEquals(s, Settings.fromJson(s.toJson()))
         assertEquals(Settings().widgetPad, Settings.fromJson(JSONObject("""{"widgetPad":-4}""")).widgetPad)
     }
+
+    @Test fun ordnerUndSymbolwahl() {
+        val f = Settings(folderStyle = "grid9", folderShape = "circle", folderBg = "none", folderScale = 90, folderOpen = "sheet",
+            folderPanel = "glass", folderAlpha = 60, folderCols = 5, folderTitle = false)
+        assertEquals(f, Settings.fromJson(f.toJson()))
+        val bad = Settings.fromJson(JSONObject("""{"folderStyle":"spirale","folderCols":9,"folderScale":500,"folderOpen":"x","folderAlpha":1}"""))
+        assertEquals(Settings().folderStyle, bad.folderStyle)
+        assertEquals(0, bad.folderCols)
+        assertEquals(Settings().folderScale, bad.folderScale)
+        assertEquals("popup", bad.folderOpen)
+        assertEquals(Settings().folderAlpha, bad.folderAlpha)
+        // Eingebaute Symbole und Symbole anderer Apps: nur sauberes Format
+        assertTrue(CustomIcon.valid("glyph:phone:4A68C9:tonal"))
+        assertFalse(CustomIcon.valid("glyph:phone:4A68C9:neon"))
+        assertFalse(CustomIcon.valid("glyph:../x:4A68C9:fill"))
+        assertTrue(CustomIcon.valid("app:com.example/com.example.Main"))
+        assertFalse(CustomIcon.valid("app:com.example"))
+        assertFalse(CustomIcon.valid("app:com example/x"))
+        // Jeder Name ist eindeutig, gültig und findet sein Bild
+        val names = Glyphs.ALL.map { it.first }
+        assertEquals(names.size, names.toSet().size)
+        for (n in names) {
+            val spec = Glyphs.spec(n, "4A68C9", "fill")
+            assertTrue(n, CustomIcon.valid(spec))
+            assertTrue(n, Glyphs.parse(spec) != null)
+        }
+        assertNull(Glyphs.parse("glyph:gibtsnicht:4A68C9:fill"))
+    }
 }

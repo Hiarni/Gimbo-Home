@@ -1,5 +1,6 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.foundation.layout.offset
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -128,6 +129,7 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "dock" -> DockPage()
                 "drawer" -> DrawerPage(go)
                 "icons" -> IconsPage()
+                "folders" -> FoldersPage()
                 "gestures" -> GesturesPage()
                 "badges" -> BadgesPage(tick)
                 "look" -> LookPage()
@@ -147,8 +149,9 @@ private fun title(p: String) = when (p) {
     "wallpaper" -> t("Hintergrundbild", "Wallpaper")
     "groups" -> t("Gruppen", "Groups")
     "dock" -> t("Dock", "Dock")
-    "drawer" -> t("App-Schublade", "App drawer")
+    "drawer" -> t("App-Übersicht", "App drawer")
     "icons" -> t("Symbole", "Icons")
+    "folders" -> t("Ordner", "Folders")
     "gestures" -> t("Gesten", "Gestures")
     "badges" -> t("Benachrichtigungsmarken", "Notification dots")
     "look" -> t("Darstellung", "Appearance")
@@ -265,6 +268,7 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
         Nav(Ic.Pages, title("pages"), t("${maxOf(s.pages, Layout.pages(Store.items.value))} · ", "${maxOf(s.pages, Layout.pages(Store.items.value))} · ") + label(TRANSITION_NAMES, s.transition)) { go("pages") }
         Nav(Ic.Dock, title("dock"), if (s.dock) label(DOCK_NAMES, s.dockStyle) + " · " + t("${s.dockCapacity} Plätze", "${s.dockCapacity} slots") else t("Aus", "Off")) { go("dock") }
         Nav(Ic.Apps, title("drawer"), label(DRAWER_NAMES, s.drawerStyle) + " · " + label(SORT_NAMES, s.drawerSort)) { go("drawer") }
+        Nav(Ic.Folder, title("folders"), label(FOLDER_NAMES, s.folderStyle) + " · " + label(FOLDER_OPEN_NAMES, s.folderOpen)) { go("folders") }
         Nav(Ic.Palette, title("icons"), if (s.iconPack.isEmpty()) t("System", "System") else t("Icon-Paket", "Icon pack")) { go("icons") }
         Nav(Ic.Gesture, title("gestures"), Actions.label(s.swipeUp) + " · " + Actions.label(s.doubleTap)) { go("gestures") }
         Nav(Ic.Bell, title("badges"), badgeLabel(s.badges) + if (s.badges != "off") " · " + label(BADGE_COLOR_NAMES, s.badgeColor) else "") { go("badges") }
@@ -313,7 +317,12 @@ private val BADGE_COLOR_NAMES get() = listOf("app" to t("Farbe der App", "App co
 private val BADGE_POS_NAMES get() = listOf("topEnd" to t("Oben rechts", "Top right"), "topStart" to t("Oben links", "Top left"),
     "bottomEnd" to t("Unten rechts", "Bottom right"), "bottomStart" to t("Unten links", "Bottom left"))
 private val BAR_ICON_NAMES get() = listOf("auto" to t("Automatisch (nach Hintergrundbild)", "Automatic (by wallpaper)"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
-private val FOLDER_NAMES get() = listOf("grid" to t("Raster", "Grid"), "stack" to t("Stapel", "Stack"), "plain" to t("Ordnerzeichen", "Folder sign"))
+private val FOLDER_NAMES get() = listOf("grid" to t("Raster 2 × 2", "Grid 2 × 2"), "grid9" to t("Raster 3 × 3", "Grid 3 × 3"), "stack" to t("Stapel", "Stack"), "plain" to t("Ordnerzeichen", "Folder sign"))
+private val FOLDER_SHAPE_NAMES get() = listOf("icon" to t("Wie die Symbole", "Like the icons"), "circle" to t("Kreis", "Circle"), "squircle" to "Squircle",
+    "rounded" to t("Abgerundet", "Rounded"), "square" to t("Quadrat", "Square"))
+private val FOLDER_BG_NAMES get() = listOf("glass" to t("Glas", "Glass"), "dark" to t("Dunkel", "Dark"), "accent" to t("Akzentfarbe", "Accent colour"), "none" to t("Ohne", "None"))
+private val FOLDER_OPEN_NAMES get() = listOf("popup" to t("Fenster", "Window"), "sheet" to t("Von unten", "From below"), "full" to t("Ganzer Bildschirm", "Full screen"))
+private val FOLDER_PANEL_NAMES get() = listOf("theme" to t("Wie das Design", "Like the theme"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"))
 
 private fun label(list: List<Pair<String, String>>, v: String) = list.firstOrNull { it.first == v }?.second ?: v
 
@@ -522,7 +531,7 @@ private fun DockPage() {
             Toggle(t("Namen anzeigen", "Show labels"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
         }
     }
-    Note(t("Ordner und Aktionen (z. B. App-Schublade) lassen sich auch ins Dock legen. Ohne Dock rücken seine Apps auf den Startbildschirm.",
+    Note(t("Ordner und Aktionen (z. B. App-Übersicht) lassen sich auch ins Dock legen. Ohne Dock rücken seine Apps auf den Startbildschirm.",
         "Folders and actions (e.g. app drawer) can go into the dock too. Without a dock its apps move to the home screen."))
 }
 
@@ -566,7 +575,7 @@ private fun GroupsPage() {
     val c = MaterialTheme.colorScheme
     var editing by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
-    Note(t("Gruppen erscheinen als Tabs oben in der Schublade. Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
+    Note(t("Gruppen erscheinen als Tabs oben in der App-Übersicht. Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
         "Groups show as tabs at the top of the drawer. An app can be in several groups. You can also assign by long pressing an app › Groups."))
     Group {
         for ((name, apps) in s.groups) Row(Modifier.fillMaxWidth().clickable { editing = name }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -632,7 +641,7 @@ private fun WallpaperPage() {
 private fun HiddenPage() {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
-    Note(t("Ausgeblendete Apps fehlen in der Schublade und in der Suche. Auf dem Startbildschirm bleiben sie, wenn sie dort liegen.", "Hidden apps are missing from the drawer and search. They stay on the home screen if placed there."))
+    Note(t("Ausgeblendete Apps fehlen in der App-Übersicht und in der Suche. Auf dem Startbildschirm bleiben sie, wenn sie dort liegen.", "Hidden apps are missing from the drawer and search. They stay on the home screen if placed there."))
     Group {
         for (app in Apps.list.value) Row(
             Modifier.fillMaxWidth().clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -653,7 +662,10 @@ private fun IconsPage() {
     val packs = remember { IconPacks.installed(ctx) }
     Group(t("Icon-Paket", "Icon pack")) {
         Choice(t("Paket", "Pack"), s.iconPack, listOf("" to t("System", "System")) + packs) { v -> set { it.copy(iconPack = v) } }
-        if (packs.isEmpty()) Note(t("Keine Icon-Pakete installiert. Pakete für Nova, ADW oder Apex funktionieren hier auch.", "No icon packs installed. Packs for Nova, ADW or Apex work here too."))
+        if (packs.isEmpty()) {
+            Note(t("Keine Icon-Pakete installiert. Pakete für Nova, ADW oder Apex funktionieren hier auch.", "No icon packs installed. Packs for Nova, ADW or Apex work here too."))
+            Nav(Ic.Download, t("Icon-Pakete im Play Store", "Icon packs in the Play Store")) { openPackStore(ctx) }
+        }
     }
     Group(t("Form", "Shape")) {
         Choice(
@@ -671,25 +683,99 @@ private fun IconsPage() {
         Steps(t("Startbildschirm", "Home screen"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
         Steps(t("Dock", "Dock"), s.dockIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(dockIconScale = v) } }
         Steps(t("Ordner", "Folders"), s.folderIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(folderIconScale = v) } }
-        Steps(t("App-Schublade", "App drawer"), s.drawerIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(drawerIconScale = v) } }
+        Steps(t("App-Übersicht", "App drawer"), s.drawerIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(drawerIconScale = v) } }
     }
     Group(t("Namen", "Labels")) {
         Toggle(t("Startbildschirm", "Home screen"), value = s.labels) { v -> set { it.copy(labels = v) } }
         Toggle(t("Dock", "Dock"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
         Toggle(t("Ordner", "Folders"), value = s.folderLabels) { v -> set { it.copy(folderLabels = v) } }
-        Toggle(t("App-Schublade", "App drawer"), t("In der Liste stehen die Namen immer da", "The list view always shows names"), s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
-    }
-    Group(t("Ordner", "Folders")) {
-        Choice(t("Vorschau", "Preview"), s.folderStyle, FOLDER_NAMES) { v -> set { it.copy(folderStyle = v) } }
-        Steps(t("Symbolgröße im offenen Ordner", "Icon size in open folder"), s.folderIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(folderIconScale = v) } }
-        Toggle(t("Namen im offenen Ordner", "Labels in open folder"), value = s.folderLabels) { v -> set { it.copy(folderLabels = v) } }
-        Note(t("Farbe je Ordner: lange drücken › Bearbeiten.", "Colour per folder: long press › Edit."))
+        Toggle(t("App-Übersicht", "App drawer"), t("In der Liste stehen die Namen immer da", "The list view always shows names"), s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
     }
     Group(t("Eigene Symbole", "Custom icons")) {
         val n = s.icons.size
-        Note(t("$n Apps mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder Schublade) › Bearbeiten.",
-            "$n apps with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit."))
+        Note(t("$n Apps mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
+            "$n apps with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
         if (n > 0) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = emptyMap()) }; Icons.refresh(); cleanupCustomIcons() }
+    }
+}
+
+@Composable
+private fun FoldersPage() {
+    val s = Store.settings.value
+    Group(t("Ordnersymbol", "Folder icon")) {
+        StylePicker(FOLDER_NAMES, s.folderStyle, { k -> FolderStylePreview(k) }) { v -> set { it.copy(folderStyle = v) } }
+        Choice(t("Form", "Shape"), s.folderShape, FOLDER_SHAPE_NAMES) { v -> set { it.copy(folderShape = v) } }
+        Choice(t("Fläche", "Background"), s.folderBg, FOLDER_BG_NAMES) { v -> set { it.copy(folderBg = v) } }
+        Steps(t("Größe", "Size"), s.folderScale, 70..115, 5, { "$it %" }) { v -> set { it.copy(folderScale = v) } }
+        Note(t("Eigene Farbe und Name je Ordner: lange drücken › Bearbeiten.", "Own colour and name per folder: long press › Edit."))
+    }
+    Group(t("Geöffneter Ordner", "Open folder")) {
+        StylePicker(FOLDER_OPEN_NAMES, s.folderOpen, { k -> FolderOpenPreview(k, s.folderPanel) }) { v -> set { it.copy(folderOpen = v) } }
+        Choice(t("Hintergrund", "Background"), s.folderPanel, FOLDER_PANEL_NAMES) { v -> set { it.copy(folderPanel = v) } }
+        Steps(t("Deckkraft", "Opacity"), s.folderAlpha, 40..100, 5, { "$it %" }) { v -> set { it.copy(folderAlpha = v) } }
+        Choice(t("Spalten", "Columns"), s.folderCols.toString(), listOf("0" to t("Automatisch", "Automatic")) + (2..6).map { "$it" to "$it" }) { v ->
+            set { it.copy(folderCols = v.toInt()) }
+        }
+        Steps(t("Symbolgröße", "Icon size"), s.folderIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(folderIconScale = v) } }
+        Toggle(t("Ordnername oben", "Folder name on top"), value = s.folderTitle) { v -> set { it.copy(folderTitle = v) } }
+        Toggle(t("Namen der Apps", "App labels"), value = s.folderLabels) { v -> set { it.copy(folderLabels = v) } }
+    }
+}
+
+private val PreviewKids = listOf(0xFFE5484D, 0xFF2FA36B, 0xFFF08A24, 0xFF8B5CF6, 0xFF0EA5B7, 0xFFD9468F, 0xFF4A68C9, 0xFFE0A32E, 0xFF5A6378).map { Color(it) }
+
+@Composable
+private fun FolderStylePreview(style: String) {
+    Box(Modifier.fillMaxSize().background(Wall), contentAlignment = Alignment.Center) {
+        val d = 58.dp
+        val bg = Color.White.copy(alpha = 0.32f)
+        val shape = RoundedCornerShape(16.dp)
+        when (style) {
+            "stack" -> Box(Modifier.size(d)) {
+                for (i in 2 downTo 0) Box(
+                    Modifier.size(d * 0.66f).align(Alignment.Center).offset(x = d * (0.13f * i - 0.13f), y = d * (0.07f - 0.07f * i))
+                        .clip(CircleShape).background(PreviewKids[i].copy(alpha = 1f - 0.25f * i)),
+                )
+            }
+            "plain" -> Box(Modifier.size(d).clip(shape).background(bg), contentAlignment = Alignment.Center) {
+                Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.5f))
+            }
+            else -> {
+                val n = if (style == "grid9") 3 else 2
+                Column(Modifier.size(d).clip(shape).background(bg).padding(d * 0.14f), verticalArrangement = Arrangement.SpaceEvenly) {
+                    repeat(n) { r ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            repeat(n) { k -> Box(Modifier.size(d * (if (n == 3) 0.18f else 0.28f)).clip(CircleShape).background(PreviewKids[r * n + k])) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderOpenPreview(open: String, panel: String) {
+    val pc = when (panel) {
+        "light" -> Color(0xFFF6F7FB)
+        "dark" -> Color(0xFF181B23)
+        "glass" -> Color(0xFF10131C).copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    Box(Modifier.fillMaxSize().background(Wall)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+        val m = when (open) {
+            "full" -> Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(10.dp))
+            "sheet" -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(54.dp).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            else -> Modifier.align(Alignment.Center).size(64.dp, 54.dp).clip(RoundedCornerShape(10.dp))
+        }
+        Column(m.background(pc).padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            repeat(if (open == "full") 4 else 2) { r ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    repeat(3) { k -> Box(Modifier.size(9.dp).clip(CircleShape).background(PreviewKids[(r * 3 + k) % PreviewKids.size])) }
+                }
+            }
+        }
     }
 }
 
@@ -764,7 +850,7 @@ private fun BadgesPage(tick: Int) {
     }
     if (s.badges != "off") Group(t("Wo", "Where")) {
         Toggle(t("Im Dock", "In the dock"), value = s.badgeDock) { v -> set { it.copy(badgeDock = v) } }
-        Toggle(t("In der Schublade", "In the drawer"), value = s.badgeDrawer) { v -> set { it.copy(badgeDrawer = v) } }
+        Toggle(t("In der App-Übersicht", "In the drawer"), value = s.badgeDrawer) { v -> set { it.copy(badgeDrawer = v) } }
         Toggle(t("An Ordnern", "On folders"), t("Summe der Apps im Ordner", "Sum of the apps inside"), s.badgeFolders) { v -> set { it.copy(badgeFolders = v) } }
     }
     if (s.badges != "off") Group(t("Zugriff", "Access")) {
@@ -784,7 +870,7 @@ private fun LookPage() {
     Group {
         Choice(t("Design", "Theme"), s.theme, listOf("system" to themeLabel("system"), "light" to themeLabel("light"), "dark" to themeLabel("dark"))) { v -> set { it.copy(theme = v) } }
     }
-    Note(t("Gilt für Schublade, Menüs und Einstellungen. Der Startbildschirm zeigt dein Hintergrundbild.", "Applies to the drawer, menus and settings. The home screen shows your wallpaper."))
+    Note(t("Gilt für App-Übersicht, Menüs und Einstellungen. Der Startbildschirm zeigt dein Hintergrundbild.", "Applies to the drawer, menus and settings. The home screen shows your wallpaper."))
 }
 
 @Composable

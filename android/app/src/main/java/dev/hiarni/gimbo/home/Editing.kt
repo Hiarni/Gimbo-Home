@@ -139,6 +139,8 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     var swipe by remember { mutableStateOf(item?.swipe) }
     var packPick by remember { mutableStateOf(false) }
     var swipePick by remember { mutableStateOf(false) }
+    var glyphPick by remember { mutableStateOf(false) }
+    var appPick by remember { mutableStateOf(false) }
     var hasPacks by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { hasPacks = withContext(Dispatchers.IO) { IconPacks.installed(ctx).isNotEmpty() } }
     val scope = rememberCoroutineScope()
@@ -207,8 +209,11 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         }
                     } else {
                         Text(t("Symbol", "Icon"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                        Line(Ic.Star, t("Gimbo-Symbol wählen", "Pick a Gimbo icon")) { glyphPick = true }
                         if (hasPacks) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
+                        Line(Ic.Apps, t("Symbol einer anderen App", "Another app's icon")) { appPick = true }
                         Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) { runCatching { image.launch("image/*") } }
+                        if (!hasPacks) Line(Ic.Download, t("Icon-Paket holen (Play Store)", "Get an icon pack (Play Store)")) { openPackStore(ctx) }
                         if (icon != null) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
                         if (item != null && !item.inFolder) {
                             Text(t("Nach oben wischen auf diesem Symbol", "Swipe up on this icon"), color = c.onSurfaceVariant, fontSize = 13.sp,
@@ -217,7 +222,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         }
                     }
                     if (app != null) Text(
-                        t("Name und Symbol gelten für die App überall: Startbildschirm, Dock, Ordner und Schublade.",
+                        t("Name und Symbol gelten für die App überall: Startbildschirm, Dock, Ordner und App-Übersicht.",
                             "Name and icon apply to the app everywhere: home screen, dock, folders and drawer."),
                         color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp),
                     )
@@ -227,6 +232,8 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
             dismissButton = { TextButton(onClose) { Text(t("Abbrechen", "Cancel")) } },
         )
         if (packPick) IconPackPicker(onDismiss = { packPick = false }) { icon = it; packPick = false }
+        if (glyphPick) GlyphPicker(onDismiss = { glyphPick = false }) { icon = it; glyphPick = false }
+        if (appPick) AppIconPicker(onDismiss = { appPick = false }) { icon = it; appPick = false }
         if (swipePick) ActionPicker(withApps = true, none = t("Wie Startbildschirm", "Same as home screen"), onDismiss = { swipePick = false }) {
             swipe = it.takeIf { v -> v != Action.NONE }; swipePick = false
         }
@@ -251,6 +258,96 @@ private fun Line(icon: androidx.compose.ui.graphics.vector.ImageVector, text: St
         Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
         Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
     }
+}
+
+/** Play Store mit der Suche nach Icon-Paketen öffnen (ohne Play Store im Browser). */
+fun openPackStore(ctx: android.content.Context) {
+    val q = Uri.encode("icon pack")
+    val flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("market://search?q=$q&c=apps")).addFlags(flags)) }
+        .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/search?q=$q&c=apps")).addFlags(flags)) } }
+}
+
+private val GLYPH_STYLE_NAMES get() = listOf("fill" to t("Farbig", "Filled"), "tonal" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
+
+/** Eingebautes Symbol wählen: Stil, Farbe, Zeichen. Funktioniert ohne Icon-Paket. */
+@Composable
+fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var color by remember { mutableStateOf(Glyphs.COLORS[0]) }
+    var style by remember { mutableStateOf("tonal") }
+    val argb = (0xFF000000 or color.toLong(16)).toInt()
+    val (bg, fg) = Glyphs.colors(argb, style)
+    val shape = iconShape(42.dp)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Gimbo-Symbol", "Gimbo icon")) },
+        text = {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((k, name) in GLYPH_STYLE_NAMES) {
+                        val on = k == style
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (on) c.primary else c.outlineVariant, RoundedCornerShape(50))
+                                .background(if (on) c.primary.copy(alpha = 0.12f) else Color.Transparent).clickable { style = k }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) { Text(name, color = if (on) c.primary else c.onSurface, fontSize = 13.sp) }
+                    }
+                }
+                for (row in Glyphs.COLORS.chunked(5)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                    for (hex in row) {
+                        val on = hex == color
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape).background(Color((0xFF000000 or hex.toLong(16)).toInt()))
+                                .border(if (on) 3.dp else 0.dp, if (on) c.onSurface else Color.Transparent, CircleShape).clickable { color = hex },
+                        )
+                    }
+                }
+                LazyVerticalGrid(GridCells.Adaptive(52.dp), Modifier.heightIn(max = 340.dp).padding(top = 12.dp)) {
+                    items(Glyphs.ALL, key = { it.first }) { (name, vec) ->
+                        Box(Modifier.padding(5.dp).size(42.dp).clip(shape).background(Color(bg)).clickable { onPick(Glyphs.spec(name, color, style)) },
+                            contentAlignment = Alignment.Center) {
+                            Icon(vec, null, tint = Color(fg), modifier = Modifier.size(23.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+    )
+}
+
+/** Das Symbol einer anderen installierten App übernehmen (mit Suche). */
+@Composable
+fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val apps = remember { Apps.list.value.filter { it.user == Apps.myUser }.sortedBy { Apps.label(it).lowercase() } }
+    var query by remember { mutableStateOf("") }
+    val px = (44 * density.density).roundToInt()
+    val spec = IconSpec(44.dp, px)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Symbol einer anderen App", "Another app's icon")) },
+        text = {
+            Column {
+                OutlinedTextField(query, { query = it.take(40) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth())
+                val q = query.trim().lowercase()
+                val shown = remember(apps, q) { if (q.isEmpty()) apps else apps.filter { q in Apps.label(it).lowercase() } }
+                LazyVerticalGrid(GridCells.Adaptive(68.dp), Modifier.heightIn(max = 380.dp).padding(top = 8.dp)) {
+                    items(shown, key = { it.key }) { a ->
+                        Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { onPick("app:${a.pkg}/${a.cls}") }.padding(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconImage(appIcon(a.pkg, a.cls, a.serial, px), spec)
+                            Text(Apps.label(a), color = c.onSurface, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+    )
 }
 
 /** Ein Symbol aus einem installierten Icon-Paket wählen (mit Suche). */

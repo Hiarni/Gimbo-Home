@@ -131,6 +131,13 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 add(Entry(Ic.Wallpaper, t("Hintergrundbild", "Wallpaper")) {
                     close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java).putExtra("page", "wallpaper"))
                 })
+                // Abkürzung zu „Layout sperren“: nichts mehr versehentlich verschieben, entfernen oder ablegen
+                add(Entry(Ic.Lock, if (s.lockLayout) t("Layout entsperren", "Unlock layout") else t("Layout sperren", "Lock layout")) {
+                    close()
+                    val locked = !Store.settings.value.lockLayout
+                    Store.update { it.copy(lockLayout = locked) }
+                    Apps.toast(ctx, if (locked) t("Layout gesperrt", "Layout locked") else t("Layout entsperrt", "Layout unlocked"))
+                })
                 add(Entry(Ic.Settings, t("Einstellungen", "Settings")) { close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java)) })
             }
             item?.kind == Kind.ACTION -> {
@@ -260,32 +267,53 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val s = Store.settings.value
     // Beim Herausziehen bleibt der Ordner unsichtbar bestehen: sonst endet die Geste des gezogenen Symbols
     val draggingOut = state.drag?.item?.container == id
     HomeTheme {
         val c = MaterialTheme.colorScheme
+        val (panel, text) = when (s.folderPanel) {
+            "light" -> Color(0xFFF6F7FB) to Color(0xFF1B2030)
+            "dark" -> Color(0xFF181B23) to Color.White
+            "glass" -> Color(0xFF10131C) to Color.White
+            else -> c.surface to c.onSurface
+        }
+        // Glas: dieselbe Einstellung, aber deutlich durchsichtiger
+        val panelAlpha = (if (s.folderPanel == "glass") s.folderAlpha * 0.6f else s.folderAlpha.toFloat()) / 100f
+        val full = s.folderOpen == "full"
+        val sheet = s.folderOpen == "sheet"
         Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = if (draggingOut) 0f else 1f }.background(Color.Black.copy(alpha = 0.35f))
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (draggingOut) 0f else 1f }.background(Color.Black.copy(alpha = if (full) 0.5f else 0.35f))
                 .pointerInput(Unit) { detectTapGestures { state.folder = null } },
-            contentAlignment = Alignment.Center,
+            contentAlignment = if (sheet) Alignment.BottomCenter else Alignment.Center,
         ) {
-            val cols = if (kids.size <= 4) 2 else if (kids.size <= 9) 3 else 4
-            val scale = Store.settings.value.folderIconScale
+            val auto = if (kids.size <= 4) 2 else if (kids.size <= 9) 3 else 4
+            val cols = if (s.folderCols > 0) s.folderCols else if (full) maxOf(auto, 4) else auto
+            val scale = s.folderIconScale
             val spec = remember(state.geo.cellW, scale, density) {
                 val dp = (minOf(state.geo.cellW / density.density * 0.64f, 64f) * scale / 100f).coerceIn(28f, 96f)
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
             }
+            val shape = if (sheet) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
+            val outer = when {
+                full -> Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)
+                sheet -> Modifier.fillMaxWidth().heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.75f).dp)
+                else -> Modifier.padding(24.dp).widthIn(max = if (cols > 4) 480.dp else 360.dp)
+            }
             Column(
-                Modifier.padding(24.dp).widthIn(max = 360.dp).clip(RoundedCornerShape(28.dp)).background(c.surface.copy(alpha = 0.97f))
-                    .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp),
+                outer.clip(shape).background(panel.copy(alpha = panelAlpha)).pointerInput(Unit) { detectTapGestures { } }
+                    .then(if (sheet) Modifier.navigationBarsPadding() else Modifier).padding(18.dp),
             ) {
-                Text(itemLabel(folder), color = c.onSurface, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                if (s.folderTitle) Text(itemLabel(folder), color = text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth().clickable { state.edit = Edit(item = folder) }.padding(bottom = 12.dp, start = 4.dp))
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Column(
+                    Modifier.then(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 420.dp))
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     for (row in kids.chunked(cols)) Row(Modifier.fillMaxWidth()) {
                         for (k in row) {
                             ItemFace(
-                                k, items, spec, Store.settings.value.folderLabels,
+                                k, items, spec, s.folderLabels,
                                 Modifier.weight(1f).padding(vertical = 8.dp).itemGestures(
                                     key = k.id,
                                     onTap = { b -> openItem(ctx, state, k, b, scope); state.folder = null },
@@ -295,7 +323,7 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
                                     onDrag = { state.pointer.value = it },
                                     onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
                                 ),
-                                style = TextStyle(color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+                                style = TextStyle(color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
                             )
                         }
                         repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }

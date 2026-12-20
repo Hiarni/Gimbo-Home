@@ -1,5 +1,6 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.foundation.layout.offset
 import android.appwidget.AppWidgetHostView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -207,40 +208,62 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
 /** Farbe eines Ordners: eigene oder die Grundfarbe aus den Einstellungen. */
 fun folderColor(folder: Item): Color? = folder.icon?.takeIf { Layout.COLOR.matches(it) }?.let { Color(android.graphics.Color.parseColor(it)) }
 
-/** Ordner: Fläche in Symbolform mit Vorschau als Raster (bis zu 4), Stapel oder nur Ordnerzeichen. */
+/** Form des Ordnersymbols: eigene Wahl oder wie die App-Symbole. */
+fun folderShape(dp: Dp): androidx.compose.ui.graphics.Shape = when (Store.settings.value.folderShape) {
+    "circle" -> CircleShape
+    "squircle" -> RoundedCornerShape(dp * 0.34f)
+    "rounded" -> RoundedCornerShape(dp * 0.24f)
+    "square" -> RoundedCornerShape(dp * 0.08f)
+    else -> iconShape(dp)
+}
+
+/** Ordner: Fläche in Form mit Vorschau als Raster (2 × 2 oder 3 × 3), Stapel oder nur Ordnerzeichen. */
 @Composable
 fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) {
     val s = Store.settings.value
     val kids = Layout.children(items, folder.id)
-    val bg = folderColor(folder)?.copy(alpha = 0.85f) ?: Color.White.copy(alpha = 0.32f)
+    val d = spec.dp * (s.folderScale / 100f)
+    val shape = folderShape(d)
+    val bg = folderColor(folder)?.copy(alpha = 0.85f) ?: when (s.folderBg) {
+        "dark" -> Color.Black.copy(alpha = 0.42f)
+        "accent" -> Accent.copy(alpha = 0.85f)
+        "none" -> Color.Transparent
+        else -> Color.White.copy(alpha = 0.32f)
+    }
     @Composable
     fun kidIcon(k: Item, px: Int): Icon? = when (k.kind) {
         Kind.SHORTCUT -> customIcon(k.icon, px) ?: shortcutIcon(k.pkg, k.shortcut.orEmpty(), k.user, px)
         else -> appIcon(k.pkg, k.cls, k.user, px)
     }
     Box(Modifier.size(spec.dp)) {
-        when (s.folderStyle) {
-            "stack" -> {
-                // Die ersten drei leicht versetzt übereinander, vorne das erste
-                for ((i, k) in kids.take(3).withIndex().reversed()) {
-                    val ic = kidIcon(k, spec.px)
-                    if (ic != null) Image(ic.bitmap, null, Modifier.size(spec.dp * 0.72f).align(Alignment.Center)
-                        .padding(start = spec.dp * (0.12f * i), top = spec.dp * (0.06f * i)).graphicsAlpha(1f - 0.25f * i))
-                }
-            }
-            "plain" -> Box(Modifier.fillMaxSize().clip(iconShape(spec.dp)).background(bg), contentAlignment = Alignment.Center) {
-                Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(spec.dp * 0.5f))
-            }
-            else -> Box(Modifier.fillMaxSize().clip(iconShape(spec.dp)).background(bg).padding(spec.dp * 0.15f)) {
-                Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
-                    for (row in kids.take(4).chunked(2)) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
-                        for (k in row) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                            val ic = kidIcon(k, spec.px)
-                            if (ic != null) Image(ic.bitmap, null, Modifier.size(spec.dp * 0.32f))
-                        }
-                        if (row.size == 1) Box(Modifier.weight(1f))
+        Box(Modifier.size(d).align(Alignment.Center)) {
+            when (s.folderStyle) {
+                "stack" -> {
+                    // Die ersten drei leicht versetzt übereinander, vorne das erste
+                    for ((i, k) in kids.take(3).withIndex().reversed()) {
+                        val ic = kidIcon(k, spec.px)
+                        if (ic != null) Image(ic.bitmap, null, Modifier.size(d * 0.72f).align(Alignment.Center)
+                            .offset(x = d * (0.13f * i - 0.13f), y = d * (0.07f - 0.07f * i)).graphicsAlpha(1f - 0.25f * i))
                     }
-                    if (kids.size <= 2) Box(Modifier.weight(1f))
+                }
+                "plain" -> Box(Modifier.fillMaxSize().clip(shape).background(bg), contentAlignment = Alignment.Center) {
+                    Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.5f))
+                }
+                else -> {
+                    val n = if (s.folderStyle == "grid9") 3 else 2
+                    Box(Modifier.fillMaxSize().clip(shape).background(bg).padding(d * (if (n == 3) 0.12f else 0.15f))) {
+                        Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
+                            val rows = kids.take(n * n).chunked(n)
+                            for (row in rows) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
+                                for (k in row) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    val ic = kidIcon(k, spec.px)
+                                    if (ic != null) Image(ic.bitmap, null, Modifier.size(d * (if (n == 3) 0.22f else 0.32f)))
+                                }
+                                repeat(n - row.size) { Box(Modifier.weight(1f)) }
+                            }
+                            repeat(n - rows.size) { Box(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
         }

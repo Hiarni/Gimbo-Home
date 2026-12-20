@@ -94,6 +94,15 @@ object Icons {
     private fun renderCustom(spec: String, px: Int): Icon? {
         if (!CustomIcon.valid(spec)) return null
         val d: Drawable = when {
+            spec.startsWith("glyph:") -> {
+                val b = Glyphs.render(spec, px, Store.settings.value.shape) ?: return null
+                return Icon(b.asImageBitmap(), dominant(b))
+            }
+            // Ohne eigenes Symbol jener App rendern, sonst könnten zwei Apps einander im Kreis verweisen
+            spec.startsWith("app:") -> {
+                val (pkg, cls) = spec.removePrefix("app:").split('/')
+                return renderApp(pkg, cls, Apps.serial(Apps.myUser), px, custom = false)
+            }
             spec.startsWith("pack:") -> {
                 val (pkg, name) = spec.removePrefix("pack:").split(':')
                 IconPacks.drawableByName(app, pkg, name) ?: return null
@@ -154,7 +163,7 @@ object Icons {
         }
     }
 
-    private fun renderApp(pkg: String, cls: String, serial: Long, px: Int): Icon? {
+    private fun renderApp(pkg: String, cls: String, serial: Long, px: Int, custom: Boolean = true): Icon? {
         val s = Store.settings.value
         // Nach einem Paketwechsel lädt nur ein Thread das Paket, die anderen warten darauf
         if (packFor != s.iconPack) synchronized(this) {
@@ -162,7 +171,7 @@ object Icons {
         }
         val info = Apps.info("$pkg/$cls#$serial")
         val user = Apps.user(serial)
-        s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px)?.let { return it } }
+        if (custom) s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px)?.let { return it } }
         val fromPack = pack?.drawable("$pkg/$cls")
         val d = fromPack ?: info?.getIcon(app.resources.displayMetrics.densityDpi) ?: return null
         var bmp = if (fromPack != null) plain(fromPack, px) else shaped(d, px, s.shape)
