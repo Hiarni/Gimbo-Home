@@ -1,0 +1,263 @@
+package dev.hiarni.gimbo.home
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentCallbacks2
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlin.concurrent.thread
+
+class HomeApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Store.init(this)
+        Icons.init(this)
+        Apps.init(this)
+        Widgets.init(this)
+        kotlin.concurrent.thread(name = "gimbo-cleanup") { Updater.cleanup(this) }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Im Hintergrund Speicher abgeben; die Symbole sind schnell neu gerendert
+        @Suppress("DEPRECATION")
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) Icons.trim()
+    }
+}
+
+class HomeActivity : ComponentActivity() {
+    private val state = HomeState()
+    /** Widget, das gerade verbunden oder eingerichtet wird; [replace] = Platzhalter, der es bekommt. */
+    private class Pending(val id: Int, val info: AppWidgetProviderInfo, val page: Int, val replace: Long = -1)
+    private var pending: Pending? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        state.addWidget = { info, page -> bind(Pending(Widgets.host.allocateAppWidgetId(), info, page)) }
+        state.setupWidget = ::setup
+        state.reconfigure = ::reconfigure
+        // Ein Startbildschirm schließt sich nie mit Zurück
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { state.back(lifecycleScope) }
+        })
+        Widgets.cleanup(Store.items.value)
+        setContent {
+            val s = Store.settings.value
+            val dark = isDark()
+            val drawerUp by remember { derivedStateOf { state.drawer > 0.5f } } // nicht bei jedem Bild der Schublade neu aufbauen
+            val lightBars = (drawerUp || state.widgets) && !dark
+            LaunchedEffect(lightBars, s.statusBar) {
+                val c = WindowCompat.getInsetsController(window, window.decorView)
+                c.isAppearanceLightStatusBars = lightBars
+                c.isAppearanceLightNavigationBars = lightBars
+                if (s.statusBar) c.show(WindowInsetsCompat.Type.statusBars())
+                else {
+                    c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    c.hide(WindowInsetsCompat.Type.statusBars())
+                }
+            }
+            LaunchedEffect(s.rotate) { orientation(s.rotate) }
+            HomeTheme(dark) { HomeScreen(state) }
+        }
+    }
+
+    private fun orientation(rotate: Boolean) {
+        // Handys: hochkant, solange nicht anders gewünscht; Tablets drehen immer mit
+        requestedOrientation = if (rotate || resources.configuration.smallestScreenWidthDp >= 600) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action != Intent.ACTION_MAIN || !intent.hasCategory(Intent.CATEGORY_HOME)) return
+        // Schon vorne und die Home-Taste gedrückt (nicht aus einer App zurück): eigene Aktion
+        val alreadyHome = hasWindowFocus() && intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT == 0
+        if (alreadyHome) state.homePresses++
+        else {
+            state.closeOverlays()
+            state.drawer = 0f
+            state.query = ""
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Widgets nur aktualisieren lassen, solange man sie sieht (spart Akku)
+        runCatching { Widgets.host.startListening() }
+        Widgets.touch = touch
+    }
+
+    override fun onResume() {
+        super.onResume()
+        state.resumed++
+        Badges.ensure(this)
+        if (Store.settings.value.updates) thread(name = "gimbo-update") {
+            Updater.checkIfDue(this)
+            (Updater.state as? UpdateState.Available)?.let { notifyUpdate(it.info) }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { Widgets.host.stopListening() }
+        state.drag = null
+        Store.flush()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        orientation(Store.settings.value.rotate)
+    }
+
+    /** Widgets melden langes Drücken und Ziehen über die eigene HostView, nicht über Compose. */
+    private val touch = object : WidgetTouch {
+        override fun longPress(id: Long, x: Float, y: Float) {
+            val item = Store.items.value.firstOrNull { it.id == id } ?: return
+            if (state.busy) return
+            state.menu = Menu(androidx.compose.ui.geometry.Rect(x - 1, y - 1, x + 1, y + 1), item = item)
+        }
+        override fun dragStart(id: Long, x: Float, y: Float) {
+            val item = Store.items.value.firstOrNull { it.id == id } ?: return
+            val g = state.geo
+            val left = g.grid.left + item.x * g.cellW
+            val top = g.grid.top + item.y * g.cellH
+            state.menu = null
+            state.pointer.value = androidx.compose.ui.geometry.Offset(x, y)
+            state.drag = Drag(item, androidx.compose.ui.geometry.Offset(x - left, y - top),
+                androidx.compose.ui.unit.IntSize((item.w * g.cellW).toInt(), (item.h * g.cellH).toInt()), false)
+        }
+        override fun drag(x: Float, y: Float) { state.pointer.value = androidx.compose.ui.geometry.Offset(x, y) }
+        override fun dragEnd() = drop(state, lifecycleScope, this@HomeActivity, false)
+        override fun dragCancel() = drop(state, lifecycleScope, this@HomeActivity, true)
+    }
+
+    // ---------------------------------------------------------------- Widgets verbinden und einrichten
+
+    private fun bind(p: Pending) {
+        // Ein noch offenes Vorhaben gibt seine ID frei, bevor ein neues beginnt
+        pending?.let { old -> if (old.id != p.id) runCatching { Widgets.host.deleteAppWidgetId(old.id) } }
+        pending = p
+        Widgets.savePending(p.id, p.info, p.page, p.replace)
+        val ok = runCatching { Widgets.awm.bindAppWidgetIdIfAllowed(p.id, p.info.profile, p.info.provider, null) }.getOrDefault(false)
+        if (ok) return configure()
+        val i = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, p.id)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, p.info.provider)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, p.info.profile)
+        @Suppress("DEPRECATION")
+        runCatching { startActivityForResult(i, REQ_BIND) }.onFailure { cancel() }
+    }
+
+    private fun configure() {
+        val p = pending ?: return
+        val optional = Build.VERSION.SDK_INT >= 31 && p.info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
+        if (p.info.configure == null || optional) return place()
+        runCatching { Widgets.host.startAppWidgetConfigureActivityForResult(this, p.id, 0, REQ_CONFIG, null) }.onFailure { place() }
+    }
+
+    private fun place() {
+        val p = pending ?: return
+        pending = null
+        Widgets.clearPending()
+        if (p.replace >= 0) {
+            Store.edit { list -> list.map { if (it.id == p.replace) it.copy(widget = p.id) else it } }
+            return
+        }
+        val s = Store.settings.value
+        val d = resources.displayMetrics.density
+        // Gleich nach einem Prozess-Neustart ist das Raster noch nicht gemessen: dann aus dem Bildschirm schätzen
+        val (w, h) = if (state.geo.cellW <= 1f) Widgets.estimateSpan(this, p.info, s.grid) else Widgets.span(p.info, state.geo.cellW / d, state.geo.cellH / d, d, s.grid)
+        var page = p.page
+        Store.edit { list ->
+            val (pg, x, y) = Layout.firstFree(list, w, h, s.grid, p.page)
+            page = pg
+            list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, w, h, pkg = p.info.provider.packageName,
+                cls = p.info.provider.className, user = Apps.serial(p.info.profile), widget = p.id)
+        }
+        lifecycleScope.launch { state.pager?.animateScrollToPage(page) }
+    }
+
+    private fun cancel() {
+        pending?.let { runCatching { Widgets.host.deleteAppWidgetId(it.id) } }
+        pending = null
+        Widgets.clearPending()
+    }
+
+    /** Platzhalter (z. B. nach Wiederherstellen) antippen: dasselbe Widget neu verbinden. */
+    private fun setup(item: Item) {
+        val info = Widgets.providers().firstOrNull { it.provider.packageName == item.pkg && it.provider.className == item.cls && Apps.serial(it.profile) == item.user }
+            ?: return Apps.toast(this, t("Die App zu diesem Widget fehlt", "The app for this widget is missing"))
+        bind(Pending(Widgets.host.allocateAppWidgetId(), info, item.page, replace = item.id))
+    }
+
+    private fun reconfigure(item: Item) {
+        if (Build.VERSION.SDK_INT < 28) return
+        runCatching { Widgets.host.startAppWidgetConfigureActivityForResult(this, item.widget, 0, REQ_RECONFIGURE, null) }
+    }
+
+    @Deprecated("Widget-Abläufe laufen über IntentSender, dafür gibt es keinen Ersatz ohne Umweg")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        // Wurde der Startbildschirm in der Zwischenzeit neu gestartet, das gesicherte Vorhaben übernehmen
+        if (pending == null && (requestCode == REQ_BIND || requestCode == REQ_CONFIG)) {
+            pending = Widgets.loadPending()?.let { (id, rest) -> Pending(id, rest.first, rest.second, rest.third) }
+            if (pending == null) { Widgets.pendingId().takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) } }; Widgets.clearPending() }
+        }
+        when (requestCode) {
+            REQ_BIND -> if (resultCode == RESULT_OK) configure() else cancel()
+            REQ_CONFIG -> if (resultCode == RESULT_OK) place() else cancel()
+        }
+    }
+
+    // ---------------------------------------------------------------- Update-Hinweis
+
+    private fun notifyUpdate(info: UpdateInfo) {
+        val prefs = getSharedPreferences("home", MODE_PRIVATE)
+        if (prefs.getString("notified", null) == info.version) return
+        val nm = NotificationManagerCompat.from(this)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (!nm.areNotificationsEnabled()) return
+        nm.createNotificationChannel(NotificationChannel("updates", t("Updates", "Updates"), NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this, 0, Intent(this, SettingsActivity::class.java).putExtra("page", "about"),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(this, "updates")
+            .setSmallIcon(R.drawable.ic_stat_home)
+            .setContentTitle(t("Gimbo Home ${info.version} ist da", "Gimbo Home ${info.version} is available"))
+            .setContentText(t("Tippen zum Ansehen und Installieren", "Tap to view and install"))
+            .setContentIntent(open).setAutoCancel(true).build()
+        runCatching { nm.notify(1, n) }.onSuccess { prefs.edit().putString("notified", info.version).apply() }
+    }
+
+    companion object {
+        private const val REQ_BIND = 11
+        private const val REQ_CONFIG = 12
+        private const val REQ_RECONFIGURE = 13
+    }
+}

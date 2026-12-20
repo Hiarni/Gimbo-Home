@@ -1,0 +1,147 @@
+package dev.hiarni.gimbo.home
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelTest {
+    private val grid = Grid(4, 4)
+    private fun app(id: Long, x: Int, y: Int, page: Int = 0, c: Long = DESKTOP) = Item(id, Kind.APP, c, page, x, y, pkg = "a.b$id", cls = "a.b$id.Main")
+
+    /** Kein Platz doppelt belegt, jeder Ordner hat mindestens zwei Einträge, Ordnerreihenfolge lückenlos. */
+    private fun valid(items: List<Item>) {
+        val desk = items.filter { it.onDesktop }
+        for (a in desk) for (b in desk) if (a.id < b.id && a.page == b.page)
+            assertTrue("Überlappung ${a.id}/${b.id}", !Layout.overlaps(a, b.x, b.y, b.w, b.h))
+        val dock = items.filter { it.inDock }.map { it.x }
+        assertEquals("Dock doppelt", dock.size, dock.toSet().size)
+        for (f in items.filter { it.kind == Kind.FOLDER }) {
+            val kids = Layout.children(items, f.id)
+            assertTrue("Ordner ${f.id} mit ${kids.size}", kids.size >= 2)
+            assertEquals((kids.indices).toList(), kids.map { it.x })
+        }
+        assertTrue("Waise", items.filter { it.inFolder }.all { k -> items.any { it.id == k.container && it.kind == Kind.FOLDER } })
+    }
+
+    @Test fun appAufAppGibtOrdner() {
+        val out = Layout.drop(listOf(app(1, 0, 0), app(2, 1, 0)), app(2, 1, 0), Target.Cell(0, 0, 0), grid, 5)
+        valid(out)
+        val folder = out.single { it.kind == Kind.FOLDER }
+        assertEquals(0 to 0, folder.x to folder.y)
+        assertEquals(listOf(1L, 2L), Layout.children(out, folder.id).map { it.id })
+    }
+
+    @Test fun ausZweierOrdnerAufDenOrdnerSelbst() {
+        // Ordner mit zwei Apps; eine herausziehen und wieder auf den (sich auflösenden) Ordner fallen lassen
+        val f = Item(10, Kind.FOLDER, DESKTOP, 0, 2, 2)
+        val items = listOf(f, app(1, 0, 0, c = 10), app(2, 1, 0, c = 10))
+        val out = Layout.drop(items, items[2], Target.Cell(0, 2, 2), grid, 5)
+        valid(out)
+        assertEquals(2, out.count { it.kind == Kind.APP })
+        assertEquals(1, out.count { it.kind == Kind.FOLDER })
+    }
+
+    @Test fun ausOrdnerZiehenLöstAuf() {
+        val f = Item(10, Kind.FOLDER, DOCK, 0, 1, 0)
+        val items = listOf(f, app(1, 0, 0, c = 10), app(2, 1, 0, c = 10))
+        val out = Layout.drop(items, items[2], Target.Cell(0, 3, 3), grid, 5)
+        valid(out)
+        assertNull(out.firstOrNull { it.kind == Kind.FOLDER })
+        assertEquals(DOCK to 1, out.first { it.id == 1L }.let { it.container to it.x })
+    }
+
+    @Test fun belegterPlatzWeichtAus() {
+        val w = Item(5, Kind.WIDGET, DESKTOP, 0, 0, 0, 2, 2, pkg = "w.x", cls = "w.x.P", widget = 7)
+        val out = Layout.drop(listOf(w), app(1, 9, 9), Target.Cell(0, 1, 1), grid, 5)
+        valid(out)
+        val a = out.first { it.id == 1L }
+        assertEquals(0, a.page)
+        assertTrue(Layout.fits(out.filter { it.id != 1L }, 0, a.x, a.y, 1, 1, grid))
+    }
+
+    @Test fun volleSeiteNimmtNeueSeite() {
+        val full = (0 until 16).map { app(it + 1L, it % 4, it / 4) }
+        val wide = Item(100, Kind.WIDGET, DESKTOP, 0, 0, 0, 2, 1, pkg = "w.x", cls = "w.x.P")
+        val out = Layout.drop(full, wide, Target.Cell(0, 0, 0), grid, 5)
+        valid(out)
+        assertEquals(1, out.first { it.id == 100L }.page)
+    }
+
+    @Test fun widgetNichtInsDock() {
+        val w = Item(5, Kind.WIDGET, DESKTOP, 0, 0, 0, 2, 2, pkg = "w.x", cls = "w.x.P")
+        assertEquals(listOf(w), Layout.drop(listOf(w), w, Target.Dock(0), grid, 5))
+    }
+
+    @Test fun dockRücktZumNächstenFreienPlatz() {
+        val items = listOf(Item(1, Kind.WIDGET, DESKTOP, pkg = "w.x", cls = "w.x.P"), app(2, 0, 0, c = DOCK).copy(x = 2))
+        // Dock-Platz 2 ist von einer App belegt: App darauf -> Ordner, also mit Widget-Belegung nicht testbar; freier Platz wird genommen
+        val out = Layout.drop(items, app(3, 0, 0), Target.Dock(3), grid, 5)
+        valid(out)
+        assertEquals(3, out.first { it.id == 3L }.x)
+    }
+
+    @Test fun ordnerAuflösen() {
+        val f = Item(10, Kind.FOLDER, DESKTOP, 0, 1, 1)
+        val items = listOf(f, app(1, 0, 0, c = 10), app(2, 1, 0, c = 10), app(3, 2, 0, c = 10))
+        val out = Layout.unfold(items, 10, grid)
+        valid(out)
+        assertEquals(3, out.count { it.onDesktop })
+        assertEquals(1 to 1, out.first { it.id == 1L }.let { it.x to it.y })
+    }
+
+    @Test fun kleineresRasterVerteiltNeu() {
+        val items = listOf(app(1, 3, 3), app(2, 0, 0), app(3, 4, 0, c = DOCK).copy(x = 4))
+        val out = Layout.fit(items, Grid(3, 3), dockSlots = 3, dockOn = true)
+        valid(out)
+        assertTrue(out.filter { it.onDesktop }.all { it.x < 3 && it.y < 3 })
+        assertEquals(DESKTOP, out.first { it.id == 3L }.container)
+    }
+
+    @Test fun leereSeitenSchließen() {
+        val out = Layout.compactPages(listOf(app(1, 0, 0, page = 0), app(2, 0, 0, page = 3)))
+        assertEquals(1, out.first { it.id == 2L }.page)
+    }
+
+    @Test fun jsonHinUndZurück() {
+        val f = Item(10, Kind.FOLDER, DESKTOP, 1, 1, 1, label = "Spiele")
+        val items = listOf(f, app(1, 0, 0, c = 10), app(2, 1, 0, c = 10),
+            Item(3, Kind.SHORTCUT, DOCK, 0, 0, 0, pkg = "a.b", shortcut = "s1", label = "Neu", user = 10),
+            Item(4, Kind.WIDGET, DESKTOP, 0, 0, 0, 2, 2, pkg = "w.x", cls = "w.x.P", widget = 42))
+        assertEquals(items, Layout.fromJson(JSONArray(Layout.toJson(items).toString())))
+        // Aus einer Sicherung: Widget-IDs gelten nicht mehr
+        assertEquals(-1, Layout.fromJson(Layout.toJson(items), keepWidgetIds = false).first { it.id == 4L }.widget)
+    }
+
+    @Test fun jsonVonAußenWirdGeprüft() {
+        val arr = JSONArray()
+            .put(JSONObject().put("id", 1).put("kind", "APP").put("pkg", "../evil").put("cls", "x"))          // ungültiges Paket
+            .put(JSONObject().put("id", 2).put("kind", "NOPE"))                                                // unbekannte Art
+            .put(JSONObject().put("id", 3).put("kind", "APP").put("pkg", "a.b").put("cls", "a.b.M").put("c", 99)) // Ordner fehlt
+            .put(JSONObject().put("id", 4).put("kind", "WIDGET").put("pkg", "a.b").put("cls", "a.b.W").put("c", DOCK)) // Widget im Dock
+            .put(JSONObject().put("id", 5).put("kind", "APP").put("pkg", "a.b").put("cls", "a.b.M").put("x", 9999).put("w", -3))
+            .put(JSONObject().put("id", 5).put("kind", "APP").put("pkg", "c.d").put("cls", "c.d.M"))           // doppelte ID
+            .put(JSONObject().put("id", 6).put("kind", "FOLDER"))                                              // leerer Ordner
+        val out = Layout.fromJson(arr)
+        assertEquals(listOf(5L), out.map { it.id })
+        assertEquals(50 to 1, out[0].x to out[0].w)
+    }
+
+    @Test fun zufälligesZiehenBleibtGültig() {
+        val rnd = java.util.Random(4)
+        var items: List<Item> = (1..12L).map { app(it, ((it - 1) % 4).toInt(), ((it - 1) / 4).toInt()) }
+        repeat(3000) {
+            val pool = items.filter { it.kind != Kind.FOLDER || rnd.nextInt(4) == 0 }
+            val m = pool[rnd.nextInt(pool.size)]
+            val target = if (rnd.nextInt(5) == 0) Target.Dock(rnd.nextInt(5)) else Target.Cell(rnd.nextInt(3), rnd.nextInt(4), rnd.nextInt(4))
+            items = Layout.compactPages(Layout.drop(items, m, target, grid, 5))
+            if (rnd.nextInt(20) == 0) items.firstOrNull { it.kind == Kind.FOLDER }?.let { items = Layout.unfold(items, it.id, grid) }
+            valid(items)
+            assertEquals("App verloren", 12, items.count { it.kind == Kind.APP })
+        }
+        assertNotNull(items)
+    }
+}

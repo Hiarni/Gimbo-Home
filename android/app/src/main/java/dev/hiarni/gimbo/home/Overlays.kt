@@ -1,0 +1,517 @@
+package dev.hiarni.gimbo.home
+
+import android.Manifest
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+// ---------------------------------------------------------------- Menü beim langen Drücken
+
+private class Entry(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val run: () -> Unit)
+
+private class Shortcut(val info: ShortcutInfo, val icon: ImageBitmap?)
+
+private fun loadShortcuts(ctx: android.content.Context, pkg: String, cls: String, serial: Long, px: Int): List<Shortcut> =
+    Apps.shortcuts(pkg, cls, serial).map { info ->
+        val d = runCatching { Apps.la.getShortcutIconDrawable(info, ctx.resources.displayMetrics.densityDpi) }.getOrNull()
+        Shortcut(info, d?.let { dr -> Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b -> dr.setBounds(0, 0, px, px); dr.draw(Canvas(b)) }.asImageBitmap() })
+    }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HomeMenu(state: HomeState, scope: CoroutineScope) {
+    val m = state.menu ?: return
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val s = Store.settings.value
+    val item = m.item
+    val app = m.app
+    val close = { state.menu = null }
+    // Paket, Klasse, Profil der App hinter dem Eintrag
+    val target: Triple<String, String, Long>? = when {
+        app != null -> Triple(app.pkg, app.cls, app.serial)
+        item != null && item.kind == Kind.APP -> Triple(item.pkg, item.cls, item.user)
+        else -> null
+    }
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
+    val shortcuts by produceState<List<Shortcut>>(emptyList(), target) {
+        value = withContext(Dispatchers.IO) { target?.let { (p, c, u) -> loadShortcuts(ctx, p, c, u, (28 * density.density).roundToInt()) } ?: emptyList() }
+    }
+    val entries = buildList {
+        when {
+            item == null && app == null -> {
+                add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
+                add(Entry(Ic.Wallpaper, t("Hintergrundbild", "Wallpaper")) {
+                    close(); Actions.open(ctx, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), t("Hintergrundbild", "Wallpaper")))
+                })
+                add(Entry(Ic.Settings, t("Einstellungen", "Settings")) { close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java)) })
+            }
+            item?.kind == Kind.WIDGET -> {
+                val info = Widgets.info(item.widget)
+                if (!s.lockLayout && info != null && info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE)
+                    add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
+                if (Build.VERSION.SDK_INT >= 28 && info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
+                    add(Entry(Ic.Settings, t("Widget einstellen", "Widget settings")) { close(); state.reconfigure(item) })
+                if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
+            }
+            item?.kind == Kind.FOLDER -> {
+                add(Entry(Ic.Edit, t("Umbenennen", "Rename")) { close(); state.rename = item })
+                if (!s.lockLayout) add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
+                    close(); Store.edit { Layout.compactPages(Layout.unfold(it, item.id, s.grid)) }
+                })
+            }
+            else -> {
+                val (p, c, u) = target ?: Triple(item!!.pkg, item.cls, item.user)
+                if (item?.kind != Kind.SHORTCUT) add(Entry(Ic.Edit, t("Umbenennen", "Rename")) {
+                    close(); state.renameApp = app ?: Apps.find(p, c, u) ?: AppInfo(p, c, Apps.myUser, u, itemLabel(item!!), false)
+                })
+                add(Entry(Ic.Info, t("App-Info", "App info")) { close(); Apps.details(ctx, p, c, u) })
+                if (app != null) {
+                    if (!s.lockLayout) add(Entry(Ic.Home, t("Zum Startbildschirm", "Add to home screen")) {
+                        close()
+                        Store.edit { list ->
+                            val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.pager?.currentPage ?: 0)
+                            list + Item(Layout.nextId(list), Kind.APP, DESKTOP, pg, x, y, pkg = app.pkg, cls = app.cls, user = app.serial)
+                        }
+                        Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
+                    })
+                    add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.copy(hidden = it.hidden + app.key) } })
+                } else if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
+                if (item?.kind != Kind.SHORTCUT && !Apps.isSystem(p, u)) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, p, u) })
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } })
+    HomeTheme {
+        val c = MaterialTheme.colorScheme
+        val margin = with(density) { 10.dp.toPx() }
+        // Viele Verknüpfungen im Querformat: das Menü scrollt, statt oben aus dem Bild zu ragen
+        val maxMenuHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.8f).dp
+        Box(
+            Modifier.fillMaxSize().layout { measurable, constraints ->
+                val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    val a = m.anchor
+                    // Auch auf sehr schmalen Bildschirmen (größte Anzeigegröße, Außendisplay) nie außerhalb
+                    val x = (a.center.x - p.width / 2f).coerceAtMost(constraints.maxWidth - p.width - margin).coerceAtLeast(margin.coerceAtMost(constraints.maxWidth - p.width.toFloat()).coerceAtLeast(0f))
+                    // Über dem Symbol, wenn Platz ist, sonst darunter
+                    val above = a.top - p.height - margin
+                    val y = (if (above > margin * 4) above else (a.bottom + margin).coerceAtMost(constraints.maxHeight - p.height - margin)).coerceAtLeast(0f)
+                    p.place(x.roundToInt(), y.roundToInt())
+                }
+            },
+        ) {
+            Column(
+                Modifier.widthIn(min = 200.dp, max = 280.dp).heightIn(max = maxMenuHeight).clip(RoundedCornerShape(22.dp)).background(c.surface)
+                    .border(1.dp, c.outlineVariant, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+            ) {
+                for (sc in shortcuts) Row(
+                    Modifier.fillMaxWidth().combinedClickable(
+                        onClick = { close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third) },
+                        onLongClick = {
+                            // Lange drücken legt die Verknüpfung auf den Startbildschirm
+                            close()
+                            if (s.lockLayout) return@combinedClickable
+                            val u = target!!.third
+                            Store.edit { list ->
+                                val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.pager?.currentPage ?: 0)
+                                list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, pkg = sc.info.`package`, user = u,
+                                    shortcut = sc.info.id, label = (sc.info.shortLabel ?: sc.info.longLabel)?.toString())
+                            }
+                            Apps.syncPins(Store.items.value, sc.info.`package`, u)
+                            Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
+                        },
+                    ).padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (sc.icon != null) Image(sc.icon, null, Modifier.size(26.dp)) else Spacer(Modifier.size(26.dp))
+                    Text((sc.info.shortLabel ?: sc.info.longLabel ?: "").toString(), color = c.onSurface, fontSize = 15.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 14.dp))
+                }
+                if (shortcuts.isNotEmpty()) HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
+                for (e in entries) Row(
+                    Modifier.fillMaxWidth().clickable { e.run() }.padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(e.icon, null, tint = c.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                    Text(e.label, color = c.onSurface, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp))
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Ordner
+
+@Composable
+fun FolderView(state: HomeState, scope: CoroutineScope) {
+    val id = state.folder ?: return
+    val items = Store.items.value
+    val folder = items.firstOrNull { it.id == id && it.kind == Kind.FOLDER }
+    if (folder == null) { state.folder = null; return }
+    val kids = Layout.children(items, id)
+    val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    // Beim Herausziehen bleibt der Ordner unsichtbar bestehen: sonst endet die Geste des gezogenen Symbols
+    val draggingOut = state.drag?.item?.container == id
+    HomeTheme {
+        val c = MaterialTheme.colorScheme
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (draggingOut) 0f else 1f }.background(Color.Black.copy(alpha = 0.35f))
+                .pointerInput(Unit) { detectTapGestures { state.folder = null } },
+            contentAlignment = Alignment.Center,
+        ) {
+            val cols = if (kids.size <= 4) 2 else if (kids.size <= 9) 3 else 4
+            val spec = remember(state.geo.cellW) {
+                val dp = (minOf(state.geo.cellW / density.density * 0.64f, 64f) * Store.settings.value.iconScale / 100f).coerceIn(28f, 96f)
+                IconSpec(dp.dp, (dp * density.density).roundToInt())
+            }
+            Column(
+                Modifier.padding(24.dp).widthIn(max = 360.dp).clip(RoundedCornerShape(28.dp)).background(c.surface.copy(alpha = 0.97f))
+                    .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp),
+            ) {
+                Text(itemLabel(folder), color = c.onSurface, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth().clickable { state.rename = folder }.padding(bottom = 12.dp, start = 4.dp))
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    for (row in kids.chunked(cols)) Row(Modifier.fillMaxWidth()) {
+                        for (k in row) {
+                            ItemFace(
+                                k, items, spec, true,
+                                Modifier.weight(1f).padding(vertical = 8.dp).itemGestures(
+                                    key = k.id,
+                                    onTap = { b -> openItem(ctx, state, k, b); state.folder = null },
+                                    onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, item = k) },
+                                    canDrag = { !Store.settings.value.lockLayout },
+                                    onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(k, grab, size, false) },
+                                    onDrag = { state.pointer.value = it },
+                                    onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
+                                ),
+                                style = TextStyle(color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+                            )
+                        }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Widgets wählen
+
+private class Group(val label: String, val pkg: String, val list: List<AppWidgetProviderInfo>)
+
+@Composable
+fun WidgetPicker(state: HomeState) {
+    if (!state.widgets) return
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val s = Store.settings.value
+    val groups by produceState<List<Group>?>(null) {
+        value = withContext(Dispatchers.IO) {
+            val pm = ctx.packageManager
+            Widgets.providers().groupBy { it.provider.packageName }.map { (pkg, list) ->
+                val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+                Group(label, pkg, list.sortedBy { it.loadLabel(pm).lowercase() })
+            }.sortedBy { it.label.lowercase() }
+        }
+    }
+    HomeTheme {
+        val c = MaterialTheme.colorScheme
+        Column(Modifier.fillMaxSize().background(c.background).pointerInput(Unit) { detectTapGestures { } }.statusBarsPadding().navigationBarsPadding()) {
+            Header(t("Widgets", "Widgets")) { state.widgets = false }
+            val list = groups
+            if (list == null) Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+            else if (list.isEmpty()) Text(t("Keine Widgets gefunden", "No widgets found"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+            else LazyColumn(Modifier.fillMaxSize()) {
+                items(list, key = { it.pkg }) { g ->
+                    Text(g.label, color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp))
+                    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
+                        items(g.list, key = { it.provider.flattenToString() + it.profile.hashCode() }) { info ->
+                            val (w, h) = Widgets.span(info, state.geo.cellW / density.density, state.geo.cellH / density.density, density.density, s.grid)
+                            WidgetCard(info, "$w × $h") {
+                                state.widgets = false
+                                state.addWidget(info, state.pager?.currentPage ?: 0)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Vorschau eines Widgets, auf höchstens 360 px verkleinert (manche Apps liefern riesige Bilder). */
+private fun loadPreview(ctx: android.content.Context, info: AppWidgetProviderInfo): ImageBitmap? = runCatching {
+    val d = info.loadPreviewImage(ctx, 0) ?: info.loadIcon(ctx, 0) ?: return null
+    val max = 360
+    val iw = d.intrinsicWidth.takeIf { it > 0 } ?: max
+    val ih = d.intrinsicHeight.takeIf { it > 0 } ?: max
+    val k = minOf(1f, max.toFloat() / maxOf(iw, ih))
+    val b = Bitmap.createBitmap((iw * k).roundToInt().coerceAtLeast(1), (ih * k).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    d.setBounds(0, 0, b.width, b.height)
+    d.draw(Canvas(b))
+    b.asImageBitmap()
+}.getOrNull()
+
+@Composable
+private fun WidgetCard(info: AppWidgetProviderInfo, size: String, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
+    val preview by produceState<ImageBitmap?>(null, info) { value = withContext(Dispatchers.IO) { loadPreview(ctx, info) } }
+    Column(
+        Modifier.padding(6.dp).width(170.dp).clip(RoundedCornerShape(20.dp)).background(c.surface).clickable(onClick = onClick).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+            preview?.let { Image(it, null, Modifier.padding(8.dp).fillMaxSize()) }
+        }
+        Text(info.loadLabel(ctx.packageManager), color = c.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2,
+            textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(size, color = c.onSurfaceVariant, fontSize = 12.sp)
+    }
+}
+
+// ---------------------------------------------------------------- Widget-Größe ändern
+
+@Composable
+fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
+    val id = state.resize ?: return
+    val s = Store.settings.value
+    val item = Store.items.value.firstOrNull { it.id == id && it.kind == Kind.WIDGET && it.onDesktop }
+    if (item == null || item.page != state.pager?.currentPage) { state.resize = null; return }
+    val density = LocalDensity.current
+    val info = Widgets.info(item.widget)
+    val (minW, minH) = Widgets.minSpan(info, cellW.value, cellH.value, density.density)
+    val horizontal = info == null || info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
+    val vertical = info == null || info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
+    val cur by rememberUpdatedState(item)
+
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { state.resize = null } })
+    Box(
+        Modifier.offset(cellW * item.x, cellH * item.y).size(cellW * item.w, cellH * item.h).padding(2.dp)
+            .border(2.dp, Color.White, RoundedCornerShape(18.dp)),
+    )
+    val cw = with(density) { cellW.toPx() }
+    val ch = with(density) { cellH.toPx() }
+    // Griffe: links, rechts, oben, unten (Mitte der Kante)
+    val handles = buildList {
+        if (horizontal) { add("l"); add("r") }
+        if (vertical) { add("t"); add("b") }
+    }
+    for (h in handles) {
+        val hx = when (h) { "l" -> cellW * item.x; "r" -> cellW * (item.x + item.w); else -> cellW * item.x + cellW * item.w / 2 }
+        val hy = when (h) { "t" -> cellH * item.y; "b" -> cellH * (item.y + item.h); else -> cellH * item.y + cellH * item.h / 2 }
+        var acc by remember(h) { mutableStateOf(0f) }
+        Box(
+            Modifier.offset(hx - 14.dp, hy - 14.dp).size(28.dp).clip(CircleShape).background(Color.White).padding(6.dp).clip(CircleShape).background(Accent)
+                .pointerInput(h) {
+                    detectDragGestures(onDragStart = { acc = 0f }) { change, d ->
+                        change.consume()
+                        acc += if (h == "l" || h == "r") d.x else d.y
+                        val it = cur
+                        val step = if (h == "l" || h == "r") cw else ch
+                        val n = (acc / step).roundToInt()
+                        if (n == 0) return@detectDragGestures
+                        val next = when (h) {
+                            "r" -> it.copy(w = it.w + n)
+                            "l" -> it.copy(x = it.x + n, w = it.w - n)
+                            "b" -> it.copy(h = it.h + n)
+                            else -> it.copy(y = it.y + n, h = it.h - n)
+                        }
+                        if (next.w >= minW.coerceAtMost(s.cols) && next.h >= minH.coerceAtMost(s.rows) &&
+                            Layout.fits(Store.items.value, next.page, next.x, next.y, next.w, next.h, s.grid, ignore = it.id)
+                        ) {
+                            Store.edit { list -> list.map { e -> if (e.id == it.id) next else e } }
+                            acc -= n * step
+                        }
+                    }
+                },
+        )
+    }
+}
+
+// ---------------------------------------------------------------- Dialoge
+
+@Composable
+fun Dialogs(state: HomeState) {
+    val ctx = LocalContext.current
+    HomeTheme {
+        state.rename?.let { folder ->
+            NameDialog(t("Ordner umbenennen", "Rename folder"), itemLabel(folder), onDismiss = { state.rename = null }) { name ->
+                Store.edit { list -> list.map { if (it.id == folder.id) it.copy(label = name.ifBlank { null }) else it } }
+                state.rename = null
+            }
+        }
+        state.renameApp?.let { app ->
+            NameDialog(t("App umbenennen", "Rename app"), Apps.label(app), reset = app.label, onDismiss = { state.renameApp = null }) { name ->
+                Store.update { s -> s.copy(names = if (name.isBlank() || name == app.label) s.names - app.key else s.names + (app.key to name.trim())) }
+                state.renameApp = null
+            }
+        }
+        if (Actions.needAccessibility.value) AlertDialog(
+            onDismissRequest = { Actions.needAccessibility.value = false },
+            title = { Text(t("Bedienungshilfe nötig", "Accessibility needed")) },
+            text = {
+                Text(t(
+                    "Sperren und „Letzte Apps“ per Geste gehen nur über die Bedienungshilfe „Gimbo Home“. Sie liest keine Inhalte und sieht nichts von anderen Apps, sie löst nur diese Aktionen aus.\n\nIn der Liste „Gimbo Home“ wählen und einschalten.",
+                    "Locking and “Recent apps” by gesture only work through the “Gimbo Home” accessibility service. It reads no content and sees nothing of other apps; it only triggers these actions.\n\nPick “Gimbo Home” in the list and turn it on.",
+                ))
+            },
+            confirmButton = { TextButton({ Actions.needAccessibility.value = false; Actions.openAccessibility(ctx) }) { Text(t("Öffnen", "Open")) } },
+            dismissButton = { TextButton({ Actions.needAccessibility.value = false }) { Text(t("Abbrechen", "Cancel")) } },
+        )
+    }
+}
+
+@Composable
+fun NameDialog(title: String, initial: String, reset: String? = null, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(text, { text = it.take(40) }, singleLine = true) },
+        confirmButton = { TextButton({ onSave(text) }) { Text(t("Speichern", "Save")) } },
+        dismissButton = {
+            Row {
+                if (reset != null && reset != initial) TextButton({ onSave("") }) { Text(t("Zurücksetzen", "Reset")) }
+                TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) }
+            }
+        },
+    )
+}
+
+// ---------------------------------------------------------------- Erster Start
+
+@Composable
+fun Welcome(state: HomeState) {
+    val ctx = LocalContext.current
+    val tick = state.resumed
+    val home = remember(tick) { Actions.isDefaultHome(ctx) }
+    val badges = remember(tick) { Badges.allowed(ctx) }
+    var notified by remember(tick) {
+        mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    }
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notified = it }
+    val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { state.resumed++ }
+    HomeTheme {
+        val c = MaterialTheme.colorScheme
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(14.dp).clip(RoundedCornerShape(30.dp)).background(c.surface).padding(22.dp),
+            ) {
+                Text("GIMBO HOME", style = TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 3.sp))
+                Text(t("Willkommen", "Welcome"), color = c.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                Text(t("Drei kurze Schritte, alles lässt sich später in den Einstellungen ändern.", "Three quick steps; everything can be changed later in settings."),
+                    color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
+                Step(Ic.Home, t("Als Startbildschirm festlegen", "Set as home screen"), t("Damit die Home-Taste hierher führt", "So the home button leads here"), home) {
+                    runCatching { role.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.openHomeSettings(ctx) }
+                }
+                Step(Ic.Bell, t("Benachrichtigungsmarken", "Notification dots"), t("Zeigt Punkte an Apps mit neuen Meldungen; nur gezählt, nichts gelesen oder gespeichert", "Shows dots on apps with new notifications; only counted, nothing read or stored"), badges) {
+                    Actions.openNotificationAccess(ctx)
+                }
+                if (Build.VERSION.SDK_INT >= 33) Step(Ic.Download, t("Hinweis auf Updates", "Update notices"), t("Eine Meldung, wenn eine neue Version bereitsteht", "A notification when a new version is ready"), notified) {
+                    notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                AirButton(t("Los geht's", "Let's go"), Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                    Store.update { it.copy(onboarded = true) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Step(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, done: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(c.surfaceVariant)
+            .clickable(enabled = !done, onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Orb(if (done) Ic.Check else icon, 38.dp)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (done) t("Erledigt", "Done") else sub, color = if (done) Mint else c.onSurfaceVariant, fontSize = 13.sp)
+        }
+        if (!done) Icon(Ic.Chevron, null, tint = c.onSurfaceVariant)
+    }
+}

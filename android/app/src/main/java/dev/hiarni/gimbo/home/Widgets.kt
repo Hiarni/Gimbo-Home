@@ -1,0 +1,197 @@
+package dev.hiarni.gimbo.home
+
+import android.annotation.SuppressLint
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import kotlin.math.ceil
+import kotlin.math.hypot
+
+/** Was ein Widget beim langen Drücken und Ziehen meldet (Koordinaten im Fenster, wie die Compose-Wurzel). */
+interface WidgetTouch {
+    fun longPress(id: Long, x: Float, y: Float)
+    fun dragStart(id: Long, x: Float, y: Float)
+    fun drag(x: Float, y: Float)
+    fun dragEnd()
+    fun dragCancel()
+}
+
+object Widgets {
+    private const val HOST_ID = 1024
+    lateinit var host: Host
+        private set
+    lateinit var awm: AppWidgetManager
+        private set
+    var touch: WidgetTouch? = null
+
+    fun init(ctx: Context) {
+        awm = AppWidgetManager.getInstance(ctx)
+        host = Host(ctx.applicationContext)
+    }
+
+    class Host(ctx: Context) : AppWidgetHost(ctx, HOST_ID) {
+        override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView = HostView(context)
+    }
+
+    /** Fängt langes Drücken ab, ohne das Widget sonst zu stören (Listen darin scrollen weiter, Knöpfe gehen weiter). */
+    class HostView(ctx: Context) : AppWidgetHostView(ctx) {
+        var itemId = -1L
+        private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var pressed = false
+        private var dragging = false
+        private val loc = IntArray(2)
+        private val longPress = Runnable {
+            pressed = true
+            parent?.requestDisallowInterceptTouchEvent(true)
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            touch?.longPress(itemId, downX - rootX(), downY - rootY())
+        }
+
+        private fun rootX(): Float { rootView.getLocationOnScreen(loc); return loc[0].toFloat() }
+        private fun rootY(): Float { rootView.getLocationOnScreen(loc); return loc[1].toFloat() }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = ev.rawX; downY = ev.rawY; pressed = false; dragging = false
+                    removeCallbacks(longPress)
+                    postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                MotionEvent.ACTION_MOVE -> if (!pressed && hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+            }
+            return pressed
+        }
+
+        @SuppressLint("ClickableViewAccessibility") // Klicks bleiben beim Widget, hier nur Ziehen nach langem Drücken
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            if (!pressed) {
+                // Keine klickbare Stelle getroffen: die Berührung trotzdem annehmen (wie Launcher3), sonst kommen Bewegen und
+                // Loslassen hier nie an und das lange Drücken löst nach jedem Tippen oder Blättern aus. Blättert die Seite,
+                // bekommt das Widget ACTION_CANCEL (Compose reicht Bewegungen erst nach dem Blättern weiter).
+                val handled = super.onTouchEvent(ev)
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> if (hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+                }
+                return handled || ev.actionMasked == MotionEvent.ACTION_DOWN
+            }
+            val x = ev.rawX - rootX()
+            val y = ev.rawY - rootY()
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && hypot(ev.rawX - downX, ev.rawY - downY) > slop && !Store.settings.value.lockLayout) {
+                        dragging = true
+                        touch?.dragStart(itemId, x, y)
+                    }
+                    if (dragging) touch?.drag(x, y)
+                }
+                MotionEvent.ACTION_UP -> { if (dragging) touch?.dragEnd(); pressed = false; dragging = false }
+                MotionEvent.ACTION_CANCEL -> { if (dragging) touch?.dragCancel(); pressed = false; dragging = false }
+            }
+            return true
+        }
+
+        override fun onDetachedFromWindow() {
+            removeCallbacks(longPress)
+            super.onDetachedFromWindow()
+        }
+    }
+
+    /** Alle Widgets aller Profile, nach App sortiert. */
+    fun providers(): List<AppWidgetProviderInfo> = runCatching { Apps.la.profiles }.getOrDefault(listOf(Apps.myUser))
+        .flatMap { u -> runCatching { awm.getInstalledProvidersForProfile(u) }.getOrDefault(emptyList()) }
+
+    // Ein Widget, das gerade verbunden oder eingerichtet wird, überlebt so auch, wenn Android den Startbildschirm
+    // währenddessen beendet: ID, Anbieter, Profil, Seite und Platzhalter liegen bis zum Ergebnis in den Einstellungen
+    private fun prefs() = Apps.context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+
+    fun pendingId(): Int = prefs().getInt("pendingWidget", -1)
+
+    /** Widget, das eine andere App gerade anheftet (PinActivity), solange es verbunden/eingerichtet wird. */
+    fun pinId(): Int = prefs().getInt("pinWidget", -1)
+    fun savePin(id: Int) = prefs().edit().putInt("pinWidget", id).apply()
+    fun clearPin() = prefs().edit().remove("pinWidget").apply()
+
+    /** Größe in Zellen, wenn das Raster noch nicht gemessen ist (eigene Activity, gleich nach Prozess-Neustart): aus dem Bildschirm geschätzt. */
+    fun estimateSpan(ctx: Context, info: AppWidgetProviderInfo, grid: Grid): Pair<Int, Int> {
+        val d = ctx.resources.displayMetrics
+        return span(info, d.widthPixels / d.density / grid.cols, d.heightPixels / d.density * 0.8f / grid.rows, d.density, grid)
+    }
+
+    fun savePending(id: Int, info: AppWidgetProviderInfo, page: Int, replace: Long) = prefs().edit()
+        .putInt("pendingWidget", id).putString("pendingProvider", info.provider.flattenToString())
+        .putLong("pendingUser", Apps.serial(info.profile)).putInt("pendingPage", page).putLong("pendingReplace", replace).apply()
+
+    fun clearPending() = prefs().edit().remove("pendingWidget").remove("pendingProvider").remove("pendingUser").remove("pendingPage").remove("pendingReplace").apply()
+
+    /** Gesichertes Vorhaben: ID, Anbieter, Seite, Platzhalter; null, wenn keins offen ist oder der Anbieter fehlt. */
+    fun loadPending(): Pair<Int, Triple<AppWidgetProviderInfo, Int, Long>>? {
+        val p = prefs()
+        val id = p.getInt("pendingWidget", -1).takeIf { it >= 0 } ?: return null
+        val cn = p.getString("pendingProvider", null)?.let(ComponentName::unflattenFromString) ?: return null
+        val user = p.getLong("pendingUser", 0)
+        val info = providers().firstOrNull { it.provider == cn && Apps.serial(it.profile) == user } ?: return null
+        return id to Triple(info, p.getInt("pendingPage", 0), p.getLong("pendingReplace", -1))
+    }
+
+    fun info(id: Int): AppWidgetProviderInfo? = if (id < 0) null else runCatching { awm.getAppWidgetInfo(id) }.getOrNull()
+
+    /** Standardgröße in Zellen (ab Android 12 gibt der Anbieter sie an, sonst aus der Mindestgröße). */
+    fun span(info: AppWidgetProviderInfo, cellWdp: Float, cellHdp: Float, density: Float, grid: Grid): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= 31 && info.targetCellWidth > 0 && info.targetCellHeight > 0)
+            return info.targetCellWidth.coerceIn(1, grid.cols) to info.targetCellHeight.coerceIn(1, grid.rows)
+        val w = ceil(info.minWidth / density / cellWdp).toInt().coerceIn(1, grid.cols)
+        val h = ceil(info.minHeight / density / cellHdp).toInt().coerceIn(1, grid.rows)
+        return w to h
+    }
+
+    /** Kleinste erlaubte Größe in Zellen beim Ändern der Größe. */
+    fun minSpan(info: AppWidgetProviderInfo?, cellWdp: Float, cellHdp: Float, density: Float): Pair<Int, Int> {
+        if (info == null) return 1 to 1
+        val mw = (if (info.minResizeWidth > 0) info.minResizeWidth else info.minWidth) / density
+        val mh = (if (info.minResizeHeight > 0) info.minResizeHeight else info.minHeight) / density
+        return ceil(mw / cellWdp).toInt().coerceAtLeast(1) to ceil(mh / cellHdp).toInt().coerceAtLeast(1)
+    }
+
+    /** Teilt dem Widget seine echte Größe mit (in dp), damit es sein Layout anpasst. */
+    fun size(view: AppWidgetHostView, wDp: Float, hDp: Float) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 31) view.updateAppWidgetSize(Bundle(), listOf(SizeF(wDp, hDp)))
+            else @Suppress("DEPRECATION") view.updateAppWidgetSize(null, wDp.toInt(), hDp.toInt(), wDp.toInt(), hDp.toInt())
+        }
+    }
+
+    /** IDs, die der Host kennt, aber kein Eintrag mehr nutzt (z. B. nach Abbruch beim Einrichten): freigeben. */
+    fun cleanup(items: List<Item>, keep: Set<Int> = setOf(pendingId(), pinId())) {
+        val used = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + keep
+        runCatching { host.appWidgetIds }.getOrNull()?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }
+    }
+
+    /** Nach dem Wiederherstellen: Widgets ohne gültige ID neu verbinden, soweit Android es ohne Rückfrage erlaubt. */
+    fun rebind() {
+        Store.edit { items ->
+            items.map { item ->
+                // Gültig nur, wenn die ID noch genau zu diesem Anbieter gehört (sonst neu verbinden)
+                if (item.kind != Kind.WIDGET) return@map item
+                val bound = info(item.widget)
+                if (bound != null && bound.provider.packageName == item.pkg && bound.provider.className == item.cls &&
+                    runCatching { Apps.serial(bound.profile) }.getOrNull() == item.user) return@map item
+                val user = Apps.user(item.user) ?: return@map item.copy(widget = -1)
+                val id = host.allocateAppWidgetId()
+                val ok = runCatching { awm.bindAppWidgetIdIfAllowed(id, user, ComponentName(item.pkg, item.cls), null) }.getOrDefault(false)
+                if (ok) item.copy(widget = id) else { host.deleteAppWidgetId(id); item.copy(widget = -1) }
+            }
+        }
+    }
+}
