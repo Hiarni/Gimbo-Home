@@ -14,6 +14,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,13 +48,75 @@ object Icons {
 
     fun init(ctx: Context) { app = ctx.applicationContext }
 
+    // ---------------------------------------------------------------- Speicher auf dem Gerät (schneller Kaltstart)
+
+    /** Fertige Symbole als PNG: nach einem Neustart ist die Schublade sofort voll, statt jedes Symbol neu zu rendern. */
+    private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
+
+    private fun diskName(key: String, stamp: Long): String {
+        val s = Store.settings.value
+        val raw = "$key|${s.shape}|${s.iconPack}|${s.icons[key.substringAfter('|').substringBeforeLast('|')]}|$stamp"
+        val md = java.security.MessageDigest.getInstance("SHA-1").digest(raw.toByteArray())
+        return md.joinToString("") { "%02x".format(it) } + ".png"
+    }
+
+    private fun fromDisk(name: String): Icon? = runCatching {
+        val f = java.io.File(disk, name)
+        if (!f.exists()) return null
+        val b = android.graphics.BitmapFactory.decodeFile(f.path) ?: return null
+        Icon(b.asImageBitmap(), dominant(b))
+    }.getOrNull()
+
+    private fun toDisk(name: String, icon: Icon) = runCatching {
+        val f = java.io.File(disk, name)
+        val tmp = java.io.File(disk, "$name.tmp")
+        tmp.outputStream().use { icon.bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        tmp.renameTo(f)
+        // Höchstens 1500 Dateien: die ältesten gehen
+        val all = disk.listFiles()
+        if (all != null && all.size > 1500) all.sortedBy { it.lastModified() }.take(all.size - 1200).forEach { it.delete() }
+    }
+
+    private fun clearDisk() = kotlin.concurrent.thread(name = "gimbo-icons") { disk.listFiles()?.forEach { it.delete() } }
+
+    // ---------------------------------------------------------------- Eigene Symbole
+
+    /** Ordner für eigene Bilder (Datei-Symbole). */
+    val customDir by lazy { java.io.File(app.filesDir, "icons").apply { mkdirs() } }
+
+    /** Eigenes Symbol laden: aus einem Icon-Paket oder einer Datei, unverändert (nur auf Zielgröße). */
+    suspend fun custom(spec: String, px: Int): Icon? {
+        val key = "cu|$spec|$px"
+        cache.get(key)?.let { return it }
+        return withContext(loader) { cache.get(key) ?: runCatching { renderCustom(spec, px) }.getOrNull()?.also { cache.put(key, it) } }
+    }
+
+    private fun renderCustom(spec: String, px: Int): Icon? {
+        if (!CustomIcon.valid(spec)) return null
+        val d: Drawable = when {
+            spec.startsWith("pack:") -> {
+                val (pkg, name) = spec.removePrefix("pack:").split(':')
+                IconPacks.drawableByName(app, pkg, name) ?: return null
+            }
+            else -> {
+                val f = java.io.File(customDir, spec.removePrefix("file:"))
+                BitmapDrawable(app.resources, android.graphics.BitmapFactory.decodeFile(f.path) ?: return null)
+            }
+        }
+        val bmp = plain(d, px)
+        return Icon(bmp.asImageBitmap(), dominant(bmp))
+    }
+
     /** Nur für die README-Bilder in den Tests: liefert Beispielsymbole zum Schlüssel, ohne Paketverwaltung. */
     internal var preview: ((String) -> Icon?)? = null
 
     fun cached(key: String): Icon? = cache.get(key) ?: preview?.invoke(key)?.also { cache.put(key, it) }
 
     /** Nach Wechsel von Icon-Paket, Form oder Größe alles neu rendern. */
-    fun clear() { cache.evictAll(); packFor = null; generation.intValue++ }
+    fun clear() { cache.evictAll(); packFor = null; clearDisk(); generation.intValue++ }
+
+    /** Nach dem Ändern eines einzelnen Symbols: nur dessen Einträge neu (Speicher und Datei sind am Schlüssel erkennbar). */
+    fun refresh() { cache.evictAll(); generation.intValue++ }
 
     fun trim() = cache.trimToSize(cache.maxSize() / 2)
 
@@ -69,7 +132,11 @@ object Icons {
         val key = appKey(pkg, cls, serial, px)
         cache.get(key)?.let { return it }
         return withContext(loader) {
-            cache.get(key) ?: runCatching { renderApp(pkg, cls, serial, px) }.getOrNull()?.also { cache.put(key, it) }
+            cache.get(key) ?: run {
+                val stamp = Apps.stamp("$pkg/$cls#$serial")
+                val name = diskName(key, stamp)
+                fromDisk(name) ?: runCatching { renderApp(pkg, cls, serial, px) }.getOrNull()?.also { if (stamp != 0L) toDisk(name, it) }
+            }?.also { cache.put(key, it) }
         }
     }
 
@@ -95,6 +162,7 @@ object Icons {
         }
         val info = Apps.info("$pkg/$cls#$serial")
         val user = Apps.user(serial)
+        s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px)?.let { return it } }
         val fromPack = pack?.drawable("$pkg/$cls")
         val d = fromPack ?: info?.getIcon(app.resources.displayMetrics.densityDpi) ?: return null
         var bmp = if (fromPack != null) plain(fromPack, px) else shaped(d, px, s.shape)
@@ -194,6 +262,8 @@ object IconPacks {
 
     class Pack(private val res: Resources, private val pkg: String, private val map: Map<String, String>) {
         val size get() = map.size
+        /** Alle Bildnamen des Pakets (für die Auswahl eines eigenen Symbols), sortiert. */
+        val names: List<String> get() = map.values.distinct().sorted()
         fun drawable(component: String): Drawable? {
             val name = map[component] ?: return null
             @Suppress("DiscouragedApi")
@@ -201,6 +271,13 @@ object IconPacks {
             return runCatching { res.getDrawable(id, null) }.getOrNull()
         }
     }
+
+    fun drawableByName(ctx: Context, pkg: String, name: String): Drawable? = runCatching {
+        val res = ctx.packageManager.getResourcesForApplication(pkg)
+        @Suppress("DiscouragedApi")
+        val id = res.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return null
+        res.getDrawable(id, null)
+    }.getOrNull()
 
     fun load(ctx: Context, pkg: String): Pack? = runCatching {
         val res = ctx.packageManager.getResourcesForApplication(pkg)

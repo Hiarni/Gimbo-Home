@@ -48,8 +48,9 @@ object Store {
         val new = f(old)
         if (new == old) return
         settings.value = new
-        if (new.cols != old.cols || new.rows != old.rows || new.dockSlots != old.dockSlots || new.dock != old.dock) {
-            items.value = Layout.fit(items.value, new.grid, new.dockSlots, new.dock)
+        if (new.dockSlots != old.dockSlots || new.dockRows != old.dockRows) items.value = Layout.reflowDock(items.value, old.dockSlots, new.dockSlots, new.dockRows)
+        if (new.cols != old.cols || new.rows != old.rows || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots || new.dock != old.dock) {
+            items.value = Layout.fit(items.value, new.grid, new.dockCapacity, new.dock)
         }
         if (new.iconPack != old.iconPack || new.shape != old.shape) Icons.clear()
         if (new.badges != old.badges) Badges.refresh()
@@ -171,7 +172,7 @@ object Store {
     fun restore(data: Pair<Settings, List<Item>>) {
         val cur = settings.value
         settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = true)
-        items.value = Layout.fit(data.second, data.first.grid, data.first.dockSlots, data.first.dock)
+        items.value = Layout.fit(data.second, data.first.grid, data.first.dockCapacity, data.first.dock)
         save()
     }
 

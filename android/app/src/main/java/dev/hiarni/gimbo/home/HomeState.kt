@@ -31,6 +31,9 @@ data class Drag(val item: Item, val grab: Offset, val size: IntSize, val fromDra
 /** Langes Drücken: Menü an [anchor] (Fenster-Koordinaten) für einen Eintrag, eine App aus der Schublade oder freie Fläche. */
 data class Menu(val anchor: Rect, val item: Item? = null, val app: AppInfo? = null, val page: Int = 0)
 
+/** Was bearbeitet wird: [item] (auf Startbildschirm, Dock, in Ordnern) oder [app] (Schublade; gilt dann überall). */
+data class Edit(val item: Item? = null, val app: AppInfo? = null)
+
 /** Geometrie, die das Ablegen braucht (Fenster-Koordinaten in px). */
 class Geometry {
     var grid = Rect.Zero
@@ -53,8 +56,14 @@ class HomeState {
     val pointer = mutableStateOf(Offset.Zero)
     var resize by mutableStateOf<Long?>(null)
     var widgets by mutableStateOf(false)
-    var rename by mutableStateOf<Item?>(null)
-    var renameApp by mutableStateOf<AppInfo?>(null)
+    /** Seitenübersicht: alle Startbildschirme verkleinert (hinzufügen, verschieben, Startseite, entfernen). */
+    var overview by mutableStateOf(false)
+    /** Bearbeiten (Name, Symbol, Wischgeste, Ordnerfarbe): ein Eintrag oder eine App aus der Schublade. */
+    var edit by mutableStateOf<Edit?>(null)
+    /** Aktion an diese Stelle legen (Seite, x, y), nach Wahl aus der Liste. */
+    var addAction by mutableStateOf<Triple<Int, Int, Int>?>(null)
+    /** App einer Gruppe (Tab der Schublade) zuordnen. */
+    var groupApp by mutableStateOf<AppInfo?>(null)
     var query by mutableStateOf("")
     /** Steigt, wenn die Suche den Fokus bekommen soll. */
     var focusSearch by mutableIntStateOf(0)
@@ -68,9 +77,29 @@ class HomeState {
     var setupWidget: (Item) -> Unit = {}
     var reconfigure: (Item) -> Unit = {}
     var pager: PagerState? = null
+    /** Echte Seitenzahl; beim endlosen Blättern hat der Pager [LOOP]-mal so viele (Seite = Index modulo [pages]). */
+    var pages = 1
+    var looping = false
+
+    /** Aktuelle echte Seite (auch beim endlosen Blättern). */
+    val page: Int get() = (pager?.currentPage ?: 0).let { if (looping) it % pages else it }
+
+    /** Pager-Index der echten Seite [p], der am nächsten an der aktuellen liegt. */
+    fun indexOf(p: Int): Int {
+        val pg = pager ?: return p
+        if (!looping) return p.coerceIn(0, pg.pageCount - 1)
+        val base = pg.currentPage - pg.currentPage % pages
+        return listOf(base - pages + p, base + p, base + pages + p).minBy { kotlin.math.abs(it - pg.currentPage) }.coerceIn(0, pg.pageCount - 1)
+    }
+
+    /** Gewünschte Seite; der Startbildschirm springt erst nach dem Neuaufbau hin (neue Seite, neuer Pager). */
+    var target by mutableStateOf<Pair<Int, Boolean>?>(null)
+
+    @Suppress("UNUSED_PARAMETER")
+    fun goTo(scope: CoroutineScope, p: Int, animate: Boolean = true) { target = p to animate }
     private var anim: Job? = null
 
-    val busy get() = drag != null || menu != null || folder != null || resize != null || widgets || drawer > 0f || !Store.settings.value.onboarded
+    val busy get() = drag != null || menu != null || folder != null || resize != null || widgets || overview || drawer > 0f || !Store.settings.value.onboarded
 
     /** Zuletzt erledigte Bitte um den Such-Fokus (die Schublade entsteht bei jedem Öffnen neu). */
     var focusHandled = 0
@@ -102,20 +131,32 @@ class HomeState {
     }
 
     fun closeOverlays() {
-        rename = null
-        renameApp = null
+        edit = null
+        addAction = null
+        groupApp = null
         menu = null
         folder = null
         resize = null
         widgets = false
+        overview = false
+    }
+
+    /** Was eine Aktion auf dem Startbildschirm selbst öffnet (alles andere erledigt [Actions.run]). */
+    fun ui(scope: CoroutineScope): (String) -> Unit = { a ->
+        when (a) {
+            Action.PAGES -> { closeOverlays(); if (drawer > 0f) closeDrawer(scope); overview = true }
+            Action.WIDGETS -> { closeOverlays(); if (drawer > 0f) closeDrawer(scope); widgets = true }
+            else -> openDrawer(scope, a == Action.SEARCH)
+        }
     }
 
     /** Zurück-Taste: das Oberste schließen. true, wenn etwas zu war. */
     fun back(scope: CoroutineScope): Boolean = when {
-        rename != null || renameApp != null -> { rename = null; renameApp = null; true }
+        edit != null || addAction != null || groupApp != null -> { edit = null; addAction = null; groupApp = null; true }
         menu != null -> { menu = null; true }
         resize != null -> { resize = null; true }
         widgets -> { widgets = false; true }
+        overview -> { overview = false; true }
         folder != null -> { folder = null; true }
         drawer > 0f -> { closeDrawer(scope); true }
         else -> false
@@ -146,6 +187,7 @@ fun Modifier.itemGestures(
     onGloballyPositioned { holder[0] = it }.pointerInput(key) {
         awaitEachGesture {
             val down = awaitFirstDown()
+            val multi = { Touch.multiAt >= down.uptimeMillis }
             val slop = viewConfiguration.touchSlop
             // 1 = angetippt, 0 = abgegeben, null = lange gedrückt
             val result = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -155,6 +197,7 @@ fun Modifier.itemGestures(
                     val c = ev.changes.firstOrNull { it.id == down.id }
                     r = when {
                         c == null -> 0
+                        multi() || ev.changes.count { it.pressed } > 1 -> 0
                         !c.pressed -> if (c.isConsumed) 0 else { c.consume(); 1 }
                         c.isConsumed || (c.position - down.position).getDistance() > slop -> 0
                         else -> -1
@@ -164,6 +207,7 @@ fun Modifier.itemGestures(
             }
             val lc = holder[0] ?: return@awaitEachGesture
             if (!lc.isAttached) return@awaitEachGesture
+            if (multi()) return@awaitEachGesture
             when (result) {
                 0 -> return@awaitEachGesture
                 1 -> { tap(lc.boundsInRoot()); return@awaitEachGesture }
@@ -198,5 +242,23 @@ fun Modifier.itemGestures(
                 finish(true)
             }
         }
+    }
+}
+
+/**
+ * Merkt, wann zuletzt zwei Finger gleichzeitig auf dem Startbildschirm lagen. Ein Symbol sieht nur die Finger, die auf ihm
+ * landen; so erkennt es trotzdem, dass gerade zusammengezogen oder mit zwei Fingern gewischt wird.
+ */
+object Touch {
+    @Volatile var multiAt = -1L
+}
+
+/** Beobachtet nur (verbraucht nichts), vor allen Kindern. */
+fun Modifier.watchMultiTouch(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        do {
+            val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (ev.changes.count { it.pressed } > 1) Touch.multiAt = ev.changes.maxOf { it.uptimeMillis }
+        } while (ev.changes.any { it.pressed })
     }
 }

@@ -8,12 +8,12 @@ import org.json.JSONObject
 const val DESKTOP = -100L
 const val DOCK = -101L
 
-enum class Kind { APP, SHORTCUT, FOLDER, WIDGET }
+enum class Kind { APP, SHORTCUT, FOLDER, WIDGET, ACTION }
 
 /**
  * Ein Eintrag auf dem Startbildschirm, im Dock oder in einem Ordner ([container] = Ordner-ID, [x] = Reihenfolge).
  * APP/WIDGET: [pkg]/[cls] = Aktivität bzw. Widget-Anbieter. SHORTCUT: [pkg] + [shortcut]. [user] = Seriennummer des Profils.
- * FOLDER: [label] = Name. WIDGET: [widget] = ID beim AppWidgetHost (-1 = muss neu eingerichtet werden, z. B. nach Wiederherstellung).
+ * FOLDER: [label] = Name. ACTION: [shortcut] = Aktion aus [Action] (App-Schublade, Einstellungen …). WIDGET: [widget] = ID beim AppWidgetHost (-1 = muss neu eingerichtet werden, z. B. nach Wiederherstellung).
  */
 data class Item(
     val id: Long,
@@ -30,6 +30,10 @@ data class Item(
     val label: String? = null,
     val shortcut: String? = null,
     val widget: Int = -1,
+    /** Eigenes Symbol für Verknüpfung oder Aktion ([CustomIcon]); bei Ordnern die Farbe als Hex „#RRGGBB“. */
+    val icon: String? = null,
+    /** Aktion beim Wischen nach oben auf diesem Symbol ([Action] oder „app:…“), sonst die Geste des Startbildschirms. */
+    val swipe: String? = null,
 ) {
     val onDesktop get() = container == DESKTOP
     val inDock get() = container == DOCK
@@ -47,6 +51,7 @@ sealed interface Target {
 }
 
 object Layout {
+    val COLOR = Regex("#[0-9A-Fa-f]{6}")
     const val MAX_ITEMS = 2000
 
     fun overlaps(a: Item, x: Int, y: Int, w: Int, h: Int) = a.x < x + w && x < a.x + a.w && a.y < y + h && y < a.y + a.h
@@ -136,7 +141,7 @@ object Layout {
             is Target.Cell -> {
                 if (existing != null && existing.onDesktop && existing.page == target.page && existing.x == target.x && existing.y == target.y) return items
                 val occupant = if (moving.w == 1 && moving.h == 1) at(items, target.page, target.x, target.y)?.takeIf { it.id != moving.id } else null
-                if (icon && occupant != null && occupant.kind != Kind.WIDGET) return merge(items, moving, occupant)
+                if (icon && occupant != null && occupant.kind != Kind.WIDGET && occupant.kind != Kind.ACTION) return merge(items, moving, occupant)
                 val base = detach(items, moving.id)
                 val w = moving.w.coerceAtMost(grid.cols)
                 val h = moving.h.coerceAtMost(grid.rows)
@@ -151,7 +156,7 @@ object Layout {
                 if (moving.kind == Kind.WIDGET || target.slot !in 0 until dockSlots) return items
                 if (existing != null && existing.inDock && existing.x == target.slot) return items
                 val occupant = dockAt(items, target.slot)?.takeIf { it.id != moving.id }
-                if (occupant != null && icon && occupant.kind != Kind.WIDGET) return merge(items, moving, occupant)
+                if (occupant != null && icon && occupant.kind != Kind.WIDGET && occupant.kind != Kind.ACTION) return merge(items, moving, occupant)
                 val base = detach(items, moving.id)
                 val slot = if (dockAt(base, target.slot) == null) target.slot
                 else (0 until dockSlots).minByOrNull { s -> if (dockAt(base, s) == null) kotlin.math.abs(s - target.slot) else Int.MAX_VALUE }
@@ -190,6 +195,37 @@ object Layout {
             out = out + placed
         }
         return out
+    }
+
+    /** Seite [page] samt Inhalt entfernen; die Seiten dahinter rücken nach. */
+    fun removePage(items: List<Item>, page: Int): List<Item> {
+        val gone = items.filter { it.onDesktop && it.page == page }.map { it.id }
+        var out = items
+        for (id in gone) out = remove(out, id)
+        return out.map { if (it.onDesktop && it.page > page) it.copy(page = it.page - 1) else it }
+    }
+
+    /**
+     * Neue Dock-Aufteilung: jedes Symbol behält Reihe und Spalte (Platz = Reihe × Plätze + Spalte). Was nicht mehr hineinpasst,
+     * bekommt einen ungültigen Platz und wandert beim anschließenden [fit] auf den Startbildschirm.
+     */
+    fun reflowDock(items: List<Item>, oldSlots: Int, newSlots: Int, newRows: Int): List<Item> = items.map {
+        if (!it.inDock) it
+        else {
+            val r = it.x / oldSlots
+            val c = it.x % oldSlots
+            it.copy(x = if (c < newSlots && r < newRows) r * newSlots + c else Int.MAX_VALUE / 2)
+        }
+    }
+
+    /** Zwei Seiten tauschen (in der Seitenübersicht verschieben). */
+    fun swapPages(items: List<Item>, a: Int, b: Int): List<Item> = items.map {
+        when {
+            !it.onDesktop -> it
+            it.page == a -> it.copy(page = b)
+            it.page == b -> it.copy(page = a)
+            else -> it
+        }
     }
 
     /** Leere Seiten zwischendrin schließen (nach dem Ziehen), Seite 0 bleibt immer. */
@@ -235,6 +271,8 @@ object Layout {
             it.label?.let { l -> put("label", l) }
             it.shortcut?.let { s -> put("sc", s) }
             if (it.widget != -1) put("wid", it.widget)
+            it.icon?.let { i -> put("icon", i) }
+            it.swipe?.let { w -> put("swipe", w) }
         })
     }
 
@@ -260,17 +298,20 @@ object Layout {
                 label = if (o.has("label")) o.optString("label").take(100) else null,
                 shortcut = if (o.has("sc")) o.optString("sc").take(512) else null,
                 widget = if (keepWidgetIds) o.optInt("wid", -1) else -1,
+                icon = o.optString("icon").takeIf { v -> if (kind == Kind.FOLDER) COLOR.matches(v) else CustomIcon.valid(v) },
+                swipe = o.optString("swipe").takeIf { v -> v in Action.ITEMS || (v.startsWith(Action.APP) && v.length < 600) },
             )
             val valid = when (kind) {
                 Kind.APP -> NAME.matches(it.pkg) && it.cls.isNotEmpty()
                 Kind.SHORTCUT -> NAME.matches(it.pkg) && !it.shortcut.isNullOrEmpty()
                 Kind.WIDGET -> NAME.matches(it.pkg) && it.cls.isNotEmpty() && c == DESKTOP
                 Kind.FOLDER -> c == DESKTOP || c == DOCK
+                Kind.ACTION -> it.shortcut in Action.ITEMS
             }
             if (valid && (c == DESKTOP || c == DOCK || c >= 0)) raw += it
         }
         val folders = raw.filter { it.kind == Kind.FOLDER }.map { it.id }.toSet()
-        return raw.filter { it.container == DESKTOP || it.container == DOCK || (it.container in folders && it.kind != Kind.FOLDER && it.kind != Kind.WIDGET) }
+        return raw.filter { it.container == DESKTOP || it.container == DOCK || (it.container in folders && it.kind != Kind.FOLDER && it.kind != Kind.WIDGET && it.kind != Kind.ACTION) }
             .filter { it.kind != Kind.FOLDER || raw.any { k -> k.container == it.id } }
     }
 

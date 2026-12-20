@@ -75,4 +75,23 @@ class LogicTest {
         assertEquals(de.map { it.version to it.points.size + it.fixes.size }, en.map { it.version to it.points.size + it.fixes.size })
         assertFalse(de.first().points.isEmpty())
     }
+
+    @Test fun neueEinstellungenUndAltbestand() {
+        // Alte Felder werden übernommen: keine Seitenpunkte → Anzeige „none“, kein Dock-Hintergrund → Stil „none“
+        val old = Settings.fromJson(JSONObject("""{"pageDots":false,"dockBg":false}"""))
+        assertEquals("none", old.indicator)
+        assertEquals("none", old.dockStyle)
+        // Unbekannte Werte fallen auf den Standard zurück, Bereiche werden begrenzt
+        val bad = Settings.fromJson(JSONObject("""{"transition":"wirbel","dockRows":9,"badgeSize":5000,"pages":-3,"homePage":77,"twoDown":"x","groups":[{"name":"  ","apps":["a"]},{"name":"Spiele","apps":["g#0",""]}],"icons":{"k":"file:../../etc","j":"file:0123456789abcdef.png"}}"""))
+        assertEquals("slide", bad.transition)
+        assertEquals(Settings().dockRows, bad.dockRows)
+        assertEquals(Settings().badgeSize, bad.badgeSize)
+        assertEquals(Action.DRAWER, bad.twoDown)
+        assertEquals(listOf("Spiele" to setOf("g#0")), bad.groups)
+        assertEquals(mapOf("j" to "file:0123456789abcdef.png"), bad.icons)
+        val full = Settings(dockStyle = "float", dockRows = 2, drawerStyle = "list", drawerSort = "used", badgeColor = "red", badgePos = "bottomStart",
+            transition = "cube", pages = 3, homePage = 1, groups = listOf("Arbeit" to setOf("a#0", "b#0")), icons = mapOf("a#0" to "pack:p.q:ic_a"), dim = 30)
+        assertEquals(full, Settings.fromJson(full.toJson()))
+    }
+
 }

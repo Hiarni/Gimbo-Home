@@ -116,10 +116,22 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
         when {
             item == null && app == null -> {
                 add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
+                if (!s.lockLayout) add(Entry(Ic.Star, t("Aktion hinzufügen", "Add action")) {
+                    close()
+                    val g = state.geo
+                    val cx = ((m.anchor.center.x - g.grid.left) / g.cellW).toInt().coerceIn(0, s.cols - 1)
+                    val cy = ((m.anchor.center.y - g.grid.top) / g.cellH).toInt().coerceIn(0, s.rows - 1)
+                    state.addAction = Triple(m.page, cx, cy)
+                })
+                add(Entry(Ic.Pages, t("Seiten", "Pages")) { close(); state.overview = true })
                 add(Entry(Ic.Wallpaper, t("Hintergrundbild", "Wallpaper")) {
-                    close(); Actions.open(ctx, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), t("Hintergrundbild", "Wallpaper")))
+                    close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java).putExtra("page", "wallpaper"))
                 })
                 add(Entry(Ic.Settings, t("Einstellungen", "Settings")) { close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java)) })
+            }
+            item?.kind == Kind.ACTION -> {
+                add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
+                if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
             item?.kind == Kind.WIDGET -> {
                 val info = Widgets.info(item.widget)
@@ -130,26 +142,25 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
             item?.kind == Kind.FOLDER -> {
-                add(Entry(Ic.Edit, t("Umbenennen", "Rename")) { close(); state.rename = item })
+                add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
                 if (!s.lockLayout) add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
-                    close(); Store.edit { Layout.compactPages(Layout.unfold(it, item.id, s.grid)) }
+                    close(); Store.edit { tidyPages(Layout.unfold(it, item.id, s.grid)) }
                 })
             }
             else -> {
                 val (p, c, u) = target ?: Triple(item!!.pkg, item.cls, item.user)
-                if (item?.kind != Kind.SHORTCUT) add(Entry(Ic.Edit, t("Umbenennen", "Rename")) {
-                    close(); state.renameApp = app ?: Apps.find(p, c, u) ?: AppInfo(p, c, Apps.myUser, u, itemLabel(item!!), false)
-                })
+                add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = if (item != null) Edit(item = item) else Edit(app = app) })
                 add(Entry(Ic.Info, t("App-Info", "App info")) { close(); Apps.details(ctx, p, c, u) })
                 if (app != null) {
                     if (!s.lockLayout) add(Entry(Ic.Home, t("Zum Startbildschirm", "Add to home screen")) {
                         close()
                         Store.edit { list ->
-                            val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.pager?.currentPage ?: 0)
+                            val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.page)
                             list + Item(Layout.nextId(list), Kind.APP, DESKTOP, pg, x, y, pkg = app.pkg, cls = app.cls, user = app.serial)
                         }
                         Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
                     })
+                    add(Entry(Ic.Folder, t("Gruppen", "Groups")) { close(); state.groupApp = app })
                     add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.copy(hidden = it.hidden + app.key) } })
                 } else if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
                 if (item?.kind != Kind.SHORTCUT && !Apps.isSystem(p, u)) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, p, u) })
@@ -190,7 +201,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                             if (s.lockLayout) return@combinedClickable
                             val u = target!!.third
                             Store.edit { list ->
-                                val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.pager?.currentPage ?: 0)
+                                val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.page)
                                 list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, pkg = sc.info.`package`, user = u,
                                     shortcut = sc.info.id, label = (sc.info.shortLabel ?: sc.info.longLabel)?.toString())
                             }
@@ -239,8 +250,9 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
             contentAlignment = Alignment.Center,
         ) {
             val cols = if (kids.size <= 4) 2 else if (kids.size <= 9) 3 else 4
-            val spec = remember(state.geo.cellW) {
-                val dp = (minOf(state.geo.cellW / density.density * 0.64f, 64f) * Store.settings.value.iconScale / 100f).coerceIn(28f, 96f)
+            val scale = Store.settings.value.folderIconScale
+            val spec = remember(state.geo.cellW, scale, density) {
+                val dp = (minOf(state.geo.cellW / density.density * 0.64f, 64f) * scale / 100f).coerceIn(28f, 96f)
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
             }
             Column(
@@ -248,15 +260,15 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
                     .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp),
             ) {
                 Text(itemLabel(folder), color = c.onSurface, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.fillMaxWidth().clickable { state.rename = folder }.padding(bottom = 12.dp, start = 4.dp))
+                    modifier = Modifier.fillMaxWidth().clickable { state.edit = Edit(item = folder) }.padding(bottom = 12.dp, start = 4.dp))
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     for (row in kids.chunked(cols)) Row(Modifier.fillMaxWidth()) {
                         for (k in row) {
                             ItemFace(
-                                k, items, spec, true,
+                                k, items, spec, Store.settings.value.folderLabels,
                                 Modifier.weight(1f).padding(vertical = 8.dp).itemGestures(
                                     key = k.id,
-                                    onTap = { b -> openItem(ctx, state, k, b); state.folder = null },
+                                    onTap = { b -> openItem(ctx, state, k, b, scope); state.folder = null },
                                     onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, item = k) },
                                     canDrag = { !Store.settings.value.lockLayout },
                                     onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(k, grab, size, false) },
@@ -308,7 +320,7 @@ fun WidgetPicker(state: HomeState) {
                             val (w, h) = Widgets.span(info, state.geo.cellW / density.density, state.geo.cellH / density.density, density.density, s.grid)
                             WidgetCard(info, "$w × $h") {
                                 state.widgets = false
-                                state.addWidget(info, state.pager?.currentPage ?: 0)
+                                state.addWidget(info, state.page)
                             }
                         }
                     }
@@ -357,7 +369,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
     val id = state.resize ?: return
     val s = Store.settings.value
     val item = Store.items.value.firstOrNull { it.id == id && it.kind == Kind.WIDGET && it.onDesktop }
-    if (item == null || item.page != state.pager?.currentPage) { state.resize = null; return }
+    if (item == null || item.page != state.page) { state.resize = null; return }
     val density = LocalDensity.current
     val info = Widgets.info(item.widget)
     val (minW, minH) = Widgets.minSpan(info, cellW.value, cellH.value, density.density)
@@ -415,25 +427,24 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
 fun Dialogs(state: HomeState) {
     val ctx = LocalContext.current
     HomeTheme {
-        state.rename?.let { folder ->
-            NameDialog(t("Ordner umbenennen", "Rename folder"), itemLabel(folder), onDismiss = { state.rename = null }) { name ->
-                Store.edit { list -> list.map { if (it.id == folder.id) it.copy(label = name.ifBlank { null }) else it } }
-                state.rename = null
+        state.edit?.let { e -> EditDialog(e) { state.edit = null } }
+        state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
+        state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->
+            state.addAction = null
+            val s = Store.settings.value
+            Store.edit { list ->
+                val (pg, x, y) = at
+                val spot = if (Layout.fits(list, pg, x, y, 1, 1, s.grid)) Triple(pg, x, y) else Layout.firstFree(list, 1, 1, s.grid, pg)
+                list + Item(Layout.nextId(list), Kind.ACTION, DESKTOP, spot.first, spot.second, spot.third, shortcut = action)
             }
-        }
-        state.renameApp?.let { app ->
-            NameDialog(t("App umbenennen", "Rename app"), Apps.label(app), reset = app.label, onDismiss = { state.renameApp = null }) { name ->
-                Store.update { s -> s.copy(names = if (name.isBlank() || name == app.label) s.names - app.key else s.names + (app.key to name.trim())) }
-                state.renameApp = null
-            }
-        }
+        } }
         if (Actions.needAccessibility.value) AlertDialog(
             onDismissRequest = { Actions.needAccessibility.value = false },
             title = { Text(t("Bedienungshilfe nötig", "Accessibility needed")) },
             text = {
                 Text(t(
-                    "Sperren und „Letzte Apps“ per Geste gehen nur über die Bedienungshilfe „Gimbo Home“. Sie liest keine Inhalte und sieht nichts von anderen Apps, sie löst nur diese Aktionen aus.\n\nIn der Liste „Gimbo Home“ wählen und einschalten.",
-                    "Locking and “Recent apps” by gesture only work through the “Gimbo Home” accessibility service. It reads no content and sees nothing of other apps; it only triggers these actions.\n\nPick “Gimbo Home” in the list and turn it on.",
+                    "Sperren, „Letzte Apps“, Screenshot, Ein/Aus-Menü und geteilter Bildschirm gehen nur über die Bedienungshilfe „Gimbo Home“. Sie liest keine Inhalte und sieht nichts von anderen Apps, sie löst nur diese Aktionen aus.\n\nIn der Liste „Gimbo Home“ wählen und einschalten.",
+                    "Lock, recent apps, screenshot, power menu and split screen only work through the “Gimbo Home” accessibility service. It reads no content and sees nothing of other apps; it only triggers these actions.\n\nPick “Gimbo Home” in the list and turn it on.",
                 ))
             },
             confirmButton = { TextButton({ Actions.needAccessibility.value = false; Actions.openAccessibility(ctx) }) { Text(t("Öffnen", "Open")) } },

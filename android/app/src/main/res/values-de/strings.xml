@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_name">Gimbo-Home-Einstellungen</string>
-    <string name="lock_service_description">Erlaubt Gimbo Home, den Bildschirm per Geste (Doppeltippen, Wischen) zu sperren und die letzten Apps zu öffnen. Liest keine Bildschirminhalte und empfängt keine Ereignisse anderer Apps.</string>
+    <string name="lock_service_description">Erlaubt Gimbo Home, Systemaktionen per Geste auszuführen: Bildschirm sperren, letzte Apps, Screenshot, Ein/Aus-Menü und geteilter Bildschirm. Liest keine Bildschirminhalte und empfängt keine Ereignisse anderer Apps.</string>
 </resources>

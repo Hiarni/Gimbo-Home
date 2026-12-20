@@ -144,4 +144,48 @@ class ModelTest {
         }
         assertNotNull(items)
     }
+
+    @Test fun seiteEntfernenUndTauschen() {
+        val items = listOf(app(1, 0, 0, 0), app(2, 0, 0, 1), app(3, 1, 1, 2), Item(9, Kind.APP, DOCK, 0, 0, 0, pkg = "d", cls = "d.M"))
+        val out = Layout.removePage(items, 1)
+        valid(out)
+        assertEquals(listOf(1L, 3L, 9L), out.map { it.id }.sorted())
+        assertEquals(1, out.single { it.id == 3L }.page)
+        assertEquals(0, out.single { it.id == 9L }.page) // Dock bleibt
+        val swapped = Layout.swapPages(items, 0, 2)
+        assertEquals(2, swapped.single { it.id == 1L }.page)
+        assertEquals(0, swapped.single { it.id == 3L }.page)
+        assertEquals(items.single { it.id == 9L }, swapped.single { it.id == 9L })
+    }
+
+    @Test fun aktionenBleibenAusOrdnernDraußen() {
+        val act = Item(5, Kind.ACTION, DESKTOP, 0, 1, 0, shortcut = Action.DRAWER)
+        val out = Layout.drop(listOf(app(1, 0, 0), act), act, Target.Cell(0, 0, 0), grid, 5)
+        valid(out)
+        assertTrue(out.none { it.kind == Kind.FOLDER })
+        // Aktions-Einträge aus einer Datei: nur bekannte Aktionen, eigene Farbe/Symbol nur in gültiger Form
+        val arr = JSONArray("""[{"id":1,"kind":"ACTION","c":-100,"p":0,"x":0,"y":0,"sc":"drawer","icon":"file:0123456789abcdef.png"},{"id":2,"kind":"ACTION","c":-100,"p":0,"x":1,"y":0,"sc":"rm -rf"},{"id":3,"kind":"FOLDER","c":-100,"p":0,"x":2,"y":0,"icon":"javascript:x"},{"id":4,"kind":"FOLDER","c":-100,"p":0,"x":3,"y":0,"icon":"#4A68C9"}]""")
+        val read = Layout.fromJson(arr)
+        assertEquals(Action.DRAWER, read.single { it.id == 1L }.shortcut)
+        assertEquals("file:0123456789abcdef.png", read.single { it.id == 1L }.icon)
+        assertNull(read.firstOrNull { it.id == 2L })
+        assertNull(read.firstOrNull { it.id == 3L }?.icon)
+    }
+
+    @Test fun dockBehältReiheUndSpalte() {
+        val dock = (0 until 10).map { Item(50L + it, Kind.APP, DOCK, 0, it, 0, pkg = "d$it", cls = "d$it.M") }
+        // 5 × 2 → 4 × 2: die rechte Spalte fällt weg, alles andere bleibt in seiner Reihe
+        val out = Layout.fit(Layout.reflowDock(dock, 5, 4, 2), grid, 8, true)
+        valid(out)
+        assertEquals(3, out.single { it.id == 53L }.x)
+        assertEquals(4, out.single { it.id == 55L }.x)   // Reihe 1, Spalte 0
+        assertTrue(out.single { it.id == 54L }.onDesktop)
+        assertTrue(out.single { it.id == 59L }.onDesktop)
+        // 6 × 1 → 3 × 2: gleiche Zahl an Plätzen, aber die Reihe wird nicht umgebrochen
+        val six = dock.take(6)
+        val folded = Layout.fit(Layout.reflowDock(six, 6, 3, 2), grid, 6, true)
+        valid(folded)
+        assertEquals(listOf(0, 1, 2), folded.filter { it.inDock }.map { it.x }.sorted())
+        assertEquals(3, folded.count { it.onDesktop })
+    }
 }

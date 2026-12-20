@@ -1,0 +1,3 @@
+# Startprofil: der eigene Code wird bei der Installation vorab übersetzt (schnellerer erster Start, flüssigeres Blättern).
+HSPLdev/hiarni/gimbo/home/**->**(**)**
+Ldev/hiarni/gimbo/home/**;

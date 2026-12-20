@@ -1,0 +1,498 @@
+package dev.hiarni.gimbo.home
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlin.math.roundToInt
+
+// Bearbeiten von Symbolen (Name, eigenes Symbol, Wischgeste, Ordnerfarbe), Aktionen wählen und die Seitenübersicht.
+
+/** Ordnerfarben zur Wahl (dezent, passend zu Gimbo). */
+val FOLDER_COLORS = listOf("#4A68C9", "#2FA36B", "#E5484D", "#F08A24", "#8B5CF6", "#0EA5B7", "#D9468F", "#5A6378")
+
+/**
+ * Eigenes Bild als Symbol übernehmen: höchstens 4 MB lesen, mittig quadratisch zuschneiden, auf 192 px verkleinern und
+ * als PNG im App-Speicher ablegen. Liefert den Verweis ([CustomIcon]) oder null.
+ */
+fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatching {
+    // Dreimal öffnen statt alles zu puffern: erst die Größe, dann verkleinert dekodieren, dann die Drehung (auch große Kamerafotos)
+    val cr = ctx.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 192) sample *= 2
+    val src = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
+    val turn = runCatching {
+        when (cr.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+    }.getOrDefault(0f)
+    val side = minOf(src.width, src.height)
+    val matrix = android.graphics.Matrix().apply { if (turn != 0f) postRotate(turn) }
+    val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side, matrix, true)
+    val small = Bitmap.createScaledBitmap(square, 192, 192, true)
+    val name = java.util.UUID.randomUUID().toString().replace("-", "") + ".png"
+    java.io.File(Icons.customDir, name).outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    CustomIcon.file(name)
+}.getOrNull()
+
+/**
+ * Eigene Bilder löschen, die kein Symbol mehr benutzt. Erst nach 8 Tagen: so lange können die automatischen Sicherungen
+ * (7 Tage) noch darauf verweisen.
+ */
+fun cleanupCustomIcons() {
+    val used = (Store.settings.value.icons.values + Store.items.value.mapNotNull { it.icon })
+        .filter { it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
+    kotlin.concurrent.thread(name = "gimbo-icons") {
+        val now = System.currentTimeMillis()
+        val old = now - 8L * 24 * 3600 * 1000
+        // Benutzte Bilder bekommen das heutige Datum: das Datum heißt so „zuletzt in Gebrauch gesehen“
+        for (f in Icons.customDir.listFiles() ?: emptyArray()) {
+            if (f.name in used) f.setLastModified(now) else if (f.lastModified() < old) f.delete()
+        }
+    }
+}
+
+@Composable
+fun EditDialog(e: Edit, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val s = Store.settings.value
+    val item = e.item
+    // App hinter dem Eintrag: Name und Symbol gelten dann für die App überall (Startbildschirm, Dock, Ordner, Schublade)
+    val app: AppInfo? = e.app ?: item?.takeIf { it.kind == Kind.APP }?.let { Apps.find(it.pkg, it.cls, it.user) ?: AppInfo(it.pkg, it.cls, Apps.myUser, it.user, itemLabel(it), false) }
+    val folder = item?.kind == Kind.FOLDER
+    val original = when {
+        app != null -> app.label
+        item?.kind == Kind.ACTION -> Actions.short(item.shortcut.orEmpty())
+        else -> ""
+    }
+    var name by remember { mutableStateOf(if (app != null) Apps.label(app) else itemLabel(item!!)) }
+    var icon by remember { mutableStateOf(if (app != null) s.icons[app.key] else item?.icon) }
+    var swipe by remember { mutableStateOf(item?.swipe) }
+    var packPick by remember { mutableStateOf(false) }
+    var swipePick by remember { mutableStateOf(false) }
+    var hasPacks by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { hasPacks = withContext(Dispatchers.IO) { IconPacks.installed(ctx).isNotEmpty() } }
+    val scope = rememberCoroutineScope()
+    // Bild lesen und verkleinern im Hintergrund (Fotos aus der Cloud brauchen dauern)
+    val image = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            val saved = withContext(Dispatchers.IO) { saveCustomImage(ctx, uri) }
+            if (saved != null) icon = saved else Apps.toast(ctx, t("Bild lässt sich nicht verwenden", "Can't use this image"))
+        }
+    }
+    val px = (64 * density.density).roundToInt()
+    val spec = IconSpec(64.dp, px)
+
+    fun save() {
+        val label = name.trim()
+        when {
+            app != null -> {
+                Store.update { st ->
+                    st.copy(
+                        names = if (label.isEmpty() || label == app.label) st.names - app.key else st.names + (app.key to label.take(40)),
+                        icons = if (icon == null) st.icons - app.key else st.icons + (app.key to icon!!),
+                    )
+                }
+                if (item != null && swipe != item.swipe) Store.edit { l -> l.map { if (it.id == item.id) it.copy(swipe = swipe) else it } }
+            }
+            item != null -> Store.edit { l ->
+                l.map {
+                    if (it.id != item.id) it
+                    else it.copy(label = label.takeIf { v -> v.isNotEmpty() && v != original }?.take(40), icon = icon, swipe = if (folder) null else swipe)
+                }
+            }
+        }
+        Icons.refresh()
+        cleanupCustomIcons()
+        onClose()
+    }
+
+    HomeTheme {
+        val c = MaterialTheme.colorScheme
+        AlertDialog(
+            onDismissRequest = onClose,
+            title = { Text(t("Bearbeiten", "Edit")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Vorschau
+                        when {
+                            folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
+                            icon != null -> IconImage(customIcon(icon, px), spec)
+                            app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px)) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
+                            item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
+                            item != null -> IconImage(shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px), spec)
+                        }
+                        OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text(t("Name", "Name")) },
+                            modifier = Modifier.padding(start = 14.dp))
+                    }
+                    if (folder) {
+                        Text(t("Farbe", "Colour"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Swatch(null, icon == null) { icon = null }
+                            for (col in FOLDER_COLORS.take(4)) Swatch(col, icon == col) { icon = col }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                            Spacer(Modifier.size(34.dp))
+                            for (col in FOLDER_COLORS.drop(4)) Swatch(col, icon == col) { icon = col }
+                        }
+                    } else {
+                        Text(t("Symbol", "Icon"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                        if (hasPacks) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
+                        Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) { runCatching { image.launch("image/*") } }
+                        if (icon != null) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
+                        if (item != null && !item.inFolder) {
+                            Text(t("Nach oben wischen auf diesem Symbol", "Swipe up on this icon"), color = c.onSurfaceVariant, fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                            Line(swipe?.let { Actions.icon(it) } ?: Ic.Gesture, swipe?.let { Actions.label(it) } ?: t("Wie Startbildschirm", "Same as home screen")) { swipePick = true }
+                        }
+                    }
+                    if (app != null) Text(
+                        t("Name und Symbol gelten für die App überall: Startbildschirm, Dock, Ordner und Schublade.",
+                            "Name and icon apply to the app everywhere: home screen, dock, folders and drawer."),
+                        color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp),
+                    )
+                }
+            },
+            confirmButton = { TextButton(::save) { Text(t("Speichern", "Save")) } },
+            dismissButton = { TextButton(onClose) { Text(t("Abbrechen", "Cancel")) } },
+        )
+        if (packPick) IconPackPicker(onDismiss = { packPick = false }) { icon = it; packPick = false }
+        if (swipePick) ActionPicker(withApps = true, none = t("Wie Startbildschirm", "Same as home screen"), onDismiss = { swipePick = false }) {
+            swipe = it.takeIf { v -> v != Action.NONE }; swipePick = false
+        }
+    }
+}
+
+@Composable
+private fun Swatch(color: String?, selected: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val fill = color?.let { Color(android.graphics.Color.parseColor(it)) } ?: Color.White.copy(alpha = 0.32f)
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(if (color == null) c.surfaceVariant else fill)
+            .border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outlineVariant, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { if (color == null) Text("–", color = c.onSurfaceVariant) }
+}
+
+@Composable
+private fun Line(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
+        Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
+    }
+}
+
+/** Ein Symbol aus einem installierten Icon-Paket wählen (mit Suche). */
+@Composable
+fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val packs = remember { IconPacks.installed(ctx) }
+    var pack by remember { mutableStateOf(packs.singleOrNull()?.first) }
+    var query by remember { mutableStateOf("") }
+    var names by remember(pack) { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(pack) {
+        val p = pack ?: return@LaunchedEffect
+        names = withContext(Dispatchers.IO) { IconPacks.load(ctx, p)?.names ?: emptyList() }
+    }
+    val c = MaterialTheme.colorScheme
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { packCells.evictAll() } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(packs.firstOrNull { it.first == pack }?.second ?: t("Icon-Paket", "Icon pack")) },
+        text = {
+            if (pack == null) LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(packs) { (p, label) ->
+                    Text(label, color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { pack = p }.padding(vertical = 12.dp))
+                }
+            } else Column {
+                OutlinedTextField(query, { query = it.take(40) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth())
+                val list = names
+                if (list == null) Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                else {
+                    val q = query.trim().lowercase().replace(' ', '_')
+                    val shown = remember(list, q) { if (q.isEmpty()) list else list.filter { q in it } }
+                    LazyVerticalGrid(GridCells.Adaptive(56.dp), Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
+                        items(shown.take(3000), key = { it }) { n -> PackCell(pack!!, n) { onPick(CustomIcon.pack(pack!!, n)) } }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+    )
+}
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val packLoader = Dispatchers.IO.limitedParallelism(4)
+/** Höchstens etwa 6 MB Vorschaubilder; beim Schließen der Auswahl geleert. */
+private val packCells = object : android.util.LruCache<String, ImageBitmap>(6 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+}
+
+@Composable
+private fun PackCell(pkg: String, name: String, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val px = (44 * LocalDensity.current.density).roundToInt()
+    val key = "$pkg|$name|$px"
+    var img by remember(key) { mutableStateOf(packCells.get(key)) }
+    LaunchedEffect(key) {
+        if (img != null) return@LaunchedEffect
+        img = withContext(packLoader) {
+            runCatching {
+                IconPacks.drawableByName(ctx, pkg, name)?.let { d ->
+                    val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+                    d.setBounds(0, 0, px, px); d.draw(android.graphics.Canvas(b)); b.asImageBitmap()
+                }
+            }.getOrNull()?.also { packCells.put(key, it) }
+        }
+    }
+    Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        img?.let { Image(it, name, Modifier.size(44.dp)) }
+    }
+}
+
+/** Aktion wählen (für Aktions-Symbole, Gesten auf Symbolen), wahlweise auch eine App. */
+@Composable
+fun ActionPicker(withApps: Boolean = false, none: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var apps by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (apps) t("App öffnen", "Open app") else t("Aktion", "Action")) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                if (apps) items(Apps.list.value, key = { it.key }) { a ->
+                    Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(Action.APP + a.key) }.padding(vertical = 10.dp))
+                } else {
+                    if (none != null) item { PickRow(Ic.Close, none) { onPick(Action.NONE) } }
+                    items(Action.ITEMS) { a -> PickRow(Actions.icon(a), Actions.label(a)) { onPick(a) } }
+                    if (withApps) item { PickRow(Ic.Apps, t("App öffnen …", "Open app …")) { apps = true } }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+    )
+}
+
+@Composable
+private fun PickRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
+        Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
+    }
+}
+
+// ---------------------------------------------------------------- Seitenübersicht
+
+/**
+ * Alle Startbildschirme verkleinert: antippen springt hin, darunter verschieben, als Startseite festlegen und
+ * entfernen; die Karte „+“ legt eine neue Seite an.
+ */
+@Composable
+fun PageOverview(state: HomeState, scope: CoroutineScope) {
+    if (!state.overview) return
+    val s = Store.settings.value
+    val items = Store.items.value
+    val pages = state.pages
+    var confirm by remember { mutableStateOf<Int?>(null) }
+    val close = { state.overview = false }
+
+    fun setPages(n: Int) = Store.update { it.copy(pages = n.coerceIn(1, Settings.MAX_PAGES)) }
+
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { close() } }
+            .statusBarsPadding().navigationBarsPadding(),
+    ) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Text(t("Seiten", "Pages"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(4.dp, 8.dp, 4.dp, 14.dp))
+            LazyVerticalGrid(GridCells.Fixed(if (state.geo.width > state.geo.height) 4 else 2), Modifier.weight(1f)) {
+                items((0 until pages).toList(), key = { it }) { p ->
+                    Column(Modifier.padding(8.dp)) {
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio((state.geo.grid.width / state.geo.grid.height.coerceAtLeast(1f)).coerceIn(0.3f, 2f))
+                                .clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f))
+                                .border(if (p == state.page) 2.dp else 1.dp, Color.White.copy(alpha = if (p == state.page) 0.9f else 0.3f), RoundedCornerShape(16.dp))
+                                .clickable { close(); state.goTo(scope, p) },
+                        ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s) }
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            MiniButton(Ic.Left, p > 0) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
+                            MiniButton(Ic.Home, true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
+                            MiniButton(Ic.Trash, pages > 1) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
+                            MiniButton(Ic.Chevron, p < pages - 1) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
+                        }
+                    }
+                }
+                if (pages < Settings.MAX_PAGES) item {
+                    Box(
+                        Modifier.padding(8.dp).fillMaxWidth().aspectRatio((state.geo.grid.width / state.geo.grid.height.coerceAtLeast(1f)).coerceIn(0.3f, 2f))
+                            .clip(RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                            .clickable { setPages(pages + 1) },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Ic.Plus, t("Seite hinzufügen", "Add page"), tint = Color.White, modifier = Modifier.size(36.dp)) }
+                }
+            }
+        }
+    }
+    confirm?.let { p ->
+        HomeTheme {
+            AlertDialog(
+                onDismissRequest = { confirm = null },
+                title = { Text(t("Seite ${p + 1} entfernen?", "Remove page ${p + 1}?")) },
+                text = { Text(t("Alles auf dieser Seite wird mit entfernt (Apps bleiben installiert).", "Everything on this page is removed too (apps stay installed).")) },
+                confirmButton = { TextButton({ removePage(p, pages); confirm = null }) { Text(t("Entfernen", "Remove")) } },
+                dismissButton = { TextButton({ confirm = null }) { Text(t("Abbrechen", "Cancel")) } },
+            )
+        }
+    }
+}
+
+/** Startseite wandert mit, wenn ihre Seite verschoben wird. */
+private fun followHome(a: Int, b: Int) = Store.update { s ->
+    when (s.homePage) { a -> s.copy(homePage = b); b -> s.copy(homePage = a); else -> s }
+}
+
+private fun removePage(p: Int, pages: Int) {
+    val before = Store.items.value
+    Store.edit { Layout.removePage(it, p) }
+    Widgets.cleanup(Store.items.value)
+    before.filter { b -> b.kind == Kind.SHORTCUT && Store.items.value.none { it.id == b.id } }.map { it.pkg to it.user }.distinct()
+        .forEach { (pkg, user) -> Apps.syncPins(Store.items.value, pkg, user) }
+    Store.update { s ->
+        val home = when { s.homePage == p -> 0; s.homePage > p -> s.homePage - 1; else -> s.homePage }
+        s.copy(pages = (pages - 1).coerceAtLeast(1), homePage = home)
+    }
+}
+
+@Composable
+private fun MiniButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).background(if (active) Color.White else Color.White.copy(alpha = 0.14f))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = if (active) Color(0xFF4A68C9) else Color.White.copy(alpha = if (enabled) 0.95f else 0.3f), modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Verkleinerte Seite: Symbole an ihren Plätzen, Widgets als Flächen. */
+@Composable
+private fun MiniPage(items: List<Item>, s: Settings) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
+        val cw = maxWidth / s.cols
+        val ch = maxHeight / s.rows
+        val icon = minOf(cw, ch) * 0.7f
+        val px = (icon.value * LocalDensity.current.density).roundToInt().coerceAtLeast(8)
+        val all = Store.items.value
+        for (it in items) Box(Modifier.offset(cw * it.x, ch * it.y).size(cw * it.w, ch * it.h), contentAlignment = Alignment.Center) {
+            if (it.kind == Kind.WIDGET) Box(Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.3f)))
+            else ItemFace(it, all, IconSpec(icon, px), label = false, badges = false)
+        }
+    }
+}
+
+/** Eine App den Gruppen (Tabs der Schublade) zuordnen; neue Gruppe gleich hier anlegen. */
+@Composable
+fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
+    val s = Store.settings.value
+    val c = MaterialTheme.colorScheme
+    var newName by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(Apps.label(app)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for ((name, apps) in s.groups) Row(
+                    Modifier.fillMaxWidth().clickable { toggleGroup(name, app.key) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(app.key in apps, { toggleGroup(name, app.key) },
+                        colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Accent))
+                    Text(name, color = c.onSurface, fontSize = 15.sp)
+                }
+                if (s.groups.size < 20) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    OutlinedTextField(newName, { newName = it.take(30) }, singleLine = true, label = { Text(t("Neue Gruppe", "New group")) }, modifier = Modifier.weight(1f))
+                    TextButton({
+                        val n = newName.trim()
+                        if (n.isNotEmpty() && s.groups.none { it.first == n }) Store.update { it.copy(groups = it.groups + (n to setOf(app.key))) }
+                        newName = ""
+                    }) { Text(t("Anlegen", "Add")) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(t("Fertig", "Done")) } },
+    )
+}
+
+fun toggleGroup(name: String, key: String) = Store.update { s ->
+    s.copy(groups = s.groups.map { (n, a) -> if (n == name) n to (if (key in a) a - key else a + key) else n to a })
+}

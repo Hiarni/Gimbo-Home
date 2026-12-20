@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name" translatable="false">Gimbo Home</string>
     <string name="settings_name">Gimbo Home settings</string>
-    <string name="lock_service_description">Lets Gimbo Home lock the screen and open recent apps by gesture (double tap, swipe). It reads no screen content and receives no events from other apps.</string>
+    <string name="lock_service_description">Lets Gimbo Home run system actions you assign to gestures: lock the screen, recent apps, screenshot, power menu and split screen. It reads no screen content and receives no events from other apps.</string>
 </resources>

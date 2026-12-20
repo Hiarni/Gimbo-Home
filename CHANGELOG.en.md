@@ -14,10 +14,13 @@
 
 ## 1.0.0
 
-- Home screen with any grid size, as many pages as you like, dock, folders and widgets in any size
-- App drawer with search (also by initials, ignoring accents), letter index, rename and hide
-- Notification dots as dot or number, counted by Android's own settings and frugally in the background
-- Gestures for swipes, double tap, pinch and the home button, including lock, recent apps and any app
+- Home screen with any grid size, up to 12 pages with page overview, six transitions and endless scrolling, folders and widgets in any size
+- Dock in six designs and up to three rows, already filled with the key apps and the app drawer on first start
+- App drawer as grid, list or pages, with groups as tabs, "Recently used", sorting by use and search also by initials
+- Rename any icon and give it your own image or an icon from an icon pack, everywhere
+- Notification dots as dot or number, counted by Android's own settings, with adjustable colour, corner and size
+- One- and two-finger gestures, a swipe gesture per icon, and actions like torch or screenshot also as icons of their own
+- Dim the wallpaper, shades behind status bar and dock, light or dark status bar
 - Icon packs (Nova, ADW, Apex), five icon shapes, app shortcuts on long press
 - Daily backup of the last 7 days, optionally to a folder of your choice, plus manual save and load
 - Permissions only when needed and with an explanation, with help for battery and autostart on strict device makers

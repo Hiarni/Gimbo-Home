@@ -45,7 +45,8 @@ import java.util.Locale
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
-// README-Bild: Startbildschirm, Schublade (dunkel), offener Ordner, Einstellungen nebeneinander,
+// README-Bild: Startbildschirm, Schublade (dunkel, mit Gruppen und „Zuletzt benutzt“), offener Ordner, Einstellungen
+// und die Designs der Schublade nebeneinander,
 // Deutsch (docs/handy.png) und Englisch (docs/en/handy.png). Schreibt nur bei ./gradlew :app:recordPaparazziDebug.
 class PhoneShots {
     private val shots = LinkedHashMap<String, BufferedImage>()
@@ -123,13 +124,17 @@ class PhoneShots {
         }
         val app = { i: Int, c: Long, x: Int, y: Int -> Item(100L + i, Kind.APP, c, 0, x, y, pkg = pkg(i), cls = cls(i)) }
         Store.items.value = listOf(
-            app(0, DOCK, 0, 0), app(1, DOCK, 1, 0), app(2, DOCK, 2, 0), app(3, DOCK, 3, 0), app(4, DOCK, 4, 0),
+            // Dock wie beim ersten Start: Telefon, Nachrichten, App-Schublade, Browser, Kamera
+            app(0, DOCK, 0, 0), app(1, DOCK, 1, 0), Item(2, Kind.ACTION, DOCK, 0, 2, 0, shortcut = Action.DRAWER), app(2, DOCK, 3, 0), app(3, DOCK, 4, 0),
             app(5, DESKTOP, 0, 4), app(6, DESKTOP, 1, 4), app(7, DESKTOP, 2, 4), app(10, DESKTOP, 3, 4),
             Item(1, Kind.FOLDER, DESKTOP, 0, 4, 4, label = if (en) "Tools" else "Werkzeuge"),
             app(12, 1, 0, 0), app(13, 1, 1, 0), app(14, 1, 2, 0), app(15, 1, 3, 0), app(24, 1, 4, 0), app(30, 1, 5, 0),
-            app(8, DESKTOP, 0, 5), app(9, DESKTOP, 1, 5), app(11, DESKTOP, 2, 5), app(20, DESKTOP, 3, 5), app(16, DESKTOP, 4, 5),
+            app(8, DESKTOP, 0, 5), app(9, DESKTOP, 1, 5), app(11, DESKTOP, 2, 5), app(4, DESKTOP, 3, 5),
+            Item(3, Kind.ACTION, DESKTOP, 0, 4, 5, shortcut = Action.SETTINGS),
         )
         Store.settings.value = Settings(onboarded = true)
+        Usage.data.value = mapOf(Apps.list.value.first { it.pkg == pkg(8) }.key to (9 to 3L), Apps.list.value.first { it.pkg == pkg(10) }.key to (7 to 2L),
+            Apps.list.value.first { it.pkg == pkg(6) }.key to (5 to 1L), Apps.list.value.first { it.pkg == pkg(1) }.key to (4 to 4L), Apps.list.value.first { it.pkg == pkg(20) }.key to (2 to 0L))
         Badges.counts.value = mapOf(Badges.key(pkg(1), 0) to 3, Badges.key(pkg(10), 0) to 12, Badges.key(pkg(15), 0) to 1)
     }
 
@@ -140,7 +145,9 @@ class PhoneShots {
     private fun shoot(locale: Locale, file: String) {
         setup(locale)
         paparazzi.snapshot("1") { Home() }
-        Store.settings.value = Settings(onboarded = true, theme = "dark")
+        val groups = listOf((if (Locale.getDefault().language == "en") "Games" else "Spiele") to setOf(Apps.list.value.first { it.pkg == pkg(23) }.key),
+            (if (Locale.getDefault().language == "en") "Work" else "Arbeit") to setOf(Apps.list.value.first { it.pkg == pkg(10) }.key))
+        Store.settings.value = Settings(onboarded = true, theme = "dark", drawerRecent = true, groups = groups)
         paparazzi.snapshot("2") {
             val state = HomeState().apply { drawer = 1f }
             state.geo.width = 1080f; state.geo.cellW = 216f; state.geo.cellH = 330f
@@ -182,7 +189,19 @@ class PhoneShots {
                 }
             }
         }
+        paparazzi.snapshot("5") {
+            HomeTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
+                    Column(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.height(30.dp))
+                        Box(Modifier.weight(1f)) { SettingsUi("drawer", 0, isHome = true) {} }
+                    }
+                    StatusBar(Color(0xFF1B2030))
+                }
+            }
+        }
         Icons.preview = null
+        Usage.data.value = emptyMap()
         if (!System.getProperty("paparazzi.test.record").toBoolean()) return
         val docs = File(System.getProperty("gimbo.docs") ?: return)
         val out = File(docs, file).apply { parentFile!!.mkdirs() }
@@ -258,7 +277,7 @@ class PhoneShots {
     private val Wifi = path("M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
     private val Battery = path("M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z")
 
-    // Vier Handys nebeneinander auf dunklem Grund mit runden Ecken (wie Gimbo Air)
+    // Fünf Handys nebeneinander auf dunklem Grund mit runden Ecken (wie Gimbo Air)
     private fun combine(images: List<BufferedImage>): BufferedImage {
         val w = images[0].width
         val h = images[0].height

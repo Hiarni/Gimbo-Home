@@ -3,7 +3,7 @@ package dev.hiarni.gimbo.home
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Was eine Geste oder die Home-Taste auslöst. „app:<Schlüssel>“ öffnet eine App. */
+/** Was eine Geste, die Home-Taste oder ein Aktions-Symbol auslöst. „app:<Schlüssel>“ öffnet eine App. */
 object Action {
     const val NONE = "none"
     const val DRAWER = "drawer"
@@ -13,8 +13,22 @@ object Action {
     const val LOCK = "lock"
     const val RECENTS = "recents"
     const val SETTINGS = "settings"
+    const val PAGES = "pages"
+    const val WIDGETS = "widgets"
+    const val WALLPAPER = "wallpaper"
+    const val FLASHLIGHT = "flashlight"
+    const val CAMERA = "camera"
+    const val ASSISTANT = "assistant"
+    const val SCREENSHOT = "screenshot"
+    const val POWER = "power"
+    const val SPLIT = "split"
     const val APP = "app:"
-    val ALL = listOf(NONE, DRAWER, SEARCH, NOTIFICATIONS, QUICK, LOCK, RECENTS, SETTINGS)
+    val ALL = listOf(NONE, DRAWER, SEARCH, NOTIFICATIONS, QUICK, PAGES, LOCK, RECENTS, SCREENSHOT, POWER, SPLIT, FLASHLIGHT, CAMERA, ASSISTANT,
+        WIDGETS, WALLPAPER, SETTINGS)
+    /** Was als eigenes Symbol auf Startbildschirm oder Dock liegen kann. */
+    val ITEMS = ALL - NONE
+    /** Brauchen die Bedienungshilfe von Gimbo Home. */
+    val NEEDS_ACCESS = setOf(LOCK, RECENTS, SCREENSHOT, POWER, SPLIT)
 }
 
 /** Alle Einstellungen; unveränderlich, jede Änderung ist eine Kopie (so sieht Compose sie sofort). */
@@ -24,62 +38,134 @@ data class Settings(
     val rows: Int = 6,
     val iconScale: Int = 100,
     val labels: Boolean = true,
-    val pageDots: Boolean = true,
-    val wallpaperScroll: Boolean = true,
+    val labelColor: String = "white",
+    val labelShadow: Boolean = true,
+    val labelSize: Int = 100,
+    val searchBar: String = "off",
     val statusBar: Boolean = true,
     val lockLayout: Boolean = false,
     val autoAdd: Boolean = true,
     val rotate: Boolean = false,
+    // Seiten
+    val pages: Int = 1,
+    val homePage: Int = 0,
+    val indicator: String = "dots",
+    val transition: String = "slide",
+    val keepEmptyPages: Boolean = true,
+    val loopPages: Boolean = false,
     // Dock
     val dock: Boolean = true,
     val dockSlots: Int = 5,
-    val dockBg: Boolean = true,
+    val dockRows: Int = 1,
+    val dockStyle: String = "glass",
+    val dockAlpha: Int = 40,
+    val dockIconScale: Int = 100,
+    val dockLabels: Boolean = false,
     // App-Schublade
+    val drawerStyle: String = "grid",
+    val drawerBg: String = "theme",
     val drawerCols: Int = 5,
     val drawerLabels: Boolean = true,
     val drawerAlpha: Int = 94,
+    val drawerIconScale: Int = 100,
+    val drawerSpacing: String = "normal",
+    val drawerSort: String = "az",
+    val drawerSearch: String = "top",
+    val drawerRecent: Boolean = false,
     val drawerKeyboard: Boolean = false,
     val drawerLetters: Boolean = true,
+    val drawerBlur: Boolean = false,
+    /** Eigene Gruppen (Tabs) in der Schublade: Name zu App-Schlüsseln, in Reihenfolge. */
+    val groups: List<Pair<String, Set<String>>> = emptyList(),
     // Symbole
     val iconPack: String = "",
     val shape: String = "system",
+    val folderStyle: String = "grid",
+    val folderIconScale: Int = 100,
+    val folderLabels: Boolean = true,
     // Marken
     val badges: String = "dot",
+    val badgeColor: String = "app",
+    val badgePos: String = "topEnd",
+    val badgeSize: Int = 100,
+    val badgeRing: Boolean = true,
+    val badgeDock: Boolean = true,
+    val badgeDrawer: Boolean = true,
+    val badgeFolders: Boolean = true,
     // Gesten
     val swipeUp: String = Action.DRAWER,
     val swipeDown: String = Action.NOTIFICATIONS,
+    val twoUp: String = Action.SEARCH,
+    val twoDown: String = Action.DRAWER,
     val doubleTap: String = Action.LOCK,
-    val pinch: String = Action.SETTINGS,
+    val pinch: String = Action.PAGES,
+    val spread: String = Action.SETTINGS,
     val homePress: String = Action.NONE,
+    // Hintergrundbild
+    val wallpaperScroll: Boolean = true,
+    val dim: Int = 0,
+    val scrimTop: Boolean = false,
+    val scrimBottom: Boolean = false,
+    val barIcons: String = "auto",
     // Darstellung
     val theme: String = "system",
     // Apps
     val hidden: Set<String> = emptySet(),
     val names: Map<String, String> = emptyMap(),
+    /** Eigene Symbole je App (Schlüssel wie [names]): „pack:<Paket>:<Bild>“ aus einem Icon-Paket oder „file:<Name>“ (eigenes Bild). */
+    val icons: Map<String, String> = emptyMap(),
     // Sonstiges
     val updates: Boolean = true,
     val autoBackup: Boolean = true,
     val backupFolder: String = "",
     val onboarded: Boolean = false,
+    /** Grundausstattung (Dock, Einstellungen-Symbol) schon einmal angelegt. */
+    val seeded: Boolean = false,
 ) {
     val grid get() = Grid(cols, rows)
+    /** Plätze im Dock insgesamt (Reihen × Plätze; Platz = Reihe × Plätze + Spalte). */
+    val dockCapacity get() = dockSlots * dockRows
 
     fun toJson(): JSONObject = JSONObject().apply {
-        put("cols", cols); put("rows", rows); put("iconScale", iconScale); put("labels", labels); put("pageDots", pageDots)
-        put("wallpaperScroll", wallpaperScroll); put("statusBar", statusBar); put("lockLayout", lockLayout); put("autoAdd", autoAdd)
-        put("rotate", rotate); put("dock", dock); put("dockSlots", dockSlots); put("dockBg", dockBg)
-        put("drawerCols", drawerCols); put("drawerLabels", drawerLabels); put("drawerAlpha", drawerAlpha)
-        put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters)
-        put("iconPack", iconPack); put("shape", shape); put("badges", badges)
-        put("swipeUp", swipeUp); put("swipeDown", swipeDown); put("doubleTap", doubleTap); put("pinch", pinch); put("homePress", homePress)
-        put("theme", theme); put("hidden", JSONArray(hidden.sorted())); put("names", JSONObject(names as Map<*, *>))
-        put("updates", updates); put("autoBackup", autoBackup); put("backupFolder", backupFolder); put("onboarded", onboarded)
+        put("cols", cols); put("rows", rows); put("iconScale", iconScale); put("labels", labels); put("labelColor", labelColor)
+        put("labelShadow", labelShadow); put("labelSize", labelSize); put("searchBar", searchBar)
+        put("statusBar", statusBar); put("lockLayout", lockLayout); put("autoAdd", autoAdd); put("rotate", rotate)
+        put("pages", pages); put("homePage", homePage); put("indicator", indicator); put("transition", transition); put("keepEmptyPages", keepEmptyPages); put("loopPages", loopPages)
+        put("dock", dock); put("dockSlots", dockSlots); put("dockRows", dockRows); put("dockStyle", dockStyle); put("dockAlpha", dockAlpha); put("dockIconScale", dockIconScale); put("folderIconScale", folderIconScale); put("folderLabels", folderLabels)
+        put("dockLabels", dockLabels)
+        put("drawerStyle", drawerStyle); put("drawerBg", drawerBg); put("drawerCols", drawerCols); put("drawerLabels", drawerLabels)
+        put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort)
+        put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
+        put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
+        put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle)
+        put("badges", badges); put("badgeColor", badgeColor); put("badgePos", badgePos); put("badgeSize", badgeSize); put("badgeRing", badgeRing)
+        put("badgeDock", badgeDock); put("badgeDrawer", badgeDrawer); put("badgeFolders", badgeFolders)
+        put("swipeUp", swipeUp); put("swipeDown", swipeDown); put("twoUp", twoUp); put("twoDown", twoDown); put("doubleTap", doubleTap)
+        put("pinch", pinch); put("spread", spread); put("homePress", homePress)
+        put("wallpaperScroll", wallpaperScroll); put("dim", dim); put("scrimTop", scrimTop); put("scrimBottom", scrimBottom); put("barIcons", barIcons)
+        put("theme", theme); put("hidden", JSONArray(hidden.sorted())); put("names", JSONObject(names as Map<*, *>)); put("icons", JSONObject(icons as Map<*, *>))
+        put("updates", updates); put("autoBackup", autoBackup); put("backupFolder", backupFolder); put("onboarded", onboarded); put("seeded", seeded)
     }
 
     companion object {
+        val FOLDER_STYLES = listOf("grid", "stack", "plain")
         val SHAPES = listOf("system", "circle", "squircle", "rounded", "square")
         val BADGES = listOf("off", "dot", "count")
+        val BADGE_COLORS = listOf("app", "red", "orange", "accent", "green", "purple", "white")
+        val BADGE_POS = listOf("topEnd", "topStart", "bottomEnd", "bottomStart")
         val THEMES = listOf("system", "light", "dark")
+        val LABEL_COLORS = listOf("white", "dark")
+        val SEARCH_BARS = listOf("off", "top", "bottom")
+        val INDICATORS = listOf("dots", "line", "number", "none")
+        val TRANSITIONS = listOf("slide", "depth", "zoom", "cube", "fade", "stack")
+        val DOCK_STYLES = listOf("glass", "solid", "float", "bar", "line", "none")
+        val DRAWER_STYLES = listOf("grid", "list", "pages")
+        val DRAWER_BGS = listOf("theme", "light", "dark", "black", "glass")
+        val SPACINGS = listOf("compact", "normal", "wide")
+        val SORTS = listOf("az", "new", "used")
+        val TOP_BOTTOM = listOf("top", "bottom")
+        val BAR_ICONS = listOf("auto", "light", "dark")
+        const val MAX_PAGES = 12
 
         /** Liest Einstellungen (auch aus fremden Dateien): fehlende oder ungültige Werte nehmen den Standard. */
         fun fromJson(o: JSONObject?): Settings {
@@ -91,23 +177,67 @@ data class Settings(
             fun action(k: String, def: String) = o.optString(k, def).let { if (it in Action.ALL || (it.startsWith(Action.APP) && it.length < 600)) it else def }
             val hidden = o.optJSONArray("hidden")?.let { a -> (0 until minOf(a.length(), 2000)).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() && s.length < 600 } }.toSet() } ?: d.hidden
             val names = o.optJSONObject("names")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it).take(60) }.filterValues { it.isNotBlank() } } ?: d.names
+            val icons = o.optJSONObject("icons")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it) }.filterValues { CustomIcon.valid(it) } } ?: d.icons
+            val groups = o.optJSONArray("groups")?.let { a ->
+                (0 until minOf(a.length(), 20)).mapNotNull { i ->
+                    val g = a.optJSONObject(i) ?: return@mapNotNull null
+                    val n = g.optString("name").trim().take(30).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    val apps = g.optJSONArray("apps")?.let { x -> (0 until minOf(x.length(), 2000)).mapNotNull { x.optString(it).takeIf { k -> k.isNotEmpty() && k.length < 600 } }.toSet() } ?: emptySet()
+                    n to apps
+                }.distinctBy { it.first }
+            } ?: d.groups
+            // Ältere Fassungen (1.0.0): Seitenpunkte und Dock-Hintergrund als Schalter
+            val indicatorDef = if (o.has("pageDots") && !o.optBoolean("pageDots", true)) "none" else d.indicator
+            val dockStyleDef = if (o.has("dockBg") && !o.optBoolean("dockBg", true)) "none" else d.dockStyle
+            val pages = int("pages", d.pages, 1..50)
             return Settings(
                 cols = int("cols", d.cols, 3..8), rows = int("rows", d.rows, 3..10), iconScale = int("iconScale", d.iconScale, 60..150),
-                labels = bool("labels", d.labels), pageDots = bool("pageDots", d.pageDots), wallpaperScroll = bool("wallpaperScroll", d.wallpaperScroll),
+                labels = bool("labels", d.labels), labelColor = pick("labelColor", d.labelColor, LABEL_COLORS), labelShadow = bool("labelShadow", d.labelShadow),
+                labelSize = int("labelSize", d.labelSize, 80..130), searchBar = pick("searchBar", d.searchBar, SEARCH_BARS),
                 statusBar = bool("statusBar", d.statusBar), lockLayout = bool("lockLayout", d.lockLayout), autoAdd = bool("autoAdd", d.autoAdd),
-                rotate = bool("rotate", d.rotate), dock = bool("dock", d.dock), dockSlots = int("dockSlots", d.dockSlots, 3..7), dockBg = bool("dockBg", d.dockBg),
+                rotate = bool("rotate", d.rotate),
+                pages = pages, homePage = int("homePage", d.homePage, 0 until 50), indicator = pick("indicator", indicatorDef, INDICATORS),
+                transition = pick("transition", d.transition, TRANSITIONS), keepEmptyPages = bool("keepEmptyPages", d.keepEmptyPages),
+                loopPages = bool("loopPages", d.loopPages),
+                dock = bool("dock", d.dock), dockSlots = int("dockSlots", d.dockSlots, 3..7), dockRows = int("dockRows", d.dockRows, 1..3), dockStyle = pick("dockStyle", dockStyleDef, DOCK_STYLES),
+                dockAlpha = int("dockAlpha", d.dockAlpha, 0..100), dockIconScale = int("dockIconScale", d.dockIconScale, 60..150), folderIconScale = int("folderIconScale", d.folderIconScale, 60..150), folderLabels = bool("folderLabels", d.folderLabels),
+                dockLabels = bool("dockLabels", d.dockLabels),
+                drawerStyle = pick("drawerStyle", d.drawerStyle, DRAWER_STYLES), drawerBg = pick("drawerBg", d.drawerBg, DRAWER_BGS),
                 drawerCols = int("drawerCols", d.drawerCols, 3..7), drawerLabels = bool("drawerLabels", d.drawerLabels),
-                drawerAlpha = int("drawerAlpha", d.drawerAlpha, 0..100), drawerKeyboard = bool("drawerKeyboard", d.drawerKeyboard),
-                drawerLetters = bool("drawerLetters", d.drawerLetters),
+                drawerAlpha = int("drawerAlpha", d.drawerAlpha, 0..100), drawerIconScale = int("drawerIconScale", d.drawerIconScale, 60..150),
+                drawerSpacing = pick("drawerSpacing", d.drawerSpacing, SPACINGS), drawerSort = pick("drawerSort", d.drawerSort, SORTS),
+                drawerSearch = pick("drawerSearch", d.drawerSearch, TOP_BOTTOM), drawerRecent = bool("drawerRecent", d.drawerRecent),
+                drawerKeyboard = bool("drawerKeyboard", d.drawerKeyboard), drawerLetters = bool("drawerLetters", d.drawerLetters), drawerBlur = bool("drawerBlur", d.drawerBlur), groups = groups,
                 iconPack = o.optString("iconPack", d.iconPack).takeIf { it.isEmpty() || it.length < 256 } ?: d.iconPack,
-                shape = pick("shape", d.shape, SHAPES), badges = pick("badges", d.badges, BADGES),
-                swipeUp = action("swipeUp", d.swipeUp), swipeDown = action("swipeDown", d.swipeDown), doubleTap = action("doubleTap", d.doubleTap),
-                pinch = action("pinch", d.pinch), homePress = action("homePress", d.homePress),
-                theme = pick("theme", d.theme, THEMES), hidden = hidden, names = names,
+                shape = pick("shape", d.shape, SHAPES), folderStyle = pick("folderStyle", d.folderStyle, FOLDER_STYLES),
+                badges = pick("badges", d.badges, BADGES), badgeColor = pick("badgeColor", d.badgeColor, BADGE_COLORS),
+                badgePos = pick("badgePos", d.badgePos, BADGE_POS), badgeSize = int("badgeSize", d.badgeSize, 60..160),
+                badgeRing = bool("badgeRing", d.badgeRing), badgeDock = bool("badgeDock", d.badgeDock), badgeDrawer = bool("badgeDrawer", d.badgeDrawer),
+                badgeFolders = bool("badgeFolders", d.badgeFolders),
+                swipeUp = action("swipeUp", d.swipeUp), swipeDown = action("swipeDown", d.swipeDown), twoUp = action("twoUp", d.twoUp),
+                twoDown = action("twoDown", d.twoDown), doubleTap = action("doubleTap", d.doubleTap),
+                pinch = action("pinch", d.pinch), spread = action("spread", d.spread), homePress = action("homePress", d.homePress),
+                wallpaperScroll = bool("wallpaperScroll", d.wallpaperScroll), dim = int("dim", d.dim, 0..70), scrimTop = bool("scrimTop", d.scrimTop),
+                scrimBottom = bool("scrimBottom", d.scrimBottom), barIcons = pick("barIcons", d.barIcons, BAR_ICONS),
+                theme = pick("theme", d.theme, THEMES), hidden = hidden, names = names, icons = icons,
                 updates = bool("updates", d.updates), autoBackup = bool("autoBackup", d.autoBackup),
                 backupFolder = o.optString("backupFolder", d.backupFolder).takeIf { it.length < 1000 } ?: d.backupFolder,
-                onboarded = bool("onboarded", d.onboarded),
+                onboarded = bool("onboarded", d.onboarded), seeded = bool("seeded", d.seeded),
             )
         }
+    }
+}
+
+/** Verweis auf ein eigenes Symbol: aus einem Icon-Paket oder eine Datei im App-Speicher (nur eigene, geprüfte Namen). */
+object CustomIcon {
+    private val PKG = Regex("[A-Za-z0-9_.]{1,200}")
+    private val RES = Regex("[a-z0-9_]{1,200}")
+    private val FILE = Regex("[a-z0-9]{8,64}\\.png")
+    fun pack(pkg: String, drawable: String) = "pack:$pkg:$drawable"
+    fun file(name: String) = "file:$name"
+    fun valid(v: String): Boolean = when {
+        v.startsWith("pack:") -> v.removePrefix("pack:").split(':').let { it.size == 2 && PKG.matches(it[0]) && RES.matches(it[1]) }
+        v.startsWith("file:") -> FILE.matches(v.removePrefix("file:"))
+        else -> false
     }
 }

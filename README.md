@@ -8,7 +8,7 @@
 
 **Der Startbildschirm, der einfach tut, was er soll.**
 
-Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,3 MB · kostenlos, ohne Werbung, Konto und Tracking
+Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,4 MB · kostenlos, ohne Werbung, Konto und Tracking
 
 [Download](../../releases/latest) · [Highlights](#highlights) · [Schnell und sparsam](#schnell-und-sparsam) · [Funktionen](#funktionen) · [Einrichten](#einrichten) · [Bauen](#bauen) · [Änderungen](CHANGELOG.md)
 
@@ -16,12 +16,14 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,3 MB · kos
 
 </div>
 
-<p align="center"><img src="docs/handy.png" width="900" alt="Startbildschirm, App-Schublade, Ordner, Einstellungen"></p>
+<p align="center"><img src="docs/handy.png" width="960" alt="Startbildschirm, App-Schublade mit Gruppen, Ordner, Einstellungen, Designs der Schublade"></p>
 
 ## Highlights
 
-- **Alles Gewohnte, nichts Überflüssiges.** Raster frei wählbar, Dock, Ordner, Widgets in jeder Größe, App-Schublade mit Suche, Gesten, Icon-Pakete, Symbolformen, ausgeblendete Apps, App-Verknüpfungen per langem Druck. Keine Pro-Version, keine Werbung, kein Konto.
-- **Benachrichtigungsmarken, die stimmen.** Gimbo Home zählt mit der offiziellen Schnittstelle von Android und hält sich an das, was du im System eingestellt hast: Kanäle ohne „App-Symbol-Marke“, laufende Dienste (Musik, Navigation) und Gruppen-Zusammenfassungen zählen nicht. Reißt die Verbindung ab, holt sie sich Gimbo Home von selbst zurück. Punkt oder Zahl, je App und Arbeitsprofil getrennt.
+- **Alles Gewohnte, nichts Überflüssiges.** Raster frei wählbar, bis zu 12 Startbildschirme, Dock, Ordner, Widgets in jeder Größe, App-Schublade mit Suche und Gruppen, Gesten, Icon-Pakete, Symbolformen, ausgeblendete Apps, App-Verknüpfungen per langem Druck. Keine Pro-Version, keine Werbung, kein Konto.
+- **Alles anpassbar, überall.** Jedes Symbol lässt sich umbenennen und mit eigenem Bild oder einem Symbol aus einem Icon-Paket versehen: auf dem Startbildschirm, im Dock, in Ordnern und in der Schublade. Dock, Schublade, Seitenübergang und Seitenanzeige haben Designs zum Durchblättern, mit Vorschau.
+- **Gesten mit einem und zwei Fingern.** Wischen, doppelt tippen, zusammen- und auseinanderziehen, dazu eine eigene Wischgeste je Symbol. Zur Wahl stehen 16 Aktionen von der Seitenübersicht bis zur Taschenlampe oder eine beliebige App.
+- **Benachrichtigungsmarken, die stimmen.** Gimbo Home zählt mit der offiziellen Schnittstelle von Android und hält sich an das, was du im System eingestellt hast: Kanäle ohne „App-Symbol-Marke“, laufende Dienste (Musik, Navigation) und Gruppen-Zusammenfassungen zählen nicht. Reißt die Verbindung ab, holt sie sich Gimbo Home von selbst zurück. Punkt oder Zahl, je App und Arbeitsprofil getrennt; Farbe, Ecke, Größe und Rand nach Wunsch.
 - **Deine Einrichtung ist sicher.** Jeden Tag hebt Gimbo Home den Stand vor der ersten Änderung auf (die letzten 7 Tage), auf Wunsch zusätzlich in einem eigenen Ordner, der auch eine Neuinstallation übersteht. Dazu Sichern und Laden von Hand, als eine Datei.
 - **Icon-Pakete von Nova, ADW und Apex** funktionieren ohne Umweg, dazu fünf Symbolformen für moderne Symbole.
 - **Selbst aktuell.** Neue Versionen kommen direkt von GitHub und werden erst nach Prüfung der Signatur mit dem Gimbo-Schlüssel installiert.
@@ -32,27 +34,32 @@ Ein Launcher läuft immer. Darum ist Gimbo Home so gebaut, dass er nichts tut, s
 
 - **Kein Hintergrunddienst, kein Abfragen im Takt.** Neue, entfernte und aktualisierte Apps meldet Android selbst. Für die Marken trägt Gimbo Home nur die eine Meldung nach, die gerade kommt oder geht, im Hintergrund und mehrere kurz hintereinander in einem Rutsch. Ein sekündlich tickender Timer oder eine laufende Navigation kosten so praktisch nichts.
 - **Widgets ruhen, wenn du sie nicht siehst.** Sobald eine App im Vordergrund ist, bekommen die Widgets keine Updates mehr; beim Zurückkehren holen sie nach.
-- **Symbole einmal, in der richtigen Größe.** Jedes Symbol wird einmal mit Icon-Paket, Form und Arbeitsprofil-Abzeichen gerendert und im Speicher gehalten. Geladen wird im Hintergrund, höchstens vier gleichzeitig, damit die Schublade beim Scrollen flüssig bleibt. Wird der Speicher knapp, gibt Gimbo Home zuerst die Hälfte frei.
+- **Symbole einmal, in der richtigen Größe.** Jedes Symbol wird einmal mit Icon-Paket, Form und Arbeitsprofil-Abzeichen gerendert, im Speicher gehalten und zusätzlich auf dem Gerät zwischengespeichert, damit es nach einem Neustart sofort da ist. Geladen wird im Hintergrund, höchstens vier gleichzeitig, damit die Schublade beim Scrollen flüssig bleibt. Wird der Speicher knapp, gibt Gimbo Home zuerst die Hälfte frei.
+- **Vorab übersetzt.** Ein Startprofil lässt Android den Code von Gimbo Home schon bei der Installation übersetzen: schneller erster Start, flüssiges Blättern von Anfang an.
 - **Speichern ohne Ruckeln.** Änderungen werden gebündelt und im Hintergrund geschrieben, atomar, damit auch ein Absturz nichts halb Geschriebenes hinterlässt.
-- **Klein.** Die ganze App sind 1,3 MB, ohne Bibliotheken von Drittanbietern außer AndroidX.
+- **Klein.** Die ganze App sind 1,4 MB, ohne Bibliotheken von Drittanbietern außer AndroidX.
 - **Internet nur für Updates.** Höchstens alle 3 Stunden beim Öffnen, abschaltbar. Sonst keine Verbindung, keine Telemetrie.
 
 ## Funktionen
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster von 3 × 3 bis 8 × 10, beliebig viele Seiten, Symbolgröße von 60 bis 150 %, Namen ein- oder ausblenden. Lang drücken und ziehen zum Verschieben; an den Rand ziehen blättert um, ist eine Seite voll, rückt das Symbol an den nächsten freien Platz. Oben auf „Entfernen“, „App-Info“ oder „Deinstallieren“ ziehen. Leere Seiten verschwinden von selbst. „Layout sperren“ schützt vor versehentlichem Verschieben |
-| **Ordner** | Ein Symbol auf ein anderes ziehen, fertig. Umbenennen, Inhalt herausziehen, auflösen; ein Ordner mit nur einer App löst sich selbst auf. Auch im Dock. Die Marke zeigt die Summe des Inhalts |
-| **Dock** | 3 bis 7 Plätze, mit oder ohne Hintergrund, abschaltbar. Beim ersten Start schon mit Telefon, Nachrichten, Browser, Kamera und Galerie belegt |
+| **Startbildschirm** | Raster von 3 × 3 bis 8 × 10, Symbolgröße von 60 bis 150 %, Namen in Weiß oder Dunkel, in der Größe einstellbar, mit oder ohne Schatten. Suchleiste oben oder unter dem Dock. Lang drücken und ziehen zum Verschieben; an den Rand ziehen blättert um, ist eine Seite voll, rückt das Symbol an den nächsten freien Platz. Oben auf „Entfernen“, „App-Info“ oder „Deinstallieren“ ziehen. „Layout sperren“ schützt vor versehentlichem Verschieben |
+| **Seiten** | Bis 12 Startbildschirme, Startseite wählbar, endlos blättern, leere Seiten behalten oder von selbst schließen. Sechs Übergänge (Schieben, Tiefe, Zoom, Würfel, Überblenden, Stapel), Seitenanzeige als Punkte, Strich oder Zahl. Seitenübersicht mit zwei Fingern zusammenziehen: Seiten anlegen, verschieben, entfernen und als Startseite festlegen |
+| **Ordner** | Ein Symbol auf ein anderes ziehen, fertig. Umbenennen, eigene Farbe, Vorschau als Raster, Stapel oder Ordnerzeichen. Inhalt herausziehen, auflösen; ein Ordner mit nur einer App löst sich selbst auf. Auch im Dock. Die Marke zeigt die Summe des Inhalts |
+| **Dock** | 3 bis 7 Plätze in bis zu 3 Reihen, sechs Designs (Glas, Fläche, schwebend, Leiste, Linie, ohne), Deckkraft, Symbolgröße, Namen, abschaltbar. Beim ersten Start mit Telefon, Nachrichten, App-Schublade, Browser und Kamera belegt; auf der ersten Seite liegen schon Galerie, Play Store, System-Einstellungen und „Anpassen“ |
 | **Widgets** | Alle Widgets des Systems, nach App gruppiert mit Vorschau. Größe ändern mit Griffen, neu einstellen, wo das Widget es anbietet. Andere Apps können Widgets und Verknüpfungen auf den Startbildschirm legen („Zum Startbildschirm hinzufügen“) |
-| **App-Schublade** | Nach oben wischen. 3 bis 7 Spalten, Deckkraft einstellbar, Buchstabenleiste zum Springen. Suche ohne Rücksicht auf Umlaute und Akzente, auch nach Anfangsbuchstaben („gm“ findet „Google Maps“), Enter startet den ersten Treffer, sonst Websuche. Apps umbenennen oder ausblenden |
-| **Langer Druck** | Die App-Verknüpfungen (z. B. „Neue Nachricht“), App-Info, Umbenennen, Entfernen, Deinstallieren. Eine Verknüpfung lang drücken legt sie auf den Startbildschirm |
-| **Gesten** | Nach oben und unten wischen, doppelt tippen, zwei Finger zusammenziehen und die Home-Taste auf dem Startbildschirm: jeweils App-Schublade, Suche, Benachrichtigungen, Schnelleinstellungen, Bildschirm sperren, Letzte Apps, Einstellungen, eine beliebige App oder nichts |
-| **Symbole** | Icon-Pakete (Nova, ADW, Apex und kompatible), Form wie das System, Kreis, Squircle, abgerundet oder Quadrat. Arbeitsprofil-Apps mit Abzeichen |
-| **Marken** | Punkt in der Farbe der App oder Zahl, abschaltbar. Zuverlässig nach Neustart und nach Updates |
-| **Darstellung** | Hell, dunkel oder wie das System; Statusleiste ein oder aus; Hintergrund mitbewegen; Querformat (auf Tablets immer) |
+| **App-Schublade** | Nach oben wischen oder das Symbol im Dock. Als Raster, Liste oder waagrechte Seiten; Hintergrund wie das Design, hell, dunkel, schwarz oder Glas, Deckkraft, Unschärfe dahinter (ab Android 12). 3 bis 7 Spalten, Symbolgröße, Abstand. Sortiert A–Z, neueste zuerst oder meistgenutzt, „Zuletzt benutzt“ oben, eigene Gruppen als Tabs und ein Tab fürs Arbeitsprofil. Suchfeld oben oder unten; die Suche übersieht Umlaute und Akzente, findet auch Anfangsbuchstaben („gm“ findet „Google Maps“), Enter startet den ersten Treffer, sonst Websuche. Buchstabenleiste zum Springen, Apps ausblenden |
+| **Bearbeiten** | Lang drücken › Bearbeiten, auf dem Startbildschirm, im Dock, im Ordner und in der Schublade: Name, eigenes Bild (wird quadratisch zugeschnitten), Symbol aus einem Icon-Paket mit Suche, Wischgeste nach oben auf genau diesem Symbol. Name und Symbol einer App gelten überall |
+| **Aktionen** | Launcher-Funktionen als eigene Symbole, frei auf dem Startbildschirm und im Dock: App-Schublade, Suche, Seitenübersicht, Widgets, Hintergrundbild, Taschenlampe, Kamera, Assistent, Sperren, Screenshot und mehr. Lang auf eine freie Stelle drücken › Aktion hinzufügen |
+| **Langer Druck** | Die App-Verknüpfungen (z. B. „Neue Nachricht“), App-Info, Bearbeiten, Gruppen, Entfernen, Deinstallieren. Eine Verknüpfung lang drücken legt sie auf den Startbildschirm. Auf einer freien Stelle: Widgets, Aktion hinzufügen, Seiten, Hintergrundbild, Einstellungen |
+| **Gesten** | Ein Finger: nach oben und unten wischen, doppelt tippen. Zwei Finger: nach oben und unten wischen, zusammen- und auseinanderziehen. Dazu die Home-Taste auf dem Startbildschirm und eine Wischgeste je Symbol. Jeweils eine der 16 Aktionen (App-Schublade, Suche, Benachrichtigungen, Schnelleinstellungen, Seitenübersicht, Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü, geteilter Bildschirm, Taschenlampe …), eine beliebige App oder nichts |
+| **Symbole** | Icon-Pakete (Nova, ADW, Apex und kompatible), Form wie das System, Kreis, Squircle, abgerundet oder Quadrat, eigene Symbole je App. Symbolgröße überall auf einmal oder je Bereich (Startbildschirm, Dock, Ordner, Schublade), Namen je Bereich ein- und ausblenden. Arbeitsprofil-Apps mit Abzeichen |
+| **Marken** | Punkt oder Zahl in der Farbe der App, Rot, Orange, Blau, Grün, Lila oder Weiß; in jeder der vier Ecken, 60 bis 160 % groß, mit oder ohne Rand. Einzeln für Dock, Schublade und Ordner abschaltbar, mit Vorschau in den Einstellungen. Zuverlässig nach Neustart und nach Updates |
+| **Hintergrundbild** | Bild wählen, bis 70 % abdunkeln, Verläufe hinter Statusleiste und Dock für bessere Lesbarkeit, helle oder dunkle Symbole in der Statusleiste, beim Blättern mitbewegen |
+| **Darstellung** | Hell, dunkel oder wie das System; Statusleiste ein oder aus; Querformat (auf Tablets immer) |
 | **Sicherung** | Täglich automatisch (7 Tage), optional in einen eigenen Ordner; von Hand als Datei sichern und laden. Widgets verbinden sich nach dem Laden neu, wo Android es erlaubt |
-| **Berechtigungen** | Nur das Nötige, jede mit Erklärung und erst, wenn du die Funktion willst: Standard-Startbildschirm, Benachrichtigungszugriff (Marken), Bedienungshilfe (nur Sperren und Letzte Apps), Benachrichtigungen (Update-Hinweis). Bei Herstellern, die Apps im Hintergrund beenden (Xiaomi, Huawei, Samsung, OnePlus …), führt Gimbo Home direkt zu Akku und Autostart |
+| **Berechtigungen** | Nur das Nötige, jede mit Erklärung und erst, wenn du die Funktion willst: Standard-Startbildschirm, Benachrichtigungszugriff (Marken), Bedienungshilfe (nur Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü und geteilter Bildschirm), Benachrichtigungen (Update-Hinweis). Bei Herstellern, die Apps im Hintergrund beenden (Xiaomi, Huawei, Samsung, OnePlus …), führt Gimbo Home direkt zu Akku und Autostart |
 | **Updates** | Prüft bei GitHub, zeigt die Neuerungen und installiert mit einem Tipp, nur mit gültiger Signatur. Alle Änderungen auch in der App unter „Über › Änderungen“ |
 
 ## Einrichten
@@ -61,7 +68,7 @@ Ein Launcher läuft immer. Darum ist Gimbo Home so gebaut, dass er nichts tut, s
 2. Die Home-Taste drücken und **Gimbo Home** wählen, oder in der Begrüßung auf „Festlegen“ tippen.
 3. Die Begrüßung bietet noch den **Benachrichtigungszugriff** für die Marken an. Alles andere fragt Gimbo Home erst, wenn du die Funktion einschaltest.
 
-Die Einstellungen öffnen sich über einen langen Druck auf eine freie Stelle, mit zwei Fingern zusammenziehen oder aus dem App-Eintrag „Gimbo-Home-Einstellungen“.
+Die Einstellungen öffnen sich über das Symbol „Anpassen“ auf der ersten Seite, einen langen Druck auf eine freie Stelle, mit zwei Fingern auseinanderziehen oder aus dem App-Eintrag „Gimbo-Home-Einstellungen“.
 
 > Warnt Play Protect: *Trotzdem installieren*. Gimbo Home ist quelloffen und nicht über den Play Store verteilt, darum kennt Google es noch nicht. Die Prüfsumme (SHA-256) steht in den Release-Notizen, signiert mit dem Gimbo-Schlüssel.
 

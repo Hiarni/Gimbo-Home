@@ -22,7 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import java.text.Collator
 
 /** Eine startbare App (je Profil: Arbeitsprofil-Apps erscheinen eigens, mit Koffer-Abzeichen). */
-data class AppInfo(val pkg: String, val cls: String, val user: UserHandle, val serial: Long, val label: String, val system: Boolean) {
+data class AppInfo(val pkg: String, val cls: String, val user: UserHandle, val serial: Long, val label: String, val system: Boolean, val installed: Long = 0) {
     val key get() = "$pkg/$cls#$serial"
     val component get() = ComponentName(pkg, cls)
 }
@@ -39,6 +39,10 @@ object Apps {
     @android.annotation.SuppressLint("StaticFieldLeak") // Application-Kontext, lebt so lange wie der Prozess
     private lateinit var app: Context
     @Volatile private var infos: Map<String, LauncherActivityInfo> = emptyMap()
+    /** Änderungszeit der App-Datei je Schlüssel: ändert sich mit jedem Update (Symbol-Speicher erkennt so Veraltetes). */
+    @Volatile private var stamps: Map<String, Long> = emptyMap()
+
+    fun stamp(key: String): Long = stamps[key] ?: 0L
     private val worker by lazy { Handler(HandlerThread("gimbo-apps").apply { start() }.looper) }
     private val main by lazy { Handler(Looper.getMainLooper()) }
     @Volatile var loaded = false
@@ -66,6 +70,7 @@ object Apps {
 
     private fun load(then: ((List<AppInfo>, List<AppInfo>) -> Unit)?) {
         val map = HashMap<String, LauncherActivityInfo>()
+        val st = HashMap<String, Long>()
         val out = ArrayList<AppInfo>()
         for (user in runCatching { la.profiles }.getOrDefault(listOf(myUser))) {
             // Ein gesperrtes oder pausiertes Arbeitsprofil liefert nichts oder wirft: dann ohne dieses Profil
@@ -73,7 +78,8 @@ object Apps {
             val serial = serial(user)
             for (a in acts) {
                 val ai = AppInfo(a.componentName.packageName, a.componentName.className, user, serial, a.label?.toString().orEmpty().trim(),
-                    a.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
+                    a.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0, a.firstInstallTime)
+                st[ai.key] = runCatching { java.io.File(a.applicationInfo.sourceDir).lastModified() }.getOrDefault(0L)
                 if (ai.pkg == app.packageName && user == myUser) continue // sich selbst nicht in der Schublade zeigen
                 map[ai.key] = a
                 out += ai
@@ -82,6 +88,7 @@ object Apps {
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
         val sorted = out.sortedWith { a, b -> collator.compare(a.label, b.label) }
         infos = map
+        stamps = st
         loaded = true
         main.post {
             val old = list.value
@@ -136,6 +143,7 @@ object Apps {
 
     fun launch(ctx: Context, pkg: String, cls: String, serial: Long, bounds: Rect? = null) {
         val user = user(serial) ?: return toast(ctx, t("App nicht gefunden", "App not found"))
+        Usage.record("$pkg/$cls#$serial")
         try {
             la.startMainActivity(ComponentName(pkg, cls), user, bounds, null)
         } catch (e: Exception) {
@@ -198,4 +206,48 @@ object Apps {
     }
 
     fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
+}
+
+/**
+ * Wie oft und wann zuletzt eine App über Gimbo Home gestartet wurde (nur lokal, für „Zuletzt benutzt“ und die
+ * Sortierung nach Nutzung). Kein Nutzungszugriff aufs System nötig; gespeichert gebündelt im Hintergrund.
+ */
+object Usage {
+    /** Schlüssel zu (Anzahl, zuletzt in ms). */
+    val data = mutableStateOf<Map<String, Pair<Int, Long>>>(emptyMap())
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val save = Runnable {
+        val snap = data.value
+        kotlin.concurrent.thread(name = "gimbo-usage") {
+            val o = org.json.JSONObject()
+            for ((k, v) in snap) o.put(k, org.json.JSONArray().put(v.first).put(v.second))
+            runCatching {
+                val tmp = java.io.File(Apps.context.filesDir, "usage.json.tmp")
+                tmp.writeText(o.toString())
+                tmp.renameTo(java.io.File(Apps.context.filesDir, "usage.json"))
+            }
+        }
+    }
+
+    fun load() = kotlin.concurrent.thread(name = "gimbo-usage") {
+        val m = runCatching {
+            val o = org.json.JSONObject(java.io.File(Apps.context.filesDir, "usage.json").readText())
+            o.keys().asSequence().take(3000).associateWith { k -> o.getJSONArray(k).let { it.optInt(0) to it.optLong(1) } }
+        }.getOrDefault(emptyMap())
+        // Starts, die vor dem Laden kamen, zu den gespeicherten dazuzählen statt sie zu verwerfen
+        main.post {
+            val now = data.value
+            data.value = m + now.mapValues { (k, v) -> m[k]?.let { o -> (o.first + v.first) to maxOf(o.second, v.second) } ?: v }
+        }
+    }
+
+    fun record(key: String) {
+        val cur = data.value[key]
+        data.value = data.value + (key to ((cur?.first ?: 0) + 1 to System.currentTimeMillis()))
+        main.removeCallbacks(save)
+        main.postDelayed(save, 3000)
+    }
+
+    fun recent(n: Int): List<String> = data.value.entries.sortedByDescending { it.value.second }.take(n).map { it.key }
+    fun count(key: String) = data.value[key]?.first ?: 0
 }

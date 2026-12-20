@@ -8,7 +8,7 @@
 
 **The home screen that simply does its job.**
 
-Everything you expect from a good launcher · fast, frugal, 1.3 MB · free, no ads, no account, no tracking
+Everything you expect from a good launcher · fast, frugal, 1.4 MB · free, no ads, no account, no tracking
 
 [Download](../../releases/latest) · [Highlights](#highlights) · [Fast and frugal](#fast-and-frugal) · [Features](#features) · [Setup](#setup) · [Building](#building) · [Changelog](CHANGELOG.en.md)
 
@@ -16,12 +16,14 @@ Everything you expect from a good launcher · fast, frugal, 1.3 MB · free, no a
 
 </div>
 
-<p align="center"><img src="docs/en/handy.png" width="900" alt="Home screen, app drawer, folder, settings"></p>
+<p align="center"><img src="docs/en/handy.png" width="960" alt="Home screen, app drawer with groups, folder, settings, drawer designs"></p>
 
 ## Highlights
 
-- **Everything familiar, nothing superfluous.** Any grid size, dock, folders, widgets in any size, app drawer with search, gestures, icon packs, icon shapes, hidden apps, app shortcuts on long press. No pro version, no ads, no account.
-- **Notification dots you can trust.** Gimbo Home counts through Android's official interface and respects what you set in the system: channels without "app icon badge", ongoing services (music, navigation) and group summaries don't count. If the connection drops, Gimbo Home gets it back by itself. Dot or number, separately per app and work profile.
+- **Everything familiar, nothing superfluous.** Any grid size, up to 12 home screens, dock, folders, widgets in any size, app drawer with search and groups, gestures, icon packs, icon shapes, hidden apps, app shortcuts on long press. No pro version, no ads, no account.
+- **Everything customizable, everywhere.** Rename any icon and give it your own image or an icon from an icon pack: on the home screen, in the dock, in folders and in the drawer. Dock, drawer, page transition and page indicator come with designs to flip through, with preview.
+- **One- and two-finger gestures.** Swipe, double tap, pinch and spread, plus a swipe gesture of its own on each icon. Choose from 16 actions, from the page overview to the torch, or any app.
+- **Notification dots you can trust.** Gimbo Home counts through Android's official interface and respects what you set in the system: channels without "app icon badge", ongoing services (music, navigation) and group summaries don't count. If the connection drops, Gimbo Home gets it back by itself. Dot or number, separately per app and work profile; colour, corner, size and ring as you like.
 - **Your setup is safe.** Every day Gimbo Home keeps the state before the first change (the last 7 days), optionally also in a folder of your choice that survives a reinstall. Plus manual save and load as a single file.
 - **Icon packs for Nova, ADW and Apex** work out of the box, plus five shapes for modern icons.
 - **Keeps itself up to date.** New versions come straight from GitHub and are only installed after checking their signature with the Gimbo key.
@@ -32,27 +34,32 @@ A launcher is always running. So Gimbo Home is built to do nothing while nothing
 
 - **No background service, no polling.** Android reports new, removed and updated apps itself. For the dots Gimbo Home only records the one notification that just arrived or left, in the background, and several in quick succession in one go. A timer ticking every second or a running navigation cost practically nothing.
 - **Widgets rest when you don't see them.** As soon as an app is in front, widgets get no more updates; they catch up when you return.
-- **Icons once, in the right size.** Each icon is rendered once with icon pack, shape and work profile badge and kept in memory. Loading happens in the background, at most four at a time, so the drawer scrolls smoothly. When memory runs low, Gimbo Home frees half first.
+- **Icons once, in the right size.** Each icon is rendered once with icon pack, shape and work profile badge, kept in memory and also cached on the device, so it's there right away after a reboot. Loading happens in the background, at most four at a time, so the drawer scrolls smoothly. When memory runs low, Gimbo Home frees half first.
+- **Compiled ahead.** A startup profile lets Android compile Gimbo Home's code at install time: faster first start, smooth scrolling from the beginning.
 - **Saving without stutter.** Changes are bundled and written in the background, atomically, so even a crash leaves nothing half-written.
-- **Small.** The whole app is 1.3 MB, with no third-party libraries besides AndroidX.
+- **Small.** The whole app is 1.4 MB, with no third-party libraries besides AndroidX.
 - **Internet only for updates.** At most every 3 hours when opened, can be turned off. Otherwise no connection, no telemetry.
 
 ## Features
 
 | Area | What it does |
 |---|---|
-| **Home screen** | Grid from 3 × 3 to 8 × 10, as many pages as you like, icon size 60 to 150 %, labels on or off. Long press and drag to move; drag to the edge to change page, and if a page is full the icon moves to the next free spot. Drag up onto "Remove", "App info" or "Uninstall". Empty pages disappear by themselves. "Lock layout" prevents accidental moves |
-| **Folders** | Drag one icon onto another, done. Rename, drag items out, dissolve; a folder with only one app dissolves itself. Also in the dock. The dot shows the sum of its contents |
-| **Dock** | 3 to 7 slots, with or without background, can be turned off. On first start already filled with phone, messages, browser, camera and gallery |
+| **Home screen** | Grid from 3 × 3 to 8 × 10, icon size 60 to 150 %, labels in white or dark, adjustable size, with or without shadow. Search bar at the top or below the dock. Long press and drag to move; drag to the edge to change page, and if a page is full the icon moves to the next free spot. Drag up onto "Remove", "App info" or "Uninstall". "Lock layout" prevents accidental moves |
+| **Pages** | Up to 12 home screens, default page of your choice, endless scrolling, keep empty pages or close them by themselves. Six transitions (slide, depth, zoom, cube, fade, stack), page indicator as dots, line or number. Pinch with two fingers for the page overview: add, move, remove pages and set the default one |
+| **Folders** | Drag one icon onto another, done. Rename, own colour, preview as grid, stack or folder sign. Drag items out, dissolve; a folder with only one app dissolves itself. Also in the dock. The dot shows the sum of its contents |
+| **Dock** | 3 to 7 slots in up to 3 rows, six designs (glass, solid, floating, bar, line, none), opacity, icon size, labels, can be turned off. On first start filled with phone, messages, app drawer, browser and camera; the first page already holds gallery, Play Store, system settings and "Customize" |
 | **Widgets** | All widgets of the system, grouped by app with preview. Resize with handles, reconfigure where the widget offers it. Other apps can put widgets and shortcuts on the home screen ("Add to home screen") |
-| **App drawer** | Swipe up. 3 to 7 columns, adjustable opacity, letter index to jump. Search ignores accents, also matches initials ("gm" finds "Google Maps"), Enter starts the first hit, otherwise web search. Rename or hide apps |
-| **Long press** | The app's shortcuts (e.g. "New message"), app info, rename, remove, uninstall. Long press a shortcut to put it on the home screen |
-| **Gestures** | Swipe up and down, double tap, pinch and the home button on the home screen: each can open the app drawer, search, notifications, quick settings, lock the screen, recent apps, settings, any app or nothing |
-| **Icons** | Icon packs (Nova, ADW, Apex and compatible), shape like the system, circle, squircle, rounded or square. Work profile apps with badge |
-| **Dots** | Dot in the app's colour or number, can be turned off. Reliable after reboot and after updates |
-| **Appearance** | Light, dark or system; status bar on or off; scrolling wallpaper; landscape (always on tablets) |
+| **App drawer** | Swipe up or tap its icon in the dock. As grid, list or horizontal pages; background like the theme, light, dark, black or glass, opacity, blur behind (Android 12+). 3 to 7 columns, icon size, spacing. Sorted A–Z, newest first or most used, "Recently used" on top, your own groups as tabs and a tab for the work profile. Search field at the top or bottom; search ignores accents, matches initials ("gm" finds "Google Maps"), Enter starts the first hit, otherwise web search. Letter index to jump, hide apps |
+| **Edit** | Long press › Edit, on the home screen, in the dock, in a folder and in the drawer: name, your own image (cropped square), an icon from an icon pack with search, swipe-up gesture on exactly this icon. An app's name and icon apply everywhere |
+| **Actions** | Launcher functions as icons of their own, anywhere on the home screen and in the dock: app drawer, search, page overview, widgets, wallpaper, torch, camera, assistant, lock, screenshot and more. Long press an empty spot › Add action |
+| **Long press** | The app's shortcuts (e.g. "New message"), app info, edit, groups, remove, uninstall. Long press a shortcut to put it on the home screen. On an empty spot: widgets, add action, pages, wallpaper, settings |
+| **Gestures** | One finger: swipe up and down, double tap. Two fingers: swipe up and down, pinch and spread. Plus the home button on the home screen and a swipe gesture per icon. Each one of the 16 actions (app drawer, search, notifications, quick settings, page overview, lock, recent apps, screenshot, power menu, split screen, torch …), any app or nothing |
+| **Icons** | Icon packs (Nova, ADW, Apex and compatible), shape like the system, circle, squircle, rounded or square, custom icons per app. Icon size everywhere at once or per area (home screen, dock, folders, drawer), labels on or off per area. Work profile apps with badge |
+| **Dots** | Dot or number in the app's colour, red, orange, blue, green, purple or white; in any of the four corners, 60 to 160 % in size, with or without ring. Can be turned off separately for dock, drawer and folders, with a preview in settings. Reliable after reboot and after updates |
+| **Wallpaper** | Choose an image, dim it up to 70 %, shades behind status bar and dock for better legibility, light or dark status bar icons, scroll with pages |
+| **Appearance** | Light, dark or system; status bar on or off; landscape (always on tablets) |
 | **Backup** | Automatic daily (7 days), optionally to a folder of your choice; save and load manually as a file. Widgets reconnect after loading where Android allows it |
-| **Permissions** | Only what's needed, each with an explanation and only when you want the feature: default home app, notification access (dots), accessibility (only lock and recent apps), notifications (update notice). On makers that kill apps in the background (Xiaomi, Huawei, Samsung, OnePlus …) Gimbo Home leads you straight to battery and autostart |
+| **Permissions** | Only what's needed, each with an explanation and only when you want the feature: default home app, notification access (dots), accessibility (only lock, recent apps, screenshot, power menu and split screen), notifications (update notice). On makers that kill apps in the background (Xiaomi, Huawei, Samsung, OnePlus …) Gimbo Home leads you straight to battery and autostart |
 | **Updates** | Checks GitHub, shows what's new and installs with one tap, only with a valid signature. The full changelog is also in the app under "About › Changelog" |
 
 ## Setup
@@ -61,7 +68,7 @@ A launcher is always running. So Gimbo Home is built to do nothing while nothing
 2. Press the home button and choose **Gimbo Home**, or tap "Set" in the welcome screen.
 3. The welcome screen also offers **notification access** for the dots. Everything else Gimbo Home only asks for when you turn the feature on.
 
-Settings open with a long press on an empty spot, a pinch, or from the app entry "Gimbo Home settings".
+Settings open with the "Customize" icon on the first page, a long press on an empty spot, a two-finger spread, or from the app entry "Gimbo Home settings".
 
 > If Play Protect warns: *Install anyway*. Gimbo Home is open source and not distributed through the Play Store, so Google doesn't know it yet. The checksum (SHA-256) is in the release notes, signed with the Gimbo key.
 

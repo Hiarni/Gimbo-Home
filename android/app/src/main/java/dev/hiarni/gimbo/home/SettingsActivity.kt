@@ -60,6 +60,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
@@ -107,6 +119,9 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
             when (page) {
                 "main" -> Main(go, tick, isHome)
                 "home" -> HomePage()
+                "pages" -> PagesPage()
+                "wallpaper" -> WallpaperPage()
+                "groups" -> GroupsPage()
                 "dock" -> DockPage()
                 "drawer" -> DrawerPage(go)
                 "icons" -> IconsPage()
@@ -125,6 +140,9 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
 
 private fun title(p: String) = when (p) {
     "home" -> t("Startbildschirm", "Home screen")
+    "pages" -> t("Seiten", "Pages")
+    "wallpaper" -> t("Hintergrundbild", "Wallpaper")
+    "groups" -> t("Gruppen", "Groups")
     "dock" -> t("Dock", "Dock")
     "drawer" -> t("App-Schublade", "App drawer")
     "icons" -> t("Symbole", "Icons")
@@ -241,12 +259,14 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     }
     Group {
         Nav(Ic.Home, title("home"), "${s.cols} × ${s.rows} · " + t("Symbole ${s.iconScale} %", "icons ${s.iconScale} %")) { go("home") }
-        Nav(Ic.Dock, title("dock"), if (s.dock) t("${s.dockSlots} Plätze", "${s.dockSlots} slots") else t("Aus", "Off")) { go("dock") }
-        Nav(Ic.Apps, title("drawer"), t("${s.drawerCols} Spalten", "${s.drawerCols} columns")) { go("drawer") }
+        Nav(Ic.Pages, title("pages"), t("${maxOf(s.pages, Layout.pages(Store.items.value))} · ", "${maxOf(s.pages, Layout.pages(Store.items.value))} · ") + label(TRANSITION_NAMES, s.transition)) { go("pages") }
+        Nav(Ic.Dock, title("dock"), if (s.dock) label(DOCK_NAMES, s.dockStyle) + " · " + t("${s.dockCapacity} Plätze", "${s.dockCapacity} slots") else t("Aus", "Off")) { go("dock") }
+        Nav(Ic.Apps, title("drawer"), label(DRAWER_NAMES, s.drawerStyle) + " · " + label(SORT_NAMES, s.drawerSort)) { go("drawer") }
         Nav(Ic.Palette, title("icons"), if (s.iconPack.isEmpty()) t("System", "System") else t("Icon-Paket", "Icon pack")) { go("icons") }
         Nav(Ic.Gesture, title("gestures"), Actions.label(s.swipeUp) + " · " + Actions.label(s.doubleTap)) { go("gestures") }
-        Nav(Ic.Bell, title("badges"), badgeLabel(s.badges)) { go("badges") }
-        Nav(Ic.Wallpaper, title("look"), themeLabel(s.theme)) { go("look") }
+        Nav(Ic.Bell, title("badges"), badgeLabel(s.badges) + if (s.badges != "off") " · " + label(BADGE_COLOR_NAMES, s.badgeColor) else "") { go("badges") }
+        Nav(Ic.Wallpaper, title("wallpaper"), if (s.dim > 0) t("Abgedunkelt ${s.dim} %", "Dimmed ${s.dim} %") else t("Bild, Abdunkeln, Verläufe", "Image, dim, shades")) { go("wallpaper") }
+        Nav(Ic.Tune, title("look"), themeLabel(s.theme)) { go("look") }
     }
     Group {
         Nav(Ic.Shield, title("access")) { go("access") }
@@ -271,6 +291,151 @@ private fun Hint(icon: ImageVector, text: String, action: String, onClick: () ->
 private fun badgeLabel(b: String) = when (b) { "off" -> t("Aus", "Off"); "count" -> t("Zahl", "Number"); else -> t("Punkt", "Dot") }
 private fun themeLabel(v: String) = when (v) { "light" -> t("Hell", "Light"); "dark" -> t("Dunkel", "Dark"); else -> t("Wie das System", "System") }
 
+// Anzeigenamen der Auswahlwerte
+private val LABEL_COLOR_NAMES get() = listOf("white" to t("Weiß", "White"), "dark" to t("Dunkel", "Dark"))
+private val SEARCH_BAR_NAMES get() = listOf("off" to t("Aus", "Off"), "top" to t("Oben", "Top"), "bottom" to t("Unter dem Dock", "Below dock"))
+private val INDICATOR_NAMES get() = listOf("dots" to t("Punkte", "Dots"), "line" to t("Strich", "Line"), "number" to t("Zahl", "Number"), "none" to t("Keine", "None"))
+private val TRANSITION_NAMES get() = listOf("slide" to t("Schieben", "Slide"), "depth" to t("Tiefe", "Depth"), "zoom" to "Zoom", "cube" to t("Würfel", "Cube"),
+    "fade" to t("Überblenden", "Fade"), "stack" to t("Stapel", "Stack"))
+private val DOCK_NAMES get() = listOf("glass" to t("Glas", "Glass"), "solid" to t("Fläche", "Solid"), "float" to t("Schwebend", "Floating"),
+    "bar" to t("Leiste", "Bar"), "line" to t("Linie", "Line"), "none" to t("Ohne", "None"))
+private val DRAWER_NAMES get() = listOf("grid" to t("Raster", "Grid"), "list" to t("Liste", "List"), "pages" to t("Seiten", "Pages"))
+private val DRAWER_BG_NAMES get() = listOf("theme" to t("Wie Design", "Theme"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"),
+    "black" to t("Schwarz", "Black"), "glass" to t("Glas", "Glass"))
+private val SPACING_NAMES get() = listOf("compact" to t("Eng", "Compact"), "normal" to t("Normal", "Normal"), "wide" to t("Weit", "Wide"))
+private val SORT_NAMES get() = listOf("az" to "A–Z", "new" to t("Neueste zuerst", "Newest first"), "used" to t("Meistgenutzt", "Most used"))
+private val TOP_BOTTOM_NAMES get() = listOf("top" to t("Oben", "Top"), "bottom" to t("Unten", "Bottom"))
+private val BADGE_COLOR_NAMES get() = listOf("app" to t("Farbe der App", "App colour"), "red" to t("Rot", "Red"), "orange" to "Orange",
+    "accent" to t("Blau", "Blue"), "green" to t("Grün", "Green"), "purple" to t("Lila", "Purple"), "white" to t("Weiß", "White"))
+private val BADGE_POS_NAMES get() = listOf("topEnd" to t("Oben rechts", "Top right"), "topStart" to t("Oben links", "Top left"),
+    "bottomEnd" to t("Unten rechts", "Bottom right"), "bottomStart" to t("Unten links", "Bottom left"))
+private val BAR_ICON_NAMES get() = listOf("auto" to t("Automatisch (nach Hintergrundbild)", "Automatic (by wallpaper)"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
+private val FOLDER_NAMES get() = listOf("grid" to t("Raster", "Grid"), "stack" to t("Stapel", "Stack"), "plain" to t("Ordnerzeichen", "Folder sign"))
+
+private fun label(list: List<Pair<String, String>>, v: String) = list.firstOrNull { it.first == v }?.second ?: v
+
+/**
+ * Designs zum Durchschalten: waagrechte Karten mit kleiner Vorschau, die gewählte mit Akzent-Rand.
+ * Wischen blättert durch, Antippen übernimmt sofort (der Startbildschirm zeigt es gleich).
+ */
+@Composable
+private fun StylePicker(options: List<Pair<String, String>>, value: String, preview: @Composable (String) -> Unit, onChange: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (options.indexOfFirst { it.first == value } - 1).coerceAtLeast(0))
+    LazyRow(state = list, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)) {
+        items(options.size) { i ->
+            val (k, name) = options[i]
+            val on = k == value
+            Column(
+                Modifier.padding(horizontal = 4.dp).width(112.dp).clip(RoundedCornerShape(18.dp))
+                    .border(if (on) 2.dp else 1.dp, if (on) c.primary else c.outlineVariant, RoundedCornerShape(18.dp))
+                    .clickable { onChange(k) }.padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp))) { preview(k) }
+                Text(name, color = if (on) c.primary else c.onSurface, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+}
+
+/** Kleiner Beispiel-Hintergrund für die Vorschauen. */
+private val Wall = Brush.verticalGradient(listOf(Color(0xFF2A2F6B), Color(0xFF3B4F9A), Color(0xFF2E7C9C)))
+
+@Composable
+private fun Dots(n: Int, color: Color, size: Dp = 9.dp) {
+    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+        repeat(n) { Box(Modifier.size(size).clip(CircleShape).background(color)) }
+    }
+}
+
+@Composable
+private fun DockPreview(style: String) {
+    Box(Modifier.fillMaxSize().background(Wall)) {
+        val shape = RoundedCornerShape(if (style == "bar") 0.dp else 12.dp)
+        val m = when (style) {
+            "bar" -> Modifier.fillMaxWidth()
+            "float" -> Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+            else -> Modifier.fillMaxWidth().padding(4.dp)
+        }
+        val look = when (style) {
+            "glass" -> Modifier.clip(shape).background(Color.White.copy(alpha = 0.18f))
+            "solid" -> Modifier.clip(shape).background(Color(0xFF151B30).copy(alpha = 0.85f))
+            "float" -> Modifier.shadow(6.dp, shape).clip(shape).background(Color.White.copy(alpha = 0.9f))
+            "bar" -> Modifier.background(Color.Black.copy(alpha = 0.35f))
+            "line" -> Modifier.drawBehind { drawLine(Color.White.copy(alpha = 0.6f), Offset(8f, 0f), Offset(size.width - 8f, 0f), 2f) }
+            else -> Modifier
+        }
+        Box(Modifier.align(Alignment.BottomCenter).then(m).height(26.dp).then(look), contentAlignment = Alignment.Center) {
+            Dots(4, if (style == "float") Color(0xFF4A68C9) else Color.White.copy(alpha = 0.9f))
+        }
+    }
+}
+
+@Composable
+private fun DrawerPreview(style: String, bg: String) {
+    val dark = when (bg) { "light" -> false; "theme" -> isDark(); else -> true }
+    val back = when (bg) {
+        "light" -> Color(0xFFF4F7FD)
+        "black" -> Color.Black
+        "glass" -> Color(0xFF0B1022).copy(alpha = 0.55f)
+        "dark" -> Color(0xFF0B1022)
+        else -> if (dark) Color(0xFF0B1022) else Color(0xFFF4F7FD)
+    }
+    val fg = if (dark) Color.White.copy(alpha = 0.85f) else Color(0xFF4A68C9)
+    Box(Modifier.fillMaxSize().background(Wall)) {
+        Column(Modifier.fillMaxSize().background(back).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(fg.copy(alpha = 0.25f)))
+            if (style == "list") repeat(4) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(fg))
+                    Box(Modifier.padding(start = 6.dp).height(4.dp).fillMaxWidth(0.7f).clip(RoundedCornerShape(2.dp)).background(fg.copy(alpha = 0.5f)))
+                }
+            } else {
+                repeat(if (style == "pages") 3 else 4) { Dots(4, fg) }
+                if (style == "pages") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    repeat(3) { i -> Box(Modifier.padding(horizontal = 2.dp).size(4.dp).clip(CircleShape).background(fg.copy(alpha = if (i == 0) 1f else 0.4f))) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransitionPreview(k: String) {
+    Box(Modifier.fillMaxSize().background(Wall), contentAlignment = Alignment.Center) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 34.dp, height = 54.dp).graphicsLayer {
+                when (k) {
+                    "depth" -> { scaleX = 0.8f; scaleY = 0.8f; alpha = 0.5f }
+                    "zoom" -> { scaleX = 0.85f; scaleY = 0.85f }
+                    "cube" -> { rotationY = 35f; cameraDistance = 8f * density }
+                    "fade" -> alpha = 0.35f
+                    "stack" -> { scaleX = 0.9f; scaleY = 0.9f; alpha = 0.7f }
+                }
+            }.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.85f)))
+            Box(Modifier.size(width = 34.dp, height = 54.dp).graphicsLayer { if (k == "cube") { rotationY = -35f; cameraDistance = 8f * density } }
+                .clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.55f)))
+        }
+    }
+}
+
+@Composable
+private fun IndicatorPreview(k: String) {
+    Box(Modifier.fillMaxSize().background(Wall), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.padding(bottom = 14.dp)) {
+            when (k) {
+                "dots" -> Row { repeat(3) { i -> Box(Modifier.padding(2.dp).size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == 0) 1f else 0.45f))) } }
+                "line" -> Box(Modifier.size(width = 54.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.3f))) {
+                    Box(Modifier.size(width = 18.dp, height = 3.dp).background(Color.White))
+                }
+                "number" -> Text("1 / 3", color = Color.White, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
 @Composable
 private fun HomePage() {
     val s = Store.settings.value
@@ -279,17 +444,52 @@ private fun HomePage() {
         Steps(t("Reihen", "Rows"), s.rows, 3..10) { v -> set { it.copy(rows = v) } }
         Note(t("Was nicht mehr passt, rückt an den nächsten freien Platz.", "Whatever no longer fits moves to the next free spot."))
     }
-    Group(t("Symbole", "Icons")) {
-        Steps(t("Größe", "Size"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
+    Group(t("Symbole und Namen", "Icons and labels")) {
+        Steps(t("Symbolgröße", "Icon size"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
         Toggle(t("Namen anzeigen", "Show labels"), value = s.labels) { v -> set { it.copy(labels = v) } }
+        if (s.labels) {
+            Choice(t("Schriftfarbe", "Label colour"), s.labelColor, LABEL_COLOR_NAMES) { v -> set { it.copy(labelColor = v) } }
+            Steps(t("Schriftgröße", "Label size"), s.labelSize, 80..130, 5, { "$it %" }) { v -> set { it.copy(labelSize = v) } }
+            Toggle(t("Schatten hinter Namen", "Label shadow"), value = s.labelShadow) { v -> set { it.copy(labelShadow = v) } }
+        }
+    }
+    Group(t("Suchleiste", "Search bar")) {
+        Choice(t("Position", "Position"), s.searchBar, SEARCH_BAR_NAMES) { v -> set { it.copy(searchBar = v) } }
     }
     Group(t("Verhalten", "Behaviour")) {
         Toggle(t("Neue Apps hinzufügen", "Add new apps"), t("Frisch installierte Apps auf den Startbildschirm legen", "Put newly installed apps on the home screen"), s.autoAdd) { v -> set { it.copy(autoAdd = v) } }
         Toggle(t("Layout sperren", "Lock layout"), t("Nichts versehentlich verschieben oder entfernen", "Prevent accidental moves and removals"), s.lockLayout) { v -> set { it.copy(lockLayout = v) } }
-        Toggle(t("Seitenpunkte", "Page dots"), value = s.pageDots) { v -> set { it.copy(pageDots = v) } }
-        Toggle(t("Hintergrund mitbewegen", "Scroll wallpaper"), value = s.wallpaperScroll) { v -> set { it.copy(wallpaperScroll = v) } }
         Toggle(t("Statusleiste anzeigen", "Show status bar"), value = s.statusBar) { v -> set { it.copy(statusBar = v) } }
         Toggle(t("Querformat erlauben", "Allow landscape"), t("Auf Tablets immer an", "Always on for tablets"), s.rotate) { v -> set { it.copy(rotate = v) } }
+    }
+    Note(t("Jedes Symbol lässt sich per langem Druck › Bearbeiten umbenennen und mit eigenem Bild oder einem Symbol aus einem Icon-Paket versehen.",
+        "Long press any icon › Edit to rename it or give it your own image or an icon from an icon pack."))
+}
+
+@Composable
+private fun PagesPage() {
+    val s = Store.settings.value
+    val used = Layout.pages(Store.items.value)
+    val pages = maxOf(s.pages, used)
+    Group(t("Startbildschirme", "Home screens")) {
+        Steps(t("Anzahl", "Count"), pages, 1..Settings.MAX_PAGES) { v ->
+            // Weniger Seiten nur, solange die wegfallenden leer sind
+            val n = maxOf(v, Layout.pages(Store.items.value))
+            set { it.copy(pages = n, homePage = it.homePage.coerceAtMost(n - 1)) }
+        }
+        Choice(t("Startseite", "Default page"), s.homePage.toString(), (0 until pages).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }) { v ->
+            set { it.copy(homePage = v.toInt()) }
+        }
+        Toggle(t("Leere Seiten behalten", "Keep empty pages"), t("Sonst verschwindet eine Seite, sobald sie leer ist", "Otherwise a page disappears once it's empty"), s.keepEmptyPages) { v -> set { it.copy(keepEmptyPages = v) } }
+        Toggle(t("Endlos blättern", "Endless scrolling"), t("Nach der letzten Seite kommt wieder die erste", "After the last page comes the first again"), s.loopPages) { v -> set { it.copy(loopPages = v) } }
+    }
+    Note(t("Seiten verschieben, entfernen oder neu anlegen: auf dem Startbildschirm zusammenziehen (Seitenübersicht) oder lange auf eine freie Stelle drücken › Seiten.",
+        "Move, remove or add pages: pinch on the home screen (page overview) or long press an empty spot › Pages."))
+    Group(t("Übergang beim Blättern", "Page transition")) {
+        StylePicker(TRANSITION_NAMES, s.transition, { k -> TransitionPreview(k) }) { v -> set { it.copy(transition = v) } }
+    }
+    Group(t("Seitenanzeige", "Page indicator")) {
+        StylePicker(INDICATOR_NAMES, s.indicator, { k -> IndicatorPreview(k) }) { v -> set { it.copy(indicator = v) } }
     }
 }
 
@@ -298,25 +498,123 @@ private fun DockPage() {
     val s = Store.settings.value
     Group {
         Toggle(t("Dock anzeigen", "Show dock"), value = s.dock) { v -> set { it.copy(dock = v) } }
-        if (s.dock) {
-            Steps(t("Plätze", "Slots"), s.dockSlots, 3..7) { v -> set { it.copy(dockSlots = v) } }
-            Toggle(t("Hintergrund", "Background"), value = s.dockBg) { v -> set { it.copy(dockBg = v) } }
+    }
+    if (s.dock) {
+        Group(t("Design", "Design")) {
+            StylePicker(DOCK_NAMES, s.dockStyle, { k -> DockPreview(k) }) { v -> set { it.copy(dockStyle = v) } }
+            if (s.dockStyle != "none" && s.dockStyle != "line") Steps(t("Deckkraft", "Opacity"), s.dockAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(dockAlpha = v) } }
+        }
+        Group(t("Aufbau", "Layout")) {
+            Steps(t("Plätze je Reihe", "Slots per row"), s.dockSlots, 3..7) { v -> set { it.copy(dockSlots = v) } }
+            Steps(t("Reihen", "Rows"), s.dockRows, 1..3) { v -> set { it.copy(dockRows = v) } }
+            Steps(t("Symbolgröße", "Icon size"), s.dockIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(dockIconScale = v) } }
+            Toggle(t("Namen anzeigen", "Show labels"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
         }
     }
-    Note(t("Ordner lassen sich auch ins Dock legen. Ohne Dock rücken seine Apps auf den Startbildschirm.", "Folders can go into the dock too. Without a dock its apps move to the home screen."))
+    Note(t("Ordner und Aktionen (z. B. App-Schublade) lassen sich auch ins Dock legen. Ohne Dock rücken seine Apps auf den Startbildschirm.",
+        "Folders and actions (e.g. app drawer) can go into the dock too. Without a dock its apps move to the home screen."))
 }
 
 @Composable
 private fun DrawerPage(go: (String) -> Unit) {
     val s = Store.settings.value
-    Group {
-        Steps(t("Spalten", "Columns"), s.drawerCols, 3..7) { v -> set { it.copy(drawerCols = v) } }
-        Toggle(t("Namen anzeigen", "Show labels"), value = s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
-        Steps(t("Deckkraft", "Opacity"), s.drawerAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(drawerAlpha = v) } }
-        Toggle(t("Tastatur sofort öffnen", "Open keyboard right away"), value = s.drawerKeyboard) { v -> set { it.copy(drawerKeyboard = v) } }
-        Toggle(t("Buchstabenleiste", "Letter index"), value = s.drawerLetters) { v -> set { it.copy(drawerLetters = v) } }
+    Group(t("Design", "Design")) {
+        StylePicker(DRAWER_NAMES, s.drawerStyle, { k -> DrawerPreview(k, s.drawerBg) }) { v -> set { it.copy(drawerStyle = v) } }
     }
-    Group { Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { go("hidden") } }
+    Group(t("Hintergrund", "Background")) {
+        StylePicker(DRAWER_BG_NAMES, s.drawerBg, { k -> DrawerPreview(s.drawerStyle, k) }) { v -> set { it.copy(drawerBg = v) } }
+        Steps(t("Deckkraft", "Opacity"), s.drawerAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(drawerAlpha = v) } }
+        if (Build.VERSION.SDK_INT >= 31) Toggle(t("Unschärfe dahinter", "Blur behind"), t("Verwischt das Hintergrundbild, wenn das Gerät es anbietet", "Blurs the wallpaper where the device supports it"), s.drawerBlur) { v -> set { it.copy(drawerBlur = v) } }
+    }
+    Group(t("Aufbau", "Layout")) {
+        if (s.drawerStyle != "list") Steps(t("Spalten", "Columns"), s.drawerCols, 3..7) { v -> set { it.copy(drawerCols = v) } }
+        Steps(t("Symbolgröße", "Icon size"), s.drawerIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(drawerIconScale = v) } }
+        Choice(t("Abstand", "Spacing"), s.drawerSpacing, SPACING_NAMES) { v -> set { it.copy(drawerSpacing = v) } }
+        if (s.drawerStyle != "list") Toggle(t("Namen anzeigen", "Show labels"), value = s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
+    }
+    Group(t("Ordnung", "Order")) {
+        Choice(t("Sortieren", "Sort"), s.drawerSort, SORT_NAMES) { v -> set { it.copy(drawerSort = v) } }
+        Toggle(t("Zuletzt benutzt oben", "Recently used on top"), t("Eine Reihe mit den zuletzt geöffneten Apps", "A row with the apps opened last"), s.drawerRecent) { v -> set { it.copy(drawerRecent = v) } }
+        if (s.drawerSort == "az" && s.drawerStyle != "pages") Toggle(t("Buchstabenleiste", "Letter index"), value = s.drawerLetters) { v -> set { it.copy(drawerLetters = v) } }
+    }
+    Group(t("Suche", "Search")) {
+        Choice(t("Suchfeld", "Search field"), s.drawerSearch, TOP_BOTTOM_NAMES) { v -> set { it.copy(drawerSearch = v) } }
+        Toggle(t("Tastatur sofort öffnen", "Open keyboard right away"), value = s.drawerKeyboard) { v -> set { it.copy(drawerKeyboard = v) } }
+    }
+    Group {
+        Nav(Ic.Folder, title("groups"), if (s.groups.isEmpty()) t("Keine", "None") else s.groups.joinToString(" · ") { it.first }) { go("groups") }
+        Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { go("hidden") }
+    }
+    Note(t("„Zuletzt benutzt“ und „Meistgenutzt“ zählen nur Starts über Gimbo Home und bleiben auf diesem Gerät.",
+        "“Recently used” and “Most used” only count launches from Gimbo Home and stay on this device."))
+}
+
+@Composable
+private fun GroupsPage() {
+    val s = Store.settings.value
+    val c = MaterialTheme.colorScheme
+    var editing by remember { mutableStateOf<String?>(null) }
+    var newName by remember { mutableStateOf("") }
+    Note(t("Gruppen erscheinen als Tabs oben in der Schublade. Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
+        "Groups show as tabs at the top of the drawer. An app can be in several groups. You can also assign by long pressing an app › Groups."))
+    Group {
+        for ((name, apps) in s.groups) Row(Modifier.fillMaxWidth().clickable { editing = name }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(name, color = c.onSurface, fontSize = 16.sp)
+                Text(t("${apps.size} Apps", "${apps.size} apps"), color = c.onSurfaceVariant, fontSize = 13.sp)
+            }
+            Icon(Ic.Trash, t("Löschen", "Delete"), tint = c.onSurfaceVariant,
+                modifier = Modifier.clip(CircleShape).clickable { set { it.copy(groups = it.groups.filter { g -> g.first != name }) } }.padding(8.dp).size(22.dp))
+        }
+        if (s.groups.size < 20) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(newName, { newName = it.take(30) }, singleLine = true, label = { Text(t("Neue Gruppe", "New group")) }, modifier = Modifier.weight(1f))
+            TextButton({
+                val n = newName.trim()
+                if (n.isNotEmpty() && s.groups.none { it.first == n }) { set { it.copy(groups = it.groups + (n to emptySet())) }; editing = n }
+                newName = ""
+            }) { Text(t("Anlegen", "Add")) }
+        }
+    }
+    editing?.let { name ->
+        val apps = s.groups.firstOrNull { it.first == name }?.second ?: emptySet()
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(name) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                    items(Apps.list.value, key = { it.key }) { a ->
+                        Row(Modifier.fillMaxWidth().clickable { toggleGroup(name, a.key) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(a.key in apps, { toggleGroup(name, a.key) }, colors = CheckboxDefaults.colors(checkedColor = Accent))
+                            Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ editing = null }) { Text(t("Fertig", "Done")) } },
+        )
+    }
+}
+
+@Composable
+private fun WallpaperPage() {
+    val ctx = LocalContext.current
+    val s = Store.settings.value
+    Group {
+        Nav(Ic.Wallpaper, t("Hintergrundbild wählen", "Choose wallpaper"), t("Über die Auswahl von Android", "Using Android's picker")) {
+            Actions.open(ctx, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), t("Hintergrundbild", "Wallpaper")))
+        }
+    }
+    Group(t("Lesbarkeit", "Readability")) {
+        Steps(t("Abdunkeln", "Dim"), s.dim, 0..70, 5, { "$it %" }) { v -> set { it.copy(dim = v) } }
+        Toggle(t("Verlauf hinter der Statusleiste", "Shade behind status bar"), value = s.scrimTop) { v -> set { it.copy(scrimTop = v) } }
+        Toggle(t("Verlauf hinter dem Dock", "Shade behind dock"), value = s.scrimBottom) { v -> set { it.copy(scrimBottom = v) } }
+        Choice(t("Symbole der Statusleiste", "Status bar icons"), s.barIcons, BAR_ICON_NAMES) { v -> set { it.copy(barIcons = v) } }
+    }
+    Note(t("Auf hellen Bildern: Symbole der Statusleiste „Dunkel“ und unter Startbildschirm dunkle Namen wählen.",
+        "On bright wallpapers: pick “Dark” status bar icons, and dark labels under Home screen."))
+    Group(t("Bewegung", "Motion")) {
+        Toggle(t("Beim Blättern mitbewegen", "Scroll with pages"), value = s.wallpaperScroll) { v -> set { it.copy(wallpaperScroll = v) } }
+    }
 }
 
 @Composable
@@ -354,6 +652,34 @@ private fun IconsPage() {
         ) { v -> set { it.copy(shape = v) } }
         Note(t("Gilt für moderne (adaptive) Symbole; ältere bekommen eine weiße Fläche in derselben Form.", "Applies to modern (adaptive) icons; older ones get a white backdrop in the same shape."))
     }
+    Group(t("Größe", "Size")) {
+        // „Überall“ zeigt den gemeinsamen Wert, solange alle gleich sind, sonst den des Startbildschirms
+        Steps(t("Überall", "Everywhere"), s.iconScale, 60..150, 5, { "$it %" }) { v ->
+            set { it.copy(iconScale = v, dockIconScale = v, folderIconScale = v, drawerIconScale = v) }
+        }
+        Steps(t("Startbildschirm", "Home screen"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
+        Steps(t("Dock", "Dock"), s.dockIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(dockIconScale = v) } }
+        Steps(t("Ordner", "Folders"), s.folderIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(folderIconScale = v) } }
+        Steps(t("App-Schublade", "App drawer"), s.drawerIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(drawerIconScale = v) } }
+    }
+    Group(t("Namen", "Labels")) {
+        Toggle(t("Startbildschirm", "Home screen"), value = s.labels) { v -> set { it.copy(labels = v) } }
+        Toggle(t("Dock", "Dock"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
+        Toggle(t("Ordner", "Folders"), value = s.folderLabels) { v -> set { it.copy(folderLabels = v) } }
+        Toggle(t("App-Schublade", "App drawer"), t("In der Liste stehen die Namen immer da", "The list view always shows names"), s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
+    }
+    Group(t("Ordner", "Folders")) {
+        Choice(t("Vorschau", "Preview"), s.folderStyle, FOLDER_NAMES) { v -> set { it.copy(folderStyle = v) } }
+        Steps(t("Symbolgröße im offenen Ordner", "Icon size in open folder"), s.folderIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(folderIconScale = v) } }
+        Toggle(t("Namen im offenen Ordner", "Labels in open folder"), value = s.folderLabels) { v -> set { it.copy(folderLabels = v) } }
+        Note(t("Farbe je Ordner: lange drücken › Bearbeiten.", "Colour per folder: long press › Edit."))
+    }
+    Group(t("Eigene Symbole", "Custom icons")) {
+        val n = s.icons.size
+        Note(t("$n Apps mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder Schublade) › Bearbeiten.",
+            "$n apps with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit."))
+        if (n > 0) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = emptyMap()) }; Icons.refresh(); cleanupCustomIcons() }
+    }
 }
 
 @Composable
@@ -362,18 +688,27 @@ private fun GesturesPage() {
     val actions = Action.ALL.map { it to Actions.label(it) }
     @Composable
     fun row(title: String, value: String, home: Boolean = false, onChange: (String) -> Unit) {
-        val opts = if (home) actions.map { if (it.first == Action.NONE) it.first to t("Zur ersten Seite", "Go to first page") else it } else actions
+        val opts = if (home) actions.map { if (it.first == Action.NONE) it.first to t("Zur Startseite", "Go to default page") else it } else actions
         Choice(title, value, opts, extra = { close -> AppPick { key -> onChange(Action.APP + key); close() } }, onChange = onChange)
     }
-    Group {
+    Group(t("Ein Finger", "One finger")) {
         row(t("Nach oben wischen", "Swipe up"), s.swipeUp) { v -> set { it.copy(swipeUp = v) } }
         row(t("Nach unten wischen", "Swipe down"), s.swipeDown) { v -> set { it.copy(swipeDown = v) } }
         row(t("Doppelt tippen", "Double tap"), s.doubleTap) { v -> set { it.copy(doubleTap = v) } }
-        row(t("Zwei Finger zusammenziehen", "Pinch in"), s.pinch) { v -> set { it.copy(pinch = v) } }
+    }
+    Group(t("Zwei Finger", "Two fingers")) {
+        row(t("Nach oben wischen", "Swipe up"), s.twoUp) { v -> set { it.copy(twoUp = v) } }
+        row(t("Nach unten wischen", "Swipe down"), s.twoDown) { v -> set { it.copy(twoDown = v) } }
+        row(t("Zusammenziehen", "Pinch in"), s.pinch) { v -> set { it.copy(pinch = v) } }
+        row(t("Auseinanderziehen", "Spread"), s.spread) { v -> set { it.copy(spread = v) } }
+    }
+    Group(t("Tasten", "Buttons")) {
         row(t("Home-Taste auf dem Startbildschirm", "Home button on home screen"), s.homePress, home = true) { v -> set { it.copy(homePress = v) } }
     }
-    Note(t("„Bildschirm sperren“ und „Letzte Apps“ brauchen die Bedienungshilfe von Gimbo Home (siehe Berechtigungen). Sie liest keine Inhalte.",
-        "“Lock screen” and “Recent apps” need the Gimbo Home accessibility service (see Permissions). It reads no content."))
+    Note(t("Auf einzelnen Symbolen lässt sich das Wischen nach oben eigens belegen: lange drücken › Bearbeiten.",
+        "Swipe up can be set per icon: long press › Edit."))
+    Note(t("Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü und geteilter Bildschirm brauchen die Bedienungshilfe von Gimbo Home (siehe Berechtigungen). Sie liest keine Inhalte.",
+        "Lock, recent apps, screenshot, power menu and split screen need the Gimbo Home accessibility service (see Permissions). It reads no content."))
 }
 
 /** Unter den Aktionen: eine App als Ziel wählen. */
@@ -398,8 +733,28 @@ private fun BadgesPage(tick: Int) {
     val ctx = LocalContext.current
     val s = Store.settings.value
     val allowed = remember(tick) { Badges.allowed(ctx) }
-    Group {
-        Choice(t("Anzeige", "Style"), s.badges, listOf("off" to t("Aus", "Off"), "dot" to t("Punkt", "Dot"), "count" to t("Zahl", "Number"))) { v -> set { it.copy(badges = v) } }
+    // Live-Vorschau: drei Beispiel-Symbole mit der Marke, wie sie gerade eingestellt ist
+    if (s.badges != "off") Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(110.dp).clip(RoundedCornerShape(24.dp)).background(Wall), contentAlignment = Alignment.Center) {
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            for ((col, n) in listOf(0xFF2FA36B to 3, 0xFF4F8CFF to 12, 0xFFE5484D to 1)) Box(Modifier.size(56.dp)) {
+                Box(Modifier.fillMaxSize().padding(3.dp).clip(iconShape(56.dp)).background(Color(col)))
+                Badge(n, Color(col), 56.dp)
+            }
+        }
+    }
+    Group(t("Anzeige", "Display")) {
+        Choice(t("Art", "Style"), s.badges, listOf("off" to t("Aus", "Off"), "dot" to t("Punkt", "Dot"), "count" to t("Zahl", "Number"))) { v -> set { it.copy(badges = v) } }
+        if (s.badges != "off") {
+            Choice(t("Farbe", "Colour"), s.badgeColor, BADGE_COLOR_NAMES) { v -> set { it.copy(badgeColor = v) } }
+            Choice(t("Position", "Position"), s.badgePos, BADGE_POS_NAMES) { v -> set { it.copy(badgePos = v) } }
+            Steps(t("Größe", "Size"), s.badgeSize, 60..160, 10, { "$it %" }) { v -> set { it.copy(badgeSize = v) } }
+            Toggle(t("Rand", "Ring"), t("Feiner Rand um die Marke", "Thin ring around the dot"), s.badgeRing) { v -> set { it.copy(badgeRing = v) } }
+        }
+    }
+    if (s.badges != "off") Group(t("Wo", "Where")) {
+        Toggle(t("Im Dock", "In the dock"), value = s.badgeDock) { v -> set { it.copy(badgeDock = v) } }
+        Toggle(t("In der Schublade", "In the drawer"), value = s.badgeDrawer) { v -> set { it.copy(badgeDrawer = v) } }
+        Toggle(t("An Ordnern", "On folders"), t("Summe der Apps im Ordner", "Sum of the apps inside"), s.badgeFolders) { v -> set { it.copy(badgeFolders = v) } }
     }
     if (s.badges != "off") Group(t("Zugriff", "Access")) {
         if (allowed) Note(if (Badges.connected.value) t("Erlaubt und verbunden.", "Allowed and connected.") else t("Erlaubt, verbindet gerade …", "Allowed, connecting …"))

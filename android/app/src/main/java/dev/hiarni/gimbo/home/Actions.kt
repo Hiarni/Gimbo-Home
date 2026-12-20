@@ -11,6 +11,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.provider.MediaStore
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.provider.Settings as SystemSettings
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.mutableStateOf
@@ -35,16 +39,53 @@ object Actions {
         a == Action.QUICK -> t("Schnelleinstellungen", "Quick settings")
         a == Action.LOCK -> t("Bildschirm sperren", "Lock screen")
         a == Action.RECENTS -> t("Letzte Apps", "Recent apps")
-        a == Action.SETTINGS -> t("Gimbo-Home-Einstellungen", "Gimbo Home settings")
+        a == Action.SETTINGS -> t("Home-Einstellungen", "Home settings")
+        a == Action.PAGES -> t("Seitenübersicht", "Page overview")
+        a == Action.WIDGETS -> t("Widgets", "Widgets")
+        a == Action.WALLPAPER -> t("Hintergrundbild", "Wallpaper")
+        a == Action.FLASHLIGHT -> t("Taschenlampe", "Flashlight")
+        a == Action.CAMERA -> t("Kamera", "Camera")
+        a == Action.ASSISTANT -> t("Assistent", "Assistant")
+        a == Action.SCREENSHOT -> t("Screenshot", "Screenshot")
+        a == Action.POWER -> t("Ein/Aus-Menü", "Power menu")
+        a == Action.SPLIT -> t("Geteilter Bildschirm", "Split screen")
         a.startsWith(Action.APP) -> a.removePrefix(Action.APP).let { key -> Apps.list.value.firstOrNull { it.key == key }?.let(Apps::label) ?: t("App", "App") }
         else -> a
+    }
+
+    /** Kurzer Name unter einem Aktions-Symbol (passt in eine Rasterzelle). */
+    fun short(a: String): String = when (a) {
+        Action.DRAWER -> t("Apps", "Apps")
+        Action.SEARCH -> t("Suchen", "Search")
+        Action.NOTIFICATIONS -> t("Meldungen", "Alerts")
+        Action.QUICK -> t("Schalter", "Toggles")
+        Action.LOCK -> t("Sperren", "Lock")
+        Action.RECENTS -> t("Zuletzt", "Recents")
+        Action.SETTINGS -> t("Anpassen", "Customize")
+        Action.PAGES -> t("Seiten", "Pages")
+        Action.WALLPAPER -> t("Hintergrund", "Wallpaper")
+        Action.FLASHLIGHT -> t("Lampe", "Torch")
+        Action.POWER -> t("Ein/Aus", "Power")
+        Action.SPLIT -> t("Teilen", "Split")
+        else -> label(a)
     }
 
     /** Führt alles aus, was keine Oberfläche braucht. Schublade und Suche erledigt der Startbildschirm selbst ([ui]). */
     fun run(ctx: Context, a: String, ui: (String) -> Unit) {
         when {
             a == Action.NONE -> Unit
-            a == Action.DRAWER || a == Action.SEARCH -> ui(a)
+            a == Action.DRAWER || a == Action.SEARCH || a == Action.PAGES || a == Action.WIDGETS -> ui(a)
+            a == Action.WALLPAPER -> open(ctx, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), label(a)))
+            a == Action.FLASHLIGHT -> Torch.toggle(ctx)
+            a == Action.CAMERA -> if (!open(ctx, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) Apps.toast(ctx, t("Keine Kamera-App gefunden", "No camera app found"))
+            a == Action.ASSISTANT -> if (!open(ctx, Intent(Intent.ACTION_ASSIST)) && !open(ctx, Intent(Intent.ACTION_VOICE_COMMAND)))
+                Apps.toast(ctx, t("Kein Assistent eingerichtet", "No assistant set up"))
+            a == Action.SCREENSHOT -> when {
+                Build.VERSION.SDK_INT < 28 -> Apps.toast(ctx, t("Screenshot per Geste gibt es erst ab Android 9", "Screenshot gesture needs Android 9 or newer"))
+                !LockService.global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT) -> needAccessibility.value = true
+            }
+            a == Action.POWER -> if (!LockService.global(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)) needAccessibility.value = true
+            a == Action.SPLIT -> if (!LockService.global(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)) needAccessibility.value = true
             a == Action.SETTINGS -> open(ctx, Intent(ctx, SettingsActivity::class.java))
             a == Action.NOTIFICATIONS -> if (!LockService.global(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)) statusBar(ctx, "expandNotificationsPanel")
             a == Action.QUICK -> if (!LockService.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) statusBar(ctx, "expandSettingsPanel")
@@ -59,6 +100,27 @@ object Actions {
                 Apps.launch(ctx, app.pkg, app.cls, app.serial)
             }
         }
+    }
+
+    /** Symbol für Aktions-Einträge und Auswahllisten. */
+    fun icon(a: String): ImageVector = when (a) {
+        Action.DRAWER -> Ic.Apps
+        Action.SEARCH -> Ic.Search
+        Action.NOTIFICATIONS -> Ic.Bell
+        Action.QUICK -> Ic.Tune
+        Action.PAGES -> Ic.Pages
+        Action.LOCK -> Ic.Lock
+        Action.RECENTS -> Ic.Recents
+        Action.SCREENSHOT -> Ic.Screenshot
+        Action.POWER -> Ic.Power
+        Action.SPLIT -> Ic.Split
+        Action.FLASHLIGHT -> Ic.Flashlight
+        Action.CAMERA -> Ic.Camera
+        Action.ASSISTANT -> Ic.Mic
+        Action.WIDGETS -> Ic.Widgets
+        Action.WALLPAPER -> Ic.Wallpaper
+        Action.SETTINGS -> Ic.Settings
+        else -> Ic.Home
     }
 
     /** Statusleiste per Systemdienst aufklappen (Recht EXPAND_STATUS_BAR, ohne Rückfrage). Nicht öffentlich, aber seit Android 4 stabil. */
@@ -135,6 +197,35 @@ object Actions {
  * Bedienungshilfe nur für Sperren, Übersicht und Benachrichtigungen per Geste. Sie liest keine Bildschirminhalte
  * und empfängt keine Ereignisse (siehe res/xml/lock_service.xml); sie führt nur die drei globalen Aktionen aus.
  */
+/** Taschenlampe ohne Kamera-Recht: CameraManager schaltet nur das Blitzlicht; der Zustand kommt per Rückruf (auch wenn andere schalten). */
+object Torch {
+    private val state = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private var registered = false
+    private var pending = false
+
+    fun toggle(ctx: Context) {
+        val cm = ctx.getSystemService(CameraManager::class.java) ?: return
+        if (pending) return
+        if (!registered) {
+            registered = true
+            pending = true
+            // Der Rückruf meldet den aktuellen Zustand gleich nach dem Anmelden: erst danach schalten (sonst wirkt das erste Tippen nicht)
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            runCatching {
+                cm.registerTorchCallback(object : CameraManager.TorchCallback() {
+                    override fun onTorchModeChanged(cameraId: String, enabled: Boolean) { state[cameraId] = enabled }
+                }, main)
+            }
+            main.postDelayed({ pending = false; toggle(ctx) }, 150)
+            return
+        }
+        val id = runCatching { cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
+            ?: return Apps.toast(ctx, t("Kein Blitzlicht gefunden", "No flashlight found"))
+        val on = state[id] == true
+        runCatching { cm.setTorchMode(id, !on); state[id] = !on }.onFailure { Apps.toast(ctx, t("Taschenlampe gerade nicht verfügbar", "Flashlight not available right now")) }
+    }
+}
+
 class LockService : AccessibilityService() {
     override fun onServiceConnected() { instance = this; Actions.needAccessibility.value = false }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit

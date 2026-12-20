@@ -21,7 +21,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
@@ -37,6 +39,7 @@ class HomeApp : Application() {
         Store.init(this)
         Icons.init(this)
         Apps.init(this)
+        Usage.load()
         Widgets.init(this)
         kotlin.concurrent.thread(name = "gimbo-cleanup") { Updater.cleanup(this) }
     }
@@ -55,6 +58,12 @@ class HomeActivity : ComponentActivity() {
     private class Pending(val id: Int, val info: AppWidgetProviderInfo, val page: Int, val replace: Long = -1)
     private var pending: Pending? = null
 
+    private fun wallpaperIsLight(): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return false
+        val c = runCatching { android.app.WallpaperManager.getInstance(this).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM) }.getOrNull() ?: return false
+        return c.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
@@ -71,7 +80,36 @@ class HomeActivity : ComponentActivity() {
             val s = Store.settings.value
             val dark = isDark()
             val drawerUp by remember { derivedStateOf { state.drawer > 0.5f } } // nicht bei jedem Bild der Schublade neu aufbauen
-            val lightBars = (drawerUp || state.widgets) && !dark
+            // Helles Hintergrundbild (Android 12+ meldet, ob dunkle Schrift darauf besser lesbar ist): dunkle Symbole in der Statusleiste
+            var wallLight by remember { mutableStateOf(wallpaperIsLight()) }
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                if (Build.VERSION.SDK_INT < 31) return@DisposableEffect onDispose { }
+                val wm = android.app.WallpaperManager.getInstance(this@HomeActivity)
+                val l = android.app.WallpaperManager.OnColorsChangedListener { _, which ->
+                    if (which and android.app.WallpaperManager.FLAG_SYSTEM != 0) wallLight = wallpaperIsLight()
+                }
+                runCatching { wm.addOnColorsChangedListener(l, android.os.Handler(mainLooper)) }
+                onDispose { runCatching { wm.removeOnColorsChangedListener(l) } }
+            }
+            val drawerLight = when (s.drawerBg) { "light" -> true; "theme" -> !dark; else -> false }
+            val lightBars = when {
+                drawerUp -> drawerLight
+                state.widgets -> !dark
+                s.barIcons == "auto" -> wallLight && s.dim < 25 && !s.scrimTop
+                else -> s.barIcons == "dark"
+            }
+            // Unschärfe hinter der offenen Schublade (ab Android 12, wenn das Gerät sie anbietet): verwischt das Hintergrundbild
+            val drawerOpen by remember { derivedStateOf { state.drawer > 0.02f } }
+            LaunchedEffect(drawerOpen, s.drawerBlur) {
+                if (Build.VERSION.SDK_INT < 31) return@LaunchedEffect
+                val on = drawerOpen && s.drawerBlur && windowManager.isCrossWindowBlurEnabled
+                val lp = window.attributes
+                val want = if (on) 80 else 0
+                if (lp.blurBehindRadius != want) {
+                    if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    window.attributes = lp.apply { blurBehindRadius = want }
+                }
+            }
             LaunchedEffect(lightBars, s.statusBar) {
                 val c = WindowCompat.getInsetsController(window, window.decorView)
                 c.isAppearanceLightStatusBars = lightBars
@@ -200,7 +238,7 @@ class HomeActivity : ComponentActivity() {
             list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, w, h, pkg = p.info.provider.packageName,
                 cls = p.info.provider.className, user = Apps.serial(p.info.profile), widget = p.id)
         }
-        lifecycleScope.launch { state.pager?.animateScrollToPage(page) }
+        state.goTo(lifecycleScope, page)
     }
 
     private fun cancel() {

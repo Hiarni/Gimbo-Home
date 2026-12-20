@@ -18,7 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +54,7 @@ fun itemLabel(item: Item): String = when (item.kind) {
     Kind.APP -> Store.settings.value.names["${item.pkg}/${item.cls}#${item.user}"]
         ?: Apps.find(item.pkg, item.cls, item.user)?.label ?: ""
     Kind.SHORTCUT -> item.label.orEmpty()
+    Kind.ACTION -> item.label?.takeIf { it.isNotBlank() } ?: Actions.short(item.shortcut.orEmpty())
     Kind.WIDGET -> ""
 }
 
@@ -72,94 +78,177 @@ fun shortcutIcon(pkg: String, id: String, serial: Long, px: Int): Icon? {
     return icon
 }
 
-/** Symbol mit Marke (Punkt in der Farbe der App oder Zahl). */
+@Composable
+fun customIcon(spec: String?, px: Int): Icon? {
+    // Immer gleich viele Compose-Aufrufe (kein frühes return davor); aus dem Speicher sofort, sonst im Hintergrund laden
+    val gen = Icons.generation.intValue
+    var icon by remember(spec, px) { mutableStateOf(spec?.let { Icons.cached("cu|$it|$px") }) }
+    LaunchedEffect(spec, px, gen) { if (spec != null) Icons.custom(spec, px)?.let { icon = it } }
+    return if (spec == null) null else icon
+}
+
+/** Beschriftung auf dem Startbildschirm: Farbe, Schatten und Größe wie eingestellt. */
+@Composable
+fun homeLabelStyle(): TextStyle {
+    val s = Store.settings.value
+    val dark = s.labelColor == "dark"
+    return LabelStyle.copy(
+        color = if (dark) Color(0xFF1B2030) else Color.White,
+        fontSize = (12f * s.labelSize / 100f).sp,
+        shadow = if (!s.labelShadow) null else if (dark) Shadow(Color(0x66FFFFFF), Offset(0f, 1f), 3f) else Shadow(Color(0xAA000000), Offset(0f, 1.5f), 4f),
+    )
+}
+
+/** Form der Symbole als Compose-Form (für Aktionen und Ordner, passend zur Symbolform). */
+fun iconShape(dp: Dp): androidx.compose.ui.graphics.Shape = when (Store.settings.value.shape) {
+    "square" -> RoundedCornerShape(dp * 0.08f)
+    "rounded" -> RoundedCornerShape(dp * 0.24f)
+    "squircle" -> RoundedCornerShape(dp * 0.34f)
+    else -> CircleShape
+}
+
+/** Symbol mit Marke. */
 @Composable
 fun IconImage(icon: Icon?, spec: IconSpec, badge: Int = 0) {
     Box(Modifier.size(spec.dp)) {
         if (icon != null) Image(icon.bitmap, null, Modifier.fillMaxSize())
         else Box(Modifier.fillMaxSize().padding(spec.dp * 0.08f).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
-        if (badge > 0) Badge(badge, icon?.color?.let { Color(it) } ?: Sky, spec.dp, Modifier.align(Alignment.TopEnd))
+        if (badge > 0) Badge(badge, icon?.color?.let { Color(it) }, spec.dp)
     }
 }
 
+/** Farbe der Marke: wie eingestellt, „app“ = Hauptfarbe des Symbols. */
+fun badgeColor(app: Color?): Color = when (Store.settings.value.badgeColor) {
+    "red" -> Color(0xFFE5484D)
+    "orange" -> Color(0xFFF08A24)
+    "accent" -> Color(0xFF4A68C9)
+    "green" -> Color(0xFF2FA36B)
+    "purple" -> Color(0xFF8B5CF6)
+    "white" -> Color.White
+    else -> app ?: Color(0xFF4A68C9)
+}
+
+/** Marke als Punkt oder Zahl, an der eingestellten Ecke, in Größe, Farbe und mit oder ohne Ring. */
 @Composable
-fun Badge(count: Int, color: Color, iconDp: Dp, modifier: Modifier) {
-    val style = Store.settings.value.badges
-    if (style == "count") {
+fun androidx.compose.foundation.layout.BoxScope.Badge(count: Int, appColor: Color?, iconDp: Dp) {
+    val s = Store.settings.value
+    val color = badgeColor(appColor)
+    val text = if (s.badgeColor == "white") Color(0xFF1B2030) else Color.White
+    val k = s.badgeSize / 100f
+    val align = when (s.badgePos) { "topStart" -> Alignment.TopStart; "bottomEnd" -> Alignment.BottomEnd; "bottomStart" -> Alignment.BottomStart; else -> Alignment.TopEnd }
+    val ring = if (s.badgeRing) Modifier.border(1.5.dp, if (s.badgeColor == "white") Color(0x33000000) else Color.White, CircleShape) else Modifier
+    if (s.badges == "count") {
         Box(
-            modifier.sizeIn(minWidth = iconDp * 0.36f, minHeight = iconDp * 0.36f).clip(CircleShape).background(color)
-                .border(1.5.dp, Color.White, CircleShape).padding(horizontal = 4.dp),
+            Modifier.align(align).sizeIn(minWidth = iconDp * 0.36f * k, minHeight = iconDp * 0.36f * k).clip(CircleShape).background(color)
+                .then(ring).padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (count > 99) "99+" else count.toString(), color = Color.White, fontSize = (iconDp.value * 0.2f).coerceIn(9f, 13f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(if (count > 99) "99+" else count.toString(), color = text, fontSize = (iconDp.value * 0.2f * k).coerceIn(8f, 16f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     } else {
-        Box(modifier.size(iconDp * 0.26f).clip(CircleShape).background(color).border(1.5.dp, Color.White, CircleShape))
+        Box(Modifier.align(align).size(iconDp * 0.26f * k).clip(CircleShape).background(color).then(ring))
     }
 }
 
 fun badgeOf(item: Item, counts: Map<String, Int>, items: List<Item>): Int {
-    if (Store.settings.value.badges == "off") return 0
+    val s = Store.settings.value
+    if (s.badges == "off") return 0
     return when (item.kind) {
         Kind.APP, Kind.SHORTCUT -> counts[Badges.key(item.pkg, item.user)] ?: 0
         // Ordner: Summe des Inhalts, jede App nur einmal
-        Kind.FOLDER -> Layout.children(items, item.id).map { Badges.key(it.pkg, it.user) }.distinct().sumOf { counts[it] ?: 0 }
-        Kind.WIDGET -> 0
+        Kind.FOLDER -> if (!s.badgeFolders) 0 else Layout.children(items, item.id).map { Badges.key(it.pkg, it.user) }.distinct().sumOf { counts[it] ?: 0 }
+        Kind.WIDGET, Kind.ACTION -> 0
     }
 }
 
-/** Symbol mit Beschriftung für App, Verknüpfung oder Ordner. */
+/** Aktion als Symbol: helle Fläche in Symbolform mit dem Zeichen der Aktion (oder eigenes Bild). */
 @Composable
-fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modifier: Modifier = Modifier, style: TextStyle = LabelStyle) {
+fun ActionIcon(item: Item, spec: IconSpec) {
+    val custom = customIcon(item.icon, spec.px)
+    if (custom != null) { IconImage(custom, spec); return }
+    Box(Modifier.size(spec.dp).padding(spec.dp * 0.04f).clip(iconShape(spec.dp)).background(Color.White.copy(alpha = 0.94f)), contentAlignment = Alignment.Center) {
+        Icon(Actions.icon(item.shortcut.orEmpty()), null, tint = Color(0xFF4A68C9), modifier = Modifier.size(spec.dp * 0.5f))
+    }
+}
+
+/** Symbol mit Beschriftung für App, Verknüpfung, Aktion oder Ordner. */
+@Composable
+fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modifier: Modifier = Modifier, style: TextStyle? = null, badges: Boolean = true) {
     val counts = Badges.counts.value
+    val badge = if (badges) badgeOf(item, counts, items) else 0
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         when (item.kind) {
-            Kind.APP -> IconImage(appIcon(item.pkg, item.cls, item.user, spec.px), spec, badgeOf(item, counts, items))
+            Kind.APP -> IconImage(appIcon(item.pkg, item.cls, item.user, spec.px), spec, badge)
             Kind.SHORTCUT -> {
-                val ic = shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)
+                val ic = customIcon(item.icon, spec.px) ?: shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)
                 Box(Modifier.size(spec.dp)) {
-                    IconImage(ic, spec, badgeOf(item, counts, items))
+                    IconImage(ic, spec, badge)
                     // Kleines App-Symbol unten rechts wie bei Pixel: zeigt, dass es eine Verknüpfung ist
                     val owner = Apps.list.value.firstOrNull { it.pkg == item.pkg && it.serial == item.user }
-                    if (owner != null) appIcon(owner.pkg, owner.cls, owner.serial, spec.px)?.let {
+                    if (owner != null && item.icon == null) appIcon(owner.pkg, owner.cls, owner.serial, spec.px)?.let {
                         Image(it.bitmap, null, Modifier.size(spec.dp * 0.38f).align(Alignment.BottomEnd))
                     }
                 }
             }
-            Kind.FOLDER -> FolderIcon(item, items, spec, badgeOf(item, counts, items))
+            Kind.ACTION -> ActionIcon(item, spec)
+            Kind.FOLDER -> FolderIcon(item, items, spec, badge)
             Kind.WIDGET -> Unit
         }
         if (label) {
             val text = when (item.kind) {
-                Kind.SHORTCUT -> shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)?.label ?: item.label.orEmpty()
+                Kind.SHORTCUT -> item.label?.takeIf { it.isNotBlank() } ?: shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)?.label.orEmpty()
                 else -> itemLabel(item)
             }
-            Text(text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
+            Text(text, style = style ?: homeLabelStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
         }
     }
 }
 
-/** Ordner: getönte Fläche in Symbolform mit bis zu vier kleinen Symbolen. */
+/** Farbe eines Ordners: eigene oder die Grundfarbe aus den Einstellungen. */
+fun folderColor(folder: Item): Color? = folder.icon?.takeIf { Layout.COLOR.matches(it) }?.let { Color(android.graphics.Color.parseColor(it)) }
+
+/** Ordner: Fläche in Symbolform mit Vorschau als Raster (bis zu 4), Stapel oder nur Ordnerzeichen. */
 @Composable
 fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) {
-    val kids = Layout.children(items, folder.id).take(4)
-    val shape = when (Store.settings.value.shape) { "circle" -> CircleShape; "square" -> RoundedCornerShape(spec.dp * 0.08f); else -> RoundedCornerShape(spec.dp * 0.26f) }
+    val s = Store.settings.value
+    val kids = Layout.children(items, folder.id)
+    val bg = folderColor(folder)?.copy(alpha = 0.85f) ?: Color.White.copy(alpha = 0.32f)
+    @Composable
+    fun kidIcon(k: Item, px: Int): Icon? = when (k.kind) {
+        Kind.SHORTCUT -> customIcon(k.icon, px) ?: shortcutIcon(k.pkg, k.shortcut.orEmpty(), k.user, px)
+        else -> appIcon(k.pkg, k.cls, k.user, px)
+    }
     Box(Modifier.size(spec.dp)) {
-        Box(Modifier.fillMaxSize().clip(shape).background(Color.White.copy(alpha = 0.32f)).padding(spec.dp * 0.15f)) {
-            Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
-                for (row in kids.chunked(2)) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
-                    for (k in row) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val ic = if (k.kind == Kind.SHORTCUT) shortcutIcon(k.pkg, k.shortcut.orEmpty(), k.user, spec.px) else appIcon(k.pkg, k.cls, k.user, spec.px)
-                        if (ic != null) Image(ic.bitmap, null, Modifier.size(spec.dp * 0.32f))
-                    }
-                    if (row.size == 1) Box(Modifier.weight(1f))
+        when (s.folderStyle) {
+            "stack" -> {
+                // Die ersten drei leicht versetzt übereinander, vorne das erste
+                for ((i, k) in kids.take(3).withIndex().reversed()) {
+                    val ic = kidIcon(k, spec.px)
+                    if (ic != null) Image(ic.bitmap, null, Modifier.size(spec.dp * 0.72f).align(Alignment.Center)
+                        .padding(start = spec.dp * (0.12f * i), top = spec.dp * (0.06f * i)).graphicsAlpha(1f - 0.25f * i))
                 }
-                if (kids.size <= 2) Box(Modifier.weight(1f))
+            }
+            "plain" -> Box(Modifier.fillMaxSize().clip(iconShape(spec.dp)).background(bg), contentAlignment = Alignment.Center) {
+                Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(spec.dp * 0.5f))
+            }
+            else -> Box(Modifier.fillMaxSize().clip(iconShape(spec.dp)).background(bg).padding(spec.dp * 0.15f)) {
+                Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
+                    for (row in kids.take(4).chunked(2)) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
+                        for (k in row) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                            val ic = kidIcon(k, spec.px)
+                            if (ic != null) Image(ic.bitmap, null, Modifier.size(spec.dp * 0.32f))
+                        }
+                        if (row.size == 1) Box(Modifier.weight(1f))
+                    }
+                    if (kids.size <= 2) Box(Modifier.weight(1f))
+                }
             }
         }
-        if (badge > 0) Badge(badge, Sky, spec.dp, Modifier.align(Alignment.TopEnd))
+        if (badge > 0) Badge(badge, null, spec.dp)
     }
 }
+
+private fun Modifier.graphicsAlpha(a: Float) = this.then(Modifier.graphicsLayer { alpha = a })
 
 /** Ein Widget; ohne gültige ID (nach Wiederherstellen) ein Platzhalter zum Einrichten. */
 @Composable
