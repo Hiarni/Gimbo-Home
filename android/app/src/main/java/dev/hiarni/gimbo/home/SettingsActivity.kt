@@ -1,5 +1,10 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.material3.HorizontalDivider
+import android.content.Context
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.offset
 import android.Manifest
 import android.content.Intent
@@ -55,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -95,6 +101,29 @@ class SettingsActivity : ComponentActivity() {
             val dark = isDark()
             androidx.compose.runtime.SideEffect { Icons.setDark(dark) }
             HomeTheme { SettingsUi(start, resumed.intValue) { finish() }; ChooserHost(); NoticeHost(24.dp) }
+        }
+        if (savedInstanceState == null) installFrom(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        installFrom(intent)
+    }
+
+    /** „Installieren“ aus der Benachrichtigung; war die App inzwischen beendet, erst neu bei GitHub fragen. */
+    private fun installFrom(i: Intent?) {
+        // Nur unsere eigene Benachrichtigung darf das Update anstoßen
+        val token = runCatching { i?.getStringExtra("install") }.getOrNull() ?: return
+        if (token != HomeActivity.installToken(this)) return
+        i?.removeExtra("install")
+        runCatching { androidx.core.app.NotificationManagerCompat.from(this).cancel(HomeActivity.UPDATE_ID) }
+        val app = applicationContext
+        thread(name = "gimbo-update") {
+            if (Updater.state !is UpdateState.Available) Updater.check(app)
+            // Lief gerade schon eine Prüfung (Start des Launchers), deren Ergebnis abwarten
+            var waited = 0
+            while (Updater.state == UpdateState.Checking && waited < 20_000) { Thread.sleep(150); waited += 150 }
+            Updater.install(app)
         }
     }
 
@@ -175,7 +204,8 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
         if (Store.settings.value.protectHidden && !Guard.unlocked && "hidden" in stack) stack = stack.filter { it != "hidden" }.ifEmpty { listOf("main") }
     }
     val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(title(page), onBack = back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             when (page) {
@@ -194,10 +224,12 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "hidden" -> HiddenPage()
                 "access" -> AccessPage(tick)
                 "backup" -> BackupPage()
-                "about" -> AboutPage(go)
-                "changelog" -> ChangelogPage()
+                "about" -> AboutPage()
             }
         }
+    }
+        // Bei Tasten-Navigation lassen manche Systeme (MIUI, HyperOS) die Leiste ganz durchsichtig: Inhalt liefe sonst unter die Tasten
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(c.background.copy(alpha = 0.94f)))
     }
 }
 
@@ -217,7 +249,6 @@ private fun title(p: String) = when (p) {
     "access" -> t("Berechtigungen & Akku", "Permissions & battery")
     "backup" -> t("Sicherung", "Backup")
     "about" -> t("Über Gimbo Home", "About Gimbo Home")
-    "changelog" -> t("Änderungen", "Changelog")
     else -> t("Einstellungen", "Settings")
 }
 
@@ -735,6 +766,9 @@ private fun WallpaperPage() {
         Steps(t("Abdunkeln", "Dim"), s.dim, 0..70, 5, { "$it %" }) { v -> set { it.copy(dim = v) } }
         Toggle(t("Verlauf hinter der Statusleiste", "Shade behind status bar"), value = s.scrimTop) { v -> set { it.copy(scrimTop = v) } }
         Toggle(t("Verlauf hinter dem Dock", "Shade behind dock"), value = s.scrimBottom) { v -> set { it.copy(scrimBottom = v) } }
+        Toggle(t("Navigationsleiste abdunkeln", "Darken navigation bar"), t("Die Tasten bleiben auch auf hellen Bildern gut sichtbar", "Keeps the buttons visible on bright wallpapers"), s.navShade) { v ->
+            set { it.copy(navShade = v) }
+        }
         Choice(t("Symbole der Statusleiste", "Status bar icons"), s.barIcons, BAR_ICON_NAMES) { v -> set { it.copy(barIcons = v) } }
     }
     Note(t("Auf hellen Bildern: Symbole der Statusleiste „Dunkel“ und unter Startbildschirm dunkle Namen wählen.",
@@ -774,7 +808,7 @@ fun styleLabel(id: String, packs: List<Pair<String, String>> = emptyList()) = wh
     "" -> t("Original", "Original")
     IconStyle.MONO -> t("Gimbo Einfarbig", "Gimbo Mono")
     IconStyle.PASTEL -> t("Gimbo Pastell", "Gimbo Pastel")
-    IconStyle.GRAY -> t("Gimbo Graustufen", "Gimbo Greyscale")
+    IconStyle.GRAY -> t("Gimbo Schwarz-Weiß", "Gimbo Black & White")
     else -> packs.firstOrNull { it.first == id }?.second ?: t("Icon-Paket", "Icon pack")
 }
 
@@ -789,10 +823,13 @@ private fun IconsPage() {
         StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample)
         StyleOption(IconStyle.MONO, styleLabel(IconStyle.MONO), t("Ruhig in Gimbo-Blau, passt zu hell und dunkel", "Calm Gimbo blue, fits light and dark"), sample)
         StyleOption(IconStyle.PASTEL, styleLabel(IconStyle.PASTEL), t("Sanfte Farben, jede App in ihrem eigenen Ton", "Soft colours, each app in its own tone"), sample)
-        StyleOption(IconStyle.GRAY, styleLabel(IconStyle.GRAY), t("Die Originale ohne Farbe", "The originals without colour"), sample)
+        StyleOption(IconStyle.GRAY, styleLabel(IconStyle.GRAY), t("Schwarz, Weiß oder Grau, ganz ohne Farbe", "Black, white or grey, no colour at all"), sample)
     }
     if (IconStyle.MONO in listOf(s.iconPack, s.dockIcons, s.folderIcons)) Group(t("Farbe von Einfarbig", "Monochrome colour")) {
         MonoColors(s.monoColor) { v -> set { it.copy(monoColor = v) } }
+    }
+    if (IconStyle.GRAY in listOf(s.iconPack, s.dockIcons, s.folderIcons)) Group(t("Ton von Schwarz-Weiß", "Black & white tone")) {
+        BwTones(s.bwTone) { v -> set { it.copy(bwTone = v) } }
     }
     Group(t("Dock und Ordner", "Dock and folders")) {
         val area = buildList {
@@ -1249,59 +1286,148 @@ private fun day(f: File): String = runCatching {
 }.getOrDefault(f.name)
 
 @Composable
-private fun AboutPage(go: (String) -> Unit) {
+private fun AboutPage() {
     val ctx = LocalContext.current
     val s = Store.settings.value
     val uri = LocalUriHandler.current
     val c = MaterialTheme.colorScheme
     val state = Updater.state
     LaunchedEffect(Unit) { if (state == UpdateState.Idle) thread { Updater.check(ctx) } }
+    val info = (state as? UpdateState.Available)?.info
+    val busy = state == UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
     Group {
-        Column(Modifier.fillMaxWidth().padding(18.dp)) {
-            Text("Gimbo Home ${BuildConfig.VERSION_NAME}", color = c.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(t("Schlanker Startbildschirm ohne Werbung, Konto und Tracking.", "A lean home screen without ads, accounts or tracking."), color = c.onSurfaceVariant, fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Gimbo Home ${BuildConfig.VERSION_NAME}", color = c.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                val (badge, tone) = when {
+                    state is UpdateState.Failed -> t("Fehler", "Failed") to c.error
+                    info != null -> t("Update ${info.version}", "Update ${info.version}") to c.primary
+                    state == UpdateState.UpToDate -> t("Aktuell", "Up to date") to c.onSurfaceVariant
+                    else -> null to c.onSurfaceVariant
+                }
+                if (badge != null) Text(badge, color = tone, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(tone.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp))
+            }
+            Text(
+                when (state) {
+                    UpdateState.Idle, UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
+                    UpdateState.UpToDate -> t("Du hast die neueste Version.", "You have the latest version.")
+                    is UpdateState.Available -> t("Version ${state.info.version} ist da.", "Version ${state.info.version} is available.")
+                    is UpdateState.Downloading -> t("Lädt … ${(state.progress * 100).toInt()} %", "Downloading … ${(state.progress * 100).toInt()} %")
+                    is UpdateState.Installing -> t("Wird installiert …", "Installing …")
+                    is UpdateState.Failed -> state.message
+                },
+                color = if (state is UpdateState.Failed) c.error else c.onSurface, fontSize = 14.sp,
+            )
+            val checked = remember(state) { ctx.getSharedPreferences("home", Context.MODE_PRIVATE).getLong("updateChecked", 0) }
+            if (checked > 0) Text(t("Zuletzt geprüft: ", "Last checked: ") + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(java.util.Date(checked)),
+                color = c.onSurfaceVariant, fontSize = 12.sp)
             when (state) {
-                UpdateState.Idle, UpdateState.Checking -> Text(t("Suche nach Updates …", "Checking for updates …"), color = c.onSurfaceVariant, fontSize = 14.sp)
-                UpdateState.UpToDate -> Text(t("Aktuell", "Up to date"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                is UpdateState.Available -> {
-                    Text(t("Version ${state.info.version} ist da", "Version ${state.info.version} is available"), color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    for (n in state.info.notes) Text("• $n", color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-                    AirButton(t("Installieren", "Install"), Modifier.fillMaxWidth().padding(top = 12.dp)) { thread { Updater.install(ctx) } }
-                }
-                is UpdateState.Downloading -> {
-                    Text(t("Lädt …", "Downloading …"), color = c.onSurfaceVariant, fontSize = 14.sp)
-                    LinearProgressIndicator({ state.progress }, Modifier.fillMaxWidth().padding(top = 8.dp), color = Accent)
-                }
-                is UpdateState.Installing -> Text(t("Wird installiert …", "Installing …"), color = c.onSurfaceVariant, fontSize = 14.sp)
-                is UpdateState.Failed -> {
-                    Text(state.message, color = c.error, fontSize = 14.sp)
-                    TextButton({ thread { if (state.info != null) Updater.install(ctx) else Updater.check(ctx) } }) { Text(t("Nochmal", "Retry")) }
+                is UpdateState.Downloading -> LinearProgressIndicator({ state.progress }, Modifier.fillMaxWidth(), color = Accent)
+                UpdateState.Checking, is UpdateState.Installing -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+                else -> Unit
+            }
+            info?.notes?.takeIf { it.isNotEmpty() }?.let { notes ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.primary.copy(alpha = 0.08f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (n in notes) Text("✓  $n", color = c.onSurface, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
+            if (info != null) AirButton(t("Installieren", "Install"), Modifier.fillMaxWidth().padding(top = 4.dp)) { if (!busy) thread { Updater.install(ctx) } }
+            else if (state is UpdateState.Failed) AirButton(t("Nochmal versuchen", "Try again"), Modifier.fillMaxWidth().padding(top = 4.dp), primary = false) {
+                thread { if (state.info != null) Updater.install(ctx) else Updater.check(ctx) }
+            }
+            else if (!busy) AirButton(t("Jetzt prüfen", "Check now"), Modifier.fillMaxWidth().padding(top = 4.dp), primary = false) { thread { Updater.check(ctx) } }
         }
     }
     Group {
         Toggle(t("Automatisch nach Updates suchen", "Check for updates automatically"), t("Höchstens alle 3 Stunden, nur bei GitHub", "At most every 3 hours, only on GitHub"), s.updates) { v -> set { it.copy(updates = v) } }
-        Nav(Ic.Refresh, t("Jetzt prüfen", "Check now")) { thread { Updater.check(ctx) } }
-        Nav(Ic.History, title("changelog")) { go("changelog") }
+    }
+    WhatsNew()
+    Group {
+        Nav(Ic.History, t("Alle Änderungen auf GitHub", "All changes on GitHub")) {
+            uri.openUri("https://github.com/Hiarni/Gimbo-Home/blob/main/" + t("CHANGELOG.md", "CHANGELOG.en.md"))
+        }
         Nav(Ic.Code, "GitHub", "github.com/Hiarni/Gimbo-Home") { uri.openUri("https://github.com/Hiarni/Gimbo-Home") }
     }
-    Note(t("Updates sind mit dem Gimbo-Schlüssel signiert; ohne gültige Signatur installiert Gimbo Home nichts. MIT-Lizenz.",
-        "Updates are signed with the Gimbo key; without a valid signature Gimbo Home installs nothing. MIT license."))
+    Note(t("Updates sind mit dem Gimbo-Schlüssel signiert; ohne gültige Signatur installiert Gimbo Home nichts. Gefragt wird nur GitHub, ohne Konto und ohne Daten über dich. MIT-Lizenz.",
+        "Updates are signed with the Gimbo key; without a valid signature Gimbo Home installs nothing. Only GitHub is asked, without an account or data about you. MIT license."))
+}
+
+/** Was ist neu: die installierte Version offen, ihre Fehlerbehebungen und frühere Versionen zum Aufklappen. */
+@Composable
+private fun WhatsNew() {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    val log = remember { Changelog.load(ctx) }
+    val current = log.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: log.firstOrNull() ?: return
+    val earlier = log.filter { it !== current }
+    var fixes by remember { mutableStateOf(false) }
+    var older by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(emptySet<String>()) }
+    Group(t("Was ist neu · ${current.version}", "What's new · ${current.version}")) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                for (p in current.points) Text("✓  $p", color = c.onSurface, fontSize = 14.sp, lineHeight = 19.sp)
+            }
+            if (current.fixes.isNotEmpty()) {
+                Fold(if (current.fixes.size == 1) t("1 Fehlerbehebung", "1 bug fix") else t("${current.fixes.size} Fehlerbehebungen", "${current.fixes.size} bug fixes"), null, fixes) { fixes = !fixes }
+                if (fixes) Column(Modifier.padding(start = 32.dp, end = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (f in current.fixes) Text("•  $f", color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+            if (earlier.isNotEmpty()) {
+                HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 6.dp))
+                Fold(t("Frühere Versionen", "Earlier versions"), "${earlier.size}", older) { older = !older }
+                if (older) for (e in earlier) {
+                    val on = e.version in open
+                    Fold(e.version, if (on) null else e.points.firstOrNull() ?: e.fixes.firstOrNull(), on, indent = 18.dp) { open = if (on) open - e.version else open + e.version }
+                    if (on) Column(Modifier.padding(start = 50.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (p in e.points) Text("✓  $p", color = c.onSurface, fontSize = 13.sp, lineHeight = 18.sp)
+                        if (e.fixes.isNotEmpty()) {
+                            Text(if (e.fixes.size == 1) t("1 Fehlerbehebung", "1 bug fix") else t("${e.fixes.size} Fehlerbehebungen", "${e.fixes.size} bug fixes"),
+                                color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                            for (f in e.fixes) Text("•  $f", color = c.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun ChangelogPage() {
-    val ctx = LocalContext.current
+private fun Fold(title: String, extra: String?, on: Boolean, indent: Dp = 0.dp, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val entries = remember { Changelog.load(ctx) }
-    for (e in entries) Group(e.version) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (p in e.points) Text("• $p", color = c.onSurface, fontSize = 14.sp)
-            if (e.fixes.isNotEmpty()) {
-                Text(t("Fehlerbehebungen", "Fixes"), color = c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                for (f in e.fixes) Text("• $f", color = c.onSurfaceVariant, fontSize = 13.sp)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(start = indent + 4.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Ic.Chevron, null, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(if (on) 90f else 0f))
+        Spacer(Modifier.width(10.dp))
+        Text(title, color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (extra != null) {
+            Spacer(Modifier.width(10.dp))
+            Text(extra, color = c.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Töne von Schwarz-Weiß, gleiche Tupfer wie bei Einfarbig. */
+@Composable
+private fun BwTones(value: String, onChange: (String) -> Unit) {
+    val dark = isDark()
+    val names = mapOf("auto" to t("Automatisch", "Automatic"), "black" to t("Schwarz", "Black"), "white" to t("Weiß", "White"),
+        "gray" to t("Grau", "Grey"), "light" to t("Hellgrau", "Light grey"))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        for (k in Settings.BW_TONES) {
+            val (bg, fg) = IconStyle.bw(k, dark)
+            Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable { onChange(k) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(bg))
+                        .border(if (k == value) 2.dp else 1.dp, if (k == value) Accent else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(14.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(fg))) }
+                Text(names[k] ?: k, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -1363,7 +1489,7 @@ private fun PreviewIcon(id: String, a: AppInfo) {
     val px = (40 * LocalContext.current.resources.displayMetrics.density).roundToInt()
     val gen = Icons.generation.intValue
     val dark = isDark()
-    val mono = Store.settings.value.monoColor
+    val mono = IconStyle.tone(Store.settings.value)
     var icon by remember(id, a.key, mono) { mutableStateOf(Icons.previewCached(id, a.pkg, a.cls, a.serial, px)) }
     LaunchedEffect(id, a.key, gen, dark, mono) { Icons.previewWith(id, a.pkg, a.cls, a.serial, px)?.let { icon = it } }
     IconImage(icon, IconSpec(40.dp, px))

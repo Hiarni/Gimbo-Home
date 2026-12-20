@@ -12,6 +12,14 @@
 
 </div>
 
+## 1.2.0
+
+- Neuer Symbolstil Gimbo Schwarz-Weiß in fünf Tönen statt Graustufen, alle Gimbo-Stile mit feinerer Kachel und gleich großen Zeichen
+- Updates melden sich mit „Installieren“ in der Benachrichtigung, einem Punkt an der Einstellungen-Verknüpfung und danach kurz mit „Was ist neu“
+- Seite „Über“ wie in Gimbo Gallery: Update-Status, Neuerungen der Version und frühere Versionen zum Aufklappen
+- Navigationsleiste auf dem Startbildschirm auf Wunsch abgedunkelt
+- Auswahlen und Einstellungen liegen bei Tasten-Navigation nicht mehr unter den Tasten (MIUI, HyperOS)
+
 ## 1.1.0
 
 - Drei eingebaute Symbolstile (Einfarbig in sechs Farben, Pastell, Graustufen), auf Wunsch eigener Stil für Dock und Ordner

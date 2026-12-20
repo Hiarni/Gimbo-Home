@@ -1,5 +1,7 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
@@ -571,6 +573,11 @@ private fun androidx.compose.foundation.layout.BoxScope.WallpaperShade(s: Settin
         .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent))))
     if (s.scrimBottom) Box(Modifier.fillMaxWidth().height(240.dp).align(Alignment.BottomCenter)
         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
+    if (s.navShade) {
+        val nav = with(androidx.compose.ui.platform.LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+        if (nav > 0.dp) Box(Modifier.fillMaxWidth().height(nav + 28.dp).align(Alignment.BottomCenter)
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)))))
+    }
 }
 
 /** Übergänge beim Blättern; [page] ist die Seite dieses Inhalts. Alles nur in der Grafikebene (kein Neuaufbau je Bild). */

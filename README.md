@@ -52,7 +52,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
 | **App-Übersicht** | Raster, Liste oder Seiten, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung, ausgeblendete Apps mit Fingerabdruck geschützt |
 | **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche |
-| **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Graustufen), eigener Stil für Dock und Ordner, Icon-Pakete (Nova, ADW, Apex) samt Kalendersymbol, umbenennen, eigenes Bild, fünf Formen |
+| **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete (Nova, ADW, Apex) samt Kalendersymbol, umbenennen, eigenes Bild, fünf Formen |
 | **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen oder eine App |
 | **Marken** | Punkt oder Zahl, Farbe, Ecke, Größe und Rand einstellbar, letzte Meldungen im Menü des Symbols |
 | **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste und Dock |

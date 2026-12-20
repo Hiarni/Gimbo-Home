@@ -266,7 +266,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     Text(t("Symbolstil", "Icon style"), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp))
                     // Wischbar, damit bei großer Schrift kein Chip abgeschnitten wird
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                        for ((k, label) in listOf("" to t("Original", "Original"), IconStyle.MONO to t("Einfarbig", "Mono"), IconStyle.PASTEL to t("Pastell", "Pastel"), IconStyle.GRAY to t("Grau", "Gray"))) {
+                        for ((k, label) in listOf("" to t("Original", "Original"), IconStyle.MONO to t("Einfarbig", "Mono"), IconStyle.PASTEL to t("Pastell", "Pastel"), IconStyle.GRAY to t("Schwarz-Weiß", "Black & white"))) {
                             val on = s.iconPack == k
                             Text(label, color = if (on) c.onPrimaryContainer else c.onSurface, fontSize = 13.sp, maxLines = 1,
                                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primaryContainer else c.surfaceVariant)
@@ -552,6 +552,7 @@ fun Dialogs(state: HomeState) {
         state.edit?.let { e -> EditDialog(e) { state.edit = null } }
         ChooserHost()
         NoticeHost(120.dp)
+        NewsHost(176.dp)
         state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
         state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
         state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->

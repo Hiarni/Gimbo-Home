@@ -115,10 +115,10 @@ class HomeActivity : ComponentActivity() {
                     window.attributes = lp.apply { blurBehindRadius = want }
                 }
             }
-            LaunchedEffect(lightBars, s.statusBar) {
+            LaunchedEffect(lightBars, s.statusBar, s.navShade) {
                 val c = WindowCompat.getInsetsController(window, window.decorView)
                 c.isAppearanceLightStatusBars = lightBars
-                c.isAppearanceLightNavigationBars = lightBars
+                c.isAppearanceLightNavigationBars = lightBars && !s.navShade
                 if (s.statusBar) c.show(WindowInsetsCompat.Type.statusBars())
                 else {
                     c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -161,6 +161,7 @@ class HomeActivity : ComponentActivity() {
         state.resumed++
         Badges.ensure(this)
         Icons.checkDay()
+        checkNews()
         if (Store.settings.value.updates) thread(name = "gimbo-update") {
             Updater.checkIfDue(this)
             (Updater.state as? UpdateState.Available)?.let { notifyUpdate(it.info) }
@@ -304,18 +305,50 @@ class HomeActivity : ComponentActivity() {
         val nm = NotificationManagerCompat.from(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         if (!nm.areNotificationsEnabled()) return
-        nm.createNotificationChannel(NotificationChannel("updates", t("Updates", "Updates"), NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 0, Intent(this, SettingsActivity::class.java).putExtra("page", "about"),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(this, "updates")
+        nm.createNotificationChannel(NotificationChannel(UPDATE_CHANNEL, t("Updates", "Updates"), NotificationManager.IMPORTANCE_LOW))
+        // Eigene Actions: ein Intent wie beim normalen Öffnen holte nur die laufenden Einstellungen nach vorn, ohne Seite und ohne Installieren
+        val about = Intent(this, SettingsActivity::class.java).setAction("$packageName.ABOUT").putExtra("page", "about")
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val open = PendingIntent.getActivity(this, 0, about, flags)
+        val install = PendingIntent.getActivity(this, 1, Intent(about).setAction("$packageName.INSTALL").putExtra("install", installToken(this)), flags)
+        val title = t("Gimbo Home ${info.version} ist da", "Gimbo Home ${info.version} is available")
+        val lines = info.notes.take(6).joinToString("\n") { "✓  $it" }
+        val n = NotificationCompat.Builder(this, UPDATE_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_home)
-            .setContentTitle(t("Gimbo Home ${info.version} ist da", "Gimbo Home ${info.version} is available"))
-            .setContentText(t("Tippen zum Ansehen und Installieren", "Tap to view and install"))
-            .setContentIntent(open).setAutoCancel(true).build()
-        runCatching { nm.notify(1, n) }.onSuccess { prefs.edit().putString("notified", info.version).apply() }
+            .setColor(0xFF4A68C9.toInt())
+            .setContentTitle(title)
+            .setContentText(info.notes.firstOrNull() ?: t("Tippen zum Ansehen und Installieren", "Tap to view and install"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(lines.ifEmpty { t("Tippen zum Ansehen und Installieren", "Tap to view and install") }))
+            .addAction(0, t("Installieren", "Install"), install)
+            .addAction(0, t("Was ist neu", "What's new"), open)
+            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
+        runCatching { nm.notify(UPDATE_ID, n) }.onSuccess { prefs.edit().putString("notified", info.version).apply() }
+    }
+
+    /** Nach einem Update einmal „Was ist neu“ zeigen; bei der ersten Installation nicht. */
+    private fun checkNews() {
+        val prefs = getSharedPreferences("home", MODE_PRIVATE)
+        val seen = prefs.getString("seenVersion", null)
+        if (seen == BuildConfig.VERSION_NAME) return
+        prefs.edit().putString("seenVersion", BuildConfig.VERSION_NAME).apply()
+        runCatching { NotificationManagerCompat.from(this).cancel(UPDATE_ID) }
+        // Ältere Versionen merkten sich nichts: dann zählt, ob die App schon vorher installiert war
+        val updated = seen != null || runCatching { packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime != it.lastUpdateTime } }.getOrDefault(false)
+        if (updated) News.version.value = BuildConfig.VERSION_NAME
     }
 
     companion object {
+        const val UPDATE_CHANNEL = "updates"
+        const val UPDATE_ID = 1
+
+        /** Zufallswert nur für unsere Benachrichtigung: die Einstellungen sind von außen aufrufbar, und Updates laufen ohne Rückfrage. */
+        fun installToken(ctx: android.content.Context): String {
+            val p = ctx.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+            p.getString("installToken", null)?.let { return it }
+            val b = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+            return android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE).also { p.edit().putString("installToken", it).apply() }
+        }
+
         private const val REQ_BIND = 11
         private const val REQ_CONFIG = 12
         private const val REQ_RECONFIGURE = 13

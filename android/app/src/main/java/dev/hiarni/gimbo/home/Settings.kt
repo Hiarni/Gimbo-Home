@@ -106,6 +106,8 @@ data class Settings(
     val folderIcons: String = "",
     /** Farbe von „Gimbo Einfarbig“. */
     val monoColor: String = "blue",
+    /** Ton von „Gimbo Schwarz-Weiß“. */
+    val bwTone: String = "auto",
     val shape: String = "system",
     val folderStyle: String = "grid",
     val folderIconScale: Int = 100,
@@ -140,6 +142,8 @@ data class Settings(
     val dim: Int = 0,
     val scrimTop: Boolean = false,
     val scrimBottom: Boolean = false,
+    /** Verlauf hinter der Navigationsleiste, Tasten dann immer hell. */
+    val navShade: Boolean = false,
     val barIcons: String = "auto",
     val theme: String = "system",
     val hidden: Set<String> = emptySet(),
@@ -173,7 +177,7 @@ data class Settings(
         put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort)
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
         put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
-        put("protectHidden", protectHidden); put("launchAnim", launchAnim); put("dockIcons", dockIcons); put("folderIcons", folderIcons); put("monoColor", monoColor)
+        put("protectHidden", protectHidden); put("launchAnim", launchAnim); put("dockIcons", dockIcons); put("folderIcons", folderIcons); put("monoColor", monoColor); put("bwTone", bwTone)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
         put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle); put("folderShape", folderShape); put("folderBg", folderBg); put("folderScale", folderScale)
         put("folderOpen", folderOpen); put("folderPanel", folderPanel); put("folderAlpha", folderAlpha); put("folderCols", folderCols); put("folderTitle", folderTitle)
@@ -181,7 +185,7 @@ data class Settings(
         put("badgeDock", badgeDock); put("badgeDrawer", badgeDrawer); put("badgeFolders", badgeFolders)
         put("swipeUp", swipeUp); put("swipeDown", swipeDown); put("twoUp", twoUp); put("twoDown", twoDown); put("doubleTap", doubleTap)
         put("pinch", pinch); put("spread", spread); put("homePress", homePress)
-        put("wallpaperScroll", wallpaperScroll); put("dim", dim); put("scrimTop", scrimTop); put("scrimBottom", scrimBottom); put("barIcons", barIcons)
+        put("wallpaperScroll", wallpaperScroll); put("dim", dim); put("scrimTop", scrimTop); put("scrimBottom", scrimBottom); put("navShade", navShade); put("barIcons", barIcons)
         put("theme", theme); put("hidden", JSONArray(hidden.sorted())); put("names", JSONObject(names as Map<*, *>)); put("icons", JSONObject(icons as Map<*, *>)); put("defaults", JSONObject(defaults as Map<*, *>))
         put("updates", updates); put("autoBackup", autoBackup); put("backupFolder", backupFolder); put("onboarded", onboarded); put("seeded", seeded)
     }
@@ -211,6 +215,7 @@ data class Settings(
         val TOP_BOTTOM = listOf("top", "bottom")
         val BAR_ICONS = listOf("auto", "light", "dark")
         val MONO_COLORS = listOf("blue", "mint", "violet", "coral", "sand", "slate")
+        val BW_TONES = listOf("auto", "black", "white", "gray", "light")
         const val MAX_PAGES = 12
 
         /** Auch für fremde Dateien: fehlende oder ungültige Werte nehmen den Standard. */
@@ -264,7 +269,7 @@ data class Settings(
                 protectHidden = bool("protectHidden", d.protectHidden), launchAnim = bool("launchAnim", d.launchAnim),
                 dockIcons = o.optString("dockIcons", d.dockIcons).takeIf { it.length < 256 } ?: d.dockIcons,
                 folderIcons = o.optString("folderIcons", d.folderIcons).takeIf { it.length < 256 } ?: d.folderIcons,
-                monoColor = pick("monoColor", d.monoColor, MONO_COLORS),
+                monoColor = pick("monoColor", d.monoColor, MONO_COLORS), bwTone = pick("bwTone", d.bwTone, BW_TONES),
                 iconPack = o.optString("iconPack", d.iconPack).takeIf { it.isEmpty() || it.length < 256 } ?: d.iconPack,
                 shape = pick("shape", d.shape, SHAPES), folderStyle = pick("folderStyle", d.folderStyle, FOLDER_STYLES),
                 folderShape = pick("folderShape", d.folderShape, FOLDER_SHAPES), folderBg = pick("folderBg", d.folderBg, FOLDER_BGS),
@@ -279,7 +284,7 @@ data class Settings(
                 twoDown = action("twoDown", d.twoDown), doubleTap = action("doubleTap", d.doubleTap),
                 pinch = action("pinch", d.pinch), spread = action("spread", d.spread), homePress = action("homePress", d.homePress),
                 wallpaperScroll = bool("wallpaperScroll", d.wallpaperScroll), dim = int("dim", d.dim, 0..70), scrimTop = bool("scrimTop", d.scrimTop),
-                scrimBottom = bool("scrimBottom", d.scrimBottom), barIcons = pick("barIcons", d.barIcons, BAR_ICONS),
+                scrimBottom = bool("scrimBottom", d.scrimBottom), navShade = bool("navShade", d.navShade), barIcons = pick("barIcons", d.barIcons, BAR_ICONS),
                 theme = pick("theme", d.theme, THEMES), hidden = hidden, names = names, icons = icons, defaults = defaults,
                 updates = bool("updates", d.updates), autoBackup = bool("autoBackup", d.autoBackup),
                 backupFolder = o.optString("backupFolder", d.backupFolder).takeIf { it.length < 1000 } ?: d.backupFolder,

@@ -1,5 +1,8 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -125,10 +128,14 @@ fun DialogButton(text: String, primary: Boolean = true, enabled: Boolean = true,
 /** Auswahl von unten, schwebend mit Abstand zum Rand. */
 @Composable
 fun GimboSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val density = LocalDensity.current
+    // Manche Systeme (MIUI, HyperOS) melden dem Dialogfenster keine Navigationsleiste: dann gilt der Rand der Seite dahinter
+    val outside = WindowInsets.navigationBars.getBottom(density)
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val none = remember { MutableInteractionSource() }
+        val bottom = with(density) { (outside - WindowInsets.navigationBars.getBottom(density)).coerceAtLeast(0).toDp() }
         Box(Modifier.fillMaxSize().clickable(none, null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
-            SheetCard(Modifier.navigationBarsPadding().padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { }, content)
+            SheetCard(Modifier.navigationBarsPadding().padding(bottom = bottom).padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { }, content)
         }
     }
 }
@@ -188,6 +195,37 @@ fun NoticePill(text: String) {
         Icon(Ic.Info, null, tint = Accent, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(text, color = c.onSurface, fontSize = 14.sp)
+    }
+}
+
+/** Nach einem Update: Version, die einmal „Was ist neu“ zeigen soll. */
+object News {
+    val version = mutableStateOf<String?>(null)
+}
+
+@Composable
+fun NewsHost(bottom: Dp) {
+    val v = News.version.value ?: return
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    LaunchedEffect(v) { delay(9000); if (News.version.value == v) News.version.value = null }
+    val pill = RoundedCornerShape(99.dp)
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            Modifier.padding(horizontal = 24.dp).clip(pill).background(c.surface).border(1.dp, c.outlineVariant, pill)
+                .clickable {
+                    News.version.value = null
+                    Actions.open(ctx, Intent(ctx, SettingsActivity::class.java).setAction("${ctx.packageName}.ABOUT").putExtra("page", "about"))
+                }.padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Ic.Info, null, tint = Accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(t("Gimbo Home $v installiert", "Gimbo Home $v installed"), color = c.onSurface, fontSize = 14.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(t("Was ist neu", "What's new"), color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(pill).background(c.primary.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
     }
 }
 

@@ -52,7 +52,7 @@ object Store {
             items.value = Layout.fit(items.value, new.grid, new.dockCapacity, new.dock)
         }
         // Die Dateinamen enthalten Stil, Form und Farbe: nur den Speicher leeren, die Dateien gelten beim Zurückwechseln wieder
-        if (new.iconPack != old.iconPack || new.shape != old.shape || new.monoColor != old.monoColor) Icons.refresh()
+        if (new.iconPack != old.iconPack || new.shape != old.shape || new.monoColor != old.monoColor || new.bwTone != old.bwTone) Icons.refresh()
         if (new.badges != old.badges) Badges.refresh()
         save()
     }

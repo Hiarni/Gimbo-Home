@@ -88,11 +88,11 @@ object Icons {
     private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
 
     /** Bei jeder Änderung an der Darstellung erhöhen, sonst zeigt die Platte nach dem Update alte Bilder. */
-    private const val RENDER = 2
+    private const val RENDER = 3
 
     private fun diskName(key: String, app: String, stamp: Long, id: String, dk: Boolean): String {
         val s = Store.settings.value
-        val tone = if (IconStyle.themed(id)) "|$dk|${s.monoColor}" else ""
+        val tone = if (IconStyle.themed(id)) "|$dk|${IconStyle.tone(s)}" else ""
         val own = s.icons[app]
         // Stand der Pakete im Namen: die Dateien überdauern einen Wechsel, ein Update des Pakets soll sie trotzdem ablösen
         val ver = "${packStamp(id)}|${own?.takeIf { it.startsWith("pack:") }?.split(':')?.getOrNull(1)?.let(::packStamp)}"
@@ -243,7 +243,7 @@ object Icons {
     /** Vorschau eines Pakets oder Stils, ohne ihn zu wählen; nur im Speicher. */
     suspend fun previewWith(id: String, pkg: String, cls: String, serial: Long, px: Int): Icon? {
         val dk = dark
-        val key = "pv|$id|$dk|${Store.settings.value.monoColor}|$pkg/$cls#$serial|$px"
+        val key = "pv|$id|$dk|${IconStyle.tone(Store.settings.value)}|$pkg/$cls#$serial|$px"
         val ep = epoch.get()
         cache.get(key)?.let { return it }
         return withContext(loader) {
@@ -260,7 +260,7 @@ object Icons {
         }
     }
 
-    fun previewCached(id: String, pkg: String, cls: String, serial: Long, px: Int): Icon? = cache.get("pv|$id|$dark|${Store.settings.value.monoColor}|$pkg/$cls#$serial|$px")
+    fun previewCached(id: String, pkg: String, cls: String, serial: Long, px: Int): Icon? = cache.get("pv|$id|$dark|${IconStyle.tone(Store.settings.value)}|$pkg/$cls#$serial|$px")
 
     /** Wie viele der Apps das Paket selbst zeichnet; null bei Stilen oder wenn es sich nicht laden lässt. */
     fun coverage(id: String, apps: List<AppInfo>): Int? = packOf(id)?.let { p -> apps.count { p.covers("${it.pkg}/${it.cls}") } }

@@ -148,6 +148,13 @@ fun IconImage(icon: Icon?, spec: IconSpec, badge: Int = 0) {
     }
 }
 
+/** Punkt in der Akzentfarbe, solange ein Update von Gimbo Home bereitsteht. */
+@Composable
+fun androidx.compose.foundation.layout.BoxScope.UpdateDot(iconDp: Dp) {
+    if (Updater.state !is UpdateState.Available) return
+    Box(Modifier.align(Alignment.TopEnd).size(iconDp * 0.26f).clip(CircleShape).background(Color(0xFF4A68C9)).border(1.5.dp, Color.White, CircleShape))
+}
+
 /** Farbe der Marke: wie eingestellt, „app“ = Hauptfarbe des Symbols. */
 fun badgeColor(app: Color?): Color = when (Store.settings.value.badgeColor) {
     "red" -> Color(0xFFE5484D)
@@ -202,7 +209,7 @@ fun ActionIcon(item: Item, spec: IconSpec) {
     val (bg, fg) = when (style) {
         IconStyle.MONO -> IconStyle.mono(Store.settings.value.monoColor, isDark())
         IconStyle.PASTEL -> IconStyle.pastel(225f)
-        IconStyle.GRAY -> 0xF0F2F2F2.toInt() to 0xFF5E6470.toInt()
+        IconStyle.GRAY -> IconStyle.bw(Store.settings.value.bwTone, isDark())
         else -> 0xF0FFFFFF.toInt() to 0xFF4A68C9.toInt()
     }
     Box(Modifier.size(spec.dp).padding(spec.dp * 0.04f).clip(iconShape(spec.dp)).background(Color(bg)), contentAlignment = Alignment.Center) {
@@ -217,7 +224,10 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
     val badge = if (badges) badgeOf(item, counts, items) else 0
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         when (item.kind) {
-            Kind.APP -> IconImage(appIcon(item.pkg, item.cls, item.user, spec.px), spec, badge)
+            Kind.APP -> Box(Modifier.size(spec.dp)) {
+                IconImage(appIcon(item.pkg, item.cls, item.user, spec.px), spec, badge)
+                if (badge == 0 && item.pkg == BuildConfig.APPLICATION_ID) UpdateDot(spec.dp)
+            }
             Kind.SHORTCUT -> {
                 val ic = customIcon(item.icon, spec.px) ?: shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)
                 Box(Modifier.size(spec.dp)) {
@@ -229,7 +239,10 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
                     }
                 }
             }
-            Kind.ACTION -> ActionIcon(item, spec)
+            Kind.ACTION -> Box(Modifier.size(spec.dp)) {
+                ActionIcon(item, spec)
+                if (item.shortcut == Action.SETTINGS) UpdateDot(spec.dp)
+            }
             Kind.FOLDER -> FolderIcon(item, items, spec, badge)
             Kind.WIDGET -> Unit
         }

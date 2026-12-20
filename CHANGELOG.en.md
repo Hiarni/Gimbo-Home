@@ -12,6 +12,14 @@
 
 </div>
 
+## 1.2.0
+
+- New icon style Gimbo Black & White in five tones instead of Greyscale, all Gimbo styles with a finer tile and evenly sized symbols
+- Updates show up with “Install” in the notification, a dot on the settings shortcut and afterwards briefly with “What's new”
+- About page like in Gimbo Gallery: update status, what's new in this version and earlier versions to expand
+- Navigation bar on the home screen can be darkened
+- Choosers and settings no longer sit under the buttons with button navigation (MIUI, HyperOS)
+
 ## 1.1.0
 
 - Three built-in icon styles (Mono in six colours, Pastel, Greyscale), optionally an own style for dock and folders

@@ -52,7 +52,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Widgets** | Free resizing, margin per widget, stacks to cycle through |
 | **App drawer** | Grid, list or pages, own and automatic groups, mark for new apps, sort by usage, hidden apps protected by fingerprint |
 | **Search** | Apps also by initials, contacts, Android settings, calculator, percent and units, web search |
-| **Icons** | Three built-in styles (Mono in six colours, Pastel, Greyscale), own style for dock and folders, icon packs (Nova, ADW, Apex) incl. calendar icon, rename, own picture, five shapes |
+| **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs (Nova, ADW, Apex) incl. calendar icon, rename, own picture, five shapes |
 | **Gestures** | One and two fingers, swipe per icon, 16 actions or an app |
 | **Dots** | Dot or number, color, corner, size and ring adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar and dock |

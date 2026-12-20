@@ -1,10 +1,10 @@
 package dev.hiarni.gimbo.home
 
+import android.graphics.Shader
+import android.graphics.LinearGradient
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -22,21 +22,33 @@ object IconStyle {
     fun resolve(area: String?, global: String) = when (area) { null, "" -> global; ORIGINAL -> ""; else -> area }
     const val MONO = "gimbo:mono"
     const val PASTEL = "gimbo:pastel"
+    /** Schwarz, Weiß oder Grau; Kennung stammt noch aus „Graustufen“. */
     const val GRAY = "gimbo:gray"
     val ALL = listOf(MONO, PASTEL, GRAY)
 
     fun builtIn(id: String) = id in ALL
     /** Farben hängen von hell/dunkel ab; Pastell bleibt immer hell (das macht den Stil aus). */
-    fun themed(id: String) = id == MONO
+    fun themed(id: String) = id == MONO || id == GRAY
+
+    /** Alles, was die Farben der Stile bestimmt: gehört in jeden Cache-Schlüssel. */
+    fun tone(s: Settings) = "${s.monoColor}|${s.bwTone}"
 
     fun render(d: Drawable, px: Int, shape: String, style: String, dark: Boolean): Bitmap = when (style) {
-        GRAY -> gray(Icons.shaped(d, px, shape))
+        GRAY -> bw(Store.settings.value.bwTone, dark).let { (bg, fg) -> tile(glyph(d, px), px, shape, bg, fg) }
         PASTEL -> {
             val hue = hue(Icons.plain(d, 24))
             val (bg, fg) = pastel(hue)
             tile(glyph(d, px), px, shape, bg, fg)
         }
         else -> mono(Store.settings.value.monoColor, dark).let { (bg, fg) -> tile(glyph(d, px), px, shape, bg, fg) }
+    }
+
+    /** Fläche und Zeichen von „Schwarz-Weiß“; „auto“ folgt hell und dunkel. */
+    fun bw(tone: String, dark: Boolean): Pair<Int, Int> = when (if (tone == "auto") (if (dark) "black" else "white") else tone) {
+        "white" -> 0xFFF7F7F8.toInt() to 0xFF17181B.toInt()
+        "gray" -> 0xFF6B6E75.toInt() to 0xFFF7F7F8.toInt()
+        "light" -> 0xFFD9DBDF.toInt() to 0xFF2A2C31.toInt()
+        else -> 0xFF17181B.toInt() to 0xFFF4F4F5.toInt()
     }
 
     /** Fläche und Zeichen von „Einfarbig“ je Farbe, für dunkel und hell. */
@@ -51,18 +63,33 @@ object IconStyle {
     fun pastel(hue: Float?): Pair<Int, Int> {
         val h = hue ?: 225f
         val neutral = hue == null
-        return Color.HSVToColor(floatArrayOf(h, if (neutral) 0.05f else 0.20f, 0.97f)) to
-            Color.HSVToColor(floatArrayOf(h, if (neutral) 0.22f else 0.62f, if (neutral) 0.36f else 0.50f))
+        return Color.HSVToColor(floatArrayOf(h, if (neutral) 0.04f else 0.17f, 0.97f)) to
+            Color.HSVToColor(floatArrayOf(h, if (neutral) 0.18f else 0.68f, if (neutral) 0.34f else 0.52f))
     }
 
     private fun tile(mask: Bitmap, px: Int, shape: String, bg: Int, fg: Int): Bitmap {
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        c.drawPath(Icons.shapePath(shape, px.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bg })
+        val path = Icons.shapePath(shape, px.toFloat())
+        // Kaum sichtbarer Verlauf von oben nach unten, damit die Fläche nicht stumpf wirkt
+        val light = Color.luminance(bg) > 0.5f
+        val top = blend(bg, Color.WHITE, if (light) 0.5f else 0.07f)
+        val bottom = blend(bg, Color.BLACK, if (light) 0.05f else 0.12f)
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, px.toFloat(), top, bottom, Shader.TileMode.CLAMP) })
+        // Feine Kante im Ton des Zeichens: helle Kacheln verschwinden sonst auf hellem Grund
+        val edge = maxOf(1f, px / 96f)
+        c.drawPath(Icons.shapePath(shape, px - edge).apply { offset(edge / 2, edge / 2) },
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = edge; color = fg; alpha = if (light) 26 else 20 })
         c.drawBitmap(mask, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN) })
         mask.recycle()
         return out
     }
+
+    private fun blend(a: Int, b: Int, k: Float) = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt(),
+    )
 
     /**
      * Das Zeichen der App als Maske: zuerst die einfarbige Ebene (Android 13), dann der Vordergrund,
@@ -75,7 +102,11 @@ object IconStyle {
         val o = px / 4
         if (d is AdaptiveIconDrawable) {
             val mono = if (Build.VERSION.SDK_INT >= 33) d.monochrome else null
-            if (mono != null) { mono.setBounds(-o, -o, px + o, px + o); mono.draw(c); return b }
+            if (mono != null) {
+                val m = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+                mono.setBounds(-o, -o, px + o, px + o); mono.draw(Canvas(m))
+                fit(m, c, px); return b
+            }
             d.foreground?.let { f -> f.setBounds(-o, -o, px + o, px + o); f.draw(c) }
             if (cover(b) in 0.02f..0.55f) return b
             b.eraseColor(0)
@@ -102,9 +133,11 @@ object IconStyle {
             if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bo) bo = y
         }
         if (r < l || bo < t) { m.recycle(); return }
-        val w = r - l + 2
-        val h = bo - t + 2
-        val box = px * 0.54f
+        val w = (r - l + 2).coerceAtMost(mw - l)
+        val h = (bo - t + 2).coerceAtMost(m.height - t)
+        // Breite Zeichen (Schriftzüge) dürfen etwas breiter werden, damit sie optisch gleich groß wirken
+        val wide = (maxOf(w, h).toFloat() / minOf(w, h) - 1f).coerceIn(0f, 1f)
+        val box = px * (0.48f + 0.08f * wide)
         val k = box / maxOf(w, h)
         val dw = w * k
         val dh = h * k
@@ -135,7 +168,8 @@ object IconStyle {
         val mode = ((hist.indices.maxByOrNull { hist[it] } ?: 0) + 0.5f) / 15.99f
         for (i in px.indices) {
             val p = px[i]
-            val a = if (Color.alpha(p) < 128) 0f else (abs(lum(p) - mode) * 4f - 0.2f).coerceIn(0f, 1f)
+            val d = if (Color.alpha(p) < 128) 0f else abs(lum(p) - mode)
+            val a = ((d - 0.08f) / 0.17f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
             px[i] = Color.argb((a * 255).toInt(), 255, 255, 255)
         }
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
@@ -163,15 +197,5 @@ object IconStyle {
         }
         if (n == 0 || weight / n < 0.12) return null
         return ((Math.toDegrees(Math.atan2(y, x)) + 360) % 360).toFloat()
-    }
-
-    private fun gray(src: Bitmap): Bitmap {
-        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
-        // Ohne Farbe, etwas weicher im Kontrast
-        val m = ColorMatrix().apply { setSaturation(0f) }
-        m.postConcat(ColorMatrix(floatArrayOf(0.88f, 0f, 0f, 0f, 18f, 0f, 0.88f, 0f, 0f, 18f, 0f, 0f, 0.88f, 0f, 18f, 0f, 0f, 0f, 1f, 0f)))
-        Canvas(out).drawBitmap(src, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(m) })
-        src.recycle()
-        return out
     }
 }
