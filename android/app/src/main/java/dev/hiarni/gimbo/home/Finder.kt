@@ -271,7 +271,7 @@ fun SearchExtras(query: String, text: Color) {
             Actions.open(ctx, Intent(Intent.ACTION_VIEW, c.uri))
         }
         for (p in pages) ExtraRow(Ic.Settings, p.label, t("Android-Einstellungen", "Android settings"), text) { SettingsSearch.open(ctx, p) }
-        ExtraRow(Ic.Search, t("„$query“ im Web suchen", "Search the web for “$query”"), null, text) { webSearch(ctx, query) }
+        if (s.searchWeb) ExtraRow(Ic.Search, t("„$query“ im Web suchen", "Search the web for “$query”"), null, text) { webSearch(ctx, query) }
     }
 }
 

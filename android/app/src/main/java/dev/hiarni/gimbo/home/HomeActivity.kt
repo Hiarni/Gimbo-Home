@@ -52,6 +52,8 @@ class HomeApp : Application() {
     }
 }
 
+const val EXTRA_DRAWER_ORDER = "drawerOrder"
+
 class HomeActivity : ComponentActivity() {
     private val state = HomeState()
     /** Widget, das gerade verbunden oder eingerichtet wird; [replace] = Platzhalter, der es bekommt. */
@@ -80,6 +82,7 @@ class HomeActivity : ComponentActivity() {
             override fun handleOnBackPressed() { state.back(lifecycleScope) }
         })
         Widgets.cleanup(Store.items.value)
+        if (savedInstanceState == null) openOrder(intent)
         setContent {
             val s = Store.settings.value
             val dark = isDark()
@@ -136,8 +139,17 @@ class HomeActivity : ComponentActivity() {
         else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
+    /** Aus den eigenen Einstellungen: Übersicht im Modus „Reihenfolge ändern“ öffnen. */
+    private fun openOrder(intent: Intent?): Boolean {
+        if (intent?.getBooleanExtra(EXTRA_DRAWER_ORDER, false) != true) return false
+        intent.removeExtra(EXTRA_DRAWER_ORDER)
+        state.openDrawer(lifecycleScope); state.focusHandled = state.focusSearch; state.drawerEdit = true
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (openOrder(intent)) return
         if (intent.action != Intent.ACTION_MAIN || !intent.hasCategory(Intent.CATEGORY_HOME)) return
         // Schon vorne und die Home-Taste gedrückt (nicht aus einer App zurück): eigene Aktion
         val alreadyHome = hasWindowFocus() && intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT == 0
@@ -239,7 +251,7 @@ class HomeActivity : ComponentActivity() {
         if (p.stackOn >= 0) {
             var added = -1
             Store.edit { list ->
-                val base = list.firstOrNull { it.id == p.stackOn && it.kind == Kind.WIDGET && it.onDesktop }
+                val base = list.firstOrNull { it.id == p.stackOn && it.kind == Kind.WIDGET && it.onDesktop && !it.isSearchBar }
                 val stack = base?.let { Layout.stack(list, it.id) }
                 if (base == null || stack!!.size >= Layout.MAX_STACK) list
                 else {

@@ -8,7 +8,7 @@
 
 **The home screen that simply does what it should.**
 
-Everything you expect from a good launcher · fast, frugal, 1.6 MB · free, no ads, no account, no tracking
+Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no ads, no account, no tracking
 
 ![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Home?label=Version&color=5b6cff)
 ![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
@@ -46,11 +46,11 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 | Area | What it does |
 |---|---|
-| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, lock layout |
-| **Folders** | Four styles, three ways to open, own color, also in the dock |
+| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, freely placed search bar with your own buttons, lock layout |
+| **Folders** | Four styles, three ways to open, own color or own icon, reorder by dragging, also in the dock |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start |
 | **Widgets** | Free resizing, margin per widget, stacks to cycle through |
-| **App drawer** | Grid, list or pages, own and automatic groups, mark for new apps, sort by usage, hidden apps protected by fingerprint |
+| **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint |
 | **Search** | Apps also by initials, contacts, Android settings, calculator, percent and units, web search |
 | **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs (Nova, ADW, Apex) incl. calendar icon, rename, own picture, five shapes |
 | **Gestures** | One and two fingers, swipe per icon, 16 actions or an app |

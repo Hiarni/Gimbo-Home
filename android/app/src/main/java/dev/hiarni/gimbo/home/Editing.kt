@@ -118,14 +118,19 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     val item = e.item
     // App hinter dem Eintrag: Name und Symbol gelten dann überall für die App
     val app: AppInfo? = e.app ?: item?.takeIf { it.kind == Kind.APP }?.let { Apps.find(it.pkg, it.cls, it.user) ?: AppInfo(it.pkg, it.cls, Apps.myUser, it.user, itemLabel(it), false) }
-    val folder = item?.kind == Kind.FOLDER
+    // Gruppe der App-Übersicht: wie ein Ordner, gespeichert in den Einstellungen
+    val group = e.group
+    val groupApps = remember(group) { group?.let { g -> drawerGroups(Apps.list.value, s).firstOrNull { it.first == g }?.second }?.let { keys -> Apps.list.value.filter { it.key in keys && it.key !in s.hidden } } ?: emptyList() }
+    // Automatische Gruppen heißen wie die Kategorie der App: nur Symbol und Farbe sind änderbar
+    val renamable = group == null || s.groups.any { it.first == group }
+    val folder = item?.kind == Kind.FOLDER || group != null
     val original = when {
         app != null -> app.label
         item?.kind == Kind.ACTION -> Actions.short(item.shortcut.orEmpty())
         else -> ""
     }
-    var name by remember { mutableStateOf(if (app != null) Apps.label(app) else itemLabel(item!!)) }
-    var icon by remember { mutableStateOf(if (app != null) s.icons[app.key] else item?.icon) }
+    var name by remember { mutableStateOf(when { group != null -> group; app != null -> Apps.label(app); else -> itemLabel(item!!) }) }
+    var icon by remember { mutableStateOf(when { group != null -> s.icons[groupKey(group)]; app != null -> s.icons[app.key]; else -> item?.icon }) }
     var swipe by remember { mutableStateOf(item?.swipe) }
     var swipeDown by remember { mutableStateOf(item?.swipeDown) }
     var cover by remember { mutableStateOf(item?.cover == true) }
@@ -151,6 +156,21 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
 
     fun save() {
         val label = name.trim()
+        if (group != null) {
+            val newName = if (renamable) label.take(30).ifEmpty { group } else group
+            if (newName != group && s.groups.any { it.first == newName }) {
+                android.widget.Toast.makeText(ctx, t("Diesen Namen gibt es schon", "This name already exists"), android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            Store.update { st ->
+                st.copy(
+                    groups = st.groups.map { if (it.first == group) newName to it.second else it },
+                    icons = (st.icons - groupKey(group)).let { m -> icon?.let { m + (groupKey(newName) to it) } ?: m },
+                )
+            }
+            Icons.refresh(); cleanupCustomIcons(); onClose()
+            return
+        }
         when {
             app != null -> {
                 Store.update { st ->
@@ -184,33 +204,35 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         when {
-                            folder -> FolderIcon(item.copy(icon = icon), Store.items.value, spec, 0)
+                            group != null -> groupFolder(group, groupApps, icon).let { (f, kids) -> FolderIcon(f, kids, spec, 0) }
+                            folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
                             icon != null -> IconImage(customIcon(icon, px), spec)
                             app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px)) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
                             item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
                             item != null -> IconImage(shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px), spec)
                         }
-                        OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text(t("Name", "Name")) },
+                        OutlinedTextField(name, { name = it.take(40) }, singleLine = true, enabled = renamable, label = { Text(t("Name", "Name")) },
                             modifier = Modifier.padding(start = 14.dp))
                     }
                     if (folder) {
                         Text(t("Farbe", "Colour"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Swatch(null, icon == null) { icon = null }
+                            Swatch(null, icon == null || !Layout.COLOR.matches(icon!!)) { icon = null }
                             for (col in FOLDER_COLORS.take(4)) Swatch(col, icon == col) { icon = col }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                             Spacer(Modifier.size(34.dp))
                             for (col in FOLDER_COLORS.drop(4)) Swatch(col, icon == col) { icon = col }
                         }
-                    } else {
-                        Text(t("Symbol", "Icon"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                    }
+                    run {
+                        Text(if (folder) t("Oder eigenes Symbol", "Or an own icon") else t("Symbol", "Icon"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
                         Line(Ic.Star, t("Gimbo-Symbol wählen", "Pick a Gimbo icon")) { glyphPick = true }
                         if (hasPacks == true) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
                         Line(Ic.Apps, t("Symbol einer anderen App", "Another app's icon")) { appPick = true }
                         Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) { runCatching { image.launch("image/*") } }
                         if (hasPacks == false) Line(Ic.Download, t("Icon-Paket holen (Play Store)", "Get an icon pack (Play Store)")) { openPackStore(ctx) }
-                        if (icon != null) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
+                        if (icon != null && !(folder && Layout.COLOR.matches(icon!!))) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
                     }
                     if (item != null && !item.inFolder && item.kind != Kind.WIDGET) {
                         Text(t("Gesten auf diesem Symbol", "Gestures on this icon"), color = c.onSurfaceVariant, fontSize = 13.sp,

@@ -249,4 +249,87 @@ class AusbauTest {
         assertEquals(DESKTOP, out[0].container)
         assertEquals(3 to 3, out[0].x to out[0].y)
     }
+
+    @Test fun sucheUndAppsObenAnpassbar() {
+        val s = Settings(searchStyle = "glass", searchShape = "square", searchButtons = listOf(Action.CALENDAR, Action.APP + "a.b/a.b.M#0", Action.STORE), searchWeb = false, drawerSearchStyle = "line",
+            drawerSearchShape = "rounded", drawerTopKind = "frequent", drawerTopRows = 3, drawerTopStyle = "card", drawerHeaders = false, drawerTabs = "text")
+        assertEquals(s, Settings.fromJson(s.toJson()))
+        // Fremde oder kaputte Werte fallen auf den Standard zurück
+        val bad = Settings.fromJson(JSONObject().put("searchStyle", "neon").put("drawerTopRows", 9).put("drawerTabs", ""))
+        assertEquals(Settings().searchStyle, bad.searchStyle)
+        assertEquals(1, bad.drawerTopRows)
+        assertEquals("chips", bad.drawerTabs)
+        // Höchstens drei Knöpfe, unbekannte Aktionen und „nichts“ fallen weg
+        val many = Settings.fromJson(JSONObject().put("searchButtons", org.json.JSONArray(listOf("camera", "boom", "none", "store", "calendar", "browser"))))
+        assertEquals(listOf(Action.CAMERA, Action.STORE, Action.CALENDAR), many.searchButtons)
+    }
+
+    @Test fun meistgenutztVorZuletztBenutzt() {
+        Usage.data.value = mapOf("a" to (9 to 100L), "b" to (2 to 900L), "c" to (9 to 500L))
+        assertEquals(listOf("c", "a", "b"), Usage.frequent(3))
+        assertEquals(listOf("b", "c", "a"), Usage.recent(3))
+        Usage.data.value = emptyMap()
+    }
+
+    @Test fun suchleisteAlsElementImRaster() {
+        val bar = Item(7, Kind.WIDGET, DESKTOP, 1, 0, 2, 5, 1, pkg = "dev.hiarni.gimbo.home", cls = SEARCH_WIDGET)
+        val back = Layout.fromJson(Layout.toJson(listOf(bar)))
+        assertEquals(1, back.size)
+        assertTrue(back[0].isSearchBar)
+        assertEquals(5 to 1, back[0].w to back[0].h)
+        // Schmaleres Raster: die Leiste wird nur kürzer, nicht verworfen
+        val fit = Layout.fit(back, Grid(4, 6), 5, true)
+        assertEquals(4, fit.single().w)
+        assertFalse(Item(8, Kind.WIDGET, DESKTOP, pkg = "a.b", cls = "a.b.W").isSearchBar)
+        val s = Settings(drawerSearch = "off", drawerSearchButtons = listOf(Action.CALENDAR))
+        assertEquals(s, Settings.fromJson(s.toJson()))
+    }
+
+    @Test fun ordnerUmsortieren() {
+        val f = Item(1, Kind.FOLDER, DESKTOP)
+        val kids = (0..3).map { Item(10L + it, Kind.APP, 1, x = it, pkg = "a.b$it", cls = "a.b$it.M") }
+        val out = Layout.reorder(listOf(f) + kids, 1, 10, 2)
+        assertEquals(listOf(11L, 12L, 10L, 13L), Layout.children(out, 1).map { it.id })
+        // Über das Ende hinaus: ans Ende
+        assertEquals(listOf(11L, 12L, 13L, 10L), Layout.children(Layout.reorder(listOf(f) + kids, 1, 10, 99), 1).map { it.id })
+    }
+
+    @Test fun eigeneReihenfolgeUndGruppenSymbol() {
+        val s = Settings(drawerSort = "custom", drawerOrder = listOf("b/b.M#0", "a/a.M#0"), drawerNewTop = true,
+            icons = mapOf("group:Spiele" to "#2FA36B", "group:Fotos" to "glyph:camera:4A68C9:tonal"))
+        assertEquals(s, Settings.fromJson(s.toJson()))
+        // Farbe nur für Gruppen, nicht für Apps
+        val bad = Settings.fromJson(JSONObject().put("icons", JSONObject().put("a/a.M#0", "#2FA36B")).put("drawerOrder", org.json.JSONArray(listOf("x", "x", ""))))
+        assertEquals(emptyMap<String, String>(), bad.icons)
+        assertEquals(listOf("x"), bad.drawerOrder)
+    }
+
+    @Test fun ordnerMitEigenemSymbol() {
+        val f = Item(1, Kind.FOLDER, DESKTOP, icon = "glyph:camera:4A68C9:tonal")
+        val back = Layout.fromJson(Layout.toJson(listOf(f, Item(2, Kind.APP, 1, pkg = "a.b", cls = "a.b.M"), Item(3, Kind.APP, 1, x = 1, pkg = "c.d", cls = "c.d.M"))))
+        assertEquals("glyph:camera:4A68C9:tonal", back.first { it.id == 1L }.icon)
+    }
+
+    @Test fun reihenfolgeBehaeltVerborgeneApps() {
+        // „b“ ist ausgeblendet: es bleibt hinter „a“, auch wenn „c“ nach vorn gezogen wird
+        assertEquals(listOf("c", "a", "b", "d"), mergeOrder(listOf("a", "b", "c", "d"), listOf("c", "a", "d")))
+        // Fehlt der Anfang, bleibt er vorn
+        assertEquals(listOf("x", "d", "c"), mergeOrder(listOf("x", "c", "d"), listOf("d", "c")))
+        assertEquals(listOf("a"), mergeOrder(emptyList(), listOf("a")))
+    }
+
+    @Test fun gruppenSchluesselSprachunabhaengig() {
+        assertEquals(groupKey("Spiele"), groupKey("Games"))
+        assertEquals("group:Arbeit", groupKey("Arbeit"))
+    }
+
+    @Test fun eigeneReihenfolgeSortiert() {
+        val apps = listOf("zug", "alpha", "neu2", "mail", "neu1")
+        val order = listOf("mail", "zug", "alpha", "weg")
+        // Bekannte nach der Reihenfolge, neue A–Z dahinter; „weg“ (deinstalliert) stört nicht
+        assertEquals(listOf("mail", "zug", "alpha", "neu1", "neu2"), customOrder(apps, { it }, order, false) { it.sorted() })
+        assertEquals(listOf("neu1", "neu2", "mail", "zug", "alpha"), customOrder(apps, { it }, order, true) { it.sorted() })
+        // Noch keine Reihenfolge: alles wie A–Z
+        assertEquals(apps.sorted(), customOrder(apps, { it }, emptyList(), false) { it.sorted() })
+    }
 }

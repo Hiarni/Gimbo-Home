@@ -233,6 +233,9 @@ class PhoneShots {
             Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(38.dp))
                 Spacer(Modifier.weight(1f))
+                // Frei platzierte Suchleiste mit eigenen Knöpfen
+                SearchBarFace("glass", "round", listOf(Action.CALENDAR, Action.STORE, Action.ASSISTANT), true,
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp), height = 48.dp)
                 for (y in 4..5) Row(Modifier.fillMaxWidth().height(96.dp)) {
                     for (x in 0 until cols) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
                         items.firstOrNull { it.onDesktop && it.x == x && it.y == y }?.let { ItemFace(it, items, spec, true, Modifier.fillMaxSize()) }

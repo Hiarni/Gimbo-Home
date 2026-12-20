@@ -1,5 +1,17 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.maxLengthTrim
@@ -130,18 +142,31 @@ private fun drawerLook(s: Settings): Pair<Color, Boolean> {
     }
 }
 
+private val AUTO_GROUPS = listOf(
+    Triple(android.content.pm.ApplicationInfo.CATEGORY_GAME, "Spiele", "Games"), Triple(android.content.pm.ApplicationInfo.CATEGORY_SOCIAL, "Soziales", "Social"),
+    Triple(android.content.pm.ApplicationInfo.CATEGORY_AUDIO, "Musik", "Music"), Triple(android.content.pm.ApplicationInfo.CATEGORY_VIDEO, "Video", "Video"),
+    Triple(android.content.pm.ApplicationInfo.CATEGORY_IMAGE, "Fotos", "Photos"), Triple(android.content.pm.ApplicationInfo.CATEGORY_NEWS, "Nachrichten", "News"),
+    Triple(android.content.pm.ApplicationInfo.CATEGORY_MAPS, "Karten", "Maps"), Triple(android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY, "Produktivität", "Productivity"),
+)
+
+/** Schlüssel für Symbol und Farbe einer Gruppe; automatische Gruppen nach Kategorie, damit ein Sprachwechsel nichts verliert. */
+fun groupKey(name: String): String = AUTO_GROUPS.firstOrNull { name == it.second || name == it.third }?.let { "group:cat${it.first}" } ?: "group:$name"
+
 /** Eigene Gruppen, dazu auf Wunsch automatische nach der Kategorie, die die App selbst angibt (ab 2 Apps). */
 fun drawerGroups(all: List<AppInfo>, s: Settings): List<Pair<String, Set<String>>> {
     if (!s.drawerAutoGroups) return s.groups
-    val cats = listOf(
-        android.content.pm.ApplicationInfo.CATEGORY_GAME to t("Spiele", "Games"), android.content.pm.ApplicationInfo.CATEGORY_SOCIAL to t("Soziales", "Social"),
-        android.content.pm.ApplicationInfo.CATEGORY_AUDIO to t("Musik", "Music"), android.content.pm.ApplicationInfo.CATEGORY_VIDEO to t("Video", "Video"),
-        android.content.pm.ApplicationInfo.CATEGORY_IMAGE to t("Fotos", "Photos"), android.content.pm.ApplicationInfo.CATEGORY_NEWS to t("Nachrichten", "News"),
-        android.content.pm.ApplicationInfo.CATEGORY_MAPS to t("Karten", "Maps"), android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY to t("Produktivität", "Productivity"),
-    )
+    val cats = AUTO_GROUPS.map { (c, de, en) -> c to t(de, en) }
     val by = all.filter { it.key !in s.hidden }.groupBy { it.category }
     val auto = cats.mapNotNull { (c, name) -> by[c]?.takeIf { it.size >= 2 }?.let { name to it.map { a -> a.key }.toSet() } }
     return s.groups + auto.filter { a -> s.groups.none { it.first == a.first } }
+}
+
+/** Eigene Reihenfolge: bekannte nach [order], noch nicht einsortierte (neu installiert) A–Z davor oder dahinter. */
+fun <T> customOrder(list: List<T>, key: (T) -> String, order: List<String>, newTop: Boolean, az: (List<T>) -> List<T>): List<T> {
+    val idx = order.withIndex().associate { it.value to it.index }
+    val (known, fresh) = list.partition { key(it) in idx }
+    val sorted = known.sortedBy { idx[key(it)] }
+    return if (newTop) az(fresh) + sorted else sorted + az(fresh)
 }
 
 /** Ohne ausgeblendete, nach Tab gefiltert, sortiert wie eingestellt. */
@@ -152,10 +177,12 @@ private fun drawerApps(all: List<AppInfo>, s: Settings, groups: List<Pair<String
         WORK_TAB -> visible.filter { it.user != Apps.myUser }
         else -> groups.firstOrNull { it.first == tab }?.second?.let { keys -> visible.filter { it.key in keys } } ?: visible
     }
+    fun az(l: List<AppInfo>) = if (s.names.isEmpty()) l else java.text.Collator.getInstance().let { c -> l.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } }
     return when (s.drawerSort) {
         "new" -> inTab.sortedByDescending { it.installed }
         "used" -> inTab.sortedByDescending { usage[it.key]?.first ?: 0 } // stabil: bei gleicher Nutzung bleibt A–Z
-        else -> if (s.names.isEmpty()) inTab else java.text.Collator.getInstance().let { c -> inTab.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } }
+        "custom" -> customOrder(inTab, { it.key }, s.drawerOrder, s.drawerNewTop, ::az)
+        else -> az(inTab)
     }
 }
 
@@ -165,6 +192,9 @@ private const val WORK_TAB = "\u0000work"
 fun Drawer(state: HomeState, scope: CoroutineScope) {
     // Nur „offen oder zu“ löst Neuaufbau aus; die Position liest allein die Grafikebene (kein Neuaufbau je Bild)
     val open by remember(state) { derivedStateOf { state.drawer > 0f } }
+    // Zu (auch per Wischen oder Home-Taste): beim nächsten Öffnen nicht wieder im Bearbeiten-Modus
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(open) { if (!open && wasOpen) state.drawerEdit = false; wasOpen = open }
     if (!open && state.drag?.fromDrawer != true) return
     val s = Store.settings.value
     val ctx = LocalContext.current
@@ -184,7 +214,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     androidx.activity.compose.BackHandler(openGroup != null) { openGroup = null }
     if (tabs.none { it.first == tab }) tab = ""
     val searching = state.query.isNotBlank()
-    val list = remember(all, s.hidden, s.names, s.drawerSort, groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
+    val list = remember(all, s.hidden, s.names, s.drawerSort, s.drawerOrder, s.drawerNewTop, groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
         drawerApps(all, s, groups, if (searching) "" else tab, usage)
     }
     // Ordner der App-Übersicht: Gruppen mit mindestens einer sichtbaren App; deren Apps auf Wunsch nur im Ordner
@@ -194,9 +224,23 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     }
     val inFolders = remember(tiles, s.drawerGroupHide) { if (s.drawerGroupHide) tiles.flatMap { it.second }.map { it.key }.toSet() else emptySet() }
     val shown = remember(list, state.query, s.names, inFolders) { Search.filter(list.filter { it.key !in inFolders }, state.query) { Apps.label(it) } }
-    val recent = remember(usage, all, s.hidden, s.drawerRecent, s.drawerCols) {
-        if (!s.drawerRecent) emptyList() else Usage.recent(s.drawerCols * 2).mapNotNull { k -> all.firstOrNull { it.key == k && it.key !in s.hidden } }.take(s.drawerCols)
+    // In der Liste stehen die Apps oben als Symbolreihen zu fünft, sonst in den Spalten der Übersicht
+    val perRow = if (s.drawerStyle == "list") 5 else s.drawerCols
+    val topCount = perRow * s.drawerTopRows
+    val recent = remember(usage, all, s.hidden, s.drawerRecent, topCount, s.drawerTopKind) {
+        if (!s.drawerRecent) emptyList() else {
+            // Erst über alle Einträge filtern: deinstallierte oder ausgeblendete Apps dürfen den Platz nicht belegen
+            val byKey = all.associateBy { it.key }
+            val keys = if (s.drawerTopKind == "frequent") Usage.frequent(Int.MAX_VALUE) else Usage.recent(Int.MAX_VALUE)
+            keys.asSequence().filter { it !in s.hidden }.mapNotNull { byKey[it] }.take(topCount).toList()
+        }
     }
+    val topTitle = if (s.drawerTopKind == "frequent") t("Meistgenutzt", "Most used") else t("Zuletzt benutzt", "Recently used")
+    val showTop = recent.isNotEmpty() && state.query.isEmpty() && tab.isEmpty()
+    val card = s.drawerTopStyle == "card"
+    // Einträge vor der eigentlichen Liste, für die Buchstabenleiste
+    val topRows = remember(recent, perRow) { recent.chunked(perRow) }
+    val lead = if (!showTop) 0 else (if (s.drawerHeaders) 2 else 1) + (if (card) 1 else topRows.size)
     val grid = rememberLazyGridState()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val focus = remember { FocusRequester() }
@@ -204,12 +248,21 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val fromDrawerDrag = state.drag?.fromDrawer == true
 
     // Die Schublade entsteht bei jedem Öffnen neu: nur eine noch nicht erledigte Bitte um Fokus ausführen
+    var wanted by remember { mutableStateOf(false) }
     LaunchedEffect(state.focusSearch) {
-        if (state.focusSearch > state.focusHandled && state.drawer > 0f) { state.focusHandled = state.focusSearch; runCatching { focus.requestFocus() } }
+        if (state.focusSearch > state.focusHandled && state.drawer > 0f) {
+            state.focusHandled = state.focusSearch
+            wanted = true
+            // Ein ausgeblendetes Feld muss erst entstehen, bevor es den Fokus bekommt
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { focus.requestFocus() }
+        }
     }
     // Zu: Fokus weg, wieder nach oben (nicht während eine App aus der Schublade gezogen wird, sonst verschwindet sie)
     val closed = !open && state.drag == null
-    LaunchedEffect(closed) { if (closed) { focusManager.clearFocus(); grid.scrollToItem(0); listState.scrollToItem(0); tab = ""; openGroup = null } }
+    LaunchedEffect(closed) { if (closed) { focusManager.clearFocus(); grid.scrollToItem(0); listState.scrollToItem(0); tab = ""; openGroup = null; wanted = false } }
+    // Bearbeiten-Modus aus einem offenen Gruppen-Ordner: der Ordner geht zu, sonst läge er darüber
+    LaunchedEffect(state.drawerEdit) { if (state.drawerEdit) openGroup = null }
 
     // Am oberen Ende der Liste weiter nach unten ziehen schließt die Schublade (folgt dem Finger)
     val nested = remember(state) {
@@ -246,7 +299,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         }
         val gap = when (s.drawerSpacing) { "compact" -> 4.dp; "wide" -> 18.dp; else -> 10.dp }
         val search = @Composable {
-            SearchField(state, shown, focus, text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { a ->
+            SearchField(state, shown, focus, text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }) { a ->
                 Apps.launch(ctx, a.pkg, a.cls, a.serial); state.closeDrawer(scope)
             }
         }
@@ -257,8 +310,9 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-                if (s.drawerSearch == "top") search()
-                if (tabs.isNotEmpty() && state.query.isEmpty()) TabRow(tabs, tab, text) { tab = it }
+                val where = if (s.drawerSearch == "off") (if (wanted || state.query.isNotEmpty()) "top" else "off") else s.drawerSearch
+                if (where == "top") search()
+                if (tabs.isNotEmpty() && state.query.isEmpty()) TabRow(tabs, tab, text, s.drawerTabs) { tab = it }
                 Box(Modifier.weight(1f)) {
                     val letters = s.drawerLetters && state.query.isEmpty() && shown.size > 30 && s.drawerStyle != "pages" && s.drawerSort == "az"
                     val app = @Composable { a: AppInfo, list: Boolean -> DrawerApp(a, spec, s.drawerLabels, text, state, scope, haptic, list, gap) }
@@ -267,13 +321,14 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             state = listState, modifier = Modifier.fillMaxSize().nestedScroll(nested),
                             contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
                         ) {
-                            if (recent.isNotEmpty() && state.query.isEmpty() && tab.isEmpty()) {
-                                item { SectionTitle(t("Zuletzt benutzt", "Recently used"), text) }
-                                items(recent, key = { "recent:" + it.key }) { app(it, true) }
-                                item { SectionTitle(t("Alle Apps", "All apps"), text) }
+                            if (showTop) {
+                                if (s.drawerHeaders) item { SectionTitle(topTitle, text) }
+                                if (card) item(key = "recent") { TopCard(text) { topRows.forEach { TopRow(it, perRow, app) } } }
+                                else items(topRows.size, key = { "recent:$it" }) { TopRow(topRows[it], perRow, app) }
+                                item { if (s.drawerHeaders) SectionTitle(t("Alle Apps", "All apps"), text) else TopDivider(text) }
                             }
                             if (searching && s.searchCalc) item(key = "calc") { CalcRow(state.query, text) }
-                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap) { openGroup = name } }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, true) }
                             if (searching) item(key = "extras") { SearchExtras(state.query, text) }
                         }
@@ -283,20 +338,28 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
                             modifier = Modifier.fillMaxSize().nestedScroll(nested),
                         ) {
-                            if (recent.isNotEmpty() && state.query.isEmpty() && tab.isEmpty()) {
-                                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(t("Zuletzt benutzt", "Recently used"), text) }
-                                items(recent, key = { "recent:" + it.key }) { app(it, false) }
-                                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(t("Alle Apps", "All apps"), text) }
+                            if (showTop) {
+                                if (s.drawerHeaders) item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(topTitle, text) }
+                                if (card) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { TopCard(text) { topRows.forEach { TopRow(it, perRow, app) } } }
+                                else items(topRows.size, key = { "recent:$it" }, span = { GridItemSpan(maxLineSpan) }) { TopRow(topRows[it], perRow, app) }
+                                item(span = { GridItemSpan(maxLineSpan) }) { if (s.drawerHeaders) SectionTitle(t("Alle Apps", "All apps"), text) else TopDivider(text) }
                             }
                             if (searching && s.searchCalc) item(key = "calc", span = { GridItemSpan(maxLineSpan) }) { CalcRow(state.query, text) }
-                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap) { openGroup = name } }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, false) }
                             if (searching) item(key = "extras", span = { GridItemSpan(maxLineSpan) }) { SearchExtras(state.query, text) }
                         }
                     }
-                    if (letters) Letters(shown, recent.size.let { if (it > 0 && tab.isEmpty()) it + 2 else 0 } + tiles.size, grid, listState, s.drawerStyle == "list", scope, text, Modifier.align(Alignment.CenterEnd))
+                    if (letters) Letters(shown, lead + tiles.size, grid, listState, s.drawerStyle == "list", scope, text, Modifier.align(Alignment.CenterEnd))
                 }
-                if (s.drawerSearch == "bottom") search()
+                if (where == "bottom") search()
+            }
+            if (state.drawerEdit) {
+                val apps = remember(all, s.hidden) { drawerApps(all, s, groups, "", usage) }
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) { detectTapGestures { } }
+                    .statusBarsPadding().navigationBarsPadding()) {
+                    OrderEditor(state, apps, spec, text, if (s.drawerStyle == "list") 5 else s.drawerCols)
+                }
             }
             tiles.firstOrNull { it.first == openGroup }?.let { (name, apps) ->
                 val sorted = remember(apps, s.names) { java.text.Collator.getInstance().let { c -> apps.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } } }
@@ -317,28 +380,30 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     }
 }
 
-/** Ordner der App-Übersicht: die ersten vier Apps wie auf dem Startbildschirm, darunter der Name. */
+/** Gruppe als Ordner: dieselben Bausteine wie ein Ordner des Startbildschirms (Stil, Form, Farbe, eigenes Symbol). */
+fun groupFolder(name: String, apps: List<AppInfo>, icon: String?): Pair<Item, List<Item>> {
+    val folder = Item(-1_000_000L - (name.hashCode().toLong() and 0xFFFFF), Kind.FOLDER, icon = icon, label = name)
+    return folder to (listOf(folder) + apps.take(9).mapIndexed { i, a -> Item(-2_000_000L - i, Kind.APP, folder.id, x = i, pkg = a.pkg, cls = a.cls, user = a.serial) })
+}
+
+/** Ordner der App-Übersicht; lange drücken öffnet das Menü (Bearbeiten, Auflösen). */
 @Composable
-private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, onOpen: () -> Unit) {
-    val face = @Composable {
-        Box(Modifier.size(spec.dp).clip(iconShape(spec.dp)).background(text.copy(alpha = 0.14f)).padding(spec.dp * 0.15f)) {
-            Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
-                for (row in apps.take(4).chunked(2)) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
-                    for (a in row) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                        appIcon(a.pkg, a.cls, a.serial, spec.px)?.let { Image(it.bitmap, null, Modifier.size(spec.dp * 0.32f)) }
-                    }
-                    if (row.size == 1) Box(Modifier.weight(1f))
-                }
-                if (apps.size <= 2) Box(Modifier.weight(1f))
-            }
-        }
-    }
-    if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp),
+private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, state: HomeState, onOpen: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val icon = Store.settings.value.icons[groupKey(name)]
+    val (folder, kids) = remember(name, apps, icon) { groupFolder(name, apps, icon) }
+    val face = @Composable { FolderIcon(folder, kids, spec, 0) }
+    val gestures = Modifier.itemGestures(
+        key = "group:$name", onTap = { onOpen() },
+        onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, group = name) },
+        canDrag = { false }, onDragStart = { _, _, _ -> }, onDrag = { }, onDragEnd = { },
+    )
+    if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(gestures).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         face()
         Text(name, color = text, fontSize = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 16.dp))
-    } else Column(Modifier.fillMaxWidth().padding(vertical = gap).clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen), horizontalAlignment = Alignment.CenterHorizontally) {
+    } else Column(Modifier.fillMaxWidth().padding(vertical = gap).clip(RoundedCornerShape(16.dp)).then(gestures), horizontalAlignment = Alignment.CenterHorizontally) {
         face()
         Text(name, color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
@@ -346,11 +411,19 @@ private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: C
 }
 
 @Composable
-private fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequester, text: Color, modifier: Modifier, onFirst: (AppInfo) -> Unit) {
+private fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequester, text: Color, modifier: Modifier, onButton: (String) -> Unit, onFirst: (AppInfo) -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
+    val s = Store.settings.value
+    val sh = barShape(s.drawerSearchShape)
+    val look = when (s.drawerSearchStyle) {
+        "outline" -> Modifier.clip(sh).border(1.dp, c.outlineVariant, sh)
+        // Nur eine Linie darunter, ganz ohne Fläche
+        "line" -> Modifier.drawBehind { drawLine(c.onSurfaceVariant.copy(alpha = 0.4f), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+        else -> Modifier.clip(sh).background(c.surfaceVariant)
+    }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.surfaceVariant).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().then(look).padding(horizontal = if (s.drawerSearchStyle == "line") 4.dp else 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Ic.Search, null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -368,21 +441,36 @@ private fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequ
                 textStyle = TextStyle(color = text, fontSize = 16.sp),
                 cursorBrush = SolidColor(Accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                onKeyboardAction = { shown.firstOrNull()?.let(onFirst) ?: webSearch(ctx, state.query) },
+                onKeyboardAction = { shown.firstOrNull()?.let(onFirst) ?: run { if (s.searchWeb) webSearch(ctx, state.query) } },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
         if (state.query.isNotEmpty()) Icon(Ic.Close, t("Leeren", "Clear"), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp).clickable { state.query = "" })
+        else for (b in s.drawerSearchButtons) {
+            val app = if (b.startsWith(Action.APP)) Apps.list.value.firstOrNull { it.key == b.removePrefix(Action.APP) } else null
+            val px = with(LocalDensity.current) { 22.dp.roundToPx() }
+            val img = app?.let { appIcon(it.pkg, it.cls, it.serial, px) }
+            Box(Modifier.padding(start = 6.dp).size(32.dp).clip(CircleShape).clickable { onButton(b) }, contentAlignment = Alignment.Center) {
+                if (img != null) Image(img.bitmap, Actions.label(b), Modifier.size(22.dp))
+                else Icon(Actions.icon(b), Actions.label(b), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 
 @Composable
-private fun TabRow(tabs: List<Pair<String, String>>, selected: String, text: Color, onSelect: (String) -> Unit) {
+private fun TabRow(tabs: List<Pair<String, String>>, selected: String, text: Color, style: String, onSelect: (String) -> Unit) {
     androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.padding(bottom = 6.dp)) {
         items(tabs.size) { i ->
             val (k, label) = tabs[i]
             val on = k == selected
-            Text(
+            if (style == "text") Column(
+                Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelect(k) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(label, color = if (on) Accent else text.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                Box(Modifier.padding(top = 4.dp).size(18.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(if (on) Accent else Color.Transparent))
+            } else Text(
                 label, color = if (on) MaterialTheme.colorScheme.onPrimary else text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(4.dp).clip(RoundedCornerShape(18.dp))
                     .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
@@ -390,6 +478,25 @@ private fun TabRow(tabs: List<Pair<String, String>>, selected: String, text: Col
             )
         }
     }
+}
+
+/** „Zuletzt benutzt“ als eigene Karte. */
+@Composable
+private fun TopCard(text: Color, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha = 0.07f)).padding(vertical = 4.dp)) { content() }
+}
+
+@Composable
+private fun TopRow(apps: List<AppInfo>, perRow: Int, app: @Composable (AppInfo, Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        for (a in apps) Box(Modifier.weight(1f)) { app(a, false) }
+        repeat(perRow - apps.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun TopDivider(text: Color) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(1.dp).background(text.copy(alpha = 0.12f)))
 }
 
 @Composable
@@ -529,4 +636,129 @@ fun webSearch(ctx: android.content.Context, q: String) {
     if (q.isBlank()) return
     if (Actions.open(ctx, Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q))) return
     Actions.open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(q))))
+}
+
+/** Neue Reihenfolge [shown] übernehmen; Schlüssel aus [old], die gerade fehlen (ausgeblendet, Profil pausiert), bleiben hinter ihrem bisherigen Vorgänger. */
+fun mergeOrder(old: List<String>, shown: List<String>): List<String> {
+    val visible = shown.toSet()
+    val out = shown.toMutableList()
+    var prev: String? = null
+    for (k in old) {
+        if (k in visible) { prev = k; continue }
+        if (k in out) continue
+        val at = prev?.let { out.indexOf(it) + 1 } ?: 0
+        out.add(at, k); prev = k
+    }
+    return out
+}
+
+/** Eigene Reihenfolge: lange drücken und ziehen, die anderen rücken nach; am Rand blättert die Liste mit. */
+@Composable
+private fun OrderEditor(state: HomeState, apps: List<AppInfo>, spec: IconSpec, text: Color, cols: Int) {
+    val s = Store.settings.value
+    val c = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val order = remember { mutableStateListOf<String>().apply { addAll(apps.map { it.key }) } }
+    val byKey = remember(apps) { apps.associateBy { it.key } }
+    // Apps kommen oder gehen, während der Editor offen ist: keine leeren Zellen, neue ans Ende
+    LaunchedEffect(byKey) {
+        order.retainAll { it in byKey }
+        apps.forEach { if (it.key !in order) order.add(it.key) }
+    }
+    var changed by remember { mutableStateOf(false) }
+    // Nur nach einer echten Änderung eigene Reihenfolge einschalten; ausgeblendete und pausierte Apps behalten ihren Platz
+    fun save() { if (changed) Store.update { it.copy(drawerSort = "custom", drawerOrder = mergeOrder(it.drawerOrder, order.toList())) } }
+    fun done() { save(); state.drawerEdit = false }
+    androidx.activity.compose.BackHandler { done() }
+    val scroll = rememberScrollState()
+    val rowH = spec.dp + if (s.drawerLabels) 44.dp else 22.dp
+    val rowPx = with(density) { rowH.toPx() }
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var pointer by remember { mutableStateOf(Offset.Zero) }
+    var viewH by remember { mutableStateOf(1f) }
+    val lastWidth = remember { floatArrayOf(1f) } // Breite fürs Weiterblättern (kein Zustand: ändert nichts an der Anzeige)
+    fun slot(p: Offset, width: Float): Int {
+        val col = (p.x / (width / cols)).toInt().coerceIn(0, cols - 1)
+        val row = (p.y / rowPx).toInt().coerceAtLeast(0)
+        return (row * cols + col).coerceIn(0, (order.size - 1).coerceAtLeast(0))
+    }
+    // Am oberen oder unteren Rand weiterblättern, auch wenn der Finger still liegt
+    LaunchedEffect(dragKey) {
+        while (dragKey != null) {
+            val y = pointer.y - scroll.value
+            val step = when { y < rowPx * 0.5f -> -rowPx / 8; y > viewH - rowPx * 0.5f -> rowPx / 8; else -> 0f }
+            if (step != 0f) {
+                val moved = scroll.scrollBy(step)
+                pointer += Offset(0f, moved)
+                val to = slot(pointer, lastWidth[0])
+                val from = order.indexOf(dragKey)
+                if (from >= 0 && to != from) { order.removeAt(from); order.add(to, dragKey!!); changed = true }
+            }
+            kotlinx.coroutines.delay(16)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(t("Reihenfolge ändern", "Change order"), color = c.onBackground, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(t("Lange drücken und ziehen", "Long press and drag"), color = c.onSurfaceVariant, fontSize = 13.sp)
+            }
+            DialogButton(t("A–Z", "A–Z"), primary = false) {
+                val coll = java.text.Collator.getInstance()
+                val sorted = order.sortedWith { a, b -> coll.compare(byKey[a]?.let(Apps::label).orEmpty(), byKey[b]?.let(Apps::label).orEmpty()) }
+                order.clear(); order.addAll(sorted)
+                changed = false
+                Store.update { it.copy(drawerSort = "az", drawerOrder = emptyList()) }
+            }
+            DialogButton(t("Fertig", "Done")) { done() }
+        }
+        // Breite sofort aus den Vorgaben: sonst starten alle Symbole links oben und fliegen erst an ihren Platz
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewH = it.height.toFloat() }.verticalScroll(scroll)) {
+            val width = constraints.maxWidth.toFloat()
+            lastWidth[0] = width
+            val rows = (order.size + cols - 1) / cols
+            Box(
+                Modifier.fillMaxWidth().height(rowH * rows + 24.dp)
+                    .pointerInput(cols, rowPx, width) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { o ->
+                                val i = slot(o, width)
+                                if (i in order.indices) { dragKey = order[i]; pointer = o; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                            },
+                            onDrag = { ch, d ->
+                                ch.consume()
+                                val k = dragKey ?: return@detectDragGesturesAfterLongPress
+                                pointer += d
+                                val to = slot(pointer, width)
+                                val from = order.indexOf(k)
+                                if (from >= 0 && to != from) { order.removeAt(from); order.add(to, k); changed = true }
+                            },
+                            onDragEnd = { dragKey = null; save() },
+                            onDragCancel = { dragKey = null; save() },
+                        )
+                    },
+            ) {
+                val cellW = with(density) { (width / cols).toDp() }
+                for ((i, k) in order.withIndex()) androidx.compose.runtime.key(k) {
+                    val a = byKey[k]
+                    if (a != null) {
+                    val drag = k == dragKey
+                    val target = IntOffset(((i % cols) * width / cols).roundToInt(), ((i / cols) * rowPx).roundToInt())
+                    val anim by androidx.compose.animation.core.animateIntOffsetAsState(target, label = "order")
+                    Column(
+                        Modifier.zIndex(if (drag) 1f else 0f)
+                            .offset { if (drag) IntOffset((pointer.x - width / cols / 2).roundToInt(), (pointer.y - rowPx / 2).roundToInt()) else anim }
+                            .size(cellW, rowH).graphicsLayer { if (drag) { scaleX = 1.12f; scaleY = 1.12f; alpha = 0.92f } }.padding(top = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        IconImage(appIcon(a.pkg, a.cls, a.serial, spec.px), spec, 0)
+                        if (s.drawerLabels) Text(Apps.label(a), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
+                    }
+                    }
+                }
+            }
+        }
+    }
 }

@@ -224,7 +224,7 @@ object Apps {
 object Usage {
     /** Schlüssel zu (Anzahl, zuletzt in ms). */
     val data = mutableStateOf<Map<String, Pair<Int, Long>>>(emptyMap())
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val save = Runnable {
         val snap = data.value
         kotlin.concurrent.thread(name = "gimbo-usage") {
@@ -258,5 +258,7 @@ object Usage {
     }
 
     fun recent(n: Int): List<String> = data.value.entries.sortedByDescending { it.value.second }.take(n).map { it.key }
+    /** Meistgenutzt; bei Gleichstand die zuletzt geöffnete zuerst. */
+    fun frequent(n: Int): List<String> = data.value.entries.sortedWith(compareByDescending<Map.Entry<String, Pair<Int, Long>>> { it.value.first }.thenByDescending { it.value.second }).take(n).map { it.key }
     fun count(key: String) = data.value[key]?.first ?: 0
 }

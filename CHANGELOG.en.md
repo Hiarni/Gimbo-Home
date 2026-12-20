@@ -12,6 +12,14 @@
 
 </div>
 
+## 1.3.0
+
+- Your own order in the app drawer and in open folders by dragging; drawer folders with their own name, icon and colour
+- Apps on top in the app drawer: recently used or most used, one to three rows, plain or as a card, section titles can be hidden
+- Search bar can be placed freely on the home screen like a widget (move, resize, several pages), in four styles (Light, Dark, Glass, Outline) and three shapes, up to three buttons of your choice on the right: assistant, calendar, app store, camera or any app
+- App drawer search field filled, outlined, as a line or hidden, with your own buttons, web search can be turned off, group tabs as chips or text
+- Newer Android components and Android 16 as target: smoother, and notifications only open while Gimbo Home is visible
+
 ## 1.2.0
 
 - New icon style Gimbo Black & White in five tones instead of Greyscale, all Gimbo styles with a finer tile and evenly sized symbols

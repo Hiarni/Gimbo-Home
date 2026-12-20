@@ -105,6 +105,12 @@ class SettingsActivity : ComponentActivity() {
         if (savedInstanceState == null) installFrom(intent)
     }
 
+    companion object {
+        /** Eine bestimmte Seite öffnen: die Einstellungen laufen in eigener Aufgabe, ohne CLEAR_TASK käme nur die zuletzt offene Seite nach vorn. */
+        fun page(ctx: android.content.Context, page: String): Intent = Intent(ctx, SettingsActivity::class.java).putExtra("page", page)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         installFrom(intent)
@@ -399,7 +405,14 @@ private val DRAWER_NAMES get() = listOf("grid" to t("Raster", "Grid"), "list" to
 private val DRAWER_BG_NAMES get() = listOf("theme" to t("Wie Design", "Theme"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"),
     "black" to t("Schwarz", "Black"), "glass" to t("Glas", "Glass"))
 private val SPACING_NAMES get() = listOf("compact" to t("Eng", "Compact"), "normal" to t("Normal", "Normal"), "wide" to t("Weit", "Wide"))
-private val SORT_NAMES get() = listOf("az" to "A–Z", "new" to t("Neueste zuerst", "Newest first"), "used" to t("Meistgenutzt", "Most used"))
+private val SORT_NAMES get() = listOf("az" to "A–Z", "new" to t("Neueste zuerst", "Newest first"), "used" to t("Meistgenutzt", "Most used"), "custom" to t("Eigene Reihenfolge", "Own order"))
+private val SEARCH_STYLE_NAMES get() = listOf("light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"), "outline" to t("Umriss", "Outline"))
+private val DRAWER_SEARCH_NAMES get() = listOf("filled" to t("Gefüllt", "Filled"), "outline" to t("Umriss", "Outline"), "line" to t("Linie", "Line"))
+private val BAR_SHAPE_NAMES get() = listOf("round" to t("Rund", "Round"), "rounded" to t("Abgerundet", "Rounded"), "square" to t("Eckig", "Square"))
+private val TOP_KIND_NAMES get() = listOf("recent" to t("Zuletzt benutzt", "Recently used"), "frequent" to t("Meistgenutzt", "Most used"))
+private val TOP_STYLE_NAMES get() = listOf("plain" to t("Schlicht", "Plain"), "card" to t("Karte", "Card"))
+private val TAB_STYLE_NAMES get() = listOf("chips" to t("Knöpfe", "Chips"), "text" to t("Text", "Text"))
+private val DRAWER_SEARCH_POS_NAMES get() = TOP_BOTTOM_NAMES + ("off" to t("Aus (nur per Geste)", "Off (gesture only)"))
 private val TOP_BOTTOM_NAMES get() = listOf("top" to t("Oben", "Top"), "bottom" to t("Unten", "Bottom"))
 private val BADGE_COLOR_NAMES get() = listOf("app" to t("Farbe der App", "App colour"), "red" to t("Rot", "Red"), "orange" to "Orange",
     "accent" to t("Blau", "Blue"), "green" to t("Grün", "Green"), "purple" to t("Lila", "Purple"), "white" to t("Weiß", "White"))
@@ -475,6 +488,62 @@ private fun DockPreview(style: String) {
 }
 
 @Composable
+private fun SearchPreview(style: String, shape: String, buttons: List<String>, web: Boolean) {
+    Box(Modifier.fillMaxSize().background(Wall).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        SearchBarFace(style, shape, buttons.take(2), web, Modifier, height = 30.dp)
+    }
+}
+
+/** Bis zu drei Knöpfe rechts in der Suchleiste: Antippen ändert, „Kein Knopf“ entfernt. */
+@Composable
+private fun SearchButtons(value: List<String>, onChange: (List<String>) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var edit by remember { mutableStateOf<Int?>(null) }
+    val slots = if (value.size < 3) value + Action.NONE else value
+    slots.forEachIndexed { i, b ->
+        val add = b == Action.NONE
+        Row(Modifier.fillMaxWidth().clickable { edit = i }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (add) Ic.Plus else Actions.icon(b), null, tint = Accent, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(if (add) t("Knopf hinzufügen", "Add button") else Actions.label(b), color = c.onSurface, fontSize = 16.sp)
+                Text(if (add) t("Kalender, App-Store, Kamera, eine App …", "Calendar, app store, camera, an app …") else t("Knopf ${i + 1} rechts in der Leiste", "Button ${i + 1} on the right of the bar"),
+                    color = c.onSurfaceVariant, fontSize = 13.sp)
+            }
+        }
+    }
+    edit?.let { i ->
+        ActionPicker(withApps = true, none = if (i < value.size) t("Kein Knopf", "No button") else null, onDismiss = { edit = null }) { a ->
+            edit = null
+            val list = value.toMutableList()
+            when {
+                a == Action.NONE -> if (i < list.size) list.removeAt(i)
+                i < list.size -> list[i] = a
+                else -> list += a
+            }
+            onChange(list.distinct().take(3))
+        }
+    }
+}
+
+@Composable
+private fun DrawerSearchPreview(style: String, shape: String, bg: String) {
+    val dark = when (bg) { "light" -> false; "theme" -> isDark(); else -> true }
+    val back = if (dark) Color(0xFF0B1022) else Color(0xFFF4F7FD)
+    val line = if (dark) Color.White.copy(alpha = 0.22f) else Color(0xFF4A68C9).copy(alpha = 0.25f)
+    val sh = barShape(shape)
+    Box(Modifier.fillMaxSize().background(back).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        val m = Modifier.fillMaxWidth().height(28.dp)
+        Box(when (style) {
+            "outline" -> m.clip(sh).border(1.dp, line, sh)
+            "line" -> m.drawBehind { drawLine(line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+            else -> m.clip(sh).background(line.copy(alpha = 0.35f))
+        }, contentAlignment = Alignment.CenterStart) {
+            Icon(Ic.Search, null, tint = if (dark) Color.White.copy(alpha = 0.7f) else Color(0xFF5A6378), modifier = Modifier.padding(start = 8.dp).size(14.dp))
+        }
+    }
+}
+
+@Composable
 private fun DrawerPreview(style: String, bg: String) {
     val dark = when (bg) { "light" -> false; "theme" -> isDark(); else -> true }
     val back = when (bg) {
@@ -540,6 +609,7 @@ private fun IndicatorPreview(k: String) {
 @Composable
 private fun HomePage() {
     val s = Store.settings.value
+    val ctx = LocalContext.current
     Group(t("Raster", "Grid")) {
         Steps(t("Spalten", "Columns"), s.cols, 3..8) { v -> set { it.copy(cols = v) } }
         Steps(t("Reihen", "Rows"), s.rows, 3..10) { v -> set { it.copy(rows = v) } }
@@ -573,6 +643,17 @@ private fun HomePage() {
     }
     Group(t("Suchleiste", "Search bar")) {
         Choice(t("Position", "Position"), s.searchBar, SEARCH_BAR_NAMES) { v -> set { it.copy(searchBar = v) } }
+        Nav(Ic.Plus, t("Frei auf den Startbildschirm legen", "Place freely on the home screen"),
+            t("Wie ein Widget: verschieben, Breite ändern, auf mehreren Seiten", "Like a widget: move, resize, on several pages")) {
+            val pg = addSearchBar(s.homePage)
+            Apps.toast(ctx, if (pg == null) t("Das Layout ist gesperrt", "The layout is locked") else t("Suchleiste liegt auf Seite ${pg + 1}", "Search bar added to page ${pg + 1}"))
+        }
+        val placed = Store.items.value.any { it.isSearchBar }
+        if (s.searchBar != "off" || placed) {
+            StylePicker(SEARCH_STYLE_NAMES, s.searchStyle, { k -> SearchPreview(k, s.searchShape, s.searchButtons, s.searchWeb) }) { v -> set { it.copy(searchStyle = v) } }
+            Choice(t("Form", "Shape"), s.searchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(searchShape = v) } }
+            SearchButtons(s.searchButtons) { v -> set { it.copy(searchButtons = v) } }
+        }
     }
     Group(t("Verhalten", "Behaviour")) {
         Toggle(t("Neue Apps hinzufügen", "Add new apps"), t("Frisch installierte Apps auf den Startbildschirm legen", "Put newly installed apps on the home screen"), s.autoAdd) { v -> set { it.copy(autoAdd = v) } }
@@ -655,11 +736,32 @@ private fun DrawerPage(go: (String) -> Unit) {
     }
     Group(t("Ordnung", "Order")) {
         Choice(t("Sortieren", "Sort"), s.drawerSort, SORT_NAMES) { v -> set { it.copy(drawerSort = v) } }
-        Toggle(t("Zuletzt benutzt oben", "Recently used on top"), t("Eine Reihe mit den zuletzt geöffneten Apps", "A row with the apps opened last"), s.drawerRecent) { v -> set { it.copy(drawerRecent = v) } }
+        val ctx = LocalContext.current
+        Nav(Ic.Tune, t("Reihenfolge ändern", "Change order"), t("Apps per Ziehen anordnen, auch über App lange drücken", "Arrange apps by dragging, also via long-pressing an app")) {
+            ctx.startActivity(Intent(ctx, HomeActivity::class.java).putExtra(EXTRA_DRAWER_ORDER, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        if (s.drawerSort == "custom") {
+            Toggle(t("Neue Apps oben", "New apps on top"), t("Sonst kommen sie ans Ende", "Otherwise they go to the end"), s.drawerNewTop) { v -> set { it.copy(drawerNewTop = v) } }
+            Nav(Ic.Refresh, t("Auf A–Z zurücksetzen", "Reset to A–Z")) { set { it.copy(drawerSort = "az", drawerOrder = emptyList()) } }
+        }
         if (s.drawerSort == "az" && s.drawerStyle != "pages") Toggle(t("Buchstabenleiste", "Letter index"), value = s.drawerLetters) { v -> set { it.copy(drawerLetters = v) } }
+        Toggle(t("Überschriften", "Section titles"), t("„Zuletzt benutzt“ und „Alle Apps“ über den Bereichen", "“Recently used” and “All apps” above the sections"), s.drawerHeaders) { v -> set { it.copy(drawerHeaders = v) } }
+    }
+    Group(t("Apps oben", "Apps on top")) {
+        Toggle(t("Anzeigen", "Show"), t("Deine wichtigsten Apps über der Liste", "Your key apps above the list"), s.drawerRecent) { v -> set { it.copy(drawerRecent = v) } }
+        if (s.drawerRecent) {
+            Choice(t("Inhalt", "Content"), s.drawerTopKind, TOP_KIND_NAMES) { v -> set { it.copy(drawerTopKind = v) } }
+            Steps(t("Reihen", "Rows"), s.drawerTopRows, 1..3) { v -> set { it.copy(drawerTopRows = v) } }
+            Choice(t("Aussehen", "Look"), s.drawerTopStyle, TOP_STYLE_NAMES) { v -> set { it.copy(drawerTopStyle = v) } }
+        }
+        if (s.drawerStyle == "pages") Note(t("In der Darstellung „Seiten“ erscheint dieser Bereich nicht.", "This section doesn’t show in the “Pages” layout."))
     }
     Group(t("Suche", "Search")) {
-        Choice(t("Suchfeld", "Search field"), s.drawerSearch, TOP_BOTTOM_NAMES) { v -> set { it.copy(drawerSearch = v) } }
+        Choice(t("Suchfeld", "Search field"), s.drawerSearch, DRAWER_SEARCH_POS_NAMES) { v -> set { it.copy(drawerSearch = v) } }
+        StylePicker(DRAWER_SEARCH_NAMES, s.drawerSearchStyle, { k -> DrawerSearchPreview(k, s.drawerSearchShape, s.drawerBg) }) { v -> set { it.copy(drawerSearchStyle = v) } }
+        if (s.drawerSearchStyle != "line") Choice(t("Form", "Shape"), s.drawerSearchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(drawerSearchShape = v) } }
+        SearchButtons(s.drawerSearchButtons) { v -> set { it.copy(drawerSearchButtons = v) } }
+        Toggle(t("Websuche anbieten", "Offer web search"), t("Unter den Treffern und mit der Eingabetaste, wenn keine App passt", "Below the results and with Enter when no app matches"), s.searchWeb) { v -> set { it.copy(searchWeb = v) } }
         Toggle(t("Tastatur sofort öffnen", "Open keyboard right away"), value = s.drawerKeyboard) { v -> set { it.copy(drawerKeyboard = v) } }
         Toggle(t("Rechner und Einheiten", "Calculator and units"), t("„12*7“, „19 % von 240“, „5 km in mi“", "“12*7”, “19 % of 240”, “5 km in mi”"), s.searchCalc) { v -> set { it.copy(searchCalc = v) } }
         Toggle(t("Android-Einstellungen", "Android settings"), t("Etwa „WLAN“ oder „Akku“ direkt öffnen", "Open e.g. “Wi-Fi” or “Battery” directly"), s.searchSettings) { v -> set { it.copy(searchSettings = v) } }
@@ -677,6 +779,8 @@ private fun DrawerPage(go: (String) -> Unit) {
         Choice(t("Gruppen zeigen als", "Show groups as"), s.drawerGroups, listOf("tabs" to t("Tabs oben", "Tabs at the top"), "folders" to t("Ordner", "Folders"))) { v ->
             set { it.copy(drawerGroups = v) }
         }
+        val work = remember { Apps.list.value.any { it.user != Apps.myUser } }
+        if (s.drawerGroups == "tabs" || s.drawerStyle == "pages" || work) Choice(t("Aussehen der Tabs", "Tab look"), s.drawerTabs, TAB_STYLE_NAMES) { v -> set { it.copy(drawerTabs = v) } }
         if (s.drawerGroups == "folders") {
             Toggle(t("Apps nur im Ordner", "Apps only in the folder"), t("Sonst stehen sie zusätzlich in der Liste", "Otherwise they also stay in the list"), s.drawerGroupHide) { v ->
                 set { it.copy(drawerGroupHide = v) }
@@ -716,7 +820,7 @@ private fun GroupsPage() {
                 Text(t("${apps.size} Apps", "${apps.size} apps"), color = c.onSurfaceVariant, fontSize = 13.sp)
             }
             Icon(Ic.Trash, t("Löschen", "Delete"), tint = c.onSurfaceVariant,
-                modifier = Modifier.clip(CircleShape).clickable { set { it.copy(groups = it.groups.filter { g -> g.first != name }) } }.padding(8.dp).size(22.dp))
+                modifier = Modifier.clip(CircleShape).clickable { set { it.copy(groups = it.groups.filter { g -> g.first != name }, icons = it.icons - groupKey(name)) } }.padding(8.dp).size(22.dp))
         }
         if (s.groups.size < 20) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(newName, { newName = it.take(30) }, singleLine = true, label = { Text(t("Neue Gruppe", "New group")) }, modifier = Modifier.weight(1f))
@@ -878,10 +982,10 @@ private fun IconsPage() {
         Toggle(t("App-Übersicht", "App drawer"), t("In der Liste stehen die Namen immer da", "The list view always shows names"), s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
     }
     Group(t("Eigene Symbole", "Custom icons")) {
-        val n = s.icons.size
+        val n = s.icons.keys.count { !it.startsWith("group:") }
         Note(t("$n Apps mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
             "$n apps with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
-        if (n > 0) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = emptyMap()) }; Icons.refresh(); cleanupCustomIcons() }
+        if (n > 0) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") }) }; Icons.refresh(); cleanupCustomIcons() }
     }
 }
 

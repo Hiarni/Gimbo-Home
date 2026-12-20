@@ -192,7 +192,7 @@ object Widgets {
         Store.edit { items ->
             items.map { item ->
                 // Gültig nur, wenn die ID noch genau zu diesem Anbieter gehört (sonst neu verbinden)
-                if (item.kind != Kind.WIDGET) return@map item
+                if (item.kind != Kind.WIDGET || item.isSearchBar) return@map item
                 val bound = info(item.widget)
                 if (bound != null && bound.provider.packageName == item.pkg && bound.provider.className == item.cls &&
                     runCatching { Apps.serial(bound.profile) }.getOrNull() == item.user) return@map item

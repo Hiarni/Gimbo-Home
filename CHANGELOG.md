@@ -12,6 +12,14 @@
 
 </div>
 
+## 1.3.0
+
+- Eigene Reihenfolge in der App-Übersicht und im offenen Ordner per Ziehen; Ordner der Übersicht mit eigenem Namen, Symbol und eigener Farbe
+- Apps oben in der App-Übersicht: zuletzt benutzt oder meistgenutzt, ein bis drei Reihen, schlicht oder als Karte, Überschriften ausblendbar
+- Suchleiste frei auf dem Startbildschirm platzierbar wie ein Widget (verschieben, Breite ändern, mehrere Seiten), in vier Stilen (Hell, Dunkel, Glas, Umriss) und drei Formen, rechts bis zu drei Knöpfe nach Wahl: Assistent, Kalender, App-Store, Kamera oder jede App
+- Suchfeld der App-Übersicht gefüllt, als Umriss, als Linie oder ausgeblendet, mit eigenen Knöpfen, Websuche abschaltbar, Gruppen-Tabs als Knöpfe oder Text
+- Neuere Android-Bausteine und Ziel Android 16: flüssiger und Benachrichtigungen öffnen nur, solange Gimbo Home sichtbar ist
+
 ## 1.2.0
 
 - Neuer Symbolstil Gimbo Schwarz-Weiß in fünf Tönen statt Graustufen, alle Gimbo-Stile mit feinerer Kachel und gleich großen Zeichen

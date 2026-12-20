@@ -1,5 +1,10 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.Manifest
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
@@ -115,6 +120,16 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     }
     val entries = buildList {
         when {
+            m.group != null -> {
+                val g = m.group
+                add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(group = g) })
+                add(Entry(Ic.Apps, t("Apps der Gruppen", "Apps in groups")) {
+                    close(); Actions.open(ctx, SettingsActivity.page(ctx, "groups"))
+                })
+                if (s.groups.any { it.first == g }) add(Entry(Ic.Close, t("Gruppe auflösen", "Ungroup")) {
+                    close(); Store.update { st -> st.copy(groups = st.groups.filter { it.first != g }, icons = st.icons - groupKey(g)) }
+                })
+            }
             item == null && app == null -> {
                 if (!s.lockLayout) add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
                 if (!s.lockLayout) add(Entry(Ic.Star, t("Aktion hinzufügen", "Add action")) {
@@ -127,7 +142,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 })
                 add(Entry(Ic.Pages, t("Seiten", "Pages")) { close(); state.overview = true })
                 add(Entry(Ic.Wallpaper, t("Hintergrundbild", "Wallpaper")) {
-                    close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java).putExtra("page", "wallpaper"))
+                    close(); Actions.open(ctx, SettingsActivity.page(ctx, "wallpaper"))
                 })
                 // Abkürzung zu „Layout sperren“, damit nichts mehr versehentlich verrutscht
                 add(Entry(Ic.Lock, if (s.lockLayout) t("Layout entsperren", "Unlock layout") else t("Layout sperren", "Lock layout")) {
@@ -140,6 +155,13 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
             }
             item?.kind == Kind.ACTION -> {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
+                if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
+            }
+            item?.isSearchBar == true -> {
+                if (!s.lockLayout) add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
+                add(Entry(Ic.Settings, t("Suchleiste anpassen", "Customize search bar")) {
+                    close(); Actions.open(ctx, SettingsActivity.page(ctx, "home"))
+                })
                 if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
             item?.kind == Kind.WIDGET -> {
@@ -188,6 +210,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                         Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
                     })
                     add(Entry(Ic.Folder, t("Gruppen", "Groups")) { close(); state.groupApp = app })
+                    if (state.drawer > 0f) add(Entry(Ic.Tune, t("Reihenfolge ändern", "Change order")) { close(); state.drawerEdit = true })
                     add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.copy(hidden = it.hidden + app.key) } })
                 } else if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
                 if (item?.kind != Kind.SHORTCUT && !Apps.isSystem(p, u)) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, p, u) })
@@ -262,7 +285,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 }
                 if (shortcuts.isNotEmpty()) HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
                 // Freie Stelle: Symbolstil mit einem Tipp wechseln
-                if (item == null && app == null) {
+                if (item == null && app == null && m.group == null) {
                     Text(t("Symbolstil", "Icon style"), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp))
                     // Wischbar, damit bei großer Schrift kein Chip abgeschnitten wird
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
@@ -321,8 +344,20 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val s = Store.settings.value
-    // Beim Herausziehen bleibt der Ordner unsichtbar bestehen: sonst endet die Geste des gezogenen Symbols
-    val draggingOut = state.drag?.item?.container == id
+    // Ziehen im Ordner sortiert um; erst außerhalb wird er unsichtbar (bleibt aber bestehen, sonst endet die Geste)
+    // Fingerlage nur über derivedStateOf lesen: neu aufgebaut wird erst, wenn Zielplatz oder drinnen/draußen wechseln
+    val mine = state.drag?.item?.container == id
+    FolderDrop.pad = with(density) { 16.dp.toPx() }
+    val count = kids.size
+    val inside by remember(id, count) {
+        derivedStateOf {
+            val p = state.pointer.value
+            state.drag?.item?.container == id && p.y >= state.geo.barBottom && FolderDrop.inside(p, count, state.geo.width)
+        }
+    }
+    val hover by remember(id, count) { derivedStateOf { if (inside) FolderDrop.index(state.pointer.value, count) else -1 } }
+    val draggingOut = mine && !inside
+    val mark = Accent.copy(alpha = 0.22f)
     HomeTheme {
         val c = MaterialTheme.colorScheme
         val (panel, text) = when (s.folderPanel) {
@@ -363,11 +398,18 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                     Modifier.then(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 420.dp))
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    for (row in kids.chunked(cols)) Row(Modifier.fillMaxWidth()) {
-                        for (k in row) {
+                    for ((r, row) in kids.chunked(cols).withIndex()) Row(Modifier.fillMaxWidth()) {
+                        for ((ci, k) in row.withIndex()) {
+                            val i = r * cols + ci
                             ItemFace(
                                 k, items, spec, s.folderLabels,
-                                Modifier.weight(1f).padding(vertical = 8.dp).itemGestures(
+                                Modifier.weight(1f).onGloballyPositioned { FolderDrop.slots[i] = it.boundsInRoot() }
+                                    .drawBehind {
+                                        // Zielplatz beim Umsortieren
+                                        if (i == hover) drawRoundRect(mark, cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
+                                    }
+                                    .graphicsLayer { alpha = if (state.drag?.item?.id == k.id) 0.25f else 1f }
+                                    .padding(vertical = 8.dp).itemGestures(
                                     key = k.id,
                                     onTap = { b -> openItem(ctx, state, k, b, scope); state.folder = null },
                                     onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, item = k) },
@@ -394,6 +436,7 @@ fun WidgetPicker(state: HomeState) {
     if (!state.widgets) return
     // Zu ohne Auswahl: nicht beim nächsten Mal noch auf den Stapel legen
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.stackOn = null } }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val s = Store.settings.value
@@ -414,6 +457,19 @@ fun WidgetPicker(state: HomeState) {
             if (list == null) Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             else if (list.isEmpty()) Text(t("Keine Widgets gefunden", "No widgets found"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             else LazyColumn(Modifier.fillMaxSize()) {
+                if (state.stackOn == null) item(key = "gimbo") {
+                    Text("Gimbo Home", color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp))
+                    Column(
+                        Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surfaceVariant)
+                            .clickable { state.widgets = false; addSearchBar(state.page)?.let { pg -> state.goTo(scope, pg, animate = false) } }.padding(14.dp),
+                    ) {
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF2A2F6B)).padding(12.dp)) {
+                            SearchBarFace(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, Modifier, height = 40.dp)
+                        }
+                        Text(t("Suchleiste · frei setzen, verschieben und in der Breite ändern", "Search bar · place, move and resize freely"),
+                            color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
                 items(list, key = { it.pkg }) { g ->
                     Text(g.label, color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp))
                     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
@@ -633,4 +689,45 @@ private fun Step(icon: androidx.compose.ui.graphics.vector.ImageVector, title: S
         }
         if (!done) Icon(Ic.Chevron, null, tint = c.onSurfaceVariant)
     }
+}
+
+/** Eingebaute Suchleiste auf den ersten freien Platz ab [page] legen: volle Breite, eine Zeile. Gibt die Seite zurück, null bei gesperrtem Layout. */
+fun addSearchBar(page: Int): Int? {
+    val s = Store.settings.value
+    if (s.lockLayout) return null
+    var placed = page
+    Store.edit { list ->
+        val (pg, x, y) = Layout.firstFree(list, s.grid.cols, s.unit, s.grid, page)
+        placed = pg
+        list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, s.grid.cols, s.unit, pkg = BuildConfig.APPLICATION_ID, cls = SEARCH_WIDGET)
+    }
+    return placed
+}
+
+/** Lage des offenen Ordners und seiner Plätze (Wurzel-Koordinaten), fürs Umsortieren beim Ziehen. */
+object FolderDrop {
+    val slots = HashMap<Int, Rect>()
+    /** Rand um die Plätze, der noch als „im Ordner“ gilt (px). */
+    var pad = 0f
+
+    /** Nur ganz sichtbare Plätze: weggescrollte schrumpfen bei boundsInRoot zu flachen Streifen. */
+    private fun visible(count: Int): List<Pair<Int, Rect>> {
+        val all = (0 until count).mapNotNull { i -> slots[i]?.let { i to it } }
+        val full = all.maxOfOrNull { it.second.height } ?: return emptyList()
+        return all.filter { it.second.height >= full * 0.6f }
+    }
+
+    /** Finger über den Symbolen des Ordners (nicht über dem ganzen Feld, das im Vollbild fast alles abdeckt). */
+    fun inside(p: Offset, count: Int, screenWidth: Float): Boolean {
+        val v = visible(count)
+        if (v.isEmpty()) return false
+        val box = v.map { it.second }.reduce { a, b -> Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }
+        // Füllen die Symbole fast die ganze Breite (voller Vollbild-Ordner): ein Streifen an den Seiten und unten bleibt zum Herausziehen
+        val full = screenWidth > 0f && box.width > screenWidth * 0.85f
+        val area = if (full) Rect(box.left + pad, box.top - pad, box.right - pad, box.bottom - pad) else box.inflate(pad)
+        return area.contains(p)
+    }
+
+    /** Nächster sichtbarer Platz zum Finger. */
+    fun index(p: Offset, count: Int): Int = visible(count).minByOrNull { (it.second.center - p).getDistanceSquared() }?.first ?: 0
 }

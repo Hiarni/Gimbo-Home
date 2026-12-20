@@ -29,10 +29,10 @@ import kotlinx.coroutines.launch
 data class Drag(val item: Item, val grab: Offset, val size: IntSize, val fromDrawer: Boolean)
 
 /** Langes Drücken: Menü an [anchor] (Fenster-Koordinaten) für einen Eintrag, eine App aus der Schublade oder freie Fläche. */
-data class Menu(val anchor: Rect, val item: Item? = null, val app: AppInfo? = null, val page: Int = 0)
+data class Menu(val anchor: Rect, val item: Item? = null, val app: AppInfo? = null, val page: Int = 0, val group: String? = null)
 
 /** Was bearbeitet wird: [item] (auf Startbildschirm, Dock, in Ordnern) oder [app] (Schublade; gilt dann überall). */
-data class Edit(val item: Item? = null, val app: AppInfo? = null)
+data class Edit(val item: Item? = null, val app: AppInfo? = null, val group: String? = null)
 
 /** Geometrie, die das Ablegen braucht (Fenster-Koordinaten in px). */
 class Geometry {
@@ -65,6 +65,8 @@ class HomeState {
     /** Widget, dessen Rand gerade eingestellt wird. */
     var widgetPad by mutableStateOf<Long?>(null)
     var widgets by mutableStateOf(false)
+    /** Eigene Reihenfolge der App-Übersicht wird gerade bearbeitet. */
+    var drawerEdit by mutableStateOf(false)
     /** Seitenübersicht: alle Startbildschirme verkleinert (hinzufügen, verschieben, Startseite, entfernen). */
     var overview by mutableStateOf(false)
     /** Bearbeiten (Name, Symbol, Wischgeste, Ordnerfarbe): ein Eintrag oder eine App aus der Schublade. */
@@ -123,6 +125,7 @@ class HomeState {
 
     fun closeDrawer(scope: CoroutineScope) {
         query = ""
+        drawerEdit = false
         settle(scope, 0f)
     }
 
@@ -151,6 +154,7 @@ class HomeState {
         widgets = false
         overview = false
         menuDragging = false
+        drawerEdit = false
     }
 
     /** Was eine Aktion auf dem Startbildschirm selbst öffnet (alles andere erledigt [Actions.run]). */

@@ -10,6 +10,10 @@ const val DOCK = -101L
 
 enum class Kind { APP, SHORTCUT, FOLDER, WIDGET, ACTION }
 
+/** Eingebaute Suchleiste: liegt als WIDGET im Raster (Größe, Verschieben), wird aber nie an Androids Widget-Host gebunden. */
+const val SEARCH_WIDGET = "gimbo:search"
+val Item.isSearchBar get() = kind == Kind.WIDGET && cls == SEARCH_WIDGET
+
 /**
  * Eintrag auf Startbildschirm, Dock oder in einem Ordner ([container] = Ordner-ID, [x] = Reihenfolge), [user] = Seriennummer des Profils.
  * APP/WIDGET: [pkg]/[cls] = Aktivität bzw. Widget-Anbieter. SHORTCUT: [pkg] + [shortcut]. FOLDER: [label] = Name. ACTION: [shortcut] = [Action].
@@ -70,6 +74,14 @@ object Layout {
     fun dockAt(items: List<Item>, slot: Int): Item? = items.firstOrNull { it.inDock && it.x == slot }
 
     fun children(items: List<Item>, folder: Long) = items.filter { it.container == folder }.sortedBy { it.x }
+
+    /** Im Ordner umsortieren: [id] an die Stelle [index], die übrigen rücken nach. */
+    fun reorder(items: List<Item>, folder: Long, id: Long, index: Int): List<Item> {
+        val kids = children(items, folder)
+        val moving = kids.firstOrNull { it.id == id } ?: return items
+        val order = (kids - moving).toMutableList().apply { add(index.coerceIn(0, size), moving) }.mapIndexed { i, k -> k.id to i }.toMap()
+        return items.map { k -> order[k.id]?.let { i -> k.copy(x = i) } ?: k }
+    }
 
     // Widget-Stapel: Basis auf dem Startbildschirm (Platz, Größe, Rand) plus Widgets mit container = ID der Basis,
     // [x] = Reihenfolge; sichtbar ist jeweils eins.
@@ -350,7 +362,7 @@ object Layout {
                 label = if (o.has("label")) o.optString("label").take(100) else null,
                 shortcut = if (o.has("sc")) o.optString("sc").take(512) else null,
                 widget = if (keepWidgetIds) o.optInt("wid", -1) else -1,
-                icon = o.optString("icon").takeIf { v -> if (kind == Kind.FOLDER) COLOR.matches(v) else CustomIcon.valid(v) },
+                icon = o.optString("icon").takeIf { v -> (kind == Kind.FOLDER && COLOR.matches(v)) || CustomIcon.valid(v) },
                 swipe = o.optString("swipe").takeIf { v -> validSwipe(v, kind) },
                 swipeDown = o.optString("swipeDown").takeIf { v -> validSwipe(v, kind) },
                 cover = kind == Kind.FOLDER && o.optBoolean("cover"),
@@ -367,7 +379,7 @@ object Layout {
         }
         val folders = raw.filter { it.kind == Kind.FOLDER }.map { it.id }.toSet()
         // Stapel: nur auf ein Widget des Startbildschirms, höchstens MAX_STACK insgesamt
-        val bases = raw.filter { it.kind == Kind.WIDGET && it.container == DESKTOP }.map { it.id }.toSet()
+        val bases = raw.filter { it.kind == Kind.WIDGET && it.container == DESKTOP && !it.isSearchBar }.map { it.id }.toSet()
         val stacked = raw.filter { it.kind == Kind.WIDGET && it.container in bases }.groupBy { it.container }
             .flatMap { (_, l) -> l.sortedBy { it.x }.take(MAX_STACK - 1) }.map { it.id }.toSet()
         val kept = raw.filter {

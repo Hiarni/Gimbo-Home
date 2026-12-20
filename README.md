@@ -8,7 +8,7 @@
 
 **Der Startbildschirm, der einfach tut, was er soll.**
 
-Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,6 MB · kostenlos, ohne Werbung, Konto und Tracking
+Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,9 MB · kostenlos, ohne Werbung, Konto und Tracking
 
 ![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Home?label=Version&color=5b6cff)
 ![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
@@ -46,11 +46,11 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, Layout sperren |
-| **Ordner** | Vier Darstellungen, drei Öffnungsarten, eigene Farbe, auch im Dock |
+| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste mit eigenen Knöpfen, Layout sperren |
+| **Ordner** | Vier Darstellungen, drei Öffnungsarten, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt |
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
-| **App-Übersicht** | Raster, Liste oder Seiten, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung, ausgeblendete Apps mit Fingerabdruck geschützt |
+| **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt |
 | **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche |
 | **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete (Nova, ADW, Apex) samt Kalendersymbol, umbenennen, eigenes Bild, fünf Formen |
 | **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen oder eine App |

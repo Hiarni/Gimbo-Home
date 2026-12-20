@@ -22,11 +22,14 @@ object Action {
     const val SCREENSHOT = "screenshot"
     const val POWER = "power"
     const val SPLIT = "split"
+    const val CALENDAR = "calendar"
+    const val STORE = "store"
+    const val BROWSER = "browser"
     const val APP = "app:"
     /** Nur als Wischaktion eines Ordners: dessen erste App starten. */
     const val FIRST = "first"
     val ALL = listOf(NONE, DRAWER, SEARCH, NOTIFICATIONS, QUICK, PAGES, LOCK, RECENTS, SCREENSHOT, POWER, SPLIT, FLASHLIGHT, CAMERA, ASSISTANT,
-        WIDGETS, WALLPAPER, SETTINGS)
+        CALENDAR, STORE, BROWSER, WIDGETS, WALLPAPER, SETTINGS)
     /** Was als eigenes Symbol auf Startbildschirm oder Dock liegen kann. */
     val ITEMS = ALL - NONE
 }
@@ -79,6 +82,9 @@ data class Settings(
     val drawerIconScale: Int = 100,
     val drawerSpacing: String = "normal",
     val drawerSort: String = "az",
+    /** Eigene Reihenfolge der App-Übersicht (App-Schlüssel); neue Apps kommen je nach [drawerNewTop] davor oder dahinter. */
+    val drawerOrder: List<String> = emptyList(),
+    val drawerNewTop: Boolean = false,
     val drawerSearch: String = "top",
     val drawerRecent: Boolean = false,
     /** Gruppen als Tabs oder als Ordner in der App-Übersicht; [drawerGroupHide] = Apps eines Ordners nur dort zeigen. */
@@ -94,6 +100,19 @@ data class Settings(
     val searchContacts: Boolean = false,
     val searchCalc: Boolean = true,
     val searchSettings: Boolean = true,
+    val searchWeb: Boolean = true,
+    val searchStyle: String = "light",
+    val searchShape: String = "round",
+    /** Knöpfe rechts in der Suchleiste (höchstens 3): Aktionen oder Apps. */
+    val searchButtons: List<String> = listOf(Action.ASSISTANT),
+    val drawerSearchStyle: String = "filled",
+    val drawerSearchShape: String = "round",
+    val drawerSearchButtons: List<String> = emptyList(),
+    val drawerTopKind: String = "recent",
+    val drawerTopRows: Int = 1,
+    val drawerTopStyle: String = "plain",
+    val drawerHeaders: Boolean = true,
+    val drawerTabs: String = "chips",
     /** Liste der ausgeblendeten Apps nur nach Entsperren (Fingerabdruck, PIN). */
     val protectHidden: Boolean = false,
     /** Apps aus ihrem Symbol heraus öffnen. */
@@ -174,9 +193,12 @@ data class Settings(
         put("dock", dock); put("dockSlots", dockSlots); put("dockRows", dockRows); put("dockPages", dockPages); put("dockStyle", dockStyle); put("dockAlpha", dockAlpha); put("dockIconScale", dockIconScale); put("folderIconScale", folderIconScale); put("folderLabels", folderLabels)
         put("dockLabels", dockLabels)
         put("drawerStyle", drawerStyle); put("drawerBg", drawerBg); put("drawerCols", drawerCols); put("drawerLabels", drawerLabels)
-        put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort)
+        put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort); put("drawerOrder", JSONArray(drawerOrder)); put("drawerNewTop", drawerNewTop)
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
         put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
+        put("searchWeb", searchWeb); put("searchStyle", searchStyle); put("searchShape", searchShape); put("searchButtons", JSONArray(searchButtons))
+        put("drawerSearchStyle", drawerSearchStyle); put("drawerSearchShape", drawerSearchShape); put("drawerSearchButtons", JSONArray(drawerSearchButtons)); put("drawerTopKind", drawerTopKind); put("drawerTopRows", drawerTopRows)
+        put("drawerTopStyle", drawerTopStyle); put("drawerHeaders", drawerHeaders); put("drawerTabs", drawerTabs)
         put("protectHidden", protectHidden); put("launchAnim", launchAnim); put("dockIcons", dockIcons); put("folderIcons", folderIcons); put("monoColor", monoColor); put("bwTone", bwTone)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
         put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle); put("folderShape", folderShape); put("folderBg", folderBg); put("folderScale", folderScale)
@@ -211,8 +233,14 @@ data class Settings(
         val DRAWER_STYLES = listOf("grid", "list", "pages")
         val DRAWER_BGS = listOf("theme", "light", "dark", "black", "glass")
         val SPACINGS = listOf("compact", "normal", "wide")
-        val SORTS = listOf("az", "new", "used")
+        val SORTS = listOf("az", "new", "used", "custom")
         val TOP_BOTTOM = listOf("top", "bottom")
+        val SEARCH_STYLES = listOf("light", "dark", "glass", "outline")
+        val DRAWER_SEARCH_STYLES = listOf("filled", "outline", "line")
+        val BAR_SHAPES = listOf("round", "rounded", "square")
+        val TOP_KINDS = listOf("recent", "frequent")
+        val TOP_STYLES = listOf("plain", "card")
+        val TAB_STYLES = listOf("chips", "text")
         val BAR_ICONS = listOf("auto", "light", "dark")
         val MONO_COLORS = listOf("blue", "mint", "violet", "coral", "sand", "slate")
         val BW_TONES = listOf("auto", "black", "white", "gray", "light")
@@ -225,11 +253,15 @@ data class Settings(
             fun int(k: String, def: Int, r: IntRange) = o.optInt(k, def).let { if (it in r) it else def }
             fun bool(k: String, def: Boolean) = o.optBoolean(k, def)
             fun pick(k: String, def: String, allowed: List<String>) = o.optString(k, def).let { if (it in allowed) it else def }
-            fun action(k: String, def: String) = o.optString(k, def).let { if (it in Action.ALL || (it.startsWith(Action.APP) && it.length < 600)) it else def }
+            fun valid(v: String) = v in Action.ALL || (v.startsWith(Action.APP) && v.length < 600)
+            fun action(k: String, def: String) = o.optString(k, def).let { if (valid(it)) it else def }
+            fun buttons(k: String) = o.optJSONArray(k)?.let { a -> (0 until minOf(a.length(), 20)).map { a.optString(it) } }
+                ?.filter { valid(it) && it != Action.NONE }?.distinct()?.take(3)
             val hidden = o.optJSONArray("hidden")?.let { a -> (0 until minOf(a.length(), 2000)).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() && s.length < 600 } }.toSet() } ?: d.hidden
             val names = o.optJSONObject("names")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it).take(60) }.filterValues { it.isNotBlank() } } ?: d.names
             val defaults = o.optJSONObject("defaults")?.let { n -> n.keys().asSequence().take(20).filter { it.length < 40 }.associateWith { n.optString(it) }.filterValues { it.isNotBlank() && it.length < 256 } } ?: d.defaults
-            val icons = o.optJSONObject("icons")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it) }.filterValues { CustomIcon.valid(it) } } ?: d.icons
+            val icons = o.optJSONObject("icons")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it) }
+                .filter { (k, v) -> CustomIcon.valid(v) || (k.startsWith("group:") && Layout.COLOR.matches(v)) } } ?: d.icons
             val groups = o.optJSONArray("groups")?.let { a ->
                 (0 until minOf(a.length(), 20)).mapNotNull { i ->
                     val g = a.optJSONObject(i) ?: return@mapNotNull null
@@ -260,12 +292,19 @@ data class Settings(
                 drawerStyle = pick("drawerStyle", d.drawerStyle, DRAWER_STYLES), drawerBg = pick("drawerBg", d.drawerBg, DRAWER_BGS),
                 drawerCols = int("drawerCols", d.drawerCols, 3..7), drawerLabels = bool("drawerLabels", d.drawerLabels),
                 drawerAlpha = int("drawerAlpha", d.drawerAlpha, 0..100), drawerIconScale = int("drawerIconScale", d.drawerIconScale, 60..150),
-                drawerSpacing = pick("drawerSpacing", d.drawerSpacing, SPACINGS), drawerSort = pick("drawerSort", d.drawerSort, SORTS),
-                drawerSearch = pick("drawerSearch", d.drawerSearch, TOP_BOTTOM), drawerRecent = bool("drawerRecent", d.drawerRecent),
+                drawerSpacing = pick("drawerSpacing", d.drawerSpacing, SPACINGS), drawerSort = pick("drawerSort", d.drawerSort, SORTS), drawerNewTop = bool("drawerNewTop", d.drawerNewTop),
+                drawerOrder = o.optJSONArray("drawerOrder")?.let { a -> (0 until minOf(a.length(), 3000)).map { a.optString(it) }.filter { it.isNotEmpty() && it.length < 600 }.distinct() } ?: d.drawerOrder,
+                drawerSearch = pick("drawerSearch", d.drawerSearch, TOP_BOTTOM + "off"), drawerRecent = bool("drawerRecent", d.drawerRecent),
                 drawerGroups = pick("drawerGroups", d.drawerGroups, listOf("tabs", "folders")), drawerGroupHide = bool("drawerGroupHide", d.drawerGroupHide),
                 drawerKeyboard = bool("drawerKeyboard", d.drawerKeyboard), drawerLetters = bool("drawerLetters", d.drawerLetters), drawerBlur = bool("drawerBlur", d.drawerBlur), groups = groups,
                 drawerNew = bool("drawerNew", d.drawerNew), drawerAutoGroups = bool("drawerAutoGroups", d.drawerAutoGroups),
                 searchContacts = bool("searchContacts", d.searchContacts), searchCalc = bool("searchCalc", d.searchCalc), searchSettings = bool("searchSettings", d.searchSettings),
+                searchWeb = bool("searchWeb", d.searchWeb), searchStyle = pick("searchStyle", d.searchStyle, SEARCH_STYLES),
+                searchShape = pick("searchShape", d.searchShape, BAR_SHAPES), searchButtons = buttons("searchButtons") ?: d.searchButtons, drawerSearchButtons = buttons("drawerSearchButtons") ?: d.drawerSearchButtons,
+                drawerSearchStyle = pick("drawerSearchStyle", d.drawerSearchStyle, DRAWER_SEARCH_STYLES), drawerSearchShape = pick("drawerSearchShape", d.drawerSearchShape, BAR_SHAPES),
+                drawerTopKind = pick("drawerTopKind", d.drawerTopKind, TOP_KINDS), drawerTopRows = int("drawerTopRows", d.drawerTopRows, 1..3),
+                drawerTopStyle = pick("drawerTopStyle", d.drawerTopStyle, TOP_STYLES), drawerHeaders = bool("drawerHeaders", d.drawerHeaders),
+                drawerTabs = pick("drawerTabs", d.drawerTabs, TAB_STYLES),
                 protectHidden = bool("protectHidden", d.protectHidden), launchAnim = bool("launchAnim", d.launchAnim),
                 dockIcons = o.optString("dockIcons", d.dockIcons).takeIf { it.length < 256 } ?: d.dockIcons,
                 folderIcons = o.optString("folderIcons", d.folderIcons).takeIf { it.length < 256 } ?: d.folderIcons,

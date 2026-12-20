@@ -1,5 +1,9 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.Image
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import android.app.WallpaperManager
@@ -355,8 +359,9 @@ fun HomeScreen(state: HomeState) {
 
         DropBar(state)
         DropHighlight(state, s)
-        Ghost(state, items)
         FolderView(state, scope)
+        // Nach dem Ordner: beim Umsortieren darin bleibt er sichtbar, das gezogene Symbol muss darüber liegen
+        Ghost(state, items)
         Drawer(state, scope)
         HomeMenu(state, scope)
         WidgetPicker(state)
@@ -383,6 +388,29 @@ private fun Cell(
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val hidden = state.drag?.item?.id == item.id
+    if (item.isSearchBar) {
+        // Höhe der Leiste folgt der Zelle, bleibt aber in einem bequemen Bereich; die Leiste sitzt mittig
+        val bar = (h - 12.dp).coerceIn(36.dp, 60.dp)
+        // Gesten an der ganzen Zelle: der Griffpunkt beim Ziehen zählt dann wie bei Widgets ab der Zellecke
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden) 0f else 1f }.itemGestures(
+                    key = item.id,
+                    onTap = { state.openDrawer(scope, search = true) },
+                    onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, item = item) },
+                    canDrag = { !Store.settings.value.lockLayout },
+                    onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(item, grab, size, false) },
+                    onDrag = { state.pointer.value = it },
+                    onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
+                ).padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Lang gedrückt (Menü offen): der Knopf darunter löst nicht zusätzlich aus
+            SearchBarFace(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, Modifier, height = bar) { a ->
+                if (state.menu == null && state.drag == null) Actions.run(ctx, a, state.ui(scope))
+            }
+        }
+        return
+    }
     if (item.kind == Kind.WIDGET) {
         val pad = (item.pad ?: s.widgetPad).dp
         val stack = remember(items, item.id) { Layout.stack(items, item.id) }
@@ -554,14 +582,62 @@ private fun PageIndicator(style: String, pages: Int, pager: androidx.compose.fou
 @Composable
 private fun SearchBar(state: HomeState, scope: CoroutineScope, modifier: Modifier) {
     val ctx = LocalContext.current
+    val s = Store.settings.value
+    SearchBarFace(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, modifier, onClick = { state.openDrawer(scope, search = true) }) { a ->
+        Actions.run(ctx, a, state.ui(scope))
+    }
+}
+
+/** Aussehen der Suchleiste; auch für die Vorschau in den Einstellungen. */
+@Composable
+fun SearchBarFace(
+    style: String, shape: String, buttons: List<String>, web: Boolean, modifier: Modifier, height: Dp = 48.dp,
+    onClick: (() -> Unit)? = null, onButton: ((String) -> Unit)? = null,
+) {
+    val (bg, fg, icon) = when (style) {
+        "dark" -> Triple(Color(0xFF17181B).copy(alpha = 0.88f), Color(0xFFD9DBE3), Color(0xFF9DB0F0))
+        "glass" -> Triple(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.92f), Color.White)
+        "outline" -> Triple(Color.Transparent, Color.White.copy(alpha = 0.92f), Color.White)
+        else -> Triple(Color.White.copy(alpha = 0.92f), Color(0xFF5A6378), Color(0xFF4A68C9))
+    }
+    val sh = barShape(shape)
+    val edge = when (style) { "glass" -> Color.White.copy(alpha = 0.32f); "outline" -> Color.White.copy(alpha = 0.85f); else -> Color.Transparent }
     Row(
-        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.9f))
-            .clickable { state.openDrawer(scope, search = true) }.padding(horizontal = 16.dp),
+        modifier.fillMaxWidth().height(height).clip(sh).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .background(bg).border(if (style == "outline") 1.5.dp else 1.dp, edge, sh).padding(horizontal = height / 3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Ic.Search, null, tint = Color(0xFF4A68C9), modifier = Modifier.size(22.dp))
-        Text(t("Apps und Web durchsuchen", "Search apps and web"), color = Color(0xFF5A6378), fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-        Icon(Ic.Mic, t("Assistent", "Assistant"), tint = Color(0xFF5A6378), modifier = Modifier.size(22.dp).clickable { Actions.run(ctx, Action.ASSISTANT) {} })
+        Icon(Ic.Search, null, tint = icon, modifier = Modifier.size(height * 0.46f))
+        // Mit mehreren Knöpfen bleibt wenig Platz: kurzer Text statt eines mitten im Wort abgeschnittenen
+        val hint = when {
+            buttons.size >= 2 -> t("Suchen", "Search")
+            web -> t("Apps und Web durchsuchen", "Search apps and web")
+            else -> t("Apps durchsuchen", "Search apps")
+        }
+        Text(hint, color = fg, fontSize = (height.value * 0.31f).sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = height / 4))
+        val px = with(LocalDensity.current) { (height * 0.5f).roundToPx() }
+        for (b in buttons) {
+            // Ganze Höhe als Trefferfläche, das Zeichen bleibt klein
+            // Das Aufsetzen nicht abfangen: so lässt sich die Leiste auch hier lange drücken und ziehen
+            val tap = Modifier.size(height * 0.8f, height).let { m ->
+                if (onButton == null) m else m.pointerInput(b) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val up = waitForUpOrCancellation()
+                        // Kurz angetippt: Knopf; lange gedrückt gehört der Leiste (Menü, Ziehen)
+                        // Verbraucht: sonst zählt die Leiste darunter dasselbe Loslassen als eigenes Antippen
+                        if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) { up.consume(); onButton(b) }
+                    }
+                }
+            }
+            Box(tap, contentAlignment = Alignment.Center) {
+                val app = if (b.startsWith(Action.APP)) Apps.list.value.firstOrNull { it.key == b.removePrefix(Action.APP) } else null
+                val img = app?.let { appIcon(it.pkg, it.cls, it.serial, px) }
+                if (img != null) Image(img.bitmap, Actions.label(b), Modifier.size(height * 0.5f))
+                else Icon(Actions.icon(b), Actions.label(b), tint = fg, modifier = Modifier.size(height * 0.46f))
+            }
+        }
     }
 }
 
@@ -638,6 +714,12 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
     if (cancelled) return
     val s = Store.settings.value
     val p = state.pointer.value
+    // Im offenen Ordner losgelassen (nicht auf der Ablage-Leiste): nur umsortieren, der Ordner bleibt offen
+    val kids = if (fromFolder && state.folder == d.item.container) Layout.children(Store.items.value, d.item.container) else emptyList()
+    if (kids.isNotEmpty() && !(hasBar(d) && p.y < state.geo.barBottom) && FolderDrop.inside(p, kids.size, state.geo.width)) {
+        Store.edit { Layout.reorder(it, d.item.container, d.item.id, FolderDrop.index(p, kids.size)) }
+        return
+    }
     if (hasBar(d) && p.y < state.geo.barBottom) {
         val acts = barActions(d)
         if (acts.isEmpty()) return
@@ -706,7 +788,15 @@ private fun DropBar(state: HomeState) {
 @Composable
 private fun DropHighlight(state: HomeState, s: Settings) {
     val d = state.drag ?: return
-    val target by remember(d, s) { derivedStateOf { if (hasBar(d) && state.pointer.value.y < state.geo.barBottom) null else targetAt(state, state.pointer.value, d, s) } }
+    val target by remember(d, s) {
+        derivedStateOf {
+            val p = state.pointer.value
+            // Über dem offenen Ordner wird nur umsortiert: kein Ziel auf dem Startbildschirm darunter
+            val inFolder = d.item.inFolder && state.folder == d.item.container &&
+                FolderDrop.inside(p, Layout.children(Store.items.value, d.item.container).size, state.geo.width)
+            if (inFolder || (hasBar(d) && p.y < state.geo.barBottom)) null else targetAt(state, p, d, s)
+        }
+    }
     val g = state.geo
     val density = LocalDensity.current
     val r = when (val t = target) {

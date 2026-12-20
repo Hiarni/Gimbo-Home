@@ -294,7 +294,13 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
         // requiredSize: über 100 % darf das Ordnersymbol größer als der Platz des Symbols werden
         Box(Modifier.requiredSize(d).align(Alignment.Center)) {
             val cover = if (folder.cover) kids.firstOrNull() else null
-            if (cover != null) {
+            val own = folder.icon?.takeIf { !Layout.COLOR.matches(it) }
+            if (own != null) {
+                customIcon(own, spec.px)?.let { Image(it.bitmap, null, Modifier.fillMaxSize()) }
+                Box(Modifier.align(Alignment.BottomEnd).size(d * 0.36f).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.22f))
+                }
+            } else if (cover != null) {
                 kidIcon(cover, spec.px)?.let { Image(it.bitmap, null, Modifier.fillMaxSize()) }
                 Box(Modifier.align(Alignment.BottomEnd).size(d * 0.36f).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                     Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.22f))
