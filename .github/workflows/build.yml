@@ -33,7 +33,7 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Versionsnummer pruefen (Tag oder Eingabe muss zur App-Version passen)
         id: version
@@ -61,12 +61,12 @@ jobs:
           inline=$(git grep -lE '(gimboStorePassword *= *[^ ]|(store|key)Password *= *")' -- ':!.github/workflows' || true)
           [ -z "$files$inline" ] || { echo "::error::Geheimes im Repo gefunden: $files $inline"; exit 1; }
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
       # Layout-Regeln (auch 3000 zufällige Ziehvorgänge), Sicherung, Marken, Update-Signatur und die README-Bilder
       - name: Tests
@@ -93,7 +93,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon || { echo "::warning::Build fehlgeschlagen, neuer Versuch in 30 s"; sleep 30; ./gradlew assembleRelease --no-daemon; }
           cp app/build/outputs/apk/release/app-release.apk ../Gimbo-Home.apk
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Gimbo-Home-Android
           path: Gimbo-Home.apk
@@ -109,9 +109,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: Gimbo-Home-*
           merge-multiple: true

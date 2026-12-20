@@ -186,4 +186,67 @@ class AusbauTest {
         assertNull(LauncherImport.convert(listOf(row(1, 0, app("com.fehlt"), -100, 0, 0, 0)), 0) { _, _, _ -> null })
         assertNotNull(r)
     }
+
+    /** ZIP im Speicher bauen: Name zu Größe (Nullen, packen sich winzig klein). */
+    private fun zip(vararg entries: Pair<String, Int>): java.io.ByteArrayInputStream {
+        val bytes = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bytes).use { z ->
+            val chunk = ByteArray(1024 * 1024)
+            for ((name, size) in entries) {
+                z.putNextEntry(java.util.zip.ZipEntry(name))
+                var left = size
+                while (left > 0) { val n = minOf(left, chunk.size); z.write(chunk, 0, n); left -= n }
+                z.closeEntry()
+            }
+        }
+        return java.io.ByteArrayInputStream(bytes.toByteArray())
+    }
+
+    @Test fun umzugZipGrenzen() {
+        val work = java.nio.file.Files.createTempDirectory("import").toFile()
+        try {
+            // ZIP-Bombe: 100 MB entpackt (auch in einem übersprungenen Eintrag) bricht ab
+            assertTrue(runCatching { LauncherImport.unzipDbs(zip("bombe.bin" to 100 * 1024 * 1024), work) }.exceptionOrNull() is java.io.IOException)
+            // Eine zu große Datenbank wird übersprungen und nicht liegen gelassen
+            assertTrue(LauncherImport.unzipDbs(zip("riesig.db" to 33 * 1024 * 1024), work).isEmpty())
+            assertFalse(java.io.File(work, "db0.db").exists())
+            // Pfade aus dem Archiv werden nie benutzt
+            val dbs = LauncherImport.unzipDbs(zip("../../boese.db" to 10), work)
+            assertEquals(1, dbs.size)
+            assertEquals(work, dbs[0].second.parentFile)
+            assertEquals("db0.db", dbs[0].second.name)
+            assertFalse(java.io.File(work.parentFile.parentFile, "boese.db").exists())
+            // Mehr als 500 Einträge: was danach kommt, wird nicht mehr gelesen
+            val viele = (1..600).map { "x$it.txt" to 1 }.toTypedArray()
+            assertTrue(LauncherImport.unzipDbs(zip(*viele, "spaet.db" to 10), work).isEmpty())
+        } finally {
+            work.deleteRecursively()
+        }
+    }
+
+    @Test fun zurueckAufDenEigenenOrdner() {
+        val grid = Grid(4, 5)
+        val f = Item(10, Kind.FOLDER, DESKTOP, 0, 2, 2, label = "Social")
+        val a = Item(1, Kind.APP, 10, 0, 0, 0, pkg = "a.b1", cls = "a.b1.Main")
+        val b = Item(2, Kind.APP, 10, 0, 1, 0, pkg = "a.b2", cls = "a.b2.Main")
+        val items = listOf(f, a, b)
+        // Aus dem Zweier-Ordner gezogen und wieder auf ihm losgelassen: alles bleibt, Name inklusive
+        assertEquals(items, Layout.drop(items, a, Target.Cell(0, 2, 2), grid, 5))
+        val d = f.copy(container = DOCK, page = 0, x = 1, y = 0)
+        assertEquals(listOf(d, a, b), Layout.drop(listOf(d, a, b), a, Target.Dock(1), grid, 5))
+    }
+
+    @Test fun fremdeDateiOhneLeereOrdner() {
+        val leer = Item(10, Kind.FOLDER, DESKTOP, 0, 0, 0)
+        val nurAktion = Item(11, Kind.ACTION, 10, 0, 0, 0, shortcut = Action.DRAWER)
+        val einer = Item(20, Kind.FOLDER, DESKTOP, 0, 3, 3)
+        val app = Item(21, Kind.APP, 20, 0, 0, 0, pkg = "a.b", cls = "a.b.Main")
+        val aktion = Item(22, Kind.ACTION, 20, 0, 1, 0, shortcut = Action.DRAWER)
+        val out = Layout.fromJson(Layout.toJson(listOf(leer, nurAktion, einer, app, aktion)))
+        // Leerer Ordner fällt weg, der mit nur einer App wird zur App an seiner Stelle
+        assertEquals(1, out.size)
+        assertEquals(Kind.APP, out[0].kind)
+        assertEquals(DESKTOP, out[0].container)
+        assertEquals(3 to 3, out[0].x to out[0].y)
+    }
 }

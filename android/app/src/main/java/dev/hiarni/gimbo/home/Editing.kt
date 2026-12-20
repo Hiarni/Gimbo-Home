@@ -494,6 +494,8 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
     val close = { state.overview = false }
 
     fun setPages(n: Int) = Store.update { it.copy(pages = n.coerceIn(1, Settings.MAX_PAGES)) }
+    // Gesperrtes Layout: nur ansehen, springen und die Startseite wählen
+    val locked = s.lockLayout
 
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { close() } }
@@ -511,14 +513,14 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                                 .clickable { close(); state.goTo(scope, p) },
                         ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s) }
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            MiniButton(Ic.Left, p > 0) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
+                            MiniButton(Ic.Left, p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
                             MiniButton(Ic.Home, true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
-                            MiniButton(Ic.Trash, pages > 1) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
-                            MiniButton(Ic.Chevron, p < pages - 1) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
+                            MiniButton(Ic.Trash, pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
+                            MiniButton(Ic.Chevron, p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
                         }
                     }
                 }
-                if (pages < Settings.MAX_PAGES) item {
+                if (pages < Settings.MAX_PAGES && !locked) item {
                     Box(
                         Modifier.padding(8.dp).fillMaxWidth().aspectRatio((state.geo.grid.width / state.geo.grid.height.coerceAtLeast(1f)).coerceIn(0.3f, 2f))
                             .clip(RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(16.dp))

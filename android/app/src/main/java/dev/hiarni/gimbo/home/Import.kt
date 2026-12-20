@@ -165,19 +165,7 @@ object LauncherImport {
                 b.copyOf(got)
             } ?: return null
             if (head.size >= 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
-                ctx.contentResolver.openInputStream(uri)?.use { raw ->
-                    LimitedZip(raw).use { zip ->
-                        var n = 0
-                        while (true) {
-                            val e = zip.nextEntry ?: break
-                            if (++n > MAX_ENTRIES || dbs.size >= 5) break
-                            // Nur der Dateiname zählt, nie ein Pfad aus dem Archiv
-                            if (e.isDirectory || !e.name.substringAfterLast('/').endsWith(".db")) continue
-                            val f = File(work, "db${dbs.size}.db")
-                            if (copy(zip, f)) dbs += e.name.lowercase() to f
-                        }
-                    }
-                }
+                ctx.contentResolver.openInputStream(uri)?.use { raw -> dbs += unzipDbs(raw, work) }
             } else if (String(head, Charsets.ISO_8859_1).startsWith("SQLite format 3")) {
                 val f = File(work, "db0.db")
                 if (ctx.contentResolver.openInputStream(uri)?.use { copy(it, f) } == true) dbs += "launcher.db" to f
@@ -192,19 +180,42 @@ object LauncherImport {
         }
     }
 
+    /**
+     * Datenbanken (*.db) aus einem ZIP nach [work] entpacken (Vertrauensgrenze: fremde Datei). Höchstens 5 Datenbanken
+     * zu je [MAX_DB], [MAX_ENTRIES] Einträge und [MAX_UNZIPPED] entpackt; mehr wirft eine IOException. Die Dateien heißen
+     * immer db<n>.db, ein Pfad aus dem Archiv wird nie benutzt.
+     */
+    internal fun unzipDbs(input: InputStream, work: File): List<Pair<String, File>> {
+        val dbs = mutableListOf<Pair<String, File>>()
+        LimitedZip(input).use { zip ->
+            var n = 0
+            while (true) {
+                val e = zip.nextEntry ?: break
+                if (++n > MAX_ENTRIES || dbs.size >= 5) break
+                if (e.isDirectory || !e.name.substringAfterLast('/').endsWith(".db")) continue
+                val f = File(work, "db${dbs.size}.db")
+                if (copy(zip, f)) dbs += e.name.lowercase() to f
+            }
+        }
+        return dbs
+    }
+
+    /** Höchstens [MAX_DB] kopieren; ist es mehr, die angefangene Datei (erst nach dem Schließen) wieder löschen. */
     private fun copy(input: InputStream, to: File): Boolean {
         var total = 0L
-        to.outputStream().use { out ->
+        val ok = to.outputStream().use { out ->
             val buf = ByteArray(64 * 1024)
             while (true) {
                 val n = input.read(buf)
                 if (n < 0) break
                 total += n
-                if (total > MAX_DB) { to.delete(); return false }
+                if (total > MAX_DB) return@use false
                 out.write(buf, 0, n)
             }
+            true
         }
-        return true
+        if (!ok) to.delete()
+        return ok
     }
 
     private fun readDb(f: File): Result? {

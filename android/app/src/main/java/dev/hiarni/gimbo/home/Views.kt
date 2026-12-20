@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -310,12 +312,14 @@ private fun Modifier.graphicsAlpha(a: Float) = this.then(Modifier.graphicsLayer 
 
 /** Ein Widget; ohne gültige ID (nach Wiederherstellen) ein Platzhalter zum Einrichten. */
 @Composable
-fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onSetup: () -> Unit) {
+fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Unit = {}, onSetup: () -> Unit) {
     val info = Widgets.info(item.widget)
     if (info == null) {
         Box(
             Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.35f))
-                .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(20.dp)).clickable(onClick = onSetup),
+                .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                // Lang drücken: dasselbe Menü wie bei einem echten Widget (Entfernen, Rand), sonst bliebe der Platz belegt
+                .pointerInput(item.id) { detectTapGestures(onTap = { onSetup() }, onLongPress = { onLongPress() }) },
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(10.dp)) {

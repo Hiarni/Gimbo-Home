@@ -72,10 +72,13 @@ object Icons {
         val tmp = java.io.File(disk, "$name.tmp")
         tmp.outputStream().use { icon.bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         tmp.renameTo(f)
-        // Höchstens 1500 Dateien: die ältesten gehen
+        // Höchstens 1500 Dateien: die ältesten gehen (nur jedes 50. Mal nachzählen, nicht bei jedem Symbol)
+        if (diskWrites.incrementAndGet() % 50 != 1) return@runCatching
         val all = disk.listFiles()
         if (all != null && all.size > 1500) all.sortedBy { it.lastModified() }.take(all.size - 1200).forEach { it.delete() }
     }
+
+    private val diskWrites = java.util.concurrent.atomic.AtomicInteger()
 
     private fun clearDisk() = kotlin.concurrent.thread(name = "gimbo-icons") { disk.listFiles()?.forEach { it.delete() } }
 
@@ -130,6 +133,8 @@ object Icons {
     fun trim() = cache.trimToSize(cache.maxSize() / 2)
 
     fun forget(pkg: String) {
+        // Das gewählte Icon-Paket selbst wurde aktualisiert oder entfernt: alle Symbole neu (Speicher und Platte)
+        if (pkg.isNotEmpty() && pkg == Store.settings.value.iconPack) { clear(); return }
         // Auch alles, was das Symbol dieser App nur übernommen hat („app:…“)
         val borrowers = Store.settings.value.icons.filterValues { it.startsWith("app:$pkg/") }.keys
         cache.snapshot().keys.filter { k ->

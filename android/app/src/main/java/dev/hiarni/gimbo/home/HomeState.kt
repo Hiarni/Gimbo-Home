@@ -158,7 +158,10 @@ class HomeState {
     fun ui(scope: CoroutineScope): (String) -> Unit = { a ->
         when (a) {
             Action.PAGES -> { closeOverlays(); if (drawer > 0f) closeDrawer(scope); overview = true }
-            Action.WIDGETS -> { closeOverlays(); if (drawer > 0f) closeDrawer(scope); widgets = true }
+            Action.WIDGETS -> {
+                closeOverlays(); if (drawer > 0f) closeDrawer(scope)
+                if (Store.settings.value.lockLayout) Apps.toast(Apps.context, t("Das Layout ist gesperrt", "The layout is locked")) else widgets = true
+            }
             else -> openDrawer(scope, a == Action.SEARCH)
         }
     }

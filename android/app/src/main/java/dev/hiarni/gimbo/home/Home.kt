@@ -110,7 +110,28 @@ private const val OPEN_FOLDER = "\u0000open"
 const val LOOP = 1000
 
 /** Leere Seiten nur aufräumen, wenn so eingestellt (sonst bleiben angelegte Startbildschirme stehen). */
-fun tidyPages(items: List<Item>): List<Item> = if (Store.settings.value.keepEmptyPages) items else Layout.compactPages(items)
+fun tidyPages(items: List<Item>): List<Item> {
+    val s = Store.settings.value
+    if (s.keepEmptyPages) return items
+    // Die Startseite rückt mit ihren Nachbarn auf (fällt sie selbst weg, die Seite, die an ihre Stelle rückt)
+    val used = items.filter { it.onDesktop }.map { it.page }.distinct().sorted()
+    val home = used.indexOf(s.homePage).takeIf { it >= 0 } ?: used.count { it < s.homePage }.coerceAtMost((used.size - 1).coerceAtLeast(0))
+    if (home != s.homePage) Store.update { it.copy(homePage = home) }
+    return Layout.compactPages(items)
+}
+
+/** Menü eines Widget-Platzhalters (App fehlt oder nicht verbunden): wie bei einem echten Widget, damit man es entfernen kann. */
+private fun placeholderMenu(state: HomeState, item: Item, haptic: androidx.compose.ui.hapticfeedback.HapticFeedback) {
+    // Gesperrt bliebe das Menü eines Platzhalters leer (Rand und Entfernen gibt es dann nicht)
+    if (state.busy || state.menu != null || Store.settings.value.lockLayout) return
+    val g = state.geo
+    // Aktuellen Stand nehmen: das Item im Gesten-Lambda kann nach einem Rasterwechsel veraltet sein
+    val all = Store.items.value
+    val base = Layout.stackBase(all, all.firstOrNull { it.id == item.id } ?: return)
+    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    state.menu = Menu(Rect(g.grid.left + base.x * g.cellW, g.grid.top + base.y * g.cellH,
+        g.grid.left + (base.x + base.w) * g.cellW, g.grid.top + (base.y + base.h) * g.cellH), item = base)
+}
 
 /**
  * Grundausstattung, einmal: Dock mit Telefon, Nachrichten, App-Schublade (Mitte), Browser und Kamera, auf der ersten
@@ -369,7 +390,7 @@ private fun Cell(
         val stack = remember(items, item.id) { Layout.stack(items, item.id) }
         if (stack.size <= 1) {
             Box(Modifier.fillMaxSize().padding(pad)) {
-                WidgetBox(item, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2).coerceAtLeast(1.dp), hidden) { state.setupWidget(item) }
+                WidgetBox(item, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2).coerceAtLeast(1.dp), hidden, { placeholderMenu(state, item, haptic) }) { state.setupWidget(item) }
             }
             return
         }
@@ -391,7 +412,7 @@ private fun Cell(
         val dots = 14.dp
         Column(Modifier.fillMaxSize().padding(pad)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                WidgetBox(shown, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2 - dots).coerceAtLeast(1.dp), hidden) { state.setupWidget(shown) }
+                WidgetBox(shown, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2 - dots).coerceAtLeast(1.dp), hidden, { placeholderMenu(state, item, haptic) }) { state.setupWidget(shown) }
             }
             Row(
                 Modifier.fillMaxWidth().height(dots).graphicsLayer { alpha = if (hidden) 0f else 1f }

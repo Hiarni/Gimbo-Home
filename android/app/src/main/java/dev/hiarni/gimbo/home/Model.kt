@@ -190,6 +190,8 @@ object Layout {
                     // Halbraster: nur genau auf ein anderes Symbol gelegt wird ein Ordner, halb daneben nicht
                     else -> items.firstOrNull { it.onDesktop && it.page == target.page && it.x == target.x && it.y == target.y }
                 }?.takeIf { it.id != moving.id }
+                // Zurück auf den eigenen Ordner gelegt: bleibt, wo es war (sonst löst sich ein Zweier-Ordner auf und Name und Farbe gehen verloren)
+                if (existing != null && occupant != null && existing.container == occupant.id) return items
                 if (icon && occupant != null && occupant.kind != Kind.WIDGET && occupant.kind != Kind.ACTION) return merge(items, moving, occupant)
                 val base = detach(items, moving.id)
                 val w = if (moving.kind == Kind.WIDGET) moving.w.coerceAtMost(grid.cols) else grid.unit
@@ -205,6 +207,7 @@ object Layout {
                 if (moving.kind == Kind.WIDGET || target.slot !in 0 until dockSlots) return items
                 if (existing != null && existing.inDock && existing.x == target.slot) return items
                 val occupant = dockAt(items, target.slot)?.takeIf { it.id != moving.id }
+                if (existing != null && occupant != null && existing.container == occupant.id) return items
                 if (occupant != null && icon && occupant.kind != Kind.WIDGET && occupant.kind != Kind.ACTION) return merge(items, moving, occupant)
                 val base = detach(items, moving.id)
                 val slot = if (dockAt(base, target.slot) == null) target.slot
@@ -385,11 +388,12 @@ object Layout {
         val bases = raw.filter { it.kind == Kind.WIDGET && it.container == DESKTOP }.map { it.id }.toSet()
         val stacked = raw.filter { it.kind == Kind.WIDGET && it.container in bases }.groupBy { it.container }
             .flatMap { (_, l) -> l.sortedBy { it.x }.take(MAX_STACK - 1) }.map { it.id }.toSet()
-        return raw.filter {
+        val kept = raw.filter {
             it.container == DESKTOP || it.container == DOCK || it.id in stacked ||
                 (it.container in folders && it.kind != Kind.FOLDER && it.kind != Kind.WIDGET && it.kind != Kind.ACTION)
         }
-            .filter { it.kind != Kind.FOLDER || raw.any { k -> k.container == it.id } }
+        // Ordner nach dem Filtern prüfen: leere fallen weg, einer mit nur einem Eintrag löst sich auf wie sonst auch
+        return kept.filter { it.kind == Kind.FOLDER }.map { it.id }.fold(kept) { acc, id -> tidyFolder(acc, id) }
     }
 
     private val NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")

@@ -249,8 +249,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                             close()
                             if (Store.settings.value.lockLayout) return@itemGestures
                             Store.edit { list ->
-                                val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.page)
-                                list + pinned(sc).copy(id = Layout.nextId(list), page = pg, x = x, y = y)
+                                val u = Store.settings.value.unit
+                                val (pg, x, y) = Layout.firstFree(list, u, u, Store.settings.value.grid, state.page)
+                                list + pinned(sc).copy(id = Layout.nextId(list), page = pg, x = x, y = y, w = u, h = u)
                             }
                             Apps.syncPins(Store.items.value, sc.info.`package`, target!!.third)
                             Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
@@ -548,23 +549,6 @@ fun Dialogs(state: HomeState) {
             dismissButton = { TextButton({ Actions.needAccessibility.value = false }) { Text(t("Abbrechen", "Cancel")) } },
         )
     }
-}
-
-@Composable
-fun NameDialog(title: String, initial: String, reset: String? = null, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { OutlinedTextField(text, { text = it.take(40) }, singleLine = true) },
-        confirmButton = { TextButton({ onSave(text) }) { Text(t("Speichern", "Save")) } },
-        dismissButton = {
-            Row {
-                if (reset != null && reset != initial) TextButton({ onSave("") }) { Text(t("Zurücksetzen", "Reset")) }
-                TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) }
-            }
-        },
-    )
 }
 
 // ---------------------------------------------------------------- Erster Start

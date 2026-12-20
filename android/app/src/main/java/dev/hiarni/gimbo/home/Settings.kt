@@ -29,8 +29,6 @@ object Action {
         WIDGETS, WALLPAPER, SETTINGS)
     /** Was als eigenes Symbol auf Startbildschirm oder Dock liegen kann. */
     val ITEMS = ALL - NONE
-    /** Brauchen die Bedienungshilfe von Gimbo Home. */
-    val NEEDS_ACCESS = setOf(LOCK, RECENTS, SCREENSHOT, POWER, SPLIT)
 }
 
 /** Alle Einstellungen; unveränderlich, jede Änderung ist eine Kopie (so sieht Compose sie sofort). */

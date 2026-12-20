@@ -44,8 +44,6 @@ object Store {
         items.value = read(File(dir, "layout.json"))?.let { runCatching { Layout.fromJson(JSONObject(it).getJSONArray("items")) }.getOrNull() } ?: emptyList()
     }
 
-    val isFresh get() = !File(dir, "layout.json").exists()
-
     fun update(f: (Settings) -> Settings) {
         val old = settings.value
         val new = f(old)
@@ -94,8 +92,10 @@ object Store {
         if (written == s to list) return
         written = s to list
         if (s.autoBackup) dailyBackup()
-        atomic(File(dir, "settings.json"), s.toJson().toString())
-        atomic(File(dir, "layout.json"), JSONObject().put("items", Layout.toJson(list)).toString())
+        val ok = atomic(File(dir, "settings.json"), s.toJson().toString()) and
+            atomic(File(dir, "layout.json"), JSONObject().put("items", Layout.toJson(list)).toString())
+        // Gescheitert: beim nächsten Anlass (Änderung, flush) erneut versuchen
+        if (!ok) written = null
         // In den eigenen Ordner (oft ein Cloud-Ordner) höchstens einmal je Stunde, nicht bei jedem Verschieben;
         // Änderungen innerhalb der Stunde holt ein Nachzügler am Ende der Stunde nach
         if (s.autoBackup && s.backupFolder.isNotEmpty()) {
@@ -118,14 +118,33 @@ object Store {
         Handler(android.os.Looper.getMainLooper()).post { folderError.value = err }
     }
 
-    private fun atomic(f: File, text: String) {
+    /** Schon gemeldet, dass Speichern scheitert (bis es wieder klappt): nicht bei jeder Änderung erneut. */
+    @Volatile private var warned = false
+
+    /**
+     * Atomar schreiben: die alte Datei bleibt heil, wenn es scheitert (z. B. Speicher voll). Bei [warn] (Startbildschirm
+     * und Einstellungen, nicht die Sicherungen) wird das einmal gemeldet, bis es wieder klappt. true = geschrieben.
+     */
+    private fun atomic(f: File, text: String, warn: Boolean = true): Boolean {
         val af = AtomicFile(f)
-        val out = af.startWrite()
         try {
-            out.write(text.toByteArray())
-            af.finishWrite(out)
+            val out = af.startWrite()
+            try {
+                out.write(text.toByteArray())
+                af.finishWrite(out)
+                if (warn) warned = false
+                return true
+            } catch (e: Exception) {
+                af.failWrite(out)
+                throw e
+            }
         } catch (e: Exception) {
-            af.failWrite(out)
+            if (!warn || warned) return false
+            warned = true
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Apps.toast(app, t("Speichern fehlgeschlagen. Ist der Speicher voll?", "Saving failed. Is the storage full?"))
+            }
+            return false
         }
     }
 
@@ -216,7 +235,7 @@ object Store {
         val old = read(File(dir, "layout.json")) ?: return
         val s = read(File(dir, "settings.json"))?.let { runCatching { Settings.fromJson(JSONObject(it)) }.getOrNull() } ?: return
         val list = runCatching { Layout.fromJson(JSONObject(old).getJSONArray("items")) }.getOrNull() ?: return
-        atomic(f, backupJson(s, list).toString())
+        atomic(f, backupJson(s, list).toString(), warn = false)
         autoBackups().drop(KEEP).forEach { it.delete() }
     }
 
@@ -229,7 +248,7 @@ object Store {
             var f = File(backups, "auto-$stamp-import.json")
             var n = 1
             while (f.exists()) f = File(backups, "auto-$stamp${n++}-import.json")
-            runCatching { atomic(f, backupJson(s, list).toString()) }
+            runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }
             autoBackups().drop(KEEP).forEach { it.delete() }
         }
     }
