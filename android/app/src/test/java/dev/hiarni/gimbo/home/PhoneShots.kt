@@ -193,7 +193,14 @@ class PhoneShots {
                 Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
                     Column(Modifier.fillMaxSize()) {
                         Spacer(Modifier.height(30.dp))
-                        Box(Modifier.weight(1f)) { SettingsUi("drawer", 0, isHome = true) {} }
+                        val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
+                            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                                override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) = Unit
+                            }
+                        }
+                        androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) {
+                            Box(Modifier.weight(1f)) { SettingsUi("icons", 0, isHome = true) {} }
+                        }
                     }
                     StatusBar(Color(0xFF1B2030))
                 }

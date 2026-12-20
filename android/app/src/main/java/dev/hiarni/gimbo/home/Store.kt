@@ -51,7 +51,8 @@ object Store {
         if (new.cols != old.cols || new.rows != old.rows || new.unit != old.unit || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots || new.dock != old.dock) {
             items.value = Layout.fit(items.value, new.grid, new.dockCapacity, new.dock)
         }
-        if (new.iconPack != old.iconPack || new.shape != old.shape) Icons.clear()
+        // Die Dateinamen enthalten Stil, Form und Farbe: nur den Speicher leeren, die Dateien gelten beim Zurückwechseln wieder
+        if (new.iconPack != old.iconPack || new.shape != old.shape || new.monoColor != old.monoColor) Icons.refresh()
         if (new.badges != old.badges) Badges.refresh()
         save()
     }

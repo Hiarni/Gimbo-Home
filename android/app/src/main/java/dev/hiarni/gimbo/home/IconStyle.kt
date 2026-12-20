@@ -1,0 +1,177 @@
+package dev.hiarni.gimbo.home
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import kotlin.math.abs
+
+/** Eingebaute Symbolstile; gelten für jede App, ohne Icon-Paket. Kennungen stehen in Sicherungen: nie umbenennen. */
+object IconStyle {
+    /** Für Dock und Ordner: ausdrücklich die Originale, auch wenn sonst ein Stil gilt. */
+    const val ORIGINAL = "orig"
+
+    fun resolve(area: String?, global: String) = when (area) { null, "" -> global; ORIGINAL -> ""; else -> area }
+    const val MONO = "gimbo:mono"
+    const val PASTEL = "gimbo:pastel"
+    const val GRAY = "gimbo:gray"
+    val ALL = listOf(MONO, PASTEL, GRAY)
+
+    fun builtIn(id: String) = id in ALL
+    /** Farben hängen von hell/dunkel ab; Pastell bleibt immer hell (das macht den Stil aus). */
+    fun themed(id: String) = id == MONO
+
+    fun render(d: Drawable, px: Int, shape: String, style: String, dark: Boolean): Bitmap = when (style) {
+        GRAY -> gray(Icons.shaped(d, px, shape))
+        PASTEL -> {
+            val hue = hue(Icons.plain(d, 24))
+            val (bg, fg) = pastel(hue)
+            tile(glyph(d, px), px, shape, bg, fg)
+        }
+        else -> mono(Store.settings.value.monoColor, dark).let { (bg, fg) -> tile(glyph(d, px), px, shape, bg, fg) }
+    }
+
+    /** Fläche und Zeichen von „Einfarbig“ je Farbe, für dunkel und hell. */
+    fun mono(color: String, dark: Boolean): Pair<Int, Int> {
+        val h = when (color) { "mint" -> 162f; "violet" -> 252f; "coral" -> 4f; "sand" -> 38f; "slate" -> 222f; else -> 224f }
+        val sat = if (color == "slate") 0.12f else 1f
+        return if (dark) Color.HSVToColor(floatArrayOf(h, 0.55f * sat, 0.31f)) to Color.HSVToColor(floatArrayOf(h, 0.25f * sat, 0.97f))
+        else Color.HSVToColor(floatArrayOf(h, 0.10f * sat, 0.97f)) to Color.HSVToColor(floatArrayOf(h, 0.62f * sat, 0.66f))
+    }
+
+    /** Sanfte Fläche im Farbton der App, Zeichen im selben Ton kräftiger; farblose Apps neutral. */
+    fun pastel(hue: Float?): Pair<Int, Int> {
+        val h = hue ?: 225f
+        val neutral = hue == null
+        return Color.HSVToColor(floatArrayOf(h, if (neutral) 0.05f else 0.20f, 0.97f)) to
+            Color.HSVToColor(floatArrayOf(h, if (neutral) 0.22f else 0.62f, if (neutral) 0.36f else 0.50f))
+    }
+
+    private fun tile(mask: Bitmap, px: Int, shape: String, bg: Int, fg: Int): Bitmap {
+        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawPath(Icons.shapePath(shape, px.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bg })
+        c.drawBitmap(mask, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN) })
+        mask.recycle()
+        return out
+    }
+
+    /**
+     * Das Zeichen der App als Maske: zuerst die einfarbige Ebene (Android 13), dann der Vordergrund,
+     * wenn er frei steht; sonst was sich vom Grundton des Symbols abhebt.
+     */
+    internal fun glyph(d: Drawable, px: Int): Bitmap {
+        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        // Ebenen sind 108 dp, sichtbar die inneren 72 dp: um ein Viertel über den Rand zeichnen
+        val o = px / 4
+        if (d is AdaptiveIconDrawable) {
+            val mono = if (Build.VERSION.SDK_INT >= 33) d.monochrome else null
+            if (mono != null) { mono.setBounds(-o, -o, px + o, px + o); mono.draw(c); return b }
+            d.foreground?.let { f -> f.setBounds(-o, -o, px + o, px + o); f.draw(c) }
+            if (cover(b) in 0.02f..0.55f) return b
+            b.eraseColor(0)
+        } else {
+            val src = Icons.plain(d, px)
+            // Altes Symbol mit freier Fläche: seine eigene Form ist das Zeichen
+            if (cover(src) in 0.02f..0.55f) { fit(src, c, px); return b }
+            src.recycle()
+        }
+        val full = if (d is AdaptiveIconDrawable) Icons.shaped(d, px, "circle") else Icons.plain(d, px)
+        val m = contrast(full)
+        full.recycle()
+        fit(m, c, px)
+        return b
+    }
+
+    /** Sichtbaren Teil der Maske auf gut die Hälfte der Kachel bringen, mittig (wie die einfarbigen Symbole von Android). */
+    private fun fit(m: Bitmap, c: Canvas, px: Int) {
+        var l = m.width; var t = m.height; var r = -1; var bo = -1
+        val mw = m.width
+        val all = IntArray(mw * m.height)
+        m.getPixels(all, 0, mw, 0, 0, mw, m.height)
+        for (y in 0 until m.height step 2) for (x in 0 until mw step 2) if (all[y * mw + x] ushr 24 > 60) {
+            if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bo) bo = y
+        }
+        if (r < l || bo < t) { m.recycle(); return }
+        val w = r - l + 2
+        val h = bo - t + 2
+        val box = px * 0.54f
+        val k = box / maxOf(w, h)
+        val dw = w * k
+        val dh = h * k
+        c.drawBitmap(m, Rect(l, t, l + w, t + h), android.graphics.RectF((px - dw) / 2, (px - dh) / 2, (px + dw) / 2, (px + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+        m.recycle()
+    }
+
+    /** Anteil deckender Pixel (Stichprobe). */
+    internal fun cover(b: Bitmap): Float {
+        var on = 0
+        val n = 24
+        val w = b.width
+        val all = IntArray(w * b.height)
+        b.getPixels(all, 0, w, 0, 0, w, b.height)
+        for (y in 0 until n) for (x in 0 until n) if (all[(y * b.height / n) * w + x * w / n] ushr 24 > 128) on++
+        return on / (n * n).toFloat()
+    }
+
+    /** Helligkeitsabstand zum häufigsten Ton als Deckkraft: Logo auf einfarbigem Grund wird zum Zeichen. */
+    private fun contrast(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        val hist = IntArray(16)
+        for (p in px) if (Color.alpha(p) > 200) hist[(lum(p) * 15.99f).toInt()]++
+        // Mitte der häufigsten Helligkeitsklasse
+        val mode = ((hist.indices.maxByOrNull { hist[it] } ?: 0) + 0.5f) / 15.99f
+        for (i in px.indices) {
+            val p = px[i]
+            val a = if (Color.alpha(p) < 128) 0f else (abs(lum(p) - mode) * 4f - 0.2f).coerceIn(0f, 1f)
+            px[i] = Color.argb((a * 255).toInt(), 255, 255, 255)
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun lum(p: Int) = (0.299f * Color.red(p) + 0.587f * Color.green(p) + 0.114f * Color.blue(p)) / 255f
+
+    /** Farbton nach Sättigung gewichtet; null bei fast farblosen Symbolen. */
+    internal fun hue(b: Bitmap): Float? {
+        val hsv = FloatArray(3)
+        var x = 0.0
+        var y = 0.0
+        var weight = 0.0
+        var n = 0
+        val all = IntArray(b.width * b.height)
+        b.getPixels(all, 0, b.width, 0, 0, b.width, b.height)
+        for (p in all) {
+            if (p ushr 24 < 200) continue
+            n++
+            Color.colorToHSV(p, hsv)
+            val w = (hsv[1] * hsv[2]).toDouble()
+            x += Math.cos(Math.toRadians(hsv[0].toDouble())) * w
+            y += Math.sin(Math.toRadians(hsv[0].toDouble())) * w
+            weight += w
+        }
+        if (n == 0 || weight / n < 0.12) return null
+        return ((Math.toDegrees(Math.atan2(y, x)) + 360) % 360).toFloat()
+    }
+
+    private fun gray(src: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        // Ohne Farbe, etwas weicher im Kontrast
+        val m = ColorMatrix().apply { setSaturation(0f) }
+        m.postConcat(ColorMatrix(floatArrayOf(0.88f, 0f, 0f, 0f, 18f, 0f, 0.88f, 0f, 0f, 18f, 0f, 0f, 0.88f, 0f, 18f, 0f, 0f, 0f, 1f, 0f)))
+        Canvas(out).drawBitmap(src, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(m) })
+        src.recycle()
+        return out
+    }
+}

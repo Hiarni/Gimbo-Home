@@ -125,13 +125,27 @@ private fun drawerLook(s: Settings): Pair<Color, Boolean> {
     }
 }
 
+/** Eigene Gruppen, dazu auf Wunsch automatische nach der Kategorie, die die App selbst angibt (ab 2 Apps). */
+fun drawerGroups(all: List<AppInfo>, s: Settings): List<Pair<String, Set<String>>> {
+    if (!s.drawerAutoGroups) return s.groups
+    val cats = listOf(
+        android.content.pm.ApplicationInfo.CATEGORY_GAME to t("Spiele", "Games"), android.content.pm.ApplicationInfo.CATEGORY_SOCIAL to t("Soziales", "Social"),
+        android.content.pm.ApplicationInfo.CATEGORY_AUDIO to t("Musik", "Music"), android.content.pm.ApplicationInfo.CATEGORY_VIDEO to t("Video", "Video"),
+        android.content.pm.ApplicationInfo.CATEGORY_IMAGE to t("Fotos", "Photos"), android.content.pm.ApplicationInfo.CATEGORY_NEWS to t("Nachrichten", "News"),
+        android.content.pm.ApplicationInfo.CATEGORY_MAPS to t("Karten", "Maps"), android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY to t("Produktivität", "Productivity"),
+    )
+    val by = all.filter { it.key !in s.hidden }.groupBy { it.category }
+    val auto = cats.mapNotNull { (c, name) -> by[c]?.takeIf { it.size >= 2 }?.let { name to it.map { a -> a.key }.toSet() } }
+    return s.groups + auto.filter { a -> s.groups.none { it.first == a.first } }
+}
+
 /** Ohne ausgeblendete, nach Tab gefiltert, sortiert wie eingestellt. */
-private fun drawerApps(all: List<AppInfo>, s: Settings, tab: String, usage: Map<String, Pair<Int, Long>>): List<AppInfo> {
+private fun drawerApps(all: List<AppInfo>, s: Settings, groups: List<Pair<String, Set<String>>>, tab: String, usage: Map<String, Pair<Int, Long>>): List<AppInfo> {
     val visible = all.filter { it.key !in s.hidden }
     val inTab = when (tab) {
         "" -> visible
         WORK_TAB -> visible.filter { it.user != Apps.myUser }
-        else -> s.groups.firstOrNull { it.first == tab }?.second?.let { keys -> visible.filter { it.key in keys } } ?: visible
+        else -> groups.firstOrNull { it.first == tab }?.second?.let { keys -> visible.filter { it.key in keys } } ?: visible
     }
     return when (s.drawerSort) {
         "new" -> inTab.sortedByDescending { it.installed }
@@ -157,20 +171,21 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     var tab by remember { mutableStateOf("") }
     val hasWork = remember(all) { all.any { it.user != Apps.myUser } }
     val folders = s.drawerGroups == "folders" && s.drawerStyle != "pages"
-    val groupTabs = if (folders) emptyList() else s.groups
+    val groups = remember(all, s.groups, s.drawerAutoGroups, s.hidden) { drawerGroups(all, s) }
+    val groupTabs = if (folders) emptyList() else groups
     val tabs = buildList { if (groupTabs.isNotEmpty() || hasWork) { add("" to t("Alle", "All")); groupTabs.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")) } }
     var openGroup by remember { mutableStateOf<String?>(null) }
     // Zurück schließt zuerst einen offenen Ordner, erst dann die App-Übersicht
     androidx.activity.compose.BackHandler(openGroup != null) { openGroup = null }
     if (tabs.none { it.first == tab }) tab = ""
     val searching = state.query.isNotBlank()
-    val list = remember(all, s.hidden, s.names, s.drawerSort, s.groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
-        drawerApps(all, s, if (searching) "" else tab, usage)
+    val list = remember(all, s.hidden, s.names, s.drawerSort, groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
+        drawerApps(all, s, groups, if (searching) "" else tab, usage)
     }
     // Ordner der App-Übersicht: Gruppen mit mindestens einer sichtbaren App; deren Apps auf Wunsch nur im Ordner
-    val tiles = remember(folders, s.groups, all, s.hidden, tab, searching) {
+    val tiles = remember(folders, groups, all, s.hidden, tab, searching) {
         if (!folders || searching || tab.isNotEmpty()) emptyList()
-        else s.groups.mapNotNull { (name, keys) -> all.filter { it.key in keys && it.key !in s.hidden }.takeIf { it.isNotEmpty() }?.let { name to it } }
+        else groups.mapNotNull { (name, keys) -> all.filter { it.key in keys && it.key !in s.hidden }.takeIf { it.isNotEmpty() }?.let { name to it } }
     }
     val inFolders = remember(tiles, s.drawerGroupHide) { if (s.drawerGroupHide) tiles.flatMap { it.second }.map { it.key }.toSet() else emptySet() }
     val shown = remember(list, state.query, s.names, inFolders) { Search.filter(list.filter { it.key !in inFolders }, state.query) { Apps.label(it) } }
@@ -252,9 +267,10 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 items(recent, key = { "recent:" + it.key }) { app(it, true) }
                                 item { SectionTitle(t("Alle Apps", "All apps"), text) }
                             }
+                            if (searching && s.searchCalc) item(key = "calc") { CalcRow(state.query, text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, true) }
-                            if (state.query.isNotBlank()) item { WebRow(state.query, text) }
+                            if (searching) item(key = "extras") { SearchExtras(state.query, text) }
                         }
                         s.drawerStyle == "pages" && state.query.isEmpty() -> PagedApps(shown, s, state, scope, spec, app, gap)
                         else -> LazyVerticalGrid(
@@ -267,9 +283,10 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 items(recent, key = { "recent:" + it.key }) { app(it, false) }
                                 item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(t("Alle Apps", "All apps"), text) }
                             }
+                            if (searching && s.searchCalc) item(key = "calc", span = { GridItemSpan(maxLineSpan) }) { CalcRow(state.query, text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, false) }
-                            if (state.query.isNotBlank()) item(span = { GridItemSpan(maxLineSpan) }) { WebRow(state.query, text) }
+                            if (searching) item(key = "extras", span = { GridItemSpan(maxLineSpan) }) { SearchExtras(state.query, text) }
                         }
                     }
                     if (letters) Letters(shown, recent.size.let { if (it > 0 && tab.isEmpty()) it + 2 else 0 } + tiles.size, grid, listState, s.drawerStyle == "list", scope, text, Modifier.align(Alignment.CenterEnd))
@@ -371,20 +388,6 @@ private fun SectionTitle(title: String, text: Color) {
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, bottom = 4.dp))
 }
 
-@Composable
-private fun WebRow(query: String, text: Color) {
-    val ctx = LocalContext.current
-    Row(
-        Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { webSearch(ctx, query) }.padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Ic.Search, null, tint = Accent, modifier = Modifier.size(20.dp))
-        Text(t("„$query“ im Web suchen", "Search the web for “$query”"), color = text, fontSize = 15.sp,
-            modifier = Modifier.padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 /** Schublade als waagrechte Seiten mit Punkten darunter. */
 @Composable
 private fun PagedApps(
@@ -455,11 +458,15 @@ private fun DrawerApp(
     )
     if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(gestures).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp), verticalAlignment = Alignment.CenterVertically) {
         IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec, badge)
-        Text(Apps.label(app), color = text, fontSize = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp))
+        val fresh = s.drawerNew && Apps.recent(app) && app.key !in Usage.data.value
+        Text(Apps.label(app), color = text, fontSize = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp).weight(1f, fill = false))
+        if (fresh) Text(t("Neu", "New"), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
     } else Column(Modifier.fillMaxWidth().padding(vertical = gap).then(gestures), horizontalAlignment = Alignment.CenterHorizontally) {
         IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec, badge)
+        // Neu installiert: kleiner Punkt vor dem Namen, bis die App einmal geöffnet wurde
+        val fresh = s.drawerNew && Apps.recent(app) && app.key !in Usage.data.value
         if (labels) Text(
-            Apps.label(app), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            (if (fresh) "• " else "") + Apps.label(app), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
         )
     }

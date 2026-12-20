@@ -14,7 +14,7 @@ android {
         applicationId = "dev.hiarni.gimbo.home"
         minSdk = 26
         targetSdk = 35
-        versionName = "1.0.0"
+        versionName = "1.1.0"
         // Aus der Version berechnet (1.2.3 -> 10203): Android installiert nur höhere Nummern
         versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
@@ -79,6 +79,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("net.sf.kxml:kxml2:2.3.0") // XmlPullParser für den Test der Icon-Pakete, auf dem Handy eingebaut
     testImplementation("org.json:json:20240303") // org.json gibt es auf dem Handy, in Unit-Tests nur als Attrappe
 }
 

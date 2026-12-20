@@ -8,21 +8,27 @@
 
 **Der Startbildschirm, der einfach tut, was er soll.**
 
-Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,5 MB · kostenlos, ohne Werbung, Konto und Tracking
+Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,6 MB · kostenlos, ohne Werbung, Konto und Tracking
 
-[Download](../../releases/latest) · [Highlights](#highlights) · [Schnellstart](#schnellstart) · [Funktionen](#funktionen) · [Was geht, was nicht](#was-geht-was-nicht) · [Änderungen](CHANGELOG.md)
+![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Home?label=Version&color=5b6cff)
+![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
+![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
+
+[**APK herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
 <sub>Android ab 8 · Handy und Tablet · Deutsch und Englisch</sub>
 
 </div>
 
-<p align="center"><img src="docs/handy.png" width="960" alt="Startbildschirm, App-Übersicht mit Gruppen, Ordner, Einstellungen, Designs der App-Übersicht"></p>
+<p align="center"><img src="docs/handy.png" width="960" alt="Startbildschirm, App-Übersicht mit Gruppen, Ordner, Einstellungen, Symbolstile"></p>
 
 ## Highlights
 
 - **Alles Gewohnte, nichts Überflüssiges.** Freies Raster, bis zu 12 Seiten, Dock mit Seiten, Ordner, Widgets als Stapel, Gesten, Icon-Pakete. Keine Pro-Version.
-- **Alles anpassbar, überall.** Jedes Symbol umbenennen und frei wählen, Designs für Dock, App-Übersicht und Seitenwechsel mit Vorschau.
-- **Benachrichtigungsmarken, die stimmen.** Gezählt nach den Einstellungen von Android, ohne laufende Dienste, und nach einem Abbruch von selbst wieder verbunden.
+- **Alles anpassbar, überall.** Drei eigene Symbolstile ohne Icon-Paket, auf Wunsch je Dock und Ordner, jedes Symbol umbenennen und frei wählen, Designs für Dock, App-Übersicht und Seitenwechsel mit Vorschau.
+- **Eine Suche für alles.** Apps, Kontakte, Seiten der Android-Einstellungen, Rechner und Einheiten („5 km in mi“), offline.
+- **Benachrichtigungsmarken, die stimmen.** Gezählt nach den Einstellungen von Android, ohne laufende Dienste, nach einem Abbruch von selbst wieder verbunden. Die letzten Meldungen stehen im Menü des Symbols.
 - **Sparsam.** Kein Hintergrunddienst, Widgets ruhen, wenn man sie nicht sieht, Symbole werden einmal gerendert und zwischengespeichert.
 - **Deine Einrichtung zieht mit um.** Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus Nova.
 
@@ -44,11 +50,12 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | **Ordner** | Vier Darstellungen, drei Öffnungsarten, eigene Farbe, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt |
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
-| **App-Übersicht** | Raster, Liste oder Seiten, Gruppen, Sortierung nach Nutzung, Suche auch nach Anfangsbuchstaben, Apps ausblenden |
-| **Symbole** | Umbenennen, eingebaute Symbole, eigenes Bild, Icon-Pakete (Nova, ADW, Apex), fünf Formen, Größe und Namen je Bereich |
+| **App-Übersicht** | Raster, Liste oder Seiten, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung, ausgeblendete Apps mit Fingerabdruck geschützt |
+| **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche |
+| **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Graustufen), eigener Stil für Dock und Ordner, Icon-Pakete (Nova, ADW, Apex) samt Kalendersymbol, umbenennen, eigenes Bild, fünf Formen |
 | **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen oder eine App |
-| **Marken** | Punkt oder Zahl, Farbe, Ecke, Größe und Rand einstellbar |
-| **Hintergrund** | Abdunkeln, Verläufe hinter Statusleiste und Dock |
+| **Marken** | Punkt oder Zahl, Farbe, Ecke, Größe und Rand einstellbar, letzte Meldungen im Menü des Symbols |
+| **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste und Dock |
 | **Sicherung** | Täglich (7 Tage), eigener Ordner, Datei samt eigener Bilder, Umzug aus Nova und Launcher3-Datenbanken |
 | **Updates** | Von GitHub, mit einem Tipp, Changelog in der App |
 
@@ -64,7 +71,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 - Änderungen werden gebündelt und atomar gespeichert, ein Absturz hinterlässt nichts halb Geschriebenes.
 - Vor dem Laden einer Sicherung oder einem Umzug wird der jetzige Stand aufgehoben.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert.
-- Kein Konto, keine Telemetrie. Benachrichtigungen werden nur gezählt, nie gelesen oder gesendet. Verbindet sich nur mit GitHub (Updates).
+- Kein Konto, keine Telemetrie. Benachrichtigungen und Kontakte bleiben im Speicher des Geräts, nichts wird gespeichert oder gesendet. Verbindet sich nur mit GitHub (Updates).
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Home"></p>
 

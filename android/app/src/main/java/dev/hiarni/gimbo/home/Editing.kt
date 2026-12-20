@@ -35,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -143,7 +142,8 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     val image = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             val saved = withContext(Dispatchers.IO) { saveCustomImage(ctx, uri) }
-            if (saved != null) icon = saved else Apps.toast(ctx, t("Bild lässt sich nicht verwenden", "Can't use this image"))
+            // Toast statt Hinweis: der Hinweis läge unter der Abdunklung des offenen Dialogs
+            if (saved != null) icon = saved else android.widget.Toast.makeText(ctx, t("Bild lässt sich nicht verwenden", "Can't use this image"), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
     val px = (64 * density.density).roundToInt()
@@ -177,7 +177,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
 
     HomeTheme {
         val c = MaterialTheme.colorScheme
-        AlertDialog(
+        GimboDialog(
             onDismissRequest = onClose,
             title = { Text(t("Bearbeiten", "Edit")) },
             text = {
@@ -237,8 +237,8 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                     )
                 }
             },
-            confirmButton = { TextButton(::save) { Text(t("Speichern", "Save")) } },
-            dismissButton = { TextButton(onClose) { Text(t("Abbrechen", "Cancel")) } },
+            confirmButton = { DialogButton(t("Speichern", "Save"), onClick = ::save) },
+            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = onClose) },
         )
         if (packPick) IconPackPicker(onDismiss = { packPick = false }) { icon = it; packPick = false }
         if (glyphPick) GlyphPicker(onDismiss = { glyphPick = false }) { icon = it; glyphPick = false }
@@ -273,13 +273,11 @@ private fun Line(icon: androidx.compose.ui.graphics.vector.ImageVector, text: St
     }
 }
 
-/** Play Store mit der Suche nach Icon-Paketen, ohne Play Store im Browser. */
-fun openPackStore(ctx: android.content.Context) {
-    val q = Uri.encode("icon pack")
-    val flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("market://search?q=$q&c=apps")).addFlags(flags)) }
-        .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/search?q=$q&c=apps")).addFlags(flags)) } }
-}
+/** Icon-Pakete im App-Markt suchen; ohne Markt im Browser. */
+fun openPackStore(ctx: android.content.Context) = Chooser.open(ctx, Chooser.MARKET, t("Icon-Pakete suchen", "Find icon packs"), packStoreIntent(),
+    android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/search?q=${Uri.encode("icon pack")}&c=apps")))
+
+fun packStoreIntent() = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("market://search?q=${Uri.encode("icon pack")}&c=apps"))
 
 private val GLYPH_STYLE_NAMES get() = listOf("fill" to t("Farbig", "Filled"), "tonal" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
 
@@ -292,7 +290,7 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val argb = (0xFF000000 or color.toLong(16)).toInt()
     val (bg, fg) = Glyphs.colors(argb, style)
     val shape = iconShape(42.dp)
-    AlertDialog(
+    GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("Gimbo-Symbol", "Gimbo icon")) },
         text = {
@@ -326,7 +324,7 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+        confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
     )
 }
 
@@ -338,7 +336,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     val px = (44 * density.density).roundToInt()
     val spec = IconSpec(44.dp, px)
-    AlertDialog(
+    GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("Symbol einer anderen App", "Another app's icon")) },
         text = {
@@ -359,7 +357,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+        confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
     )
 }
 
@@ -376,7 +374,7 @@ fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     }
     val c = MaterialTheme.colorScheme
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { packCells.evictAll() } }
-    AlertDialog(
+    GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(packs.firstOrNull { it.first == pack }?.second ?: t("Icon-Paket", "Icon pack")) },
         text = {
@@ -397,7 +395,7 @@ fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+        confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
     )
 }
 
@@ -435,7 +433,7 @@ private fun PackCell(pkg: String, name: String, onClick: () -> Unit) {
 fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<String> = emptyList(), onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     var apps by remember { mutableStateOf(false) }
-    AlertDialog(
+    GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (apps) t("App öffnen", "Open app") else t("Aktion", "Action")) },
         text = {
@@ -450,7 +448,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
+        confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
     )
 }
 
@@ -516,12 +514,12 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
     }
     confirm?.let { p ->
         HomeTheme {
-            AlertDialog(
+            GimboDialog(
                 onDismissRequest = { confirm = null },
                 title = { Text(t("Seite ${p + 1} entfernen?", "Remove page ${p + 1}?")) },
                 text = { Text(t("Alles auf dieser Seite wird mit entfernt (Apps bleiben installiert).", "Everything on this page is removed too (apps stay installed).")) },
-                confirmButton = { TextButton({ removePage(p, pages); confirm = null }) { Text(t("Entfernen", "Remove")) } },
-                dismissButton = { TextButton({ confirm = null }) { Text(t("Abbrechen", "Cancel")) } },
+                confirmButton = { DialogButton(t("Entfernen", "Remove"), onClick = { removePage(p, pages); confirm = null }) },
+                dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { confirm = null }) },
             )
         }
     }
@@ -577,7 +575,7 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
     var newName by remember { mutableStateOf("") }
-    AlertDialog(
+    GimboDialog(
         onDismissRequest = onClose,
         title = { Text(Apps.label(app)) },
         text = {
@@ -600,7 +598,7 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClose) { Text(t("Fertig", "Done")) } },
+        confirmButton = { DialogButton(t("Fertig", "Done"), onClick = onClose) },
     )
 }
 

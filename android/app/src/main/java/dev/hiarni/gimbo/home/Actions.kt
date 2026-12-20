@@ -72,7 +72,7 @@ object Actions {
         when {
             a == Action.NONE -> Unit
             a == Action.DRAWER || a == Action.SEARCH || a == Action.PAGES || a == Action.WIDGETS -> ui(a)
-            a == Action.WALLPAPER -> open(ctx, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), label(a)))
+            a == Action.WALLPAPER -> Chooser.open(ctx, Chooser.WALLPAPER, label(a), Intent(Intent.ACTION_SET_WALLPAPER))
             a == Action.FLASHLIGHT -> Torch.toggle(ctx)
             a == Action.CAMERA -> if (!open(ctx, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) Apps.toast(ctx, t("Keine Kamera-App gefunden", "No camera app found"))
             a == Action.ASSISTANT -> if (!open(ctx, Intent(Intent.ACTION_ASSIST)) && !open(ctx, Intent(Intent.ACTION_VOICE_COMMAND)))
@@ -148,6 +148,19 @@ object Actions {
         else Intent(SystemSettings.ACTION_HOME_SETTINGS)
 
     fun openHomeSettings(ctx: Context) = open(ctx, Intent(SystemSettings.ACTION_HOME_SETTINGS))
+
+    /** Auswahl der Startbildschirm-Apps von Android; manche Hersteller haben sie nur unter Standard-Apps. */
+    fun switchHome(ctx: Context) {
+        if (!openHomeSettings(ctx) && !open(ctx, Intent(SystemSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))) open(ctx, Intent(SystemSettings.ACTION_SETTINGS))
+    }
+
+    /** Name des jetzigen Standard-Startbildschirms, null wenn keiner festgelegt ist. */
+    fun homeName(ctx: Context): String? = runCatching {
+        val pm = ctx.packageManager
+        val r = pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY) ?: return@runCatching null
+        // Ohne Standard antwortet die Auswahl des Systems selbst
+        if (r.activityInfo.packageName == "android" || r.activityInfo.name.endsWith("ResolverActivity")) null else r.loadLabel(pm).toString()
+    }.getOrNull()
 
     fun openNotificationAccess(ctx: Context) {
         val me = ComponentName(ctx, Badges.Listener::class.java)

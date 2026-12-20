@@ -20,6 +20,26 @@ object Badges {
     /** Paket + Profil-Seriennummer → Anzahl. Ein Wert für alle, unveränderlich: Compose sieht jede Änderung. */
     val counts = mutableStateOf<Map<String, Int>>(emptyMap())
     val connected = mutableStateOf(false)
+    /** Paket + Profil → neueste sichtbare Meldungen (höchstens 3), nur im Speicher; fürs Menü beim langen Drücken. */
+    val recent = mutableStateOf<Map<String, List<Note>>>(emptyMap())
+
+    class Note(val key: String, val title: String, val text: String, val time: Long, val intent: android.app.PendingIntent?, val clearable: Boolean, val autoCancel: Boolean)
+
+    /** Meldung öffnen wie aus der Leiste; „automatisch schließen“ wertet Android nur beim eigenen Antippen aus, also hier selbst. */
+    fun open(ctx: Context, n: Note): Boolean {
+        val pi = n.intent ?: return false
+        val ok = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                val o = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                pi.send(ctx, 0, null, null, null, null, o.toBundle())
+            } else pi.send()
+            true
+        }.getOrDefault(false)
+        if (ok && n.autoCancel && n.clearable) dismiss(n)
+        return ok
+    }
+
+    fun dismiss(n: Note) { runCatching { listener?.cancelNotification(n.key) } }
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
     fun key(pkg: String, serial: Long) = "$pkg#$serial"
@@ -38,7 +58,10 @@ object Badges {
     /** Nach Wechsel zwischen Punkt und Zahl sofort neu zählen. */
     fun refresh() { listener?.recount() }
 
-    internal fun publish(map: Map<String, Int>) = main.post { if (counts.value != map) counts.value = map }
+    internal fun publish(map: Map<String, Int>, notes: Map<String, List<Note>> = recent.value) = main.post {
+        if (counts.value != map) counts.value = map
+        if (recent.value !== notes) recent.value = notes
+    }
 
     /** Reine Zählregel (testbar): je Paket und Profil die sichtbaren Benachrichtigungen, Gruppen ohne Zusammenfassung. */
     fun count(list: List<Entry>): Map<String, Int> {
@@ -52,12 +75,18 @@ object Badges {
 
     data class Entry(val key: String, val badge: Boolean, val ongoing: Boolean, val summary: Boolean, val number: Int)
 
+    class Shown(val key: String, val visible: Boolean, val badge: Boolean, val ongoing: Boolean, val summary: Boolean, val note: Note?)
+
+    /** Meldungen fürs Menü: je App höchstens 3, neueste zuerst; laufende, Sammelmeldungen, Kanäle ohne Marke und geheime (ohne [Note]) fallen weg. */
+    fun notes(list: List<Shown>): Map<String, List<Note>> = list.filter { it.visible && it.badge && !it.ongoing && !it.summary && it.note != null }
+        .groupBy { it.key }.mapValues { (_, l) -> l.mapNotNull { it.note }.sortedByDescending { it.time }.take(3) }
+
     /** Zählen läuft hier, nie auf dem Bedien-Thread. */
     private val worker by lazy { Handler(HandlerThread("gimbo-badges").apply { start() }.looper) }
 
     class Listener : NotificationListenerService() {
         /** Eine Meldung, wie sie für die Marke zählt; nur im [worker] benutzt. [badge] folgt dem Ranking (Kanal-Einstellung). */
-        private class Raw(val key: String, val visible: Boolean, val ongoing: Boolean, val summary: Boolean, val number: Int, var badge: Boolean)
+        private class Raw(val key: String, val visible: Boolean, val ongoing: Boolean, val summary: Boolean, val number: Int, var badge: Boolean, val note: Note?)
 
         private val items = HashMap<String, Raw>()
 
@@ -71,7 +100,7 @@ object Badges {
             listener = null
             connected.value = false
             worker.post { items.clear() }
-            publish(emptyMap())
+            publish(emptyMap(), emptyMap())
             runCatching { requestRebind(ComponentName(this, Listener::class.java)) }
         }
 
@@ -116,7 +145,11 @@ object Badges {
             val n = sbn.notification
             val r = Ranking()
             // Leere Meldungen (ohne Titel und Text) zeigt auch Android nicht als Marke
-            val empty = n.extras?.getCharSequence(Notification.EXTRA_TITLE).isNullOrEmpty() && n.extras?.getCharSequence(Notification.EXTRA_TEXT).isNullOrEmpty()
+            val title = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = (n.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras?.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+            val empty = title.isEmpty() && text.isEmpty()
+            // Gesperrte Inhalte (Sperrbildschirm „privat“) zeigt auch Gimbo Home nicht im Menü
+            val secret = n.visibility == Notification.VISIBILITY_SECRET
             return Raw(
                 key = key(sbn.packageName, runCatching { Apps.serial(sbn.user) }.getOrDefault(0)),
                 visible = !empty && sbn.packageName != packageName,
@@ -124,13 +157,17 @@ object Badges {
                 summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
                 number = n.number,
                 badge = ranking?.getRanking(sbn.key, r) != true || r.canShowBadge(),
+                note = if (empty || secret) null else Note(sbn.key, title.take(80), text.take(160), sbn.postTime, n.contentIntent, sbn.isClearable, n.flags and Notification.FLAG_AUTO_CANCEL != 0),
             )
         }
 
         /** Mehrere Meldungen kurz hintereinander (z. B. Chat-Gruppe) nur einmal veröffentlichen. */
         private val run = Runnable {
+            // Schon getrennt: sonst käme dieser Stand nach dem leeren an und hielte alte Meldungen fest
+            if (listener !== this) return@Runnable
             val numbers = Store.settings.value.badges == "count"
-            publish(count(items.values.map { Entry(it.key, it.badge && it.visible, it.ongoing, it.summary, if (numbers) it.number else 1) }))
+            val notes = notes(items.values.map { Shown(it.key, it.visible, it.badge, it.ongoing, it.summary, it.note) })
+            publish(count(items.values.map { Entry(it.key, it.badge && it.visible, it.ongoing, it.summary, if (numbers) it.number else 1) }), notes)
         }
 
         private fun schedule() {

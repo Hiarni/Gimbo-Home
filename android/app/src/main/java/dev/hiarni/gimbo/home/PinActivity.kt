@@ -10,9 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 
 /** „Zum Startbildschirm“-Anfragen anderer Apps; Android schickt sie nur an den Standard-Startbildschirm. */
 class PinActivity : ComponentActivity() {
@@ -38,12 +36,12 @@ class PinActivity : ComponentActivity() {
         setContent {
             var asking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(resumed < 0) }
             if (asking) HomeTheme {
-                AlertDialog(
+                GimboDialog(
                     onDismissRequest = { finish() },
                     title = { Text(t("Zum Startbildschirm hinzufügen?", "Add to home screen?")) },
                     text = { Text(name) },
-                    confirmButton = { TextButton({ asking = false; if (accept(req)) finish() }) { Text(t("Hinzufügen", "Add")) } },
-                    dismissButton = { TextButton({ finish() }) { Text(t("Abbrechen", "Cancel")) } },
+                    confirmButton = { DialogButton(t("Hinzufügen", "Add"), onClick = { asking = false; if (accept(req)) finish() }) },
+                    dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { finish() }) },
                 )
             }
         }

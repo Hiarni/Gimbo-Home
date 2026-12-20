@@ -12,6 +12,15 @@
 
 </div>
 
+## 1.1.0
+
+- Drei eingebaute Symbolstile (Einfarbig in sechs Farben, Pastell, Graustufen), auf Wunsch eigener Stil für Dock und Ordner
+- Icon-Pakete mit Vorschau, Kalendersymbol mit heutigem Datum und angeglichenen fehlenden Symbolen
+- Eine Suche für alles: Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten
+- Letzte Benachrichtigungen im Menü eines Symbols, automatische Gruppen, Kennzeichen für neue Apps
+- Ausgeblendete Apps mit Fingerabdruck geschützt, Hintergrundbild aus der Galerie, Apps öffnen aus ihrem Symbol, Standard-Launcher jederzeit wechseln
+- Dialoge und Auswahlen im Gimbo-Design, App-Markt und Hintergrund-App mit „Nur einmal“ oder „Immer“
+
 ## 1.0.0
 
 - Startbildschirm mit freiem Raster und Halbraster, bis zu 12 Seiten, Ordnern und Widgets in jeder Größe, auch als Stapel

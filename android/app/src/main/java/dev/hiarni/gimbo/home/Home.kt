@@ -443,7 +443,11 @@ private fun Cell(
 
 /** Dock: eine Reihe fester Plätze in einem der Designs (Glas, Fläche, schwebend, Leiste, Linie, ohne). */
 @Composable
-private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope) {
+private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.dockIcons) { DockBody(state, items, scope) }
+
+@Composable
+private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope) {
     val s = Store.settings.value
     val density = LocalDensity.current
     val style = s.dockStyle

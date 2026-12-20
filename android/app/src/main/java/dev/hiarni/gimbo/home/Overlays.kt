@@ -37,17 +37,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -262,6 +261,35 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 14.dp))
                 }
                 if (shortcuts.isNotEmpty()) HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
+                // Freie Stelle: Symbolstil mit einem Tipp wechseln
+                if (item == null && app == null) {
+                    Text(t("Symbolstil", "Icon style"), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp))
+                    // Wischbar, damit bei großer Schrift kein Chip abgeschnitten wird
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                        for ((k, label) in listOf("" to t("Original", "Original"), IconStyle.MONO to t("Einfarbig", "Mono"), IconStyle.PASTEL to t("Pastell", "Pastel"), IconStyle.GRAY to t("Grau", "Gray"))) {
+                            val on = s.iconPack == k
+                            Text(label, color = if (on) c.onPrimaryContainer else c.onSurface, fontSize = 13.sp, maxLines = 1,
+                                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primaryContainer else c.surfaceVariant)
+                                    .clickable { Store.update { it.copy(iconPack = k) } }.padding(horizontal = 10.dp, vertical = 7.dp))
+                        }
+                    }
+                    HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
+                }
+                // Neueste Benachrichtigungen der App: antippen öffnet, ✕ entfernt (wie in der Leiste)
+                val notes = if (s.badges == "off") emptyList() else target?.let { (p, _, u) -> Badges.recent.value[Badges.key(p, u)] }.orEmpty()
+                for (n in notes) Row(
+                    Modifier.fillMaxWidth().clickable { close(); if (!Badges.open(ctx, n)) target?.let { (p, cl, u) -> Apps.launch(ctx, p, cl, u) } }
+                        .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        if (n.title.isNotEmpty()) Text(n.title, color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (n.text.isNotEmpty()) Text(n.text, color = c.onSurfaceVariant, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (n.clearable) Icon(Ic.Close, t("Entfernen", "Dismiss"), tint = c.onSurfaceVariant,
+                        modifier = Modifier.clip(CircleShape).clickable { Badges.dismiss(n) }.padding(8.dp).size(18.dp))
+                }
+                if (notes.isNotEmpty()) HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
                 for (e in entries) Row(
                     Modifier.fillMaxWidth().clickable { e.run() }.padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -276,6 +304,14 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
 
 @Composable
 fun FolderView(state: HomeState, scope: CoroutineScope) {
+    // Der offene Ordner liegt nicht im Dock-Baum: ein Ordner aus dem Dock übernimmt dessen Stil hier selbst
+    val s = Store.settings.value
+    val inDock = Store.items.value.firstOrNull { it.id == state.folder }?.inDock == true
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { if (inDock) s.dockIcons else "" }) { FolderViewBody(state, scope) }
+}
+
+@Composable
+private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
     val id = state.folder ?: return
     val items = Store.items.value
     val folder = items.firstOrNull { it.id == id && it.kind == Kind.FOLDER }
@@ -495,7 +531,7 @@ private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
     var v by remember(id) { mutableStateOf((item.pad ?: s.widgetPad).toFloat()) }
     // Erst beim Loslassen übernehmen: jede Änderung schickt dem Widget eine neue Größe
     fun apply(p: Int?) = Store.edit { list -> list.map { if (it.id == id) it.copy(pad = p) else it } }
-    AlertDialog(
+    GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("Rand um das Widget", "Widget margin")) },
         text = {
@@ -504,8 +540,8 @@ private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
                 androidx.compose.material3.Slider(v, { n -> v = n }, onValueChangeFinished = { apply(v.roundToInt()) }, valueRange = 0f..32f, steps = 15)
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(t("Fertig", "Done")) } },
-        dismissButton = { TextButton({ apply(null); onDismiss() }) { Text(t("Standard", "Default")) } },
+        confirmButton = { DialogButton(t("Fertig", "Done"), onClick = onDismiss) },
+        dismissButton = { DialogButton(t("Standard", "Default"), primary = false, onClick = { apply(null); onDismiss() }) },
     )
 }
 
@@ -514,6 +550,8 @@ fun Dialogs(state: HomeState) {
     val ctx = LocalContext.current
     HomeTheme {
         state.edit?.let { e -> EditDialog(e) { state.edit = null } }
+        ChooserHost()
+        NoticeHost(120.dp)
         state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
         state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
         state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->
@@ -526,7 +564,7 @@ fun Dialogs(state: HomeState) {
                 list + Item(Layout.nextId(list), Kind.ACTION, DESKTOP, spot.first, spot.second, spot.third, u, u, shortcut = action)
             }
         } }
-        if (Actions.needAccessibility.value) AlertDialog(
+        if (Actions.needAccessibility.value) GimboDialog(
             onDismissRequest = { Actions.needAccessibility.value = false },
             title = { Text(t("Bedienungshilfe nötig", "Accessibility needed")) },
             text = {
@@ -535,8 +573,8 @@ fun Dialogs(state: HomeState) {
                     "Lock, recent apps, screenshot, power menu and split screen only work through the “Gimbo Home” accessibility service. It reads no content and sees nothing of other apps; it only triggers these actions.\n\nPick “Gimbo Home” in the list and turn it on.",
                 ))
             },
-            confirmButton = { TextButton({ Actions.needAccessibility.value = false; Actions.openAccessibility(ctx) }) { Text(t("Öffnen", "Open")) } },
-            dismissButton = { TextButton({ Actions.needAccessibility.value = false }) { Text(t("Abbrechen", "Cancel")) } },
+            confirmButton = { DialogButton(t("Öffnen", "Open"), onClick = { Actions.needAccessibility.value = false; Actions.openAccessibility(ctx) }) },
+            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { Actions.needAccessibility.value = false }) },
         )
     }
 }

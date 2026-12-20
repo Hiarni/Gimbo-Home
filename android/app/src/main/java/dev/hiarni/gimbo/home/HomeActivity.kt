@@ -83,6 +83,7 @@ class HomeActivity : ComponentActivity() {
         setContent {
             val s = Store.settings.value
             val dark = isDark()
+            androidx.compose.runtime.SideEffect { Icons.setDark(dark) }
             val drawerUp by remember { derivedStateOf { state.drawer > 0.5f } } // nicht bei jedem Bild der Schublade neu aufbauen
             // Helles Hintergrundbild (Android 12+ meldet, ob dunkle Schrift darauf besser lesbar ist): dunkle Symbole in der Statusleiste
             var wallLight by remember { mutableStateOf(wallpaperIsLight()) }
@@ -159,6 +160,7 @@ class HomeActivity : ComponentActivity() {
         super.onResume()
         state.resumed++
         Badges.ensure(this)
+        Icons.checkDay()
         if (Store.settings.value.updates) thread(name = "gimbo-update") {
             Updater.checkIfDue(this)
             (Updater.state as? UpdateState.Available)?.let { notifyUpdate(it.info) }

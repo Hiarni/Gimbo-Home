@@ -22,7 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import java.text.Collator
 
 /** Eine startbare App (je Profil: Arbeitsprofil-Apps erscheinen eigens, mit Koffer-Abzeichen). */
-data class AppInfo(val pkg: String, val cls: String, val user: UserHandle, val serial: Long, val label: String, val system: Boolean, val installed: Long = 0) {
+data class AppInfo(val pkg: String, val cls: String, val user: UserHandle, val serial: Long, val label: String, val system: Boolean, val installed: Long = 0, val category: Int = -1) {
     val key get() = "$pkg/$cls#$serial"
     val component get() = ComponentName(pkg, cls)
 }
@@ -62,6 +62,11 @@ object Apps {
     fun serial(user: UserHandle) = um.getSerialNumberForUser(user)
     fun user(serial: Long): UserHandle? = um.getUserForSerialNumber(serial)
     fun info(key: String): LauncherActivityInfo? = infos[key]
+
+    /** Seit Gimbo Home da ist installiert, in den letzten 3 Tagen, noch nie geöffnet. */
+    fun recent(a: AppInfo): Boolean = a.installed > selfInstalled && System.currentTimeMillis() - a.installed < 3L * 24 * 3600 * 1000
+
+    private val selfInstalled by lazy { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime }.getOrDefault(Long.MAX_VALUE) }
     fun find(pkg: String, cls: String, serial: Long) = list.value.firstOrNull { it.pkg == pkg && it.cls == cls && it.serial == serial }
 
     /** Liste neu aufbauen (im Hintergrund), danach [then] auf dem Hauptthread mit der alten und neuen Liste. */
@@ -77,7 +82,7 @@ object Apps {
             val serial = serial(user)
             for (a in acts) {
                 val ai = AppInfo(a.componentName.packageName, a.componentName.className, user, serial, a.label?.toString().orEmpty().trim(),
-                    a.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0, a.firstInstallTime)
+                    a.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0, a.firstInstallTime, a.applicationInfo.category)
                 st[ai.key] = runCatching { java.io.File(a.applicationInfo.sourceDir).lastModified() }.getOrDefault(0L)
                 if (ai.pkg == app.packageName && user == myUser) continue // sich selbst nicht in der Schublade zeigen
                 map[ai.key] = a
@@ -142,15 +147,23 @@ object Apps {
 
     fun label(a: AppInfo) = Store.settings.value.names[a.key] ?: a.label
 
+    /** Öffnen aus dem Symbol heraus (Fensterkoordinaten); ohne Fenster oder abgeschaltet die Animation von Android. */
+    fun reveal(ctx: Context, bounds: Rect?): android.os.Bundle? {
+        if (bounds == null || !Store.settings.value.launchAnim) return null
+        val v = (ctx as? android.app.Activity)?.window?.decorView ?: return null
+        return android.app.ActivityOptions.makeClipRevealAnimation(v, bounds.left, bounds.top, bounds.width(), bounds.height()).toBundle()
+    }
+
     fun launch(ctx: Context, pkg: String, cls: String, serial: Long, bounds: Rect? = null) {
         val user = user(serial) ?: return toast(ctx, t("App nicht gefunden", "App not found"))
         Usage.record("$pkg/$cls#$serial")
+        val opts = reveal(ctx, bounds)
         try {
-            la.startMainActivity(ComponentName(pkg, cls), user, bounds, null)
+            la.startMainActivity(ComponentName(pkg, cls), user, bounds, opts)
         } catch (e: Exception) {
             // Komponente weg (z. B. nach Update umbenannt): die Haupt-Aktivität des Pakets versuchen
             val alt = runCatching { la.getActivityList(pkg, user).firstOrNull() }.getOrNull()
-            if (alt != null) runCatching { la.startMainActivity(alt.componentName, user, bounds, null) }.onFailure { toast(ctx, t("App lässt sich nicht starten", "Can't open the app")) }
+            if (alt != null) runCatching { la.startMainActivity(alt.componentName, user, bounds, opts) }.onFailure { toast(ctx, t("App lässt sich nicht starten", "Can't open the app")) }
             else toast(ctx, t("App nicht gefunden", "App not found"))
         }
     }
@@ -198,13 +211,13 @@ object Apps {
     fun startShortcut(ctx: Context, pkg: String, id: String, serial: Long, bounds: Rect? = null) {
         val user = user(serial) ?: return
         try {
-            la.startShortcut(pkg, id, bounds, null, user)
+            la.startShortcut(pkg, id, bounds, reveal(ctx, bounds), user)
         } catch (e: Exception) {
             toast(ctx, t("Verknüpfung nicht verfügbar", "Shortcut not available"))
         }
     }
 
-    fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
+    fun toast(ctx: Context, s: String) = Notice.show(ctx, s)
 }
 
 /** Starts über Gimbo Home, nur lokal: kein Nutzungszugriff aufs System nötig; gebündelt im Hintergrund gespeichert. */

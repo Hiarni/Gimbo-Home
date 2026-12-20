@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -90,8 +89,13 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val start = intent.getStringExtra("page") ?: "main"
-        setContent { HomeTheme { SettingsUi(start, resumed.intValue) { finish() } } }
+        // Die geschützte Liste nie direkt von außen öffnen
+        val start = (intent.getStringExtra("page") ?: "main").let { if (it == "hidden" && Store.settings.value.protectHidden) "main" else it }
+        setContent {
+            val dark = isDark()
+            androidx.compose.runtime.SideEffect { Icons.setDark(dark) }
+            HomeTheme { SettingsUi(start, resumed.intValue) { finish() }; ChooserHost(); NoticeHost(24.dp) }
+        }
     }
 
     override fun onResume() {
@@ -103,6 +107,56 @@ class SettingsActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         Store.flush()
+        Guard.unlocked = false
+    }
+}
+
+/** Zuschneiden über das System; kann es das Bild nicht (fremder Anbieter), direkt für Start- und Sperrbildschirm setzen. */
+private suspend fun setWallpaper(ctx: android.content.Context, uri: android.net.Uri) {
+    val wm = android.app.WallpaperManager.getInstance(ctx)
+    val crop = runCatching { wm.getCropAndSetWallpaperIntent(uri) }.getOrNull()
+    if (crop != null && Actions.open(ctx, crop)) return
+    val ok = withContext(Dispatchers.IO) {
+        runCatching { ctx.contentResolver.openInputStream(uri)?.use { wm.setStream(it) } != null }.getOrDefault(false)
+    }
+    Apps.toast(ctx, if (ok) t("Hintergrundbild gesetzt", "Wallpaper set") else t("Bild lässt sich nicht verwenden", "Can't use this image"))
+}
+
+/** Entsperren mit Fingerabdruck, Gesicht oder PIN des Geräts; ohne Bildschirmsperre gibt es nichts zu schützen. */
+object Guard {
+    @Volatile var unlocked = false
+
+    fun secure(ctx: android.content.Context) = runCatching { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }.getOrDefault(false)
+}
+
+/** Liefert eine Funktion, die [onOk] erst nach Entsperren ausführt (bis die Einstellungen verlassen werden). */
+@Composable
+fun rememberUnlock(onOk: () -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val ok = androidx.compose.runtime.rememberUpdatedState(onOk)
+    val legacy = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) { Guard.unlocked = true; ok.value() }
+    }
+    return remember(ctx) {
+        {
+            if (Guard.unlocked || !Guard.secure(ctx)) { Guard.unlocked = true; ok.value() }
+            else if (Build.VERSION.SDK_INT >= 29) {
+                val title = t("Ausgeblendete Apps", "Hidden apps")
+                val b = android.hardware.biometrics.BiometricPrompt.Builder(ctx).setTitle(title)
+                @Suppress("DEPRECATION")
+                if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL) else b.setDeviceCredentialAllowed(true)
+                runCatching {
+                    b.build().authenticate(android.os.CancellationSignal(), ctx.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { Guard.unlocked = true; ok.value() }
+                    })
+                }.onFailure { Apps.toast(ctx, t("Entsperren nicht möglich", "Can't unlock")) }
+            } else {
+                @Suppress("DEPRECATION")
+                val i = ctx.getSystemService(android.app.KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(t("Ausgeblendete Apps", "Hidden apps"), null)
+                if (i != null) legacy.launch(i) else { Guard.unlocked = true; ok.value() }
+            }
+        }
     }
 }
 
@@ -116,6 +170,10 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
     val go = { p: String -> stack = stack + p }
     val back = { if (stack.size > 1) stack = stack.dropLast(1) else onClose() }
     BackHandler { back() }
+    // Nach Verlassen (Home, Zuletzt verwendet) ist die geschützte Liste wieder zu
+    LaunchedEffect(tick) {
+        if (Store.settings.value.protectHidden && !Guard.unlocked && "hidden" in stack) stack = stack.filter { it != "hidden" }.ifEmpty { listOf("main") }
+    }
     val c = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         Header(title(page), onBack = back)
@@ -223,7 +281,7 @@ private fun Choice(title: String, value: String, options: List<Pair<String, Stri
         Text(title, color = c.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Text(options.firstOrNull { it.first == value }?.second ?: Actions.label(value), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
-    if (open) AlertDialog(
+    if (open) GimboDialog(
         onDismissRequest = { open = false },
         title = { Text(title) },
         text = {
@@ -235,7 +293,7 @@ private fun Choice(title: String, value: String, options: List<Pair<String, Stri
                 extra?.invoke { open = false }
             }
         },
-        confirmButton = { TextButton({ open = false }) { Text(t("Schließen", "Close")) } },
+        confirmButton = { DialogButton(t("Schließen", "Close"), onClick = { open = false }) },
     )
 }
 
@@ -265,13 +323,17 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
         Nav(Ic.Dock, title("dock"), if (s.dock) label(DOCK_NAMES, s.dockStyle) + " · " + t("${s.dockCapacity} Plätze", "${s.dockCapacity} slots") else t("Aus", "Off")) { go("dock") }
         Nav(Ic.Apps, title("drawer"), label(DRAWER_NAMES, s.drawerStyle) + " · " + label(SORT_NAMES, s.drawerSort)) { go("drawer") }
         Nav(Ic.Folder, title("folders"), label(FOLDER_NAMES, s.folderStyle) + " · " + label(FOLDER_OPEN_NAMES, s.folderOpen)) { go("folders") }
-        Nav(Ic.Palette, title("icons"), if (s.iconPack.isEmpty()) t("System", "System") else t("Icon-Paket", "Icon pack")) { go("icons") }
+        Nav(Ic.Palette, title("icons"), styleLabel(s.iconPack)) { go("icons") }
         Nav(Ic.Gesture, title("gestures"), Actions.label(s.swipeUp) + " · " + Actions.label(s.doubleTap)) { go("gestures") }
         Nav(Ic.Bell, title("badges"), badgeLabel(s.badges) + if (s.badges != "off") " · " + label(BADGE_COLOR_NAMES, s.badgeColor) else "") { go("badges") }
         Nav(Ic.Wallpaper, title("wallpaper"), if (s.dim > 0) t("Abgedunkelt ${s.dim} %", "Dimmed ${s.dim} %") else t("Bild, Abdunkeln, Verläufe", "Image, dim, shades")) { go("wallpaper") }
         Nav(Ic.Tune, title("look"), themeLabel(s.theme)) { go("look") }
     }
     Group {
+        // Immer da, auch wenn Gimbo Home schon Standard ist: zum Zurück- oder Weiterwechseln
+        val current = remember(tick) { if (isHome != null) "Gimbo Home" else Actions.homeName(ctx) }
+        Nav(Ic.Home, t("Standard-Launcher wechseln", "Change default launcher"),
+            current?.let { t("Jetzt: $it", "Now: $it") } ?: t("Keiner festgelegt", "None set")) { Actions.switchHome(ctx) }
         Nav(Ic.Shield, title("access")) { go("access") }
         Nav(Ic.History, title("backup"), if (s.autoBackup) t("Automatisch täglich", "Automatic, daily") else t("Nur von Hand", "Manual only")) { go("backup") }
         Nav(Ic.Info, title("about"), "Version ${BuildConfig.VERSION_NAME}") { go("about") }
@@ -485,6 +547,7 @@ private fun HomePage() {
         Toggle(t("Layout sperren", "Lock layout"), t("Nichts versehentlich verschieben oder entfernen", "Prevent accidental moves and removals"), s.lockLayout) { v -> set { it.copy(lockLayout = v) } }
         Toggle(t("Statusleiste anzeigen", "Show status bar"), value = s.statusBar) { v -> set { it.copy(statusBar = v) } }
         Toggle(t("Querformat erlauben", "Allow landscape"), t("Auf Tablets immer an", "Always on for tablets"), s.rotate) { v -> set { it.copy(rotate = v) } }
+        Toggle(t("Apps aus dem Symbol öffnen", "Open apps from their icon"), t("Die App wächst aus dem angetippten Symbol", "The app grows out of the tapped icon"), s.launchAnim) { v -> set { it.copy(launchAnim = v) } }
     }
     Note(t("Jedes Symbol lässt sich per langem Druck › Bearbeiten umbenennen und mit eigenem Bild oder einem Symbol aus einem Icon-Paket versehen.",
         "Long press any icon › Edit to rename it or give it your own image or an icon from an icon pack."))
@@ -543,6 +606,7 @@ private fun DockPage() {
 @Composable
 private fun DrawerPage(go: (String) -> Unit) {
     val s = Store.settings.value
+    val ctx = LocalContext.current
     Group(t("Design", "Design")) {
         StylePicker(DRAWER_NAMES, s.drawerStyle, { k -> DrawerPreview(k, s.drawerBg) }) { v -> set { it.copy(drawerStyle = v) } }
     }
@@ -565,6 +629,16 @@ private fun DrawerPage(go: (String) -> Unit) {
     Group(t("Suche", "Search")) {
         Choice(t("Suchfeld", "Search field"), s.drawerSearch, TOP_BOTTOM_NAMES) { v -> set { it.copy(drawerSearch = v) } }
         Toggle(t("Tastatur sofort öffnen", "Open keyboard right away"), value = s.drawerKeyboard) { v -> set { it.copy(drawerKeyboard = v) } }
+        Toggle(t("Rechner und Einheiten", "Calculator and units"), t("„12*7“, „19 % von 240“, „5 km in mi“", "“12*7”, “19 % of 240”, “5 km in mi”"), s.searchCalc) { v -> set { it.copy(searchCalc = v) } }
+        Toggle(t("Android-Einstellungen", "Android settings"), t("Etwa „WLAN“ oder „Akku“ direkt öffnen", "Open e.g. “Wi-Fi” or “Battery” directly"), s.searchSettings) { v -> set { it.copy(searchSettings = v) } }
+        val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) set { it.copy(searchContacts = true) }
+            else Apps.toast(ctx, t("Zugriff auf Kontakte unter App-Info › Berechtigungen erlauben", "Allow contacts under App info › Permissions"))
+        }
+        Toggle(t("Kontakte", "Contacts"), t("Braucht Zugriff auf Kontakte; nichts verlässt das Gerät", "Needs contacts access; nothing leaves the device"), s.searchContacts) { v ->
+            if (!v) set { it.copy(searchContacts = false) }
+            else if (ContactSearch.allowed(ctx)) set { it.copy(searchContacts = true) } else contacts.launch(android.Manifest.permission.READ_CONTACTS)
+        }
     }
     Group(t("Gruppen und Ordner", "Groups and folders")) {
         Nav(Ic.Folder, title("groups"), if (s.groups.isEmpty()) t("Keine", "None") else s.groups.joinToString(" · ") { it.first }) { go("groups") }
@@ -578,8 +652,18 @@ private fun DrawerPage(go: (String) -> Unit) {
             if (s.drawerStyle == "pages") Note(t("In der Darstellung „Seiten“ erscheinen Gruppen als Tabs.", "In the “Pages” layout, groups show as tabs."))
         }
     }
+    Group(t("Neue Apps und Kategorien", "New apps and categories")) {
+        Toggle(t("Neue Apps kennzeichnen", "Mark new apps"), t("Ein Punkt vor dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "A dot before the name until you open it from Gimbo Home (3 days at most)"), s.drawerNew) { v -> set { it.copy(drawerNew = v) } }
+        Toggle(t("Automatische Gruppen", "Automatic groups"), t("Spiele, Fotos, Musik … nach der Angabe der App selbst", "Games, photos, music … as the app itself declares"), s.drawerAutoGroups) { v -> set { it.copy(drawerAutoGroups = v) } }
+    }
+    val openHidden = rememberUnlock { go("hidden") }
+    val stopProtect = rememberUnlock { set { it.copy(protectHidden = false) } }
     Group {
-        Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { go("hidden") }
+        Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
+        val secure = remember { Guard.secure(ctx) }
+        Toggle(t("Liste schützen", "Protect the list"),
+            if (secure) t("Nur nach Fingerabdruck oder PIN des Geräts", "Only after fingerprint or device PIN") else t("Erst eine Bildschirmsperre einrichten", "Set up a screen lock first"),
+            s.protectHidden) { v -> if (!v) stopProtect() else if (secure) { Guard.unlocked = true; set { it.copy(protectHidden = true) } } }
     }
     Note(t("„Zuletzt benutzt“ und „Meistgenutzt“ zählen nur Starts über Gimbo Home und bleiben auf diesem Gerät.",
         "“Recently used” and “Most used” only count launches from Gimbo Home and stay on this device."))
@@ -613,7 +697,7 @@ private fun GroupsPage() {
     }
     editing?.let { name ->
         val apps = s.groups.firstOrNull { it.first == name }?.second ?: emptySet()
-        AlertDialog(
+        GimboDialog(
             onDismissRequest = { editing = null },
             title = { Text(name) },
             text = {
@@ -626,7 +710,7 @@ private fun GroupsPage() {
                     }
                 }
             },
-            confirmButton = { TextButton({ editing = null }) { Text(t("Fertig", "Done")) } },
+            confirmButton = { DialogButton(t("Fertig", "Done"), onClick = { editing = null }) },
         )
     }
 }
@@ -636,8 +720,15 @@ private fun WallpaperPage() {
     val ctx = LocalContext.current
     val s = Store.settings.value
     Group {
-        Nav(Ic.Wallpaper, t("Hintergrundbild wählen", "Choose wallpaper"), t("Über die Auswahl von Android", "Using Android's picker")) {
-            Actions.open(ctx, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), t("Hintergrundbild", "Wallpaper")))
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { setWallpaper(ctx, uri) } }
+        Nav(Ic.Image, t("Foto aus der Galerie", "Photo from gallery"), t("Zuschneiden und als Hintergrund setzen", "Crop and set as wallpaper")) { gallery.launch("image/*") }
+        Nav(Ic.Wallpaper, t("Hintergrundbild wählen", "Choose wallpaper"), t("Designs oder Live-Hintergründe", "Themes or live wallpapers")) {
+            Chooser.open(ctx, Chooser.WALLPAPER, t("Hintergrundbild", "Wallpaper"), Intent(Intent.ACTION_SET_WALLPAPER))
+        }
+        // Deinstalliert: Zeile weg, beim nächsten Öffnen fragt die Auswahl wieder
+        remember(s.defaults) { Chooser.savedLabel(ctx, Chooser.WALLPAPER, Intent(Intent.ACTION_SET_WALLPAPER)) }?.let { name ->
+            Nav(Ic.Refresh, t("Immer mit $name", "Always with $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.WALLPAPER, null) }
         }
     }
     Group(t("Lesbarkeit", "Readability")) {
@@ -671,18 +762,59 @@ private fun HiddenPage() {
     }
 }
 
+/** Erste fünf Apps des Docks, sonst der Liste: daran zeigt jede Option ihre Wirkung. */
+private fun previewApps(): List<AppInfo> {
+    val all = Apps.list.value
+    val dock = Store.items.value.filter { it.kind == Kind.APP && it.inDock }.sortedBy { it.x }
+        .mapNotNull { i -> all.firstOrNull { it.pkg == i.pkg && it.cls == i.cls && it.serial == i.user } }
+    return (dock + all).distinctBy { it.key }.take(5)
+}
+
+fun styleLabel(id: String, packs: List<Pair<String, String>> = emptyList()) = when (id) {
+    "" -> t("Original", "Original")
+    IconStyle.MONO -> t("Gimbo Einfarbig", "Gimbo Mono")
+    IconStyle.PASTEL -> t("Gimbo Pastell", "Gimbo Pastel")
+    IconStyle.GRAY -> t("Gimbo Graustufen", "Gimbo Greyscale")
+    else -> packs.firstOrNull { it.first == id }?.second ?: t("Icon-Paket", "Icon pack")
+}
+
 @Composable
 private fun IconsPage() {
     val ctx = LocalContext.current
     val s = Store.settings.value
-    val packs = remember { IconPacks.installed(ctx) }
-    Group(t("Icon-Paket", "Icon pack")) {
-        Choice(t("Paket", "Pack"), s.iconPack, listOf("" to t("System", "System")) + packs) { v -> set { it.copy(iconPack = v) } }
-        if (packs.isEmpty()) {
-            Note(t("Keine Icon-Pakete installiert. Pakete für Nova, ADW oder Apex funktionieren hier auch.", "No icon packs installed. Packs for Nova, ADW or Apex work here too."))
-            Nav(Ic.Download, t("Icon-Pakete im Play Store", "Icon packs in the Play Store")) { openPackStore(ctx) }
+    var packs by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    LaunchedEffect(Unit) { packs = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
+    val sample = remember(Apps.list.value, Store.items.value) { previewApps() }
+    Group(t("Symbolstil", "Icon style")) {
+        StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample)
+        StyleOption(IconStyle.MONO, styleLabel(IconStyle.MONO), t("Ruhig in Gimbo-Blau, passt zu hell und dunkel", "Calm Gimbo blue, fits light and dark"), sample)
+        StyleOption(IconStyle.PASTEL, styleLabel(IconStyle.PASTEL), t("Sanfte Farben, jede App in ihrem eigenen Ton", "Soft colours, each app in its own tone"), sample)
+        StyleOption(IconStyle.GRAY, styleLabel(IconStyle.GRAY), t("Die Originale ohne Farbe", "The originals without colour"), sample)
+    }
+    if (IconStyle.MONO in listOf(s.iconPack, s.dockIcons, s.folderIcons)) Group(t("Farbe von Einfarbig", "Monochrome colour")) {
+        MonoColors(s.monoColor) { v -> set { it.copy(monoColor = v) } }
+    }
+    Group(t("Dock und Ordner", "Dock and folders")) {
+        val area = buildList {
+            add("" to t("Wie überall", "Same as everywhere")); add(IconStyle.ORIGINAL to styleLabel(""))
+            for (k in IconStyle.ALL) add(k to styleLabel(k))
+            packs?.let { addAll(it) }
+        }
+        Choice(t("Symbolstil im Dock", "Icon style in the dock"), s.dockIcons, area) { v -> set { it.copy(dockIcons = v) } }
+        Choice(t("Symbolstil in Ordnern", "Icon style in folders"), s.folderIcons, area) { v -> set { it.copy(folderIcons = v) } }
+    }
+    Group(t("Icon-Pakete", "Icon packs")) {
+        val list = packs
+        if (list != null) for ((p, label) in list) StyleOption(p, label, null, sample, pack = true)
+        if (list?.isEmpty() == true) Note(t("Noch keine Icon-Pakete installiert. Jedes Paket für Nova, ADW oder Apex funktioniert hier, samt Kalendersymbol mit dem heutigen Datum.",
+            "No icon packs installed yet. Any pack for Nova, ADW or Apex works here, including a calendar icon with today's date."))
+        Nav(Ic.Download, t("Icon-Pakete holen", "Get icon packs"), t("Im App-Markt suchen", "Search the app store")) { openPackStore(ctx) }
+        remember(s.defaults) { Chooser.savedLabel(ctx, Chooser.MARKET, packStoreIntent()) }?.let { name ->
+            Nav(Ic.Refresh, t("App-Markt: immer $name", "App store: always $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.MARKET, null) }
         }
     }
+    Note(t("Fehlt eine App im Paket, gleicht Gimbo Home ihr Symbol an, wenn das Paket dafür Hintergrund oder Maske mitbringt. Einzelne Symbole: lange drücken › Bearbeiten.",
+        "If a pack lacks an app, Gimbo Home adapts its icon when the pack provides a background or mask for it. Single icons: long press › Edit."))
     Group(t("Form", "Shape")) {
         Choice(
             t("Symbolform", "Icon shape"), s.shape,
@@ -902,6 +1034,7 @@ private fun AccessPage(tick: Int) {
         Status(t("Standard-Startbildschirm", "Default home app"), t("Damit die Home-Taste hierher führt", "So the home button leads here"), home) {
             setHome()
         }
+        Nav(Ic.Home, t("Standard-Launcher wechseln", "Change default launcher"), t("Startbildschirm-Auswahl von Android öffnen", "Open Android's home app picker")) { Actions.switchHome(ctx) }
     }
     Group(t("Für Extras", "For extras")) {
         Status(t("Benachrichtigungszugriff", "Notification access"), t("Für die Marken an den Symbolen", "For the dots on icons"), badges) { Actions.openNotificationAccess(ctx) }
@@ -1037,7 +1170,7 @@ private fun BackupPage() {
         }
     }
     foreign?.let { r ->
-        AlertDialog(
+        GimboDialog(
             onDismissRequest = { foreign = null },
             title = { Text(t("Startbildschirm übernehmen?", "Import home screen?")) },
             text = { Text(t(
@@ -1048,7 +1181,7 @@ private fun BackupPage() {
                     (if (r.skipped > 0) ", ${r.skipped} skipped (app missing here or old shortcut type)" else "") +
                     ".\n\nHome screen and dock will be replaced, grid ${r.cols} × ${r.rows}${if (r.subgrid) " (fine)" else ""}. Your other settings stay. Widgets reconnect where Android allows; otherwise they show “Set up widget”. The current state is backed up first.",
             )) },
-            confirmButton = { TextButton({
+            confirmButton = { DialogButton(t("Übernehmen", "Import"), onClick = {
                 foreign = null
                 Store.snapshot()
                 val cur = Store.settings.value
@@ -1060,8 +1193,8 @@ private fun BackupPage() {
                 r.items.filter { it.kind == Kind.SHORTCUT }.map { it.pkg to it.user }.distinct().forEach { (p, u) -> Apps.syncPins(Store.items.value, p, u) }
                 list = Store.autoBackups()
                 Apps.toast(ctx, t("Übernommen", "Imported"))
-            }) { Text(t("Übernehmen", "Import")) } },
-            dismissButton = { TextButton({ foreign = null }) { Text(t("Abbrechen", "Cancel")) } },
+            }) },
+            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { foreign = null }) },
         )
     }
     Group(t("Automatisch", "Automatic")) {
@@ -1086,12 +1219,12 @@ private fun BackupPage() {
         }
     }
     pending?.let { data ->
-        AlertDialog(
+        GimboDialog(
             onDismissRequest = { pending = null },
             title = { Text(t("Sicherung übernehmen?", "Restore backup?")) },
             text = { Text(t("Startbildschirm und Einstellungen werden ersetzt (${data.second.size} Einträge). Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“.",
                 "Home screen and settings will be replaced (${data.second.size} items). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
-            confirmButton = { TextButton({
+            confirmButton = { DialogButton(t("Übernehmen", "Restore"), onClick = {
                 val images = pendingImages
                 pending = null
                 pendingImages = emptyMap()
@@ -1101,8 +1234,8 @@ private fun BackupPage() {
                     list = Store.autoBackups()
                     Apps.toast(ctx, t("Übernommen", "Restored"))
                 }
-            }) { Text(t("Übernehmen", "Restore")) } },
-            dismissButton = { TextButton({ pending = null }) { Text(t("Abbrechen", "Cancel")) } },
+            }) },
+            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { pending = null }) },
         )
     }
 }
@@ -1172,4 +1305,66 @@ private fun ChangelogPage() {
             }
         }
     }
+}
+
+/** Farbtupfer wie bei Android: antippen wählt. */
+@Composable
+private fun MonoColors(value: String, onChange: (String) -> Unit) {
+    val dark = isDark()
+    val names = mapOf("blue" to t("Blau", "Blue"), "mint" to t("Minze", "Mint"), "violet" to t("Violett", "Violet"),
+        "coral" to t("Koralle", "Coral"), "sand" to t("Sand", "Sand"), "slate" to t("Schiefer", "Slate"))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        for (k in Settings.MONO_COLORS) {
+            val (bg, fg) = IconStyle.mono(k, dark)
+            Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable { onChange(k) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(bg))
+                        .border(if (k == value) 2.dp else 0.dp, if (k == value) Accent else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(14.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(fg))) }
+                Text(names[k] ?: k, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppInfo>, pack: Boolean = false) {
+    val c = MaterialTheme.colorScheme
+    val on = Store.settings.value.iconPack == id
+    var info by remember(id) { mutableStateOf(sub) }
+    if (pack) LaunchedEffect(id) {
+        info = withContext(Dispatchers.IO) {
+            val n = Icons.packSize(id)
+            val all = Apps.list.value
+            val fits = if (n == null) 0 else Icons.coverage(id, all)
+            if (n == null) t("Lässt sich nicht laden", "Can't be loaded")
+            else t("$n Symbole · passt zu $fits von ${all.size} Apps", "$n icons · fits $fits of ${all.size} apps")
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().clickable { set { it.copy(iconPack = id) } }
+            .background(if (on) c.primaryContainer.copy(alpha = 0.55f) else androidx.compose.ui.graphics.Color.Transparent)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                info?.let { Text(it, color = c.onSurfaceVariant, fontSize = 13.sp) }
+            }
+            if (on) Icon(Ic.Check, t("Gewählt", "Selected"), tint = Accent, modifier = Modifier.size(22.dp))
+        }
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { for (a in apps) PreviewIcon(id, a) }
+    }
+}
+
+@Composable
+private fun PreviewIcon(id: String, a: AppInfo) {
+    val px = (40 * LocalContext.current.resources.displayMetrics.density).roundToInt()
+    val gen = Icons.generation.intValue
+    val dark = isDark()
+    val mono = Store.settings.value.monoColor
+    var icon by remember(id, a.key, mono) { mutableStateOf(Icons.previewCached(id, a.pkg, a.cls, a.serial, px)) }
+    LaunchedEffect(id, a.key, gen, dark, mono) { Icons.previewWith(id, a.pkg, a.cls, a.serial, px)?.let { icon = it } }
+    IconImage(icon, IconSpec(40.dp, px))
 }

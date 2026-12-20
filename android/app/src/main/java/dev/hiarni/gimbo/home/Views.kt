@@ -48,6 +48,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 /** Symbolgröße: einmal berechnet, überall gleich (Startbildschirm, Dock, Ordner, Schublade): ein Cache-Eintrag je App. */
 data class IconSpec(val dp: Dp, val px: Int)
 
+/** Eigener Symbolstil eines Bereichs (Dock, Ordner); leer = wie überall. */
+val LocalIconStyle = androidx.compose.runtime.staticCompositionLocalOf { "" }
+
 val LabelStyle = TextStyle(
     color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
     shadow = Shadow(Color(0xAA000000), Offset(0f, 1.5f), 4f),
@@ -66,8 +69,9 @@ fun itemLabel(item: Item): String = when (item.kind) {
 fun appIcon(pkg: String, cls: String, serial: Long, px: Int): Icon? {
     val gen = Icons.generation.intValue
     val apps = Apps.list.value
-    val icon by produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px)), pkg, cls, serial, px, gen, apps) {
-        value = Icons.app(pkg, cls, serial, px) ?: value
+    val area = LocalIconStyle.current.ifEmpty { null }
+    val icon by produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area)), pkg, cls, serial, px, gen, apps, area) {
+        value = Icons.app(pkg, cls, serial, px, area) ?: value
     }
     return icon
 }
@@ -76,8 +80,9 @@ fun appIcon(pkg: String, cls: String, serial: Long, px: Int): Icon? {
 fun shortcutIcon(pkg: String, id: String, serial: Long, px: Int): Icon? {
     val gen = Icons.generation.intValue
     val ver = Apps.shortcutsVersion.intValue
-    val icon by produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px)), pkg, id, serial, px, gen, ver) {
-        value = Icons.shortcut(pkg, id, serial, px) ?: value
+    val area = LocalIconStyle.current.ifEmpty { null }
+    val icon by produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area)), pkg, id, serial, px, gen, ver, area) {
+        value = Icons.shortcut(pkg, id, serial, px, area) ?: value
     }
     return icon
 }
@@ -192,8 +197,16 @@ fun badgeOf(item: Item, counts: Map<String, Int>, items: List<Item>): Int {
 fun ActionIcon(item: Item, spec: IconSpec) {
     val custom = customIcon(item.icon, spec.px)
     if (custom != null) { IconImage(custom, spec); return }
-    Box(Modifier.size(spec.dp).padding(spec.dp * 0.04f).clip(iconShape(spec.dp)).background(Color.White.copy(alpha = 0.94f)), contentAlignment = Alignment.Center) {
-        Icon(Actions.icon(item.shortcut.orEmpty()), null, tint = Color(0xFF4A68C9), modifier = Modifier.size(spec.dp * 0.5f))
+    // Im gewählten Symbolstil, damit Aktionen zwischen den Apps nicht herausfallen
+    val style = IconStyle.resolve(LocalIconStyle.current, Store.settings.value.iconPack)
+    val (bg, fg) = when (style) {
+        IconStyle.MONO -> IconStyle.mono(Store.settings.value.monoColor, isDark())
+        IconStyle.PASTEL -> IconStyle.pastel(225f)
+        IconStyle.GRAY -> 0xF0F2F2F2.toInt() to 0xFF5E6470.toInt()
+        else -> 0xF0FFFFFF.toInt() to 0xFF4A68C9.toInt()
+    }
+    Box(Modifier.size(spec.dp).padding(spec.dp * 0.04f).clip(iconShape(spec.dp)).background(Color(bg)), contentAlignment = Alignment.Center) {
+        Icon(Actions.icon(item.shortcut.orEmpty()), null, tint = Color(fg), modifier = Modifier.size(spec.dp * 0.5f))
     }
 }
 
@@ -244,7 +257,11 @@ fun folderShape(dp: Dp): androidx.compose.ui.graphics.Shape = when (Store.settin
 
 /** Ordner: Fläche in Form mit Vorschau als Raster (2 × 2 oder 3 × 3), Stapel oder nur Ordnerzeichen. */
 @Composable
-fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) {
+fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.folderIcons.ifEmpty { LocalIconStyle.current }) { FolderIconBody(folder, items, spec, badge) }
+
+@Composable
+private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) {
     val s = Store.settings.value
     val kids = Layout.children(items, folder.id)
     val d = spec.dp * (s.folderScale / 100f)

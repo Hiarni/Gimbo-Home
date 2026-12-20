@@ -12,6 +12,15 @@
 
 </div>
 
+## 1.1.0
+
+- Three built-in icon styles (Mono in six colours, Pastel, Greyscale), optionally an own style for dock and folders
+- Icon packs with preview, calendar icon with today's date and adapted missing icons
+- One search for everything: contacts, Android settings, calculator, percent and units
+- Latest notifications in an icon's menu, automatic groups, mark for new apps
+- Hidden apps protected by fingerprint, wallpaper from the gallery, apps open out of their icon, change the default launcher any time
+- Dialogs and pickers in Gimbo design, app store and wallpaper app with "Just once" or "Always"
+
 ## 1.0.0
 
 - Home screen with free grid and half grid, up to 12 pages, folders and widgets in any size, also as stacks

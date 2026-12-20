@@ -87,9 +87,25 @@ data class Settings(
     val drawerKeyboard: Boolean = false,
     val drawerLetters: Boolean = true,
     val drawerBlur: Boolean = false,
+    /** Punkt an neu installierten Apps, bis man sie öffnet; Gruppen nach App-Kategorie (Spiele, Fotos …). */
+    val drawerNew: Boolean = true,
+    val drawerAutoGroups: Boolean = false,
+    /** Suche: Kontakte (Berechtigung nötig), Rechner und Einheiten, Einstellungen von Android. */
+    val searchContacts: Boolean = false,
+    val searchCalc: Boolean = true,
+    val searchSettings: Boolean = true,
+    /** Liste der ausgeblendeten Apps nur nach Entsperren (Fingerabdruck, PIN). */
+    val protectHidden: Boolean = false,
+    /** Apps aus ihrem Symbol heraus öffnen. */
+    val launchAnim: Boolean = true,
     /** Eigene Gruppen (Tabs) in der Schublade: Name zu App-Schlüsseln, in Reihenfolge. */
     val groups: List<Pair<String, Set<String>>> = emptyList(),
     val iconPack: String = "",
+    /** Symbolstil nur für Dock bzw. Ordner; leer = wie überall. */
+    val dockIcons: String = "",
+    val folderIcons: String = "",
+    /** Farbe von „Gimbo Einfarbig“. */
+    val monoColor: String = "blue",
     val shape: String = "system",
     val folderStyle: String = "grid",
     val folderIconScale: Int = 100,
@@ -130,6 +146,8 @@ data class Settings(
     val names: Map<String, String> = emptyMap(),
     /** Eigene Symbole je App (Schlüssel wie [names]): „pack:<Paket>:<Bild>“ aus einem Icon-Paket oder „file:<Name>“ (eigenes Bild). */
     val icons: Map<String, String> = emptyMap(),
+    /** „Immer“ in der eigenen Auswahl: Zweck (z. B. „market“) zu Paket. */
+    val defaults: Map<String, String> = emptyMap(),
     val updates: Boolean = true,
     val autoBackup: Boolean = true,
     val backupFolder: String = "",
@@ -154,6 +172,8 @@ data class Settings(
         put("drawerStyle", drawerStyle); put("drawerBg", drawerBg); put("drawerCols", drawerCols); put("drawerLabels", drawerLabels)
         put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort)
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
+        put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
+        put("protectHidden", protectHidden); put("launchAnim", launchAnim); put("dockIcons", dockIcons); put("folderIcons", folderIcons); put("monoColor", monoColor)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
         put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle); put("folderShape", folderShape); put("folderBg", folderBg); put("folderScale", folderScale)
         put("folderOpen", folderOpen); put("folderPanel", folderPanel); put("folderAlpha", folderAlpha); put("folderCols", folderCols); put("folderTitle", folderTitle)
@@ -162,7 +182,7 @@ data class Settings(
         put("swipeUp", swipeUp); put("swipeDown", swipeDown); put("twoUp", twoUp); put("twoDown", twoDown); put("doubleTap", doubleTap)
         put("pinch", pinch); put("spread", spread); put("homePress", homePress)
         put("wallpaperScroll", wallpaperScroll); put("dim", dim); put("scrimTop", scrimTop); put("scrimBottom", scrimBottom); put("barIcons", barIcons)
-        put("theme", theme); put("hidden", JSONArray(hidden.sorted())); put("names", JSONObject(names as Map<*, *>)); put("icons", JSONObject(icons as Map<*, *>))
+        put("theme", theme); put("hidden", JSONArray(hidden.sorted())); put("names", JSONObject(names as Map<*, *>)); put("icons", JSONObject(icons as Map<*, *>)); put("defaults", JSONObject(defaults as Map<*, *>))
         put("updates", updates); put("autoBackup", autoBackup); put("backupFolder", backupFolder); put("onboarded", onboarded); put("seeded", seeded)
     }
 
@@ -190,6 +210,7 @@ data class Settings(
         val SORTS = listOf("az", "new", "used")
         val TOP_BOTTOM = listOf("top", "bottom")
         val BAR_ICONS = listOf("auto", "light", "dark")
+        val MONO_COLORS = listOf("blue", "mint", "violet", "coral", "sand", "slate")
         const val MAX_PAGES = 12
 
         /** Auch für fremde Dateien: fehlende oder ungültige Werte nehmen den Standard. */
@@ -202,6 +223,7 @@ data class Settings(
             fun action(k: String, def: String) = o.optString(k, def).let { if (it in Action.ALL || (it.startsWith(Action.APP) && it.length < 600)) it else def }
             val hidden = o.optJSONArray("hidden")?.let { a -> (0 until minOf(a.length(), 2000)).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() && s.length < 600 } }.toSet() } ?: d.hidden
             val names = o.optJSONObject("names")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it).take(60) }.filterValues { it.isNotBlank() } } ?: d.names
+            val defaults = o.optJSONObject("defaults")?.let { n -> n.keys().asSequence().take(20).filter { it.length < 40 }.associateWith { n.optString(it) }.filterValues { it.isNotBlank() && it.length < 256 } } ?: d.defaults
             val icons = o.optJSONObject("icons")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it) }.filterValues { CustomIcon.valid(it) } } ?: d.icons
             val groups = o.optJSONArray("groups")?.let { a ->
                 (0 until minOf(a.length(), 20)).mapNotNull { i ->
@@ -237,6 +259,12 @@ data class Settings(
                 drawerSearch = pick("drawerSearch", d.drawerSearch, TOP_BOTTOM), drawerRecent = bool("drawerRecent", d.drawerRecent),
                 drawerGroups = pick("drawerGroups", d.drawerGroups, listOf("tabs", "folders")), drawerGroupHide = bool("drawerGroupHide", d.drawerGroupHide),
                 drawerKeyboard = bool("drawerKeyboard", d.drawerKeyboard), drawerLetters = bool("drawerLetters", d.drawerLetters), drawerBlur = bool("drawerBlur", d.drawerBlur), groups = groups,
+                drawerNew = bool("drawerNew", d.drawerNew), drawerAutoGroups = bool("drawerAutoGroups", d.drawerAutoGroups),
+                searchContacts = bool("searchContacts", d.searchContacts), searchCalc = bool("searchCalc", d.searchCalc), searchSettings = bool("searchSettings", d.searchSettings),
+                protectHidden = bool("protectHidden", d.protectHidden), launchAnim = bool("launchAnim", d.launchAnim),
+                dockIcons = o.optString("dockIcons", d.dockIcons).takeIf { it.length < 256 } ?: d.dockIcons,
+                folderIcons = o.optString("folderIcons", d.folderIcons).takeIf { it.length < 256 } ?: d.folderIcons,
+                monoColor = pick("monoColor", d.monoColor, MONO_COLORS),
                 iconPack = o.optString("iconPack", d.iconPack).takeIf { it.isEmpty() || it.length < 256 } ?: d.iconPack,
                 shape = pick("shape", d.shape, SHAPES), folderStyle = pick("folderStyle", d.folderStyle, FOLDER_STYLES),
                 folderShape = pick("folderShape", d.folderShape, FOLDER_SHAPES), folderBg = pick("folderBg", d.folderBg, FOLDER_BGS),
@@ -252,7 +280,7 @@ data class Settings(
                 pinch = action("pinch", d.pinch), spread = action("spread", d.spread), homePress = action("homePress", d.homePress),
                 wallpaperScroll = bool("wallpaperScroll", d.wallpaperScroll), dim = int("dim", d.dim, 0..70), scrimTop = bool("scrimTop", d.scrimTop),
                 scrimBottom = bool("scrimBottom", d.scrimBottom), barIcons = pick("barIcons", d.barIcons, BAR_ICONS),
-                theme = pick("theme", d.theme, THEMES), hidden = hidden, names = names, icons = icons,
+                theme = pick("theme", d.theme, THEMES), hidden = hidden, names = names, icons = icons, defaults = defaults,
                 updates = bool("updates", d.updates), autoBackup = bool("autoBackup", d.autoBackup),
                 backupFolder = o.optString("backupFolder", d.backupFolder).takeIf { it.length < 1000 } ?: d.backupFolder,
                 onboarded = bool("onboarded", d.onboarded), seeded = bool("seeded", d.seeded),
