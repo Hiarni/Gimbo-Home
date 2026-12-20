@@ -318,6 +318,9 @@ private val BADGE_POS_NAMES get() = listOf("topEnd" to t("Oben rechts", "Top rig
     "bottomEnd" to t("Unten rechts", "Bottom right"), "bottomStart" to t("Unten links", "Bottom left"))
 private val BAR_ICON_NAMES get() = listOf("auto" to t("Automatisch (nach Hintergrundbild)", "Automatic (by wallpaper)"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
 private val FOLDER_NAMES get() = listOf("grid" to t("Raster 2 × 2", "Grid 2 × 2"), "grid9" to t("Raster 3 × 3", "Grid 3 × 3"), "stack" to t("Stapel", "Stack"), "plain" to t("Ordnerzeichen", "Folder sign"))
+private val FONT_NAMES get() = listOf("default" to t("Standard", "Default"), "light" to t("Leicht", "Light"), "condensed" to t("Schmal", "Condensed"),
+    "serif" to t("Mit Serifen", "Serif"), "mono" to t("Schreibmaschine", "Monospace"), "casual" to t("Locker", "Casual"))
+private val WEIGHT_NAMES get() = listOf("normal" to t("Normal", "Regular"), "medium" to t("Mittel", "Medium"), "bold" to t("Fett", "Bold"))
 private val FOLDER_SHAPE_NAMES get() = listOf("icon" to t("Wie die Symbole", "Like the icons"), "circle" to t("Kreis", "Circle"), "squircle" to "Squircle",
     "rounded" to t("Abgerundet", "Rounded"), "square" to t("Quadrat", "Square"))
 private val FOLDER_BG_NAMES get() = listOf("glass" to t("Glas", "Glass"), "dark" to t("Dunkel", "Dark"), "accent" to t("Akzentfarbe", "Accent colour"), "none" to t("Ohne", "None"))
@@ -454,6 +457,9 @@ private fun HomePage() {
     Group(t("Raster", "Grid")) {
         Steps(t("Spalten", "Columns"), s.cols, 3..8) { v -> set { it.copy(cols = v) } }
         Steps(t("Reihen", "Rows"), s.rows, 3..10) { v -> set { it.copy(rows = v) } }
+        Toggle(t("Feines Raster", "Fine grid"), t("Symbole und Widgets auch um halbe Zellen versetzen", "Place icons and widgets in half-cell steps too"), s.subgrid) { v ->
+            set { it.copy(subgrid = v) }
+        }
         Steps(t("Rand links und rechts", "Side margin"), s.marginX, 0..48, 4, { "$it dp" }) { v -> set { it.copy(marginX = v) } }
         Steps(t("Rand oben und unten", "Top and bottom margin"), s.marginY, 0..64, 4, { "$it dp" }) { v -> set { it.copy(marginY = v) } }
         Note(t("Was nicht mehr passt, rückt an den nächsten freien Platz.", "Whatever no longer fits moves to the next free spot."))
@@ -461,6 +467,10 @@ private fun HomePage() {
     Group(t("Widgets", "Widgets")) {
         Steps(t("Rand um Widgets", "Widget margin"), s.widgetPad, 0..32, 2, { "$it dp" }) { v -> set { it.copy(widgetPad = v) } }
         Toggle(t("Größe frei ändern", "Free resizing"), t("Auch kleiner, größer oder in Richtungen, die das Widget nicht vorsieht", "Also smaller, larger or in directions the widget does not intend"), s.widgetFree) { v -> set { it.copy(widgetFree = v) } }
+        Choice(t("Stapel weiterschalten", "Advance stacks"), s.stackAuto.toString(), listOf(
+            "0" to t("Nur per Tipp", "Only by tapping"), "5" to t("Alle 5 Sekunden", "Every 5 seconds"),
+            "10" to t("Alle 10 Sekunden", "Every 10 seconds"), "30" to t("Alle 30 Sekunden", "Every 30 seconds"),
+        )) { v -> set { it.copy(stackAuto = v.toInt()) } }
         Note(t("Lange drücken auf ein Widget: Größe ändern, eigener Rand, Widget einstellen, Entfernen.",
             "Long press a widget: resize, own margin, widget settings, remove."))
     }
@@ -470,6 +480,8 @@ private fun HomePage() {
         if (s.labels) {
             Choice(t("Schriftfarbe", "Label colour"), s.labelColor, LABEL_COLOR_NAMES) { v -> set { it.copy(labelColor = v) } }
             Steps(t("Schriftgröße", "Label size"), s.labelSize, 80..130, 5, { "$it %" }) { v -> set { it.copy(labelSize = v) } }
+            Choice(t("Schriftart", "Font"), s.labelFont, FONT_NAMES) { v -> set { it.copy(labelFont = v) } }
+            Choice(t("Schriftstärke", "Font weight"), s.labelWeight, WEIGHT_NAMES) { v -> set { it.copy(labelWeight = v) } }
             Toggle(t("Schatten hinter Namen", "Label shadow"), value = s.labelShadow) { v -> set { it.copy(labelShadow = v) } }
         }
     }
@@ -527,6 +539,7 @@ private fun DockPage() {
         Group(t("Aufbau", "Layout")) {
             Steps(t("Plätze je Reihe", "Slots per row"), s.dockSlots, 3..7) { v -> set { it.copy(dockSlots = v) } }
             Steps(t("Reihen", "Rows"), s.dockRows, 1..3) { v -> set { it.copy(dockRows = v) } }
+            Steps(t("Seiten", "Pages"), s.dockPages, 1..3) { v -> set { it.copy(dockPages = v) } }
             Steps(t("Symbolgröße", "Icon size"), s.dockIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(dockIconScale = v) } }
             Toggle(t("Namen anzeigen", "Show labels"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
         }
@@ -561,8 +574,19 @@ private fun DrawerPage(go: (String) -> Unit) {
         Choice(t("Suchfeld", "Search field"), s.drawerSearch, TOP_BOTTOM_NAMES) { v -> set { it.copy(drawerSearch = v) } }
         Toggle(t("Tastatur sofort öffnen", "Open keyboard right away"), value = s.drawerKeyboard) { v -> set { it.copy(drawerKeyboard = v) } }
     }
-    Group {
+    Group(t("Gruppen und Ordner", "Groups and folders")) {
         Nav(Ic.Folder, title("groups"), if (s.groups.isEmpty()) t("Keine", "None") else s.groups.joinToString(" · ") { it.first }) { go("groups") }
+        Choice(t("Gruppen zeigen als", "Show groups as"), s.drawerGroups, listOf("tabs" to t("Tabs oben", "Tabs at the top"), "folders" to t("Ordner", "Folders"))) { v ->
+            set { it.copy(drawerGroups = v) }
+        }
+        if (s.drawerGroups == "folders") {
+            Toggle(t("Apps nur im Ordner", "Apps only in the folder"), t("Sonst stehen sie zusätzlich in der Liste", "Otherwise they also stay in the list"), s.drawerGroupHide) { v ->
+                set { it.copy(drawerGroupHide = v) }
+            }
+            if (s.drawerStyle == "pages") Note(t("In der Darstellung „Seiten“ erscheinen Gruppen als Tabs.", "In the “Pages” layout, groups show as tabs."))
+        }
+    }
+    Group {
         Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { go("hidden") }
     }
     Note(t("„Zuletzt benutzt“ und „Meistgenutzt“ zählen nur Starts über Gimbo Home und bleiben auf diesem Gerät.",
@@ -575,8 +599,8 @@ private fun GroupsPage() {
     val c = MaterialTheme.colorScheme
     var editing by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
-    Note(t("Gruppen erscheinen als Tabs oben in der App-Übersicht. Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
-        "Groups show as tabs at the top of the drawer. An app can be in several groups. You can also assign by long pressing an app › Groups."))
+    Note(t("Gruppen erscheinen als Tabs oben in der App-Übersicht oder als Ordner darin (App-Übersicht › Gruppen zeigen als). Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
+        "Groups show as tabs at the top of the drawer or as folders inside it (App drawer › Show groups as). An app can be in several groups. You can also assign by long pressing an app › Groups."))
     Group {
         for ((name, apps) in s.groups) Row(Modifier.fillMaxWidth().clickable { editing = name }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -707,7 +731,7 @@ private fun FoldersPage() {
         Choice(t("Form", "Shape"), s.folderShape, FOLDER_SHAPE_NAMES) { v -> set { it.copy(folderShape = v) } }
         Choice(t("Fläche", "Background"), s.folderBg, FOLDER_BG_NAMES) { v -> set { it.copy(folderBg = v) } }
         Steps(t("Größe", "Size"), s.folderScale, 70..115, 5, { "$it %" }) { v -> set { it.copy(folderScale = v) } }
-        Note(t("Eigene Farbe und Name je Ordner: lange drücken › Bearbeiten.", "Own colour and name per folder: long press › Edit."))
+        Note(t("Eigene Farbe und eigener Name je Ordner: lange drücken › Bearbeiten.", "Own colour and name per folder: long press › Edit."))
     }
     Group(t("Geöffneter Ordner", "Open folder")) {
         StylePicker(FOLDER_OPEN_NAMES, s.folderOpen, { k -> FolderOpenPreview(k, s.folderPanel) }) { v -> set { it.copy(folderOpen = v) } }
@@ -870,7 +894,7 @@ private fun LookPage() {
     Group {
         Choice(t("Design", "Theme"), s.theme, listOf("system" to themeLabel("system"), "light" to themeLabel("light"), "dark" to themeLabel("dark"))) { v -> set { it.copy(theme = v) } }
     }
-    Note(t("Gilt für App-Übersicht, Menüs und Einstellungen. Der Startbildschirm zeigt dein Hintergrundbild.", "Applies to the drawer, menus and settings. The home screen shows your wallpaper."))
+    Note(t("Gilt für die App-Übersicht, Menüs und Einstellungen. Der Startbildschirm zeigt dein Hintergrundbild.", "Applies to the drawer, menus and settings. The home screen shows your wallpaper."))
 }
 
 @Composable
@@ -985,6 +1009,20 @@ private fun BackupPage() {
             pending = got?.first ?: run { Apps.toast(ctx, t("Keine gültige Gimbo-Home-Sicherung", "Not a valid Gimbo Home backup")); null }
         }
     }
+    // Umzug aus einem anderen Launcher: gelesen im Hintergrund, übernommen erst nach Rückfrage
+    var foreign by remember { mutableStateOf<LauncherImport.Result?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        reading = true
+        scope.launch {
+            val got = withContext(Dispatchers.IO) { LauncherImport.read(ctx, uri) }
+            reading = false
+            foreign = got ?: run {
+                Apps.toast(ctx, t("Kein Startbildschirm in der Datei gefunden", "No home screen found in the file")); null
+            }
+        }
+    }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -1004,6 +1042,41 @@ private fun BackupPage() {
             import.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
         }
     }
+    Group(t("Umzug", "Move over")) {
+        Nav(Ic.Home, t("Aus anderem Launcher übernehmen", "Import from another launcher"),
+            if (reading) t("Wird gelesen …", "Reading …")
+            else t("Nova-Sicherung (.novabackup) oder Launcher-Datenbank (.db)", "Nova backup (.novabackup) or launcher database (.db)")) {
+            if (!reading) other.launch(arrayOf("*/*"))
+        }
+    }
+    foreign?.let { r ->
+        AlertDialog(
+            onDismissRequest = { foreign = null },
+            title = { Text(t("Startbildschirm übernehmen?", "Import home screen?")) },
+            text = { Text(t(
+                "Gefunden: ${r.apps} Apps, ${r.folders} Ordner, ${r.widgets} Widgets, ${r.shortcuts} Verknüpfungen" +
+                    (if (r.skipped > 0) ", ${r.skipped} übersprungen (App fehlt hier oder alte Verknüpfungsart)" else "") +
+                    ".\n\nStartbildschirm und Dock werden ersetzt, Raster ${r.cols} × ${r.rows}${if (r.subgrid) " (fein)" else ""}. Deine übrigen Einstellungen bleiben. Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“. Vorher wird der jetzige Stand gesichert.",
+                "Found: ${r.apps} apps, ${r.folders} folders, ${r.widgets} widgets, ${r.shortcuts} shortcuts" +
+                    (if (r.skipped > 0) ", ${r.skipped} skipped (app missing here or old shortcut type)" else "") +
+                    ".\n\nHome screen and dock will be replaced, grid ${r.cols} × ${r.rows}${if (r.subgrid) " (fine)" else ""}. Your other settings stay. Widgets reconnect where Android allows; otherwise they show “Set up widget”. The current state is backed up first.",
+            )) },
+            confirmButton = { TextButton({
+                foreign = null
+                Store.snapshot()
+                val cur = Store.settings.value
+                val dockUsed = r.items.any { it.inDock }
+                Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
+                    dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
+                    dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
+                Widgets.rebind(); Widgets.cleanup(Store.items.value)
+                r.items.filter { it.kind == Kind.SHORTCUT }.map { it.pkg to it.user }.distinct().forEach { (p, u) -> Apps.syncPins(Store.items.value, p, u) }
+                list = Store.autoBackups()
+                Apps.toast(ctx, t("Übernommen", "Imported"))
+            }) { Text(t("Übernehmen", "Import")) } },
+            dismissButton = { TextButton({ foreign = null }) { Text(t("Abbrechen", "Cancel")) } },
+        )
+    }
     Group(t("Automatisch", "Automatic")) {
         Toggle(t("Tägliche Sicherung", "Daily backup"), t("Hebt den Stand der letzten 7 Tage auf", "Keeps the state of the last 7 days"), s.autoBackup) { v -> set { it.copy(autoBackup = v) } }
         if (s.autoBackup) {
@@ -1018,7 +1091,9 @@ private fun BackupPage() {
         }
     }
     if (list.isNotEmpty()) Group(t("Zurück zu einem Stand", "Restore a state")) {
-        for (f in list) Nav(Ic.History, day(f), t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
+        for (f in list) Nav(Ic.History, day(f),
+            if (f.name.endsWith("-import.json")) t("Stand vor der Übernahme aus einem anderen Launcher", "State before importing from another launcher")
+            else t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
             pendingImages = emptyMap()
             pending = Store.readBackup(f)?.let { Store.parseBackup(it, local = true) }
         }
@@ -1046,8 +1121,11 @@ private fun BackupPage() {
 }
 
 private fun day(f: File): String = runCatching {
-    val d = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(f.name.removePrefix("auto-").removeSuffix(".json"))!!
-    DateFormat.getDateInstance(DateFormat.FULL).format(d)
+    val name = f.name.removePrefix("auto-").removeSuffix(".json")
+    if (name.endsWith("-import")) {
+        val d = java.text.SimpleDateFormat("yyyy-MM-dd-HHmmss", java.util.Locale.ROOT).parse(name.removeSuffix("-import"))!!
+        DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT).format(d)
+    } else DateFormat.getDateInstance(DateFormat.FULL).format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(name)!!)
 }.getOrDefault(f.name)
 
 @Composable

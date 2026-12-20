@@ -1,0 +1,189 @@
+package dev.hiarni.gimbo.home
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Widget-Stapel, Halbraster, Dock-Seiten, Gesten je Symbol, Ordner in der App-Übersicht und der Umzug aus anderen Launchern. */
+class AusbauTest {
+    private fun noOverlap(items: List<Item>) {
+        val desk = items.filter { it.onDesktop }
+        for (a in desk) for (b in desk) if (a.id < b.id && a.page == b.page)
+            assertFalse("Überlappung ${a.id}/${b.id}", Layout.overlaps(a, b.x, b.y, b.w, b.h))
+    }
+
+    private fun widget(id: Long, c: Long = DESKTOP, x: Int = 0, wid: Int = id.toInt()) =
+        Item(id, Kind.WIDGET, c, 0, x, 0, 2, 2, pkg = "w.x", cls = "w.x.P$id", widget = wid)
+
+    @Test fun widgetStapel() {
+        val items = listOf(widget(1), widget(2, c = 1, x = 0), widget(3, c = 1, x = 1), Item(9, Kind.APP, DESKTOP, 0, 3, 3, pkg = "a.b", cls = "a.b.M"))
+        assertEquals(listOf(1L, 2L, 3L), Layout.stack(items, 1).map { it.id })
+        assertEquals(1L, Layout.stackBase(items, items[2]).id)
+        // Mittleres Widget heraus: Reihenfolge bleibt lückenlos
+        val a = Layout.removeFromStack(items, 1, 2)
+        assertEquals(listOf(1L, 3L), Layout.stack(a, 1).map { it.id })
+        assertEquals(0, a.single { it.id == 3L }.x)
+        // Basis heraus: das nächste übernimmt Platz, Größe und Rand
+        val withPad = items.map { if (it.id == 1L) it.copy(x = 1, y = 2, pad = 7) else it }
+        val b = Layout.removeFromStack(withPad, 1, 1)
+        val nb = b.single { it.id == 2L }
+        assertTrue(nb.onDesktop)
+        assertEquals(listOf(1, 2, 2, 2, 7), listOf(nb.x, nb.y, nb.w, nb.h, nb.pad))
+        assertEquals(2L, b.single { it.id == 3L }.container)
+        assertEquals(listOf(2L, 3L), Layout.stack(b, 2).map { it.id })
+        // Entfernen der Basis nimmt den ganzen Stapel mit, nie bleibt ein Widget ohne Platz zurück
+        assertEquals(listOf(9L), Layout.remove(items, 1).map { it.id })
+        // Ein Widget im Stapel einzeln entfernen räumt nicht wie ein Ordner auf (die Basis bleibt)
+        assertEquals(listOf(1L, 3L, 9L), Layout.remove(items, 2).map { it.id }.sorted())
+        // Sicherung hin und zurück; Stapel nur auf Widgets des Startbildschirms
+        val back = Layout.fromJson(Layout.toJson(items))
+        assertEquals(items.map { it.id }.toSet(), back.map { it.id }.toSet())
+        val orphan = Layout.fromJson(Layout.toJson(listOf(Item(5, Kind.APP, DESKTOP, pkg = "a.b", cls = "a.b.M"), widget(6, c = 5))))
+        assertEquals(listOf(5L), orphan.map { it.id })
+        // Höchstens MAX_STACK Widgets je Stapel
+        val big = listOf(widget(1)) + (2L..20L).map { widget(it, c = 1, x = it.toInt()) }
+        assertEquals(Layout.MAX_STACK, Layout.stack(Layout.fromJson(Layout.toJson(big)), 1).size)
+        // App der Basis deinstalliert: nur dieses Widget geht, das nächste rückt nach
+        val gone = Layout.removeOne(items, 1)
+        assertEquals(listOf(2L, 3L), Layout.stack(gone, 2).map { it.id })
+        assertTrue(gone.single { it.id == 2L }.onDesktop)
+        assertEquals(listOf(1L, 3L), Layout.stack(Layout.removeOne(items, 2), 1).map { it.id })
+        assertEquals(listOf(2L, 3L, 9L), Layout.removeOne(items, 1).map { it.id }.sorted())
+        // Dock-Plätze über 50 (drei Seiten × drei Reihen × sieben Plätze) überstehen das Speichern
+        val far = Layout.fromJson(Layout.toJson(listOf(Item(40, Kind.APP, DOCK, 0, 62, 0, pkg = "a.b", cls = "a.b.M"))))
+        assertEquals(62, far.single().x)
+        // Verschieben der Basis: die anderen bleiben dran
+        val moved = Layout.drop(items, items[0], Target.Cell(0, 0, 3), Grid(5, 6), 5)
+        assertEquals(listOf(1L, 2L, 3L), Layout.stack(moved, 1).map { it.id })
+        assertEquals(3, moved.single { it.id == 1L }.y)
+    }
+
+    @Test fun halbraster() {
+        val apps = (0 until 6).map { Item(it + 1L, Kind.APP, DESKTOP, 0, it % 3, it / 3, pkg = "a.b$it", cls = "a.b$it.M") } +
+            Item(20, Kind.WIDGET, DESKTOP, 0, 0, 3, 3, 2, pkg = "w.x", cls = "w.x.P", widget = 3)
+        val fine = Grid(10, 12, 2)
+        val up = Layout.fit(Layout.rescale(apps, 1, 2), fine, 5, true)
+        noOverlap(up)
+        assertEquals(listOf(2, 0), up.single { it.id == 2L }.let { listOf(it.x, it.y) })
+        assertTrue(up.filter { it.kind == Kind.APP }.all { it.w == 2 && it.h == 2 })
+        assertEquals(listOf(6, 4), up.single { it.id == 20L }.let { listOf(it.w, it.h) })
+        // Halb versetzt ablegen: kein Ordner, sondern an genau diese Stelle
+        val dropped = Layout.drop(up, up.single { it.id == 1L }, Target.Cell(0, 7, 1), fine, 5)
+        noOverlap(dropped)
+        assertEquals(listOf(7, 1), dropped.single { it.id == 1L }.let { listOf(it.x, it.y) })
+        assertTrue(dropped.none { it.kind == Kind.FOLDER })
+        // Genau auf ein anderes Symbol: Ordner in Symbolgröße
+        val merged = Layout.drop(up, up.single { it.id == 1L }, Target.Cell(0, 2, 0), fine, 5)
+        val f = merged.single { it.kind == Kind.FOLDER }
+        assertEquals(listOf(2, 0, 2, 2), listOf(f.x, f.y, f.w, f.h))
+        // Aus dem Dock ins Halbraster: wird 2 × 2
+        val dockApp = Item(30, Kind.APP, DOCK, 0, 0, 0, pkg = "d.e", cls = "d.e.M")
+        val fromDock = Layout.drop(up + dockApp, dockApp, Target.Cell(0, 6, 6), fine, 5)
+        assertEquals(listOf(2, 2), fromDock.single { it.id == 30L }.let { listOf(it.w, it.h) })
+        // Ordner mit zwei Symbolen, eins heraus: das übrige behält die Größe des Ordners
+        val solo = Layout.remove(merged, 1)
+        val rest = solo.single { it.id == 3L }
+        assertEquals(listOf(true, 2, 2), listOf(rest.onDesktop, rest.w, rest.h))
+        assertTrue(solo.none { it.kind == Kind.FOLDER })
+        // Zurück aufs grobe Raster: alles wieder 1 × 1, nichts überlappt, nichts geht verloren
+        val down = Layout.fit(Layout.rescale(dropped, 2, 1), Grid(5, 6), 5, true)
+        noOverlap(down)
+        assertEquals(dropped.size, down.size)
+        assertTrue(down.filter { it.kind == Kind.APP }.all { it.w == 1 && it.h == 1 })
+        assertEquals(Grid(10, 12, 2), Settings(cols = 5, rows = 6, subgrid = true).grid)
+        assertEquals(Settings(subgrid = true), Settings.fromJson(Settings(subgrid = true).toJson()))
+    }
+
+    @Test fun dockSeitenUndNeueEinstellungen() {
+        val s = Settings(dockPages = 3, dockSlots = 4, dockRows = 2, stackAuto = 10, drawerGroups = "folders", drawerGroupHide = false,
+            labelFont = "serif", labelWeight = "bold")
+        assertEquals(s, Settings.fromJson(s.toJson()))
+        assertEquals(24, s.dockCapacity)
+        assertEquals(8, s.dockPerPage)
+        val bad = Settings.fromJson(JSONObject("""{"dockPages":9,"stackAuto":999,"drawerGroups":"kreise","labelFont":"comic"}"""))
+        assertEquals(1, bad.dockPages)
+        assertEquals(Settings().stackAuto, bad.stackAuto)
+        assertEquals("tabs", bad.drawerGroups)
+        assertEquals(Settings().labelFont, bad.labelFont)
+    }
+
+    @Test fun gestenJeSymbol() {
+        val folder = Item(1, Kind.FOLDER, DESKTOP, swipe = Action.FIRST, swipeDown = Action.DRAWER, cover = true)
+        val kids = listOf(Item(2, Kind.APP, 1, 0, 0, pkg = "a.b", cls = "a.b.M"), Item(3, Kind.APP, 1, 0, 1, pkg = "c.d", cls = "c.d.M"))
+        val app = Item(4, Kind.APP, DESKTOP, 0, 1, 0, pkg = "e.f", cls = "e.f.M", swipe = Action.FIRST, swipeDown = "rm -rf", cover = true)
+        val back = Layout.fromJson(Layout.toJson(listOf(folder) + kids + app))
+        val f = back.single { it.id == 1L }
+        assertEquals(Action.FIRST, f.swipe)
+        assertEquals(Action.DRAWER, f.swipeDown)
+        assertTrue(f.cover)
+        val a = back.single { it.id == 4L }
+        assertNull(a.swipe)        // „erste App“ nur bei Ordnern
+        assertNull(a.swipeDown)    // fremder Befehl fällt weg
+        assertFalse(a.cover)
+    }
+
+    @Test fun umzugAusAnderemLauncher() {
+        assertEquals(Triple("com.foo", "com.foo.Main", null), LauncherImport.parseIntent("#Intent;action=android.intent.action.MAIN;component=com.foo/.Main;end"))
+        assertEquals(Triple("com.bar", "x.Y", null), LauncherImport.parseIntent("#Intent;component=com.bar/x.Y;end"))
+        assertEquals(Triple("com.chat", null, "neu chat"), LauncherImport.parseIntent("#Intent;package=com.chat;S.shortcut_id=neu%20chat;end"))
+        assertEquals(Triple(null, null, null), LauncherImport.parseIntent("kaputt"))
+
+        fun row(id: Long, type: Int, intent: String?, container: Long, screen: Long, x: Int, y: Int, w: Int = 1, h: Int = 1, title: String? = null,
+                provider: String? = null, rank: Int = 0) = LauncherImport.Row(id, title, intent, container, screen, x, y, w, h, type, provider, null, rank)
+        fun app(p: String) = "#Intent;component=$p/.Main;end"
+        val installed = setOf("com.a", "com.b", "com.c", "com.d", "com.w")
+        val rows = listOf(
+            row(1, 0, app("com.a"), -100, 5, 0, 0),
+            row(2, 0, app("com.fehlt"), -100, 5, 1, 0),
+            row(3, 2, null, -100, 9, 2, 3, title = "Spiele"),
+            row(4, 0, app("com.b"), 3, 0, 0, 0, rank = 1),
+            row(5, 0, app("com.c"), 3, 0, 1, 0, rank = 0),
+            row(6, 2, null, -100, 9, 0, 0, title = "Leer"),
+            row(7, 0, app("com.fehlt"), 6, 0, 0, 0),
+            row(8, 0, app("com.d"), 6, 0, 1, 0),
+            row(10, 0, app("com.d"), -101, 0, 0, 0),
+            row(11, 0, app("com.a"), -101, 4, 4, 0),
+            row(12, 4, null, -100, 5, 0, 2, 4, 2, provider = "com.w/.Uhr"),
+            row(13, 6, "#Intent;package=com.b;S.shortcut_id=s1;end", -100, 5, 3, 0, title = "Neu"),
+            row(14, 1, "#Intent;action=android.intent.action.CALL;end", -100, 5, 4, 0),
+        )
+        val r = LauncherImport.convert(rows, 0) { pkg, cls, _ -> if (pkg in installed) cls ?: "$pkg.Main" else null }!!
+        // Seiten nach Bildschirm-ID: 5 → 0, 9 → 1
+        assertEquals(0, r.items.single { it.pkg == "com.a" && it.onDesktop }.page)
+        val folder = r.items.single { it.kind == Kind.FOLDER }
+        assertEquals("Spiele", folder.label)
+        assertEquals(1, folder.page)
+        // Reihenfolge im Ordner nach Rang
+        assertEquals(listOf("com.c", "com.b"), Layout.children(r.items, folder.id).map { it.pkg })
+        // Ordner mit nur einer gültigen App wird zur App an seiner Stelle
+        val single = r.items.single { it.pkg == "com.d" && it.onDesktop }
+        assertEquals(listOf(1, 0, 0), listOf(single.page, single.x, single.y))
+        // Dock mit Lücke: Platz nach Rang
+        assertEquals(listOf(0, 4), r.items.filter { it.inDock }.map { it.x }.sorted())
+        assertEquals(5, r.dockSlots)
+        // Widget als Platzhalter (muss neu verbunden werden), volle Klasse
+        val w = r.items.single { it.kind == Kind.WIDGET }
+        assertEquals(listOf("com.w", "com.w.Uhr", "-1", "4", "2"), listOf(w.pkg, w.cls, w.widget.toString(), w.w.toString(), w.h.toString()))
+        assertEquals("s1", r.items.single { it.kind == Kind.SHORTCUT }.shortcut)
+        assertEquals(1, r.shortcuts)
+        // Übersprungen: fehlende App (2×), alte Verknüpfung ohne App
+        assertEquals(3, r.skipped)
+        assertEquals(listOf(4, 4), listOf(r.cols, r.rows)) // die übersprungene Verknüpfung zählt nicht
+        assertFalse(r.subgrid)
+        // Das Ergebnis ist ein gültiges Layout, auch nach dem Speichern
+        val again = Layout.fromJson(Layout.toJson(r.items))
+        assertEquals(r.items.size, again.size)
+        noOverlap(Layout.fit(r.items, Grid(r.cols, r.rows), r.dockSlots, true))
+        // Sehr breites Raster: Halbraster erkannt
+        val wide = LauncherImport.convert(listOf(row(1, 0, app("com.a"), -100, 0, 11, 13)), 0) { p, c, _ -> if (p in installed) c else null }!!
+        assertTrue(wide.subgrid)
+        assertEquals(listOf(6, 7), listOf(wide.cols, wide.rows))
+        assertNull(LauncherImport.convert(emptyList(), 0) { _, _, _ -> null })
+        assertNull(LauncherImport.convert(listOf(row(1, 0, app("com.fehlt"), -100, 0, 0, 0)), 0) { _, _, _ -> null })
+        assertNotNull(r)
+    }
+}

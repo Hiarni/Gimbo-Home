@@ -36,6 +36,10 @@ data class Item(
     val swipe: String? = null,
     /** Nur Widgets: eigener Rand in dp (0–32), null = Vorgabe aus den Einstellungen. */
     val pad: Int? = null,
+    /** Aktion beim Wischen nach unten auf diesem Symbol (wie [swipe]). */
+    val swipeDown: String? = null,
+    /** Nur Ordner: Antippen startet die erste App, Wischen nach oben öffnet den Ordner (wie „Cover“ bei Nova). */
+    val cover: Boolean = false,
 ) {
     val onDesktop get() = container == DESKTOP
     val inDock get() = container == DOCK
@@ -44,7 +48,8 @@ data class Item(
     val appKey get() = "$pkg/$cls#$user"
 }
 
-data class Grid(val cols: Int, val rows: Int)
+/** Raster in Zellen; [unit] = Zellen je Symbol (2 = feines Halbraster: Symbole lassen sich um halbe Zellen versetzen). */
+data class Grid(val cols: Int, val rows: Int, val unit: Int = 1)
 
 /** Wohin ein gezogener Eintrag fällt. */
 sealed interface Target {
@@ -66,6 +71,42 @@ object Layout {
     fun dockAt(items: List<Item>, slot: Int): Item? = items.firstOrNull { it.inDock && it.x == slot }
 
     fun children(items: List<Item>, folder: Long) = items.filter { it.container == folder }.sortedBy { it.x }
+
+    // ---------------------------------------------------------------- Widget-Stapel
+    // Ein Stapel ist ein Widget auf dem Startbildschirm (die Basis: Platz, Größe, Rand) plus weitere Widgets mit
+    // container = ID der Basis ([x] = Reihenfolge). Sie teilen sich den Platz, sichtbar ist jeweils eins.
+    const val MAX_STACK = 8
+
+    /** Alle Widgets eines Stapels, die Basis zuerst. */
+    fun stack(items: List<Item>, baseId: Long): List<Item> {
+        val base = items.firstOrNull { it.id == baseId } ?: return emptyList()
+        return listOf(base) + items.filter { it.container == baseId && it.kind == Kind.WIDGET }.sortedBy { it.x }
+    }
+
+    /** Die Basis zu einem Widget (es selbst, wenn es keinem Stapel angehört). */
+    fun stackBase(items: List<Item>, item: Item): Item =
+        if (item.kind == Kind.WIDGET && item.container >= 0) items.firstOrNull { it.id == item.container && it.kind == Kind.WIDGET } ?: item else item
+
+    /** Genau einen Eintrag entfernen: gehört er zu einem Stapel, rückt das nächste Widget nach, sonst wie [remove]. */
+    fun removeOne(items: List<Item>, id: Long): List<Item> {
+        val item = items.firstOrNull { it.id == id } ?: return items
+        if (item.kind != Kind.WIDGET) return remove(items, id)
+        val base = stackBase(items, item)
+        return if (stack(items, base.id).size > 1) removeFromStack(items, base.id, id) else remove(items, id)
+    }
+
+    /** Ein Widget aus dem Stapel nehmen; geht die Basis, rückt das nächste an ihre Stelle (Platz, Größe, Rand bleiben). */
+    fun removeFromStack(items: List<Item>, baseId: Long, id: Long): List<Item> {
+        val all = stack(items, baseId)
+        if (all.none { it.id == id }) return items
+        val rest = all.filter { it.id != id }
+        if (rest.isEmpty()) return items.filter { it.id != id }
+        val base = all.first()
+        val newBase = if (id == baseId) rest.first().copy(container = base.container, page = base.page, x = base.x, y = base.y, w = base.w, h = base.h, pad = base.pad) else base
+        val order = rest.drop(1).mapIndexed { i, k -> k.id to i }.toMap()
+        val ids = all.map { it.id }.toSet()
+        return items.filter { it.id !in ids } + newBase + rest.drop(1).map { it.copy(container = newBase.id, x = order.getValue(it.id), y = 0) }
+    }
 
     fun fits(items: List<Item>, page: Int, x: Int, y: Int, w: Int, h: Int, grid: Grid, ignore: Long = Long.MIN_VALUE): Boolean {
         if (x < 0 || y < 0 || x + w > grid.cols || y + h > grid.rows) return false
@@ -117,11 +158,12 @@ object Layout {
 
     private fun tidyFolder(items: List<Item>, folderId: Long): List<Item> {
         val folder = items.firstOrNull { it.id == folderId } ?: return items.filter { it.container != folderId }
+        if (folder.kind == Kind.WIDGET) return items
         val kids = children(items, folderId)
         return when (kids.size) {
             0 -> items.filter { it.id != folderId }
             1 -> items.filter { it.id != folderId }.map {
-                if (it.id == kids[0].id) it.copy(container = folder.container, page = folder.page, x = folder.x, y = folder.y) else it
+                if (it.id == kids[0].id) it.copy(container = folder.container, page = folder.page, x = folder.x, y = folder.y, w = folder.w, h = folder.h) else it
             }
             else -> {
                 // Reihenfolge lückenlos halten
@@ -142,11 +184,16 @@ object Layout {
         when (target) {
             is Target.Cell -> {
                 if (existing != null && existing.onDesktop && existing.page == target.page && existing.x == target.x && existing.y == target.y) return items
-                val occupant = if (moving.w == 1 && moving.h == 1) at(items, target.page, target.x, target.y)?.takeIf { it.id != moving.id } else null
+                val occupant = when {
+                    moving.kind == Kind.WIDGET -> null
+                    grid.unit == 1 -> at(items, target.page, target.x, target.y)
+                    // Halbraster: nur genau auf ein anderes Symbol gelegt wird ein Ordner, halb daneben nicht
+                    else -> items.firstOrNull { it.onDesktop && it.page == target.page && it.x == target.x && it.y == target.y }
+                }?.takeIf { it.id != moving.id }
                 if (icon && occupant != null && occupant.kind != Kind.WIDGET && occupant.kind != Kind.ACTION) return merge(items, moving, occupant)
                 val base = detach(items, moving.id)
-                val w = moving.w.coerceAtMost(grid.cols)
-                val h = moving.h.coerceAtMost(grid.rows)
+                val w = if (moving.kind == Kind.WIDGET) moving.w.coerceAtMost(grid.cols) else grid.unit
+                val h = if (moving.kind == Kind.WIDGET) moving.h.coerceAtMost(grid.rows) else grid.unit
                 val x = target.x.coerceIn(0, grid.cols - w)
                 val y = target.y.coerceIn(0, grid.rows - h)
                 val spot = if (fits(base, target.page, x, y, w, h, grid)) x to y else nearestFree(base, target.page, x, y, w, h, grid)
@@ -176,7 +223,7 @@ object Layout {
             ?: base.firstOrNull { it.container == occupant.container && it.page == occupant.page && it.x == occupant.x && it.y == occupant.y }
             ?: return items
         if (target.kind == Kind.FOLDER) return base + moving.copy(container = target.id, page = 0, x = children(base, target.id).size, y = 0, w = 1, h = 1)
-        val folder = Item(nextId(base + moving), Kind.FOLDER, target.container, target.page, target.x, target.y)
+        val folder = Item(nextId(base + moving), Kind.FOLDER, target.container, target.page, target.x, target.y, target.w, target.h)
         return base.map { if (it.id == target.id) it.copy(container = folder.id, page = 0, x = 0, y = 0) else it } +
             folder + moving.copy(container = folder.id, page = 0, x = 1, y = 0, w = 1, h = 1)
     }
@@ -187,12 +234,13 @@ object Layout {
         val kids = children(items, folderId)
         var out = items.filter { it.id != folderId && it.container != folderId }
         kids.forEachIndexed { i, k ->
-            val placed = if (i == 0) k.copy(container = folder.container, page = folder.page, x = folder.x, y = folder.y)
+            val u = grid.unit
+            val placed = if (i == 0) k.copy(container = folder.container, page = folder.page, x = folder.x, y = folder.y, w = folder.w, h = folder.h)
             else {
                 val page = if (folder.onDesktop) folder.page else 0
-                val spot = nearestFree(out, page, folder.x, folder.y, 1, 1, grid)
-                if (spot != null && folder.onDesktop) k.copy(container = DESKTOP, page = page, x = spot.first, y = spot.second)
-                else firstFree(out, 1, 1, grid).let { (p, x, y) -> k.copy(container = DESKTOP, page = p, x = x, y = y) }
+                val spot = nearestFree(out, page, folder.x, folder.y, u, u, grid)
+                if (spot != null && folder.onDesktop) k.copy(container = DESKTOP, page = page, x = spot.first, y = spot.second, w = u, h = u)
+                else firstFree(out, u, u, grid).let { (p, x, y) -> k.copy(container = DESKTOP, page = p, x = x, y = y, w = u, h = u) }
             }
             out = out + placed
         }
@@ -211,12 +259,15 @@ object Layout {
      * Neue Dock-Aufteilung: jedes Symbol behält Reihe und Spalte (Platz = Reihe × Plätze + Spalte). Was nicht mehr hineinpasst,
      * bekommt einen ungültigen Platz und wandert beim anschließenden [fit] auf den Startbildschirm.
      */
-    fun reflowDock(items: List<Item>, oldSlots: Int, newSlots: Int, newRows: Int): List<Item> = items.map {
+    fun reflowDock(items: List<Item>, oldSlots: Int, newSlots: Int, newRows: Int, oldRows: Int = 3, newPages: Int = 1): List<Item> = items.map {
         if (!it.inDock) it
         else {
-            val r = it.x / oldSlots
+            // Platz = Seite × (Plätze je Seite) + Reihe × Plätze + Spalte; Seite, Reihe und Spalte bleiben, wo es geht
+            val per = oldSlots * oldRows
+            val page = it.x / per
+            val r = (it.x % per) / oldSlots
             val c = it.x % oldSlots
-            it.copy(x = if (c < newSlots && r < newRows) r * newSlots + c else Int.MAX_VALUE / 2)
+            it.copy(x = if (c < newSlots && r < newRows && page < newPages) page * newSlots * newRows + r * newSlots + c else Int.MAX_VALUE / 2)
         }
     }
 
@@ -242,7 +293,8 @@ object Layout {
         // Alles, was im neuen Raster liegt und sich nicht überlappt, bleibt; der Rest wird neu verteilt
         val keep = mutableListOf<Item>()
         val move = mutableListOf<Item>()
-        for (it in items) {
+        for (raw in items) {
+            val it = if (raw.onDesktop && raw.kind != Kind.WIDGET && (raw.w != grid.unit || raw.h != grid.unit)) raw.copy(w = grid.unit, h = grid.unit) else raw
             when {
                 it.onDesktop -> if (fitsInGrid(it, grid) && fits(keep, it.page, it.x, it.y, it.w, it.h, grid)) keep += it else move += it
                 it.inDock -> if (dockOn && it.x < dockSlots) keep += it else move += it
@@ -251,12 +303,22 @@ object Layout {
         }
         var out: List<Item> = keep
         for (it in move) {
-            val w = it.w.coerceAtMost(grid.cols)
-            val h = it.h.coerceAtMost(grid.rows)
+            val w = if (it.kind == Kind.WIDGET) it.w.coerceAtMost(grid.cols) else grid.unit
+            val h = if (it.kind == Kind.WIDGET) it.h.coerceAtMost(grid.rows) else grid.unit
             val (p, x, y) = firstFree(out, w, h, grid)
             out = out + it.copy(container = DESKTOP, page = p, x = x, y = y, w = w, h = h)
         }
         return out
+    }
+
+    /** Halbraster ein (1 → 2) oder aus (2 → 1): Startbildschirm umrechnen; Überlappungen löst das anschließende [fit]. */
+    fun rescale(items: List<Item>, from: Int, to: Int): List<Item> {
+        if (from == to) return items
+        return items.map {
+            if (!it.onDesktop) it
+            else if (to > from) it.copy(x = it.x * to / from, y = it.y * to / from, w = it.w * to / from, h = it.h * to / from)
+            else it.copy(x = it.x * to / from, y = it.y * to / from, w = maxOf(1, (it.w * to + from - 1) / from), h = maxOf(1, (it.h * to + from - 1) / from))
+        }
     }
 
     private fun fitsInGrid(it: Item, grid: Grid) = it.x >= 0 && it.y >= 0 && it.x + it.w <= grid.cols && it.y + it.h <= grid.rows
@@ -276,6 +338,8 @@ object Layout {
             it.icon?.let { i -> put("icon", i) }
             it.swipe?.let { w -> put("swipe", w) }
             it.pad?.let { p -> put("pad", p) }
+            it.swipeDown?.let { w -> put("swipeDown", w) }
+            if (it.cover) put("cover", true)
         })
     }
 
@@ -295,29 +359,41 @@ object Layout {
             val c = o.optLong("c", DESKTOP)
             val it = Item(
                 id = id, kind = kind, container = c,
-                page = o.optInt("p").coerceIn(0, 50), x = o.optInt("x").coerceIn(0, 50), y = o.optInt("y").coerceIn(0, 50),
-                w = o.optInt("w", 1).coerceIn(1, 12), h = o.optInt("h", 1).coerceIn(1, 12),
+                page = o.optInt("p").coerceIn(0, 50), x = o.optInt("x").coerceIn(0, MAX_ITEMS), y = o.optInt("y").coerceIn(0, 50),
+                w = o.optInt("w", 1).coerceIn(1, 24), h = o.optInt("h", 1).coerceIn(1, 24),
                 pkg = o.optString("pkg").take(256), cls = o.optString("cls").take(512), user = o.optLong("u", 0),
                 label = if (o.has("label")) o.optString("label").take(100) else null,
                 shortcut = if (o.has("sc")) o.optString("sc").take(512) else null,
                 widget = if (keepWidgetIds) o.optInt("wid", -1) else -1,
                 icon = o.optString("icon").takeIf { v -> if (kind == Kind.FOLDER) COLOR.matches(v) else CustomIcon.valid(v) },
-                swipe = o.optString("swipe").takeIf { v -> v in Action.ITEMS || (v.startsWith(Action.APP) && v.length < 600) },
+                swipe = o.optString("swipe").takeIf { v -> validSwipe(v, kind) },
+                swipeDown = o.optString("swipeDown").takeIf { v -> validSwipe(v, kind) },
+                cover = kind == Kind.FOLDER && o.optBoolean("cover"),
                 pad = if (kind == Kind.WIDGET && o.has("pad")) o.optInt("pad").coerceIn(0, 32) else null,
             )
             val valid = when (kind) {
                 Kind.APP -> NAME.matches(it.pkg) && it.cls.isNotEmpty()
                 Kind.SHORTCUT -> NAME.matches(it.pkg) && !it.shortcut.isNullOrEmpty()
-                Kind.WIDGET -> NAME.matches(it.pkg) && it.cls.isNotEmpty() && c == DESKTOP
+                Kind.WIDGET -> NAME.matches(it.pkg) && it.cls.isNotEmpty() && (c == DESKTOP || c >= 0)
                 Kind.FOLDER -> c == DESKTOP || c == DOCK
                 Kind.ACTION -> it.shortcut in Action.ITEMS
             }
-            if (valid && (c == DESKTOP || c == DOCK || c >= 0)) raw += it
+            if (valid && (c == DESKTOP || c == DOCK || c >= 0) && (kind != Kind.WIDGET || c == DESKTOP || c >= 0)) raw += it
         }
         val folders = raw.filter { it.kind == Kind.FOLDER }.map { it.id }.toSet()
-        return raw.filter { it.container == DESKTOP || it.container == DOCK || (it.container in folders && it.kind != Kind.FOLDER && it.kind != Kind.WIDGET && it.kind != Kind.ACTION) }
+        // Stapel: nur auf ein Widget des Startbildschirms, höchstens MAX_STACK insgesamt
+        val bases = raw.filter { it.kind == Kind.WIDGET && it.container == DESKTOP }.map { it.id }.toSet()
+        val stacked = raw.filter { it.kind == Kind.WIDGET && it.container in bases }.groupBy { it.container }
+            .flatMap { (_, l) -> l.sortedBy { it.x }.take(MAX_STACK - 1) }.map { it.id }.toSet()
+        return raw.filter {
+            it.container == DESKTOP || it.container == DOCK || it.id in stacked ||
+                (it.container in folders && it.kind != Kind.FOLDER && it.kind != Kind.WIDGET && it.kind != Kind.ACTION)
+        }
             .filter { it.kind != Kind.FOLDER || raw.any { k -> k.container == it.id } }
     }
 
     private val NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+
+    /** Erlaubte Wischaktion eines Eintrags: Aktion, App oder (nur Ordner) „erste App starten“. */
+    fun validSwipe(v: String, kind: Kind) = v in Action.ITEMS || (v.startsWith(Action.APP) && v.length < 600) || (kind == Kind.FOLDER && v == Action.FIRST)
 }

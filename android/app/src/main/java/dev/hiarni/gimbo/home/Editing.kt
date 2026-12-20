@@ -137,11 +137,15 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     var name by remember { mutableStateOf(if (app != null) Apps.label(app) else itemLabel(item!!)) }
     var icon by remember { mutableStateOf(if (app != null) s.icons[app.key] else item?.icon) }
     var swipe by remember { mutableStateOf(item?.swipe) }
+    var swipeDown by remember { mutableStateOf(item?.swipeDown) }
+    var cover by remember { mutableStateOf(item?.cover == true) }
+    var swipeDownPick by remember { mutableStateOf(false) }
     var packPick by remember { mutableStateOf(false) }
     var swipePick by remember { mutableStateOf(false) }
     var glyphPick by remember { mutableStateOf(false) }
     var appPick by remember { mutableStateOf(false) }
-    var hasPacks by remember { mutableStateOf(false) }
+    // null = wird noch geprüft (dann keine der beiden Zeilen, sonst springt die Liste)
+    var hasPacks by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { hasPacks = withContext(Dispatchers.IO) { IconPacks.installed(ctx).isNotEmpty() } }
     val scope = rememberCoroutineScope()
     // Bild lesen und verkleinern im Hintergrund (Fotos aus der Cloud brauchen dauern)
@@ -164,12 +168,14 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         icons = if (icon == null) st.icons - app.key else st.icons + (app.key to icon!!),
                     )
                 }
-                if (item != null && swipe != item.swipe) Store.edit { l -> l.map { if (it.id == item.id) it.copy(swipe = swipe) else it } }
+                if (item != null && (swipe != item.swipe || swipeDown != item.swipeDown))
+                    Store.edit { l -> l.map { if (it.id == item.id) it.copy(swipe = swipe, swipeDown = swipeDown) else it } }
             }
             item != null -> Store.edit { l ->
                 l.map {
                     if (it.id != item.id) it
-                    else it.copy(label = label.takeIf { v -> v.isNotEmpty() && v != original }?.take(40), icon = icon, swipe = if (folder) null else swipe)
+                    else it.copy(label = label.takeIf { v -> v.isNotEmpty() && v != original }?.take(40), icon = icon,
+                        swipe = if (it.inFolder) null else swipe, swipeDown = if (it.inFolder) null else swipeDown, cover = folder && cover)
                 }
             }
         }
@@ -210,15 +216,28 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                     } else {
                         Text(t("Symbol", "Icon"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
                         Line(Ic.Star, t("Gimbo-Symbol wählen", "Pick a Gimbo icon")) { glyphPick = true }
-                        if (hasPacks) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
+                        if (hasPacks == true) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
                         Line(Ic.Apps, t("Symbol einer anderen App", "Another app's icon")) { appPick = true }
                         Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) { runCatching { image.launch("image/*") } }
-                        if (!hasPacks) Line(Ic.Download, t("Icon-Paket holen (Play Store)", "Get an icon pack (Play Store)")) { openPackStore(ctx) }
+                        if (hasPacks == false) Line(Ic.Download, t("Icon-Paket holen (Play Store)", "Get an icon pack (Play Store)")) { openPackStore(ctx) }
                         if (icon != null) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
-                        if (item != null && !item.inFolder) {
-                            Text(t("Nach oben wischen auf diesem Symbol", "Swipe up on this icon"), color = c.onSurfaceVariant, fontSize = 13.sp,
-                                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-                            Line(swipe?.let { Actions.icon(it) } ?: Ic.Gesture, swipe?.let { Actions.label(it) } ?: t("Wie Startbildschirm", "Same as home screen")) { swipePick = true }
+                    }
+                    if (item != null && !item.inFolder && item.kind != Kind.WIDGET) {
+                        Text(t("Gesten auf diesem Symbol", "Gestures on this icon"), color = c.onSurfaceVariant, fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                        val home = t("wie Startbildschirm", "same as home screen")
+                        val openFolder = t("Ordner öffnen", "open folder")
+                        Line(swipeIcon(swipe), t("Nach oben: ", "Swipe up: ") + (swipe?.let(::swipeLabel) ?: if (folder && cover) openFolder else home)) { swipePick = true }
+                        Line(swipeIcon(swipeDown), t("Nach unten: ", "Swipe down: ") + (swipeDown?.let(::swipeLabel) ?: home)) { swipeDownPick = true }
+                        if (folder) Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { cover = !cover }.padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t("Antippen startet die erste App", "Tap starts the first app"), color = c.onSurface, fontSize = 15.sp)
+                                Text(t("Wischen nach oben öffnet dann den Ordner", "Swiping up then opens the folder"), color = c.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                            androidx.compose.material3.Switch(cover, { cover = it })
                         }
                     }
                     if (app != null) Text(
@@ -234,8 +253,12 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
         if (packPick) IconPackPicker(onDismiss = { packPick = false }) { icon = it; packPick = false }
         if (glyphPick) GlyphPicker(onDismiss = { glyphPick = false }) { icon = it; glyphPick = false }
         if (appPick) AppIconPicker(onDismiss = { appPick = false }) { icon = it; appPick = false }
-        if (swipePick) ActionPicker(withApps = true, none = t("Wie Startbildschirm", "Same as home screen"), onDismiss = { swipePick = false }) {
+        val first = if (folder) listOf(Action.FIRST) else emptyList()
+        if (swipePick) ActionPicker(withApps = true, none = t("Wie Startbildschirm", "Same as home screen"), extra = first, onDismiss = { swipePick = false }) {
             swipe = it.takeIf { v -> v != Action.NONE }; swipePick = false
+        }
+        if (swipeDownPick) ActionPicker(withApps = true, none = t("Wie Startbildschirm", "Same as home screen"), extra = first, onDismiss = { swipeDownPick = false }) {
+            swipeDown = it.takeIf { v -> v != Action.NONE }; swipeDownPick = false
         }
     }
 }
@@ -338,7 +361,8 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                     items(shown, key = { it.key }) { a ->
                         Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { onPick("app:${a.pkg}/${a.cls}") }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            IconImage(appIcon(a.pkg, a.cls, a.serial, px), spec)
+                            // So, wie es übernommen wird: ohne ein eigenes Symbol jener App
+                            IconImage(customIcon("app:${a.pkg}/${a.cls}", px), spec)
                             Text(Apps.label(a), color = c.onSurface, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 4.dp))
                         }
@@ -420,7 +444,7 @@ private fun PackCell(pkg: String, name: String, onClick: () -> Unit) {
 
 /** Aktion wählen (für Aktions-Symbole, Gesten auf Symbolen), wahlweise auch eine App. */
 @Composable
-fun ActionPicker(withApps: Boolean = false, none: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<String> = emptyList(), onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     var apps by remember { mutableStateOf(false) }
     AlertDialog(
@@ -432,6 +456,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, onDismiss: () 
                     Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(Action.APP + a.key) }.padding(vertical = 10.dp))
                 } else {
                     if (none != null) item { PickRow(Ic.Close, none) { onPick(Action.NONE) } }
+                    items(extra) { a -> PickRow(swipeIcon(a), swipeLabel(a)) { onPick(a) } }
                     items(Action.ITEMS) { a -> PickRow(Actions.icon(a), Actions.label(a)) { onPick(a) } }
                     if (withApps) item { PickRow(Ic.Apps, t("App öffnen …", "Open app …")) { apps = true } }
                 }
@@ -440,6 +465,10 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, onDismiss: () 
         confirmButton = { TextButton(onDismiss) { Text(t("Abbrechen", "Cancel")) } },
     )
 }
+
+/** Name und Zeichen einer Wischaktion (auch „erste App starten“ bei Ordnern). */
+fun swipeLabel(v: String) = if (v == Action.FIRST) t("Erste App starten", "Start the first app") else Actions.label(v)
+fun swipeIcon(v: String?) = when (v) { null -> Ic.Gesture; Action.FIRST -> Ic.Apps; else -> Actions.icon(v) }
 
 @Composable
 private fun PickRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
@@ -545,9 +574,9 @@ private fun MiniButton(icon: androidx.compose.ui.graphics.vector.ImageVector, en
 @Composable
 private fun MiniPage(items: List<Item>, s: Settings) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
-        val cw = maxWidth / s.cols
-        val ch = maxHeight / s.rows
-        val icon = minOf(cw, ch) * 0.7f
+        val cw = maxWidth / s.grid.cols
+        val ch = maxHeight / s.grid.rows
+        val icon = minOf(cw, ch) * s.unit * 0.7f
         val px = (icon.value * LocalDensity.current.density).roundToInt().coerceAtLeast(8)
         val all = Store.items.value
         for (it in items) Box(Modifier.offset(cw * it.x, ch * it.y).size(cw * it.w, ch * it.h), contentAlignment = Alignment.Center) {

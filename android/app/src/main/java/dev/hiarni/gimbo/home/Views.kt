@@ -1,5 +1,7 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.offset
 import android.appwidget.AppWidgetHostView
 import androidx.compose.foundation.Image
@@ -88,6 +90,28 @@ fun customIcon(spec: String?, px: Int): Icon? {
     return if (spec == null) null else icon
 }
 
+private val fonts = HashMap<String, FontFamily>()
+
+/** Schriftart der Namen (Systemschriften, auf jedem Gerät vorhanden). */
+fun labelFamily(): FontFamily = Store.settings.value.labelFont.let { f ->
+    fonts.getOrPut(f) {
+        when (f) {
+            "light" -> FontFamily(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL))
+            "condensed" -> FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
+            "serif" -> FontFamily.Serif
+            "mono" -> FontFamily.Monospace
+            "casual" -> FontFamily(android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL))
+            else -> FontFamily.Default
+        }
+    }
+}
+
+fun labelWeight(): FontWeight = when (Store.settings.value.labelWeight) {
+    "normal" -> FontWeight.Normal
+    "bold" -> FontWeight.Bold
+    else -> FontWeight.Medium
+}
+
 /** Beschriftung auf dem Startbildschirm: Farbe, Schatten und Größe wie eingestellt. */
 @Composable
 fun homeLabelStyle(): TextStyle {
@@ -96,6 +120,8 @@ fun homeLabelStyle(): TextStyle {
     return LabelStyle.copy(
         color = if (dark) Color(0xFF1B2030) else Color.White,
         fontSize = (12f * s.labelSize / 100f).sp,
+        fontFamily = labelFamily(),
+        fontWeight = labelWeight(),
         shadow = if (!s.labelShadow) null else if (dark) Shadow(Color(0x66FFFFFF), Offset(0f, 1f), 3f) else Shadow(Color(0xAA000000), Offset(0f, 1.5f), 4f),
     )
 }
@@ -236,14 +262,23 @@ fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) {
         else -> appIcon(k.pkg, k.cls, k.user, px)
     }
     Box(Modifier.size(spec.dp)) {
-        Box(Modifier.size(d).align(Alignment.Center)) {
-            when (s.folderStyle) {
+        // requiredSize: über 100 % darf das Ordnersymbol größer als der Platz des Symbols werden
+        Box(Modifier.requiredSize(d).align(Alignment.Center)) {
+            val cover = if (folder.cover) kids.firstOrNull() else null
+            if (cover != null) {
+                kidIcon(cover, spec.px)?.let { Image(it.bitmap, null, Modifier.fillMaxSize()) }
+                Box(Modifier.align(Alignment.BottomEnd).size(d * 0.36f).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.22f))
+                }
+            } else when (s.folderStyle) {
                 "stack" -> {
                     // Die ersten drei leicht versetzt übereinander, vorne das erste
+                    // Mittig, egal ob ein, zwei oder drei Symbole
+                    val mid = (minOf(kids.size, 3) - 1) / 2f
                     for ((i, k) in kids.take(3).withIndex().reversed()) {
                         val ic = kidIcon(k, spec.px)
                         if (ic != null) Image(ic.bitmap, null, Modifier.size(d * 0.72f).align(Alignment.Center)
-                            .offset(x = d * (0.13f * i - 0.13f), y = d * (0.07f - 0.07f * i)).graphicsAlpha(1f - 0.25f * i))
+                            .offset(x = d * (0.13f * (i - mid)), y = d * (0.07f * (mid - i))).graphicsAlpha(1f - 0.25f * i))
                     }
                 }
                 "plain" -> Box(Modifier.fillMaxSize().clip(shape).background(bg), contentAlignment = Alignment.Center) {
@@ -266,8 +301,8 @@ fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) {
                     }
                 }
             }
+            if (badge > 0) Badge(badge, null, d)
         }
-        if (badge > 0) Badge(badge, null, spec.dp)
     }
 }
 

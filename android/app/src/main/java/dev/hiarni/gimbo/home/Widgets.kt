@@ -44,6 +44,8 @@ object Widgets {
     /** Fängt langes Drücken ab, ohne das Widget sonst zu stören (Listen darin scrollen weiter, Knöpfe gehen weiter). */
     class HostView(ctx: Context) : AppWidgetHostView(ctx) {
         var itemId = -1L
+        /** Zuletzt gemeldete Größe in dp, damit dieselbe Größe nicht erneut gemeldet wird. */
+        var lastSize: Pair<Int, Int>? = null
         private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
         private var downX = 0f
         private var downY = 0f
@@ -129,11 +131,16 @@ object Widgets {
         return span(info, d.widthPixels / d.density / grid.cols, d.heightPixels / d.density * 0.8f / grid.rows, d.density, grid)
     }
 
-    fun savePending(id: Int, info: AppWidgetProviderInfo, page: Int, replace: Long) = prefs().edit()
+    fun savePending(id: Int, info: AppWidgetProviderInfo, page: Int, replace: Long, stackOn: Long = -1) = prefs().edit()
         .putInt("pendingWidget", id).putString("pendingProvider", info.provider.flattenToString())
-        .putLong("pendingUser", Apps.serial(info.profile)).putInt("pendingPage", page).putLong("pendingReplace", replace).apply()
+        .putLong("pendingUser", Apps.serial(info.profile)).putInt("pendingPage", page).putLong("pendingReplace", replace)
+        .putLong("pendingStack", stackOn).apply()
 
-    fun clearPending() = prefs().edit().remove("pendingWidget").remove("pendingProvider").remove("pendingUser").remove("pendingPage").remove("pendingReplace").apply()
+    fun clearPending() = prefs().edit().remove("pendingWidget").remove("pendingProvider").remove("pendingUser").remove("pendingPage")
+        .remove("pendingReplace").remove("pendingStack").apply()
+
+    /** Stapel des gesicherten Vorhabens (-1 = keiner). */
+    fun pendingStack(): Long = prefs().getLong("pendingStack", -1)
 
     /** Gesichertes Vorhaben: ID, Anbieter, Seite, Platzhalter; null, wenn keins offen ist oder der Anbieter fehlt. */
     fun loadPending(): Pair<Int, Triple<AppWidgetProviderInfo, Int, Long>>? {
@@ -150,7 +157,7 @@ object Widgets {
     /** Standardgröße in Zellen (ab Android 12 gibt der Anbieter sie an, sonst aus der Mindestgröße). */
     fun span(info: AppWidgetProviderInfo, cellWdp: Float, cellHdp: Float, density: Float, grid: Grid): Pair<Int, Int> {
         if (Build.VERSION.SDK_INT >= 31 && info.targetCellWidth > 0 && info.targetCellHeight > 0)
-            return info.targetCellWidth.coerceIn(1, grid.cols) to info.targetCellHeight.coerceIn(1, grid.rows)
+            return (info.targetCellWidth * grid.unit).coerceIn(1, grid.cols) to (info.targetCellHeight * grid.unit).coerceIn(1, grid.rows)
         val w = ceil(info.minWidth / density / cellWdp).toInt().coerceIn(1, grid.cols)
         val h = ceil(info.minHeight / density / cellHdp).toInt().coerceIn(1, grid.rows)
         return w to h
@@ -166,6 +173,8 @@ object Widgets {
 
     /** Teilt dem Widget seine echte Größe mit (in dp), damit es sein Layout anpasst. */
     fun size(view: AppWidgetHostView, wDp: Float, hDp: Float) {
+        val key = wDp.toInt() to hDp.toInt()
+        (view as? HostView)?.let { if (it.lastSize == key) return; it.lastSize = key }
         runCatching {
             if (Build.VERSION.SDK_INT >= 31) view.updateAppWidgetSize(Bundle(), listOf(SizeF(wDp, hDp)))
             else @Suppress("DEPRECATION") view.updateAppWidgetSize(null, wDp.toInt(), hDp.toInt(), wDp.toInt(), hDp.toInt())

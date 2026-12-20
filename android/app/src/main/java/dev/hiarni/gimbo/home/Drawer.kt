@@ -1,5 +1,9 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
@@ -152,13 +156,24 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val usage = Usage.data.value
     var tab by remember { mutableStateOf("") }
     val hasWork = remember(all) { all.any { it.user != Apps.myUser } }
-    val tabs = buildList { if (s.groups.isNotEmpty() || hasWork) { add("" to t("Alle", "All")); s.groups.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")) } }
+    val folders = s.drawerGroups == "folders" && s.drawerStyle != "pages"
+    val groupTabs = if (folders) emptyList() else s.groups
+    val tabs = buildList { if (groupTabs.isNotEmpty() || hasWork) { add("" to t("Alle", "All")); groupTabs.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")) } }
+    var openGroup by remember { mutableStateOf<String?>(null) }
+    // Zurück schließt zuerst einen offenen Ordner, erst dann die App-Übersicht
+    androidx.activity.compose.BackHandler(openGroup != null) { openGroup = null }
     if (tabs.none { it.first == tab }) tab = ""
     val searching = state.query.isNotBlank()
     val list = remember(all, s.hidden, s.names, s.drawerSort, s.groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
         drawerApps(all, s, if (searching) "" else tab, usage)
     }
-    val shown = remember(list, state.query, s.names) { Search.filter(list, state.query) { Apps.label(it) } }
+    // Ordner der App-Übersicht: Gruppen mit mindestens einer sichtbaren App; deren Apps auf Wunsch nur im Ordner
+    val tiles = remember(folders, s.groups, all, s.hidden, tab, searching) {
+        if (!folders || searching || tab.isNotEmpty()) emptyList()
+        else s.groups.mapNotNull { (name, keys) -> all.filter { it.key in keys && it.key !in s.hidden }.takeIf { it.isNotEmpty() }?.let { name to it } }
+    }
+    val inFolders = remember(tiles, s.drawerGroupHide) { if (s.drawerGroupHide) tiles.flatMap { it.second }.map { it.key }.toSet() else emptySet() }
+    val shown = remember(list, state.query, s.names, inFolders) { Search.filter(list.filter { it.key !in inFolders }, state.query) { Apps.label(it) } }
     val recent = remember(usage, all, s.hidden, s.drawerRecent, s.drawerCols) {
         if (!s.drawerRecent) emptyList() else Usage.recent(s.drawerCols * 2).mapNotNull { k -> all.firstOrNull { it.key == k && it.key !in s.hidden } }.take(s.drawerCols)
     }
@@ -174,7 +189,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     }
     // Zu: Fokus weg, wieder nach oben (nicht während eine App aus der Schublade gezogen wird, sonst verschwindet sie)
     val closed = !open && state.drag == null
-    LaunchedEffect(closed) { if (closed) { focusManager.clearFocus(); grid.scrollToItem(0); listState.scrollToItem(0); tab = "" } }
+    LaunchedEffect(closed) { if (closed) { focusManager.clearFocus(); grid.scrollToItem(0); listState.scrollToItem(0); tab = ""; openGroup = null } }
 
     // Am oberen Ende der Liste weiter nach unten ziehen schließt die Schublade (folgt dem Finger)
     val nested = remember(state) {
@@ -203,7 +218,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         val text = MaterialTheme.colorScheme.onSurface
         val spec = remember(s.drawerCols, s.drawerIconScale, state.geo.width, state.geo.cellW, density, s.drawerStyle) {
             val g = state.geo
-            val home = minOf(g.cellW / density.density * 0.64f, 64f)
+            val home = minOf(g.cellW * g.unit / density.density * 0.64f, 64f)
             val drawer = g.width / density.density / s.drawerCols * 0.64f
             val base = if (s.drawerStyle == "list") 40f else minOf(home, drawer)
             val dp = (base * s.drawerIconScale / 100f).coerceIn(24f, 96f)
@@ -237,6 +252,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 items(recent, key = { "recent:" + it.key }) { app(it, true) }
                                 item { SectionTitle(t("Alle Apps", "All apps"), text) }
                             }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, true) }
                             if (state.query.isNotBlank()) item { WebRow(state.query, text) }
                         }
@@ -251,15 +267,60 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 items(recent, key = { "recent:" + it.key }) { app(it, false) }
                                 item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(t("Alle Apps", "All apps"), text) }
                             }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, false) }
                             if (state.query.isNotBlank()) item(span = { GridItemSpan(maxLineSpan) }) { WebRow(state.query, text) }
                         }
                     }
-                    if (letters) Letters(shown, recent.size.let { if (it > 0 && tab.isEmpty()) it + 2 else 0 }, grid, listState, s.drawerStyle == "list", scope, text, Modifier.align(Alignment.CenterEnd))
+                    if (letters) Letters(shown, recent.size.let { if (it > 0 && tab.isEmpty()) it + 2 else 0 } + tiles.size, grid, listState, s.drawerStyle == "list", scope, text, Modifier.align(Alignment.CenterEnd))
                 }
                 if (s.drawerSearch == "bottom") search()
             }
+            // Geöffneter Ordner der App-Übersicht
+            tiles.firstOrNull { it.first == openGroup }?.let { (name, apps) ->
+                val sorted = remember(apps, s.names) { java.text.Collator.getInstance().let { c -> apps.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } } }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { openGroup = null } },
+                    contentAlignment = Alignment.Center) {
+                    Column(
+                        Modifier.padding(24.dp).widthIn(max = 400.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface)
+                            .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
+                    ) {
+                        Text(name, color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+                        LazyVerticalGrid(GridCells.Fixed(minOf(4, s.drawerCols)), Modifier.heightIn(max = 440.dp)) {
+                            items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, spec, true, MaterialTheme.colorScheme.onSurface, state, scope, haptic, false, gap) }
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+/** Ordner der App-Übersicht: Vorschau der ersten vier Apps wie auf dem Startbildschirm, darunter der Name. */
+@Composable
+private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, onOpen: () -> Unit) {
+    val face = @Composable {
+        Box(Modifier.size(spec.dp).clip(iconShape(spec.dp)).background(text.copy(alpha = 0.14f)).padding(spec.dp * 0.15f)) {
+            Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
+                for (row in apps.take(4).chunked(2)) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
+                    for (a in row) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                        appIcon(a.pkg, a.cls, a.serial, spec.px)?.let { Image(it.bitmap, null, Modifier.size(spec.dp * 0.32f)) }
+                    }
+                    if (row.size == 1) Box(Modifier.weight(1f))
+                }
+                if (apps.size <= 2) Box(Modifier.weight(1f))
+            }
+        }
+    }
+    if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        face()
+        Text(name, color = text, fontSize = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 16.dp))
+    } else Column(Modifier.fillMaxWidth().padding(vertical = gap).clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen), horizontalAlignment = Alignment.CenterHorizontally) {
+        face()
+        Text(name, color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
     }
 }
 
@@ -395,11 +456,11 @@ private fun DrawerApp(
     )
     if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(gestures).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp), verticalAlignment = Alignment.CenterVertically) {
         IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec, badge)
-        Text(Apps.label(app), color = text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp))
+        Text(Apps.label(app), color = text, fontSize = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp))
     } else Column(Modifier.fillMaxWidth().padding(vertical = gap).then(gestures), horizontalAlignment = Alignment.CenterHorizontally) {
         IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec, badge)
         if (labels) Text(
-            Apps.label(app), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Apps.label(app), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
         )
     }

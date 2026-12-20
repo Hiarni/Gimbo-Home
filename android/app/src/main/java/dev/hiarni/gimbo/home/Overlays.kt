@@ -119,12 +119,13 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val entries = buildList {
         when {
             item == null && app == null -> {
-                add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
+                if (!s.lockLayout) add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
                 if (!s.lockLayout) add(Entry(Ic.Star, t("Aktion hinzufügen", "Add action")) {
                     close()
                     val g = state.geo
-                    val cx = ((m.anchor.center.x - g.grid.left) / g.cellW).toInt().coerceIn(0, s.cols - 1)
-                    val cy = ((m.anchor.center.y - g.grid.top) / g.cellH).toInt().coerceIn(0, s.rows - 1)
+                    val gr = s.grid
+                    val cx = ((m.anchor.center.x - g.grid.left) / g.cellW).toInt().coerceIn(0, gr.cols - gr.unit)
+                    val cy = ((m.anchor.center.y - g.grid.top) / g.cellH).toInt().coerceIn(0, gr.rows - gr.unit)
                     state.addAction = Triple(m.page, cx, cy)
                 })
                 add(Entry(Ic.Pages, t("Seiten", "Pages")) { close(); state.overview = true })
@@ -145,13 +146,30 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
             item?.kind == Kind.WIDGET -> {
+                val all = Store.items.value
+                val stack = Layout.stack(all, item.id)
+                // Einstellen und aus dem Stapel nehmen gelten dem gerade sichtbaren Widget
+                val shown = stack.getOrNull((state.stackIndex[item.id] ?: 0).coerceIn(0, (stack.size - 1).coerceAtLeast(0))) ?: item
                 val info = Widgets.info(item.widget)
+                val shownInfo = Widgets.info(shown.widget)
                 if (!s.lockLayout && info != null && (s.widgetFree || info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE))
                     add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
                 if (!s.lockLayout) add(Entry(Ic.Edit, t("Rand", "Margin")) { close(); state.widgetPad = item.id })
-                if (Build.VERSION.SDK_INT >= 28 && info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
-                    add(Entry(Ic.Settings, t("Widget einstellen", "Widget settings")) { close(); state.reconfigure(item) })
-                if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
+                if (Build.VERSION.SDK_INT >= 28 && shownInfo?.configure != null && shownInfo.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
+                    add(Entry(Ic.Settings, t("Widget einstellen", "Widget settings")) { close(); state.reconfigure(shown) })
+                if (!s.lockLayout && stack.size < Layout.MAX_STACK) add(Entry(Ic.Widgets, t("Widget darüberlegen", "Stack a widget")) {
+                    close(); state.stackOn = item.id; state.widgets = true
+                })
+                if (!s.lockLayout && stack.size > 1) add(Entry(Ic.Close, t("Aus dem Stapel nehmen", "Remove from stack")) {
+                    close()
+                    Store.edit { Layout.removeFromStack(it, item.id, shown.id) }
+                    if (shown.widget >= 0) runCatching { Widgets.host.deleteAppWidgetId(shown.widget) }
+                    state.stackIndex.remove(item.id)
+                    // Ging die Basis, gehört die sichtbare Stelle nun zur neuen Basis
+                    Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == item.page && it.x == item.x && it.y == item.y }
+                        ?.let { state.stackIndex.remove(it.id) }
+                })
+                if (!s.lockLayout) add(Entry(Ic.Close, if (stack.size > 1) t("Stapel entfernen", "Remove stack") else t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
             item?.kind == Kind.FOLDER -> {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
@@ -167,8 +185,8 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     if (!s.lockLayout) add(Entry(Ic.Home, t("Zum Startbildschirm", "Add to home screen")) {
                         close()
                         Store.edit { list ->
-                            val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid, state.page)
-                            list + Item(Layout.nextId(list), Kind.APP, DESKTOP, pg, x, y, pkg = app.pkg, cls = app.cls, user = app.serial)
+                            val (pg, x, y) = Layout.firstFree(list, s.unit, s.unit, s.grid, state.page)
+                            list + Item(Layout.nextId(list), Kind.APP, DESKTOP, pg, x, y, s.unit, s.unit, pkg = app.pkg, cls = app.cls, user = app.serial)
                         }
                         Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
                     })
@@ -220,7 +238,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                             state.pointer.value = p
                             // Gezogen wird ein Symbol in Zellgröße, der Finger in seiner Mitte (nicht die ganze Menüzeile)
                             val g = state.geo
-                            state.drag = Drag(pinned(sc), Offset(g.cellW / 2f, g.cellH / 2f), IntSize(g.cellW.roundToInt(), g.cellH.roundToInt()), true)
+                            val cw = g.cellW * g.unit
+                            val ch = g.cellH * g.unit
+                            state.drag = Drag(pinned(sc), Offset(cw / 2f, ch / 2f), IntSize(cw.roundToInt(), ch.roundToInt()), true)
                             state.drawer = 0f
                         },
                         onDrag = { state.pointer.value = it },
@@ -290,8 +310,8 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
             val auto = if (kids.size <= 4) 2 else if (kids.size <= 9) 3 else 4
             val cols = if (s.folderCols > 0) s.folderCols else if (full) maxOf(auto, 4) else auto
             val scale = s.folderIconScale
-            val spec = remember(state.geo.cellW, scale, density) {
-                val dp = (minOf(state.geo.cellW / density.density * 0.64f, 64f) * scale / 100f).coerceIn(28f, 96f)
+            val spec = remember(state.geo.cellW, state.geo.unit, scale, density) {
+                val dp = (minOf(state.geo.cellW * state.geo.unit / density.density * 0.64f, 64f) * scale / 100f).coerceIn(28f, 96f)
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
             }
             val shape = if (sheet) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
@@ -323,7 +343,7 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
                                     onDrag = { state.pointer.value = it },
                                     onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
                                 ),
-                                style = TextStyle(color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+                                style = TextStyle(color = text, fontSize = 12.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), textAlign = TextAlign.Center),
                             )
                         }
                         repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -341,6 +361,8 @@ private class Group(val label: String, val pkg: String, val list: List<AppWidget
 @Composable
 fun WidgetPicker(state: HomeState) {
     if (!state.widgets) return
+    // Zu ohne Auswahl: nicht beim nächsten Mal noch auf den Stapel legen
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.stackOn = null } }
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val s = Store.settings.value
@@ -356,7 +378,7 @@ fun WidgetPicker(state: HomeState) {
     HomeTheme {
         val c = MaterialTheme.colorScheme
         Column(Modifier.fillMaxSize().background(c.background).pointerInput(Unit) { detectTapGestures { } }.statusBarsPadding().navigationBarsPadding()) {
-            Header(t("Widgets", "Widgets")) { state.widgets = false }
+            Header(if (state.stackOn != null) t("Widget darüberlegen", "Stack a widget") else t("Widgets", "Widgets")) { state.widgets = false }
             val list = groups
             if (list == null) Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             else if (list.isEmpty()) Text(t("Keine Widgets gefunden", "No widgets found"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
@@ -459,7 +481,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
                             "b" -> it.copy(h = it.h + n)
                             else -> it.copy(y = it.y + n, h = it.h - n)
                         }
-                        if (next.w >= minW.coerceAtMost(s.cols) && next.h >= minH.coerceAtMost(s.rows) &&
+                        if (next.w >= minW.coerceAtMost(s.grid.cols) && next.h >= minH.coerceAtMost(s.grid.rows) &&
                             Layout.fits(Store.items.value, next.page, next.x, next.y, next.w, next.h, s.grid, ignore = it.id)
                         ) {
                             Store.edit { list -> list.map { e -> if (e.id == it.id) next else e } }
@@ -508,8 +530,9 @@ fun Dialogs(state: HomeState) {
             val s = Store.settings.value
             Store.edit { list ->
                 val (pg, x, y) = at
-                val spot = if (Layout.fits(list, pg, x, y, 1, 1, s.grid)) Triple(pg, x, y) else Layout.firstFree(list, 1, 1, s.grid, pg)
-                list + Item(Layout.nextId(list), Kind.ACTION, DESKTOP, spot.first, spot.second, spot.third, shortcut = action)
+                val u = s.unit
+                val spot = if (Layout.fits(list, pg, x, y, u, u, s.grid)) Triple(pg, x, y) else Layout.firstFree(list, u, u, s.grid, pg)
+                list + Item(Layout.nextId(list), Kind.ACTION, DESKTOP, spot.first, spot.second, spot.third, u, u, shortcut = action)
             }
         } }
         if (Actions.needAccessibility.value) AlertDialog(

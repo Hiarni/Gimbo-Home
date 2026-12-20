@@ -51,8 +51,10 @@ object Store {
         val new = f(old)
         if (new == old) return
         settings.value = new
-        if (new.dockSlots != old.dockSlots || new.dockRows != old.dockRows) items.value = Layout.reflowDock(items.value, old.dockSlots, new.dockSlots, new.dockRows)
-        if (new.cols != old.cols || new.rows != old.rows || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots || new.dock != old.dock) {
+        if (new.dockSlots != old.dockSlots || new.dockRows != old.dockRows || new.dockPages != old.dockPages)
+            items.value = Layout.reflowDock(items.value, old.dockSlots, new.dockSlots, new.dockRows, old.dockRows, new.dockPages)
+        if (new.unit != old.unit) items.value = Layout.rescale(items.value, old.unit, new.unit)
+        if (new.cols != old.cols || new.rows != old.rows || new.unit != old.unit || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots || new.dock != old.dock) {
             items.value = Layout.fit(items.value, new.grid, new.dockCapacity, new.dock)
         }
         if (new.iconPack != old.iconPack || new.shape != old.shape) Icons.clear()
@@ -216,6 +218,20 @@ object Store {
         val list = runCatching { Layout.fromJson(JSONObject(old).getJSONArray("items")) }.getOrNull() ?: return
         atomic(f, backupJson(s, list).toString())
         autoBackups().drop(KEEP).forEach { it.delete() }
+    }
+
+    /** Den jetzigen Stand sofort aufheben (vor einem Umzug aus einem anderen Launcher); zählt zu den automatischen Sicherungen. */
+    fun snapshot() {
+        val s = settings.value
+        val list = items.value
+        val stamp = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT).format(Date())
+        io.post {
+            var f = File(backups, "auto-$stamp-import.json")
+            var n = 1
+            while (f.exists()) f = File(backups, "auto-$stamp${n++}-import.json")
+            runCatching { atomic(f, backupJson(s, list).toString()) }
+            autoBackups().drop(KEEP).forEach { it.delete() }
+        }
     }
 
     /** Automatische Sicherungen, neueste zuerst. */

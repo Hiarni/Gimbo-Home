@@ -127,7 +127,7 @@ class ModelTest {
             .put(JSONObject().put("id", 6).put("kind", "FOLDER"))                                              // leerer Ordner
         val out = Layout.fromJson(arr)
         assertEquals(listOf(5L), out.map { it.id })
-        assertEquals(50 to 1, out[0].x to out[0].w)
+        assertEquals(Layout.MAX_ITEMS to 1, out[0].x to out[0].w)   // Reihenfolge und Dock-Plätze bis MAX_ITEMS, Raster ordnet fit
     }
 
     @Test fun zufälligesZiehenBleibtGültig() {
@@ -187,5 +187,14 @@ class ModelTest {
         valid(folded)
         assertEquals(listOf(0, 1, 2), folded.filter { it.inDock }.map { it.x }.sorted())
         assertEquals(3, folded.count { it.onDesktop })
+        // 4 × 1 mit 2 Seiten → 1 Seite: die zweite Seite rückt auf den Startbildschirm
+        val paged = (0 until 8).map { Item(70L + it, Kind.APP, DOCK, 0, it, 0, pkg = "p$it", cls = "p$it.M") }
+        val one = Layout.fit(Layout.reflowDock(paged, 4, 4, 1, oldRows = 1, newPages = 1), grid, 4, true)
+        valid(one)
+        assertEquals(listOf(0, 1, 2, 3), one.filter { it.inDock }.map { it.x }.sorted())
+        assertEquals(4, one.count { it.onDesktop })
+        // 4 × 1 mit 2 Seiten → 4 × 2 mit 2 Seiten: Seite 2 bleibt Seite 2 (Plätze 8–11)
+        val two = Layout.reflowDock(paged, 4, 4, 2, oldRows = 1, newPages = 2)
+        assertEquals(listOf(0, 1, 2, 3, 8, 9, 10, 11), two.map { it.x }.sorted())
     }
 }

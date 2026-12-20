@@ -40,6 +40,8 @@ class Geometry {
     var dock = Rect.Zero
     var cellW = 1f
     var cellH = 1f
+    /** Rasterzellen je Symbol (2 im Halbraster). */
+    var unit = 1
     var barBottom = 0f
     var width = 1f
     var height = 1f
@@ -55,6 +57,12 @@ class HomeState {
     /** Fingerposition beim Ziehen; eigener Zustand, damit nur Geist und Ziel-Markierung neu zeichnen. */
     val pointer = mutableStateOf(Offset.Zero)
     var resize by mutableStateOf<Long?>(null)
+    /** Sichtbare Seite des Docks (bei mehreren Dock-Seiten). */
+    var dockPage by mutableStateOf(0)
+    /** Widget-Auswahl legt das neue Widget auf diesen Stapel (ID der Basis), sonst null. */
+    var stackOn by mutableStateOf<Long?>(null)
+    /** Sichtbares Widget je Stapel (ID der Basis → Stelle), nur für diese Sitzung. */
+    val stackIndex = androidx.compose.runtime.mutableStateMapOf<Long, Int>()
     /** Widget, dessen Rand gerade eingestellt wird. */
     var widgetPad by mutableStateOf<Long?>(null)
     var widgets by mutableStateOf(false)

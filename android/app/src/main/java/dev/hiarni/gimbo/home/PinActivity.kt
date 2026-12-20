@@ -60,8 +60,8 @@ class PinActivity : ComponentActivity() {
             val info = req.shortcutInfo ?: return true
             if (!runCatching { req.accept() }.getOrDefault(false)) return true
             Store.edit { list ->
-                val (pg, x, y) = Layout.firstFree(list, 1, 1, s.grid)
-                list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, pkg = info.`package`, user = Apps.serial(info.userHandle),
+                val (pg, x, y) = Layout.firstFree(list, s.unit, s.unit, s.grid)
+                list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, s.unit, s.unit, pkg = info.`package`, user = Apps.serial(info.userHandle),
                     shortcut = info.id, label = (info.shortLabel ?: info.longLabel)?.toString())
             }
             return true

@@ -130,7 +130,11 @@ object Icons {
     fun trim() = cache.trimToSize(cache.maxSize() / 2)
 
     fun forget(pkg: String) {
-        cache.snapshot().keys.filter { it.contains("|$pkg/") || it.startsWith("sc|$pkg|") }.forEach { cache.remove(it) }
+        // Auch alles, was das Symbol dieser App nur übernommen hat („app:…“)
+        val borrowers = Store.settings.value.icons.filterValues { it.startsWith("app:$pkg/") }.keys
+        cache.snapshot().keys.filter { k ->
+            k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || borrowers.any { b -> k.startsWith("app|$b|") }
+        }.forEach { cache.remove(it) }
         generation.intValue++
     }
 
@@ -144,7 +148,9 @@ object Icons {
             cache.get(key) ?: run {
                 val stamp = Apps.stamp("$pkg/$cls#$serial")
                 val name = diskName(key, stamp)
-                fromDisk(name) ?: runCatching { renderApp(pkg, cls, serial, px) }.getOrNull()?.also { if (stamp != 0L) toDisk(name, it) }
+                // Symbol einer anderen App: nicht auf die Platte, es hängt an jener App (Installation, Update)
+                val borrowed = Store.settings.value.icons["$pkg/$cls#$serial"]?.startsWith("app:") == true
+                fromDisk(name) ?: runCatching { renderApp(pkg, cls, serial, px) }.getOrNull()?.also { if (stamp != 0L && !borrowed) toDisk(name, it) }
             }?.also { cache.put(key, it) }
         }
     }

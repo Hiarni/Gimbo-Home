@@ -110,8 +110,9 @@ object Apps {
                 for (a in added) {
                     if (out.any { it.kind == Kind.APP && it.pkg == a.pkg && it.cls == a.cls && it.user == a.serial }) continue
                     val s = Store.settings.value
-                    val (p, x, y) = Layout.firstFree(out, 1, 1, s.grid)
-                    out = out + Item(Layout.nextId(out), Kind.APP, DESKTOP, p, x, y, pkg = a.pkg, cls = a.cls, user = a.serial)
+                    val u = s.unit
+                    val (p, x, y) = Layout.firstFree(out, u, u, s.grid)
+                    out = out + Item(Layout.nextId(out), Kind.APP, DESKTOP, p, x, y, u, u, pkg = a.pkg, cls = a.cls, user = a.serial)
                 }
                 out
             }
@@ -122,7 +123,11 @@ object Apps {
             val serial = serial(user)
             // Erst entfernen, wenn die App wirklich weg ist (nicht nur kurz während eines Updates)
             if (new.any { it.pkg == pkg && it.serial == serial }) return@reload
-            Store.edit { items -> items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.remove(acc, it.id) } }
+            val before = Store.items.value
+            Store.edit { items -> items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) } }
+            // IDs der weggefallenen Widgets gleich freigeben
+            before.filter { b -> b.kind == Kind.WIDGET && b.widget >= 0 && Store.items.value.none { it.id == b.id } }
+                .forEach { runCatching { Widgets.host.deleteAppWidgetId(it.widget) } }
         }
 
         override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, _ -> Icons.forget(pkg) }

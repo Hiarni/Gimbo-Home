@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -91,11 +92,19 @@ fun openItem(ctx: Context, state: HomeState, item: Item, bounds: Rect, scope: Co
     when (item.kind) {
         Kind.APP -> Apps.launch(ctx, item.pkg, item.cls, item.user, r)
         Kind.SHORTCUT -> Apps.startShortcut(ctx, item.pkg, item.shortcut.orEmpty(), item.user, r)
-        Kind.FOLDER -> { state.menu = null; state.folder = item.id }
+        Kind.FOLDER -> {
+            state.menu = null
+            // Als „Cover“: Antippen startet die erste App, der Ordner öffnet sich per Wischen nach oben
+            val first = if (item.cover) Layout.children(Store.items.value, item.id).firstOrNull() else null
+            if (first != null) openItem(ctx, state, first, bounds, scope) else state.folder = item.id
+        }
         Kind.ACTION -> Actions.run(ctx, item.shortcut.orEmpty(), state.ui(scope))
         Kind.WIDGET -> Unit
     }
 }
+
+/** Interne Wischaktion: den Ordner öffnen (bei Ordnern als „Cover“). */
+private const val OPEN_FOLDER = "\u0000open"
 
 /** Faktor für endloses Blättern (so weit kommt niemand). */
 const val LOOP = 1000
@@ -139,8 +148,10 @@ fun seedLayout(seed: Seed, items: List<Item>, s: Settings): List<Item> {
     var out = items
     // Nur wer ganz neu anfängt (oder ein leeres Dock hat), bekommt auch die erste Seite eingerichtet
     val fresh = items.none { it.inDock } || items.isEmpty()
-    fun app(a: AppInfo, c: Long, page: Int, x: Int, y: Int) = Item(Layout.nextId(out), Kind.APP, c, page, x, y, pkg = a.pkg, cls = a.cls, user = a.serial)
-    fun action(a: String, c: Long, page: Int, x: Int, y: Int) = Item(Layout.nextId(out), Kind.ACTION, c, page, x, y, shortcut = a)
+    val u = if (s.subgrid) 2 else 1
+    fun span(c: Long) = if (c == DESKTOP) u else 1
+    fun app(a: AppInfo, c: Long, page: Int, x: Int, y: Int) = Item(Layout.nextId(out), Kind.APP, c, page, x, y, span(c), span(c), pkg = a.pkg, cls = a.cls, user = a.serial)
+    fun action(a: String, c: Long, page: Int, x: Int, y: Int) = Item(Layout.nextId(out), Kind.ACTION, c, page, x, y, span(c), span(c), shortcut = a)
     if (s.dock && out.none { it.inDock }) {
         val mid = s.dockSlots / 2
         val apps5 = listOfNotNull(seed.phone, seed.sms, seed.browser, seed.camera, gallery).distinct().iterator()
@@ -153,19 +164,20 @@ fun seedLayout(seed: Seed, items: List<Item>, s: Settings): List<Item> {
     // Erste Seite, unterste Reihe von rechts: Home-Einstellungen, dann was im Dock keinen Platz fand
     val docked = out.filter { it.inDock }.map { it.pkg }.toSet()
     val row = listOfNotNull(gallery, seed.store, seed.system).filter { it.pkg !in docked }.distinct()
-    val y = s.rows - 1
-    var x = s.cols - 1
+    val g = s.grid
+    val y = g.rows - u
+    var x = g.cols - u
     // Einstellungen-Symbol: möglichst unten rechts auf der ersten Seite, sonst der letzte freie Platz dort; nie eine neue Seite
     if (out.none { it.kind == Kind.ACTION && it.shortcut == Action.SETTINGS }) {
-        val spot = (s.rows - 1 downTo 0).asSequence().flatMap { yy -> (s.cols - 1 downTo 0).asSequence().map { xx -> xx to yy } }
-            .firstOrNull { (xx, yy) -> Layout.fits(out, 0, xx, yy, 1, 1, s.grid) }
+        val spot = (g.rows - u downTo 0 step u).asSequence().flatMap { yy -> (g.cols - u downTo 0 step u).asSequence().map { xx -> xx to yy } }
+            .firstOrNull { (xx, yy) -> Layout.fits(out, 0, xx, yy, u, u, g) }
         if (spot != null) out = out + action(Action.SETTINGS, DESKTOP, 0, spot.first, spot.second)
     }
     for (a in row.reversed()) {
-        x--
+        x -= u
         if (x < 0) break
         if (out.any { it.kind == Kind.APP && it.pkg == a.pkg && it.user == a.serial }) continue
-        if (Layout.fits(out, 0, x, y, 1, 1, s.grid)) out = out + app(a, DESKTOP, 0, x, y)
+        if (Layout.fits(out, 0, x, y, u, u, g)) out = out + app(a, DESKTOP, 0, x, y)
     }
     return out
 }
@@ -283,11 +295,13 @@ fun HomeScreen(state: HomeState) {
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = (6 + s.marginX).dp, vertical = (4 + s.marginY).dp)
                     .onGloballyPositioned { state.geo.grid = it.boundsInRoot() },
             ) {
-                val cellW = maxWidth / s.cols
-                val cellH = maxHeight / s.rows
+                val cellW = maxWidth / s.grid.cols
+                val cellH = maxHeight / s.grid.rows
                 state.geo.cellW = with(density) { cellW.toPx() }
                 state.geo.cellH = with(density) { cellH.toPx() }
-                val spec = remember(cellW, cellH, s.iconScale, labels, s.drawerCols) { iconSpec(cellW.value, cellH.value, labels, s, density.density, maxWidth.value) }
+                state.geo.unit = s.unit
+                // Symbolgröße nach der sichtbaren Zelle (im Halbraster zwei Rasterzellen)
+                val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols) { iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value) }
                 HorizontalPager(pager, beyondViewportPageCount = minOf(pages, 3), key = { it }, modifier = Modifier.fillMaxSize()) { index ->
                     val page = if (loop) index % pages else index
                     Box(
@@ -352,8 +366,43 @@ private fun Cell(
     val hidden = state.drag?.item?.id == item.id
     if (item.kind == Kind.WIDGET) {
         val pad = (item.pad ?: s.widgetPad).dp
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            WidgetBox(item, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2).coerceAtLeast(1.dp), hidden) { state.setupWidget(item) }
+        val stack = remember(items, item.id) { Layout.stack(items, item.id) }
+        if (stack.size <= 1) {
+            Box(Modifier.fillMaxSize().padding(pad)) {
+                WidgetBox(item, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2).coerceAtLeast(1.dp), hidden) { state.setupWidget(item) }
+            }
+            return
+        }
+        // Stapel: ein Widget sichtbar, darunter Punkte (antippen = nächstes), auf Wunsch weiter von selbst
+        val idx = (state.stackIndex[item.id] ?: 0).coerceIn(0, stack.size - 1)
+        val shown = stack[idx]
+        if (s.stackAuto > 0 && item.page == state.page) {
+            val lifecycle = (ctx as? androidx.activity.ComponentActivity)?.lifecycle
+            LaunchedEffect(item.id, stack.size, s.stackAuto, lifecycle) {
+                // Nur solange der Startbildschirm sichtbar ist (sonst kein Wecken im Hintergrund)
+                lifecycle?.let { lc -> lc.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    while (true) {
+                        delay(s.stackAuto * 1000L)
+                        if (state.drag == null && state.menu == null) state.stackIndex[item.id] = ((state.stackIndex[item.id] ?: 0) + 1) % stack.size
+                    }
+                } }
+            }
+        }
+        val dots = 14.dp
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                WidgetBox(shown, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2 - dots).coerceAtLeast(1.dp), hidden) { state.setupWidget(shown) }
+            }
+            Row(
+                Modifier.fillMaxWidth().height(dots).graphicsLayer { alpha = if (hidden) 0f else 1f }
+                    .clickable(interactionSource = null, indication = null) { state.stackIndex[item.id] = (idx + 1) % stack.size },
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(stack.size) { i ->
+                    Box(Modifier.padding(horizontal = 3.dp).size(if (i == idx) 6.dp else 5.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (i == idx) 0.95f else 0.45f)))
+                }
+            }
         }
         return
     }
@@ -399,14 +448,53 @@ private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope) {
             "line" -> Modifier.drawBehind { drawLine(Color.White.copy(alpha = 0.25f + 0.5f * a), Offset(24.dp.toPx(), 0f), Offset(size.width - 24.dp.toPx(), 0f), 1.dp.toPx()) }
             else -> Modifier
         }
-        Column(
-            Modifier.fillMaxWidth().height(h).then(bg).padding(vertical = 3.dp).onGloballyPositioned { state.geo.dock = it.boundsInRoot() },
-        ) {
-            for (r in 0 until rows) Row(Modifier.fillMaxWidth().height(rowH), verticalAlignment = Alignment.CenterVertically) {
-                for (col in 0 until s.dockSlots) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Layout.dockAt(items, r * s.dockSlots + col)?.let { item ->
-                        key(item.id) { Cell(item, items, spec, s.dockLabels, state, scope, slotW, rowH) }
+        val dockPages = s.dockPages
+        val pager = rememberPagerState { dockPages }
+        LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { state.dockPage = it } }
+        LaunchedEffect(dockPages) { if (pager.currentPage >= dockPages) pager.scrollToPage(0) }
+        // Beim Ziehen eines Symbols am Rand des Docks verweilen: Dock-Seite wechseln
+        val dragging = state.drag != null
+        if (dockPages > 1) LaunchedEffect(dragging) {
+            if (!dragging) return@LaunchedEffect
+            var since = 0L
+            while (true) {
+                delay(80)
+                val p = state.pointer.value
+                val g = state.geo.dock
+                val dir = when {
+                    !g.contains(p) -> 0
+                    p.x < g.left + g.width * 0.08f -> -1
+                    p.x > g.right - g.width * 0.08f -> 1
+                    else -> 0
+                }
+                if (dir == 0) { since = 0; continue }
+                val now = System.currentTimeMillis()
+                if (since == 0L) since = now
+                if (now - since > 600) {
+                    val to = pager.currentPage + dir
+                    if (to in 0 until dockPages) pager.animateScrollToPage(to)
+                    since = 0
+                }
+            }
+        }
+        Column {
+            Box(Modifier.fillMaxWidth().height(h).then(bg).onGloballyPositioned { state.geo.dock = it.boundsInRoot() }) {
+                HorizontalPager(pager, userScrollEnabled = dockPages > 1, beyondViewportPageCount = dockPages - 1, modifier = Modifier.fillMaxSize()) { pg ->
+                    Column(Modifier.fillMaxSize().padding(vertical = 3.dp)) {
+                        for (r in 0 until rows) Row(Modifier.fillMaxWidth().height(rowH), verticalAlignment = Alignment.CenterVertically) {
+                            for (col in 0 until s.dockSlots) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Layout.dockAt(items, pg * s.dockPerPage + r * s.dockSlots + col)?.let { item ->
+                                    key(item.id) { Cell(item, items, spec, s.dockLabels, state, scope, slotW, rowH) }
+                                }
+                            }
+                        }
                     }
+                }
+            }
+            if (dockPages > 1) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
+                repeat(dockPages) { i ->
+                    Box(Modifier.padding(horizontal = 3.dp).size(5.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (i == pager.currentPage) 0.9f else 0.4f)))
                 }
             }
         }
@@ -484,23 +572,26 @@ fun Modifier.pageTransition(pager: androidx.compose.foundation.pager.PagerState,
 
 // ---------------------------------------------------------------- Ziehen und Ablegen
 
+/** Größe in Rasterzellen, die ein gezogener Eintrag auf dem Startbildschirm belegt. */
+fun dropSpan(item: Item, s: Settings): Pair<Int, Int> = if (item.kind == Kind.WIDGET) item.w to item.h else s.unit to s.unit
+
 /** Ziel unter dem Finger: Dock-Platz oder Rasterzelle der aktuellen Seite; null = außerhalb. */
 fun targetAt(state: HomeState, p: Offset, d: Drag, s: Settings): Target? {
     val g = state.geo
     if (s.dock && d.item.kind != Kind.WIDGET && p.y >= g.dock.top - 8 && p.y <= g.dock.bottom + 24 && g.dock.width > 0) {
         val col = floor((p.x - g.dock.left) / (g.dock.width / s.dockSlots)).toInt().coerceIn(0, s.dockSlots - 1)
         val row = floor((p.y - g.dock.top) / (g.dock.height / s.dockRows)).toInt().coerceIn(0, s.dockRows - 1)
-        val slot = row * s.dockSlots + col
+        val slot = state.dockPage.coerceIn(0, s.dockPages - 1) * s.dockPerPage + row * s.dockSlots + col
         return Target.Dock(slot)
     }
     if (p.y < g.grid.top || p.y > g.grid.bottom) return null
     val page = state.page
-    val w = d.item.w
-    val h = d.item.h
+    val (w, h) = dropSpan(d.item, s)
     // Symbole: die Zelle unter dem Finger; größere Widgets: die linke obere Ecke rund auf die nächste Zelle
     val x = if (w == 1 && h == 1) floor((p.x - g.grid.left) / g.cellW).toInt() else ((p.x - d.grab.x - g.grid.left) / g.cellW).roundToInt()
     val y = if (w == 1 && h == 1) floor((p.y - g.grid.top) / g.cellH).toInt() else ((p.y - d.grab.y - g.grid.top) / g.cellH).roundToInt()
-    return Target.Cell(page, x.coerceIn(0, s.cols - w.coerceAtMost(s.cols)), y.coerceIn(0, s.rows - h.coerceAtMost(s.rows)))
+    val gr = s.grid
+    return Target.Cell(page, x.coerceIn(0, gr.cols - w.coerceAtMost(gr.cols)), y.coerceIn(0, gr.rows - h.coerceAtMost(gr.rows)))
 }
 
 /** Was die Leiste oben beim Ziehen anbietet (von links nach rechts). */
@@ -526,7 +617,18 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
         val acts = barActions(d)
         if (acts.isEmpty()) return
         when (acts[(p.x / state.geo.width * acts.size).toInt().coerceIn(0, acts.size - 1)]) {
-            "remove" -> removeItem(d.item)
+            "remove" -> {
+                // Bei einem Stapel nur das sichtbare Widget (der ganze Stapel geht über das Menü)
+                val stack = if (d.item.kind == Kind.WIDGET) Layout.stack(Store.items.value, d.item.id) else emptyList()
+                if (stack.size > 1) {
+                    val shown = stack[(state.stackIndex[d.item.id] ?: 0).coerceIn(0, stack.size - 1)]
+                    Store.edit { Layout.removeFromStack(it, d.item.id, shown.id) }
+                    if (shown.widget >= 0) runCatching { Widgets.host.deleteAppWidgetId(shown.widget) }
+                    state.stackIndex.remove(d.item.id)
+                    Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == d.item.page && it.x == d.item.x && it.y == d.item.y }
+                        ?.let { state.stackIndex.remove(it.id) }
+                } else removeItem(d.item)
+            }
             "info" -> Apps.details(ctx, d.item.pkg, d.item.cls, d.item.user)
             "uninstall" -> Apps.uninstall(ctx, d.item.pkg, d.item.user)
         }
@@ -583,12 +685,15 @@ private fun DropHighlight(state: HomeState, s: Settings) {
     val g = state.geo
     val density = LocalDensity.current
     val r = when (val t = target) {
-        is Target.Cell -> Rect(g.grid.left + t.x * g.cellW, g.grid.top + t.y * g.cellH, g.grid.left + (t.x + d.item.w) * g.cellW, g.grid.top + (t.y + d.item.h) * g.cellH)
+        is Target.Cell -> {
+            val (w, h) = dropSpan(d.item, s)
+            Rect(g.grid.left + t.x * g.cellW, g.grid.top + t.y * g.cellH, g.grid.left + (t.x + w) * g.cellW, g.grid.top + (t.y + h) * g.cellH)
+        }
         is Target.Dock -> {
             val sw = g.dock.width / s.dockSlots
             val sh = g.dock.height / s.dockRows
             val c = t.slot % s.dockSlots
-            val r = t.slot / s.dockSlots
+            val r = (t.slot % s.dockPerPage) / s.dockSlots
             Rect(g.dock.left + c * sw, g.dock.top + r * sh, g.dock.left + (c + 1) * sw, g.dock.top + (r + 1) * sh)
         }
         null -> return
@@ -619,7 +724,7 @@ private fun Ghost(state: HomeState, items: List<Item>) {
             } else {
                 val spec = remember(d.size, s.iconScale) {
                     val g = state.geo
-                    iconSpec(g.cellW / density.density, g.cellH / density.density, s.labels, s, density.density, g.width / density.density)
+                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, s.labels, s, density.density, g.width / density.density)
                 }
                 ItemFace(d.item, items, spec, label = false, modifier = Modifier.fillMaxSize())
             }
@@ -637,7 +742,7 @@ fun itemAt(state: HomeState, p: Offset): Item? {
     if (s.dock && g.dock.contains(p) && g.dock.width > 0) {
         val col = ((p.x - g.dock.left) / (g.dock.width / s.dockSlots)).toInt()
         val row = ((p.y - g.dock.top) / (g.dock.height / s.dockRows)).toInt()
-        return Layout.dockAt(items, row * s.dockSlots + col)
+        return Layout.dockAt(items, state.dockPage.coerceIn(0, s.dockPages - 1) * s.dockPerPage + row * s.dockSlots + col)
     }
     if (!g.grid.contains(p)) return null
     return Layout.at(items, state.page, ((p.x - g.grid.left) / g.cellW).toInt(), ((p.y - g.grid.top) / g.cellH).toInt())
@@ -660,6 +765,7 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
         var center0 = Offset.Zero
         var multiDone = false
         var own: String? = null
+        var ownItem: Item? = null
         val tracker = VelocityTracker()
         while (true) {
             val ev = awaitPointerEvent()
@@ -691,8 +797,10 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
                 if (abs(total.y) > slop && abs(total.y) > abs(total.x) * 1.3f) {
                     claimed = true
                     up = total.y < 0
-                    // Wischen nach oben auf einem Symbol mit eigener Wischaktion: die gilt statt der Geste des Startbildschirms
-                    if (up) own = itemAt(state, down.position)?.swipe
+                    // Wischen auf einem Symbol mit eigener Wischaktion: die gilt statt der Geste des Startbildschirms
+                    val hit = itemAt(state, down.position)
+                    own = if (up) hit?.swipe ?: hit?.takeIf { it.kind == Kind.FOLDER && it.cover }?.let { OPEN_FOLDER } else hit?.swipeDown
+                    ownItem = hit
                 }
             }
             if (claimed) {
@@ -705,7 +813,13 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
         val v = tracker.calculateVelocity().y
         val far = abs(total.y) > 64.dp.toPx() || abs(v) > 900f
         if (own != null) {
-            if (far) Actions.run(ctx, own!!, state.ui(scope))
+            if (far) when (own) {
+                Action.FIRST -> ownItem?.let { f -> Layout.children(Store.items.value, f.id).firstOrNull() }?.let { k ->
+                    openItem(ctx, state, k, Rect(down.position.x, down.position.y, down.position.x + 1f, down.position.y + 1f), scope)
+                }
+                OPEN_FOLDER -> state.folder = ownItem?.id
+                else -> Actions.run(ctx, own!!, state.ui(scope))
+            }
         } else if (up && s.swipeUp == Action.DRAWER) {
             val open = v < -600f || (v < 600f && state.drawer > 0.3f)
             state.settle(scope, if (open) 1f else 0f, v)

@@ -55,7 +55,7 @@ class HomeApp : Application() {
 class HomeActivity : ComponentActivity() {
     private val state = HomeState()
     /** Widget, das gerade verbunden oder eingerichtet wird; [replace] = Platzhalter, der es bekommt. */
-    private class Pending(val id: Int, val info: AppWidgetProviderInfo, val page: Int, val replace: Long = -1)
+    private class Pending(val id: Int, val info: AppWidgetProviderInfo, val page: Int, val replace: Long = -1, val stackOn: Long = -1)
     private var pending: Pending? = null
 
     private fun wallpaperIsLight(): Boolean {
@@ -68,7 +68,11 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        state.addWidget = { info, page -> bind(Pending(Widgets.host.allocateAppWidgetId(), info, page)) }
+        state.addWidget = { info, page ->
+            val on = state.stackOn ?: -1L
+            state.stackOn = null
+            bind(Pending(Widgets.host.allocateAppWidgetId(), info, page, stackOn = on))
+        }
         state.setupWidget = ::setup
         state.reconfigure = ::reconfigure
         // Ein Startbildschirm schließt sich nie mit Zurück
@@ -178,12 +182,13 @@ class HomeActivity : ComponentActivity() {
     /** Widgets melden langes Drücken und Ziehen über die eigene HostView, nicht über Compose. */
     private val touch = object : WidgetTouch {
         override fun longPress(id: Long, x: Float, y: Float) {
-            val item = Store.items.value.firstOrNull { it.id == id } ?: return
+            val item = Store.items.value.let { all -> all.firstOrNull { it.id == id }?.let { Layout.stackBase(all, it) } } ?: return
             if (state.busy) return
             state.menu = Menu(androidx.compose.ui.geometry.Rect(x - 1, y - 1, x + 1, y + 1), item = item)
         }
         override fun dragStart(id: Long, x: Float, y: Float) {
-            val item = Store.items.value.firstOrNull { it.id == id } ?: return
+            val item = Store.items.value.let { all -> all.firstOrNull { it.id == id }?.let { Layout.stackBase(all, it) } } ?: return
+            if (!item.onDesktop) return
             val g = state.geo
             val left = g.grid.left + item.x * g.cellW
             val top = g.grid.top + item.y * g.cellH
@@ -203,7 +208,7 @@ class HomeActivity : ComponentActivity() {
         // Ein noch offenes Vorhaben gibt seine ID frei, bevor ein neues beginnt
         pending?.let { old -> if (old.id != p.id) runCatching { Widgets.host.deleteAppWidgetId(old.id) } }
         pending = p
-        Widgets.savePending(p.id, p.info, p.page, p.replace)
+        Widgets.savePending(p.id, p.info, p.page, p.replace, p.stackOn)
         val ok = runCatching { Widgets.awm.bindAppWidgetIdIfAllowed(p.id, p.info.profile, p.info.provider, null) }.getOrDefault(false)
         if (ok) return configure()
         val i = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
@@ -228,6 +233,23 @@ class HomeActivity : ComponentActivity() {
         if (p.replace >= 0) {
             Store.edit { list -> list.map { if (it.id == p.replace) it.copy(widget = p.id) else it } }
             return
+        }
+        // Auf einen Stapel legen: gleicher Platz und gleiche Größe wie die Basis
+        if (p.stackOn >= 0) {
+            var added = -1
+            Store.edit { list ->
+                val base = list.firstOrNull { it.id == p.stackOn && it.kind == Kind.WIDGET && it.onDesktop }
+                val stack = base?.let { Layout.stack(list, it.id) }
+                if (base == null || stack!!.size >= Layout.MAX_STACK) list
+                else {
+                    added = stack.size
+                    list + Item(Layout.nextId(list), Kind.WIDGET, base.id, base.page, stack.size - 1, 0, base.w, base.h, pkg = p.info.provider.packageName,
+                        cls = p.info.provider.className, user = Apps.serial(p.info.profile), widget = p.id)
+                }
+            }
+            if (added >= 0) { state.stackIndex[p.stackOn] = added; return }
+            if (Store.items.value.none { it.id == p.stackOn }) Unit // Basis inzwischen weg: wie ein neues Widget ablegen
+            else { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return Apps.toast(this, t("Der Stapel ist voll", "The stack is full")) }
         }
         val s = Store.settings.value
         val d = resources.displayMetrics.density
@@ -267,7 +289,7 @@ class HomeActivity : ComponentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         // Wurde der Startbildschirm in der Zwischenzeit neu gestartet, das gesicherte Vorhaben übernehmen
         if (pending == null && (requestCode == REQ_BIND || requestCode == REQ_CONFIG)) {
-            pending = Widgets.loadPending()?.let { (id, rest) -> Pending(id, rest.first, rest.second, rest.third) }
+            pending = Widgets.loadPending()?.let { (id, rest) -> Pending(id, rest.first, rest.second, rest.third, Widgets.pendingStack()) }
             if (pending == null) { Widgets.pendingId().takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) } }; Widgets.clearPending() }
         }
         when (requestCode) {

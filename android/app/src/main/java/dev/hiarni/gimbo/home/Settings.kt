@@ -23,6 +23,8 @@ object Action {
     const val POWER = "power"
     const val SPLIT = "split"
     const val APP = "app:"
+    /** Nur als Wischaktion eines Ordners: dessen erste App starten. */
+    const val FIRST = "first"
     val ALL = listOf(NONE, DRAWER, SEARCH, NOTIFICATIONS, QUICK, PAGES, LOCK, RECENTS, SCREENSHOT, POWER, SPLIT, FLASHLIGHT, CAMERA, ASSISTANT,
         WIDGETS, WALLPAPER, SETTINGS)
     /** Was als eigenes Symbol auf Startbildschirm oder Dock liegen kann. */
@@ -36,11 +38,16 @@ data class Settings(
     // Startbildschirm
     val cols: Int = 5,
     val rows: Int = 6,
+    /** Feines Halbraster: Symbole und Widgets in halben Zellen setzen. */
+    val subgrid: Boolean = false,
     val iconScale: Int = 100,
     val labels: Boolean = true,
     val labelColor: String = "white",
     val labelShadow: Boolean = true,
     val labelSize: Int = 100,
+    /** Schrift der Namen: Art und Stärke. */
+    val labelFont: String = "default",
+    val labelWeight: String = "medium",
     val searchBar: String = "off",
     val statusBar: Boolean = true,
     val lockLayout: Boolean = false,
@@ -52,6 +59,8 @@ data class Settings(
     /** Rand um Widgets in dp; [widgetFree] = Größe frei ändern, auch gegen die Vorgaben des Widgets. */
     val widgetPad: Int = 4,
     val widgetFree: Boolean = false,
+    /** Widget-Stapel von selbst weiterschalten: alle n Sekunden, 0 = aus. */
+    val stackAuto: Int = 0,
     // Seiten
     val pages: Int = 1,
     val homePage: Int = 0,
@@ -63,6 +72,8 @@ data class Settings(
     val dock: Boolean = true,
     val dockSlots: Int = 5,
     val dockRows: Int = 1,
+    /** Seiten im Dock (waagrecht wischen). */
+    val dockPages: Int = 1,
     val dockStyle: String = "glass",
     val dockAlpha: Int = 40,
     val dockIconScale: Int = 100,
@@ -78,6 +89,9 @@ data class Settings(
     val drawerSort: String = "az",
     val drawerSearch: String = "top",
     val drawerRecent: Boolean = false,
+    /** Gruppen als Tabs oder als Ordner in der App-Übersicht; [drawerGroupHide] = Apps eines Ordners nur dort zeigen. */
+    val drawerGroups: String = "tabs",
+    val drawerGroupHide: Boolean = true,
     val drawerKeyboard: Boolean = false,
     val drawerLetters: Boolean = true,
     val drawerBlur: Boolean = false,
@@ -138,20 +152,24 @@ data class Settings(
     /** Grundausstattung (Dock, Einstellungen-Symbol) schon einmal angelegt. */
     val seeded: Boolean = false,
 ) {
-    val grid get() = Grid(cols, rows)
+    /** Zellen je Symbol im Layout (2 im Halbraster). */
+    val unit get() = if (subgrid) 2 else 1
+    val grid get() = Grid(cols * unit, rows * unit, unit)
     /** Plätze im Dock insgesamt (Reihen × Plätze; Platz = Reihe × Plätze + Spalte). */
-    val dockCapacity get() = dockSlots * dockRows
+    /** Plätze je Dock-Seite und insgesamt. */
+    val dockPerPage get() = dockSlots * dockRows
+    val dockCapacity get() = dockSlots * dockRows * dockPages
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("cols", cols); put("rows", rows); put("iconScale", iconScale); put("labels", labels); put("labelColor", labelColor)
-        put("labelShadow", labelShadow); put("labelSize", labelSize); put("searchBar", searchBar)
+        put("labelShadow", labelShadow); put("labelSize", labelSize); put("labelFont", labelFont); put("labelWeight", labelWeight); put("searchBar", searchBar)
         put("statusBar", statusBar); put("lockLayout", lockLayout); put("autoAdd", autoAdd); put("rotate", rotate)
-        put("marginX", marginX); put("marginY", marginY); put("widgetPad", widgetPad); put("widgetFree", widgetFree); put("pages", pages); put("homePage", homePage); put("indicator", indicator); put("transition", transition); put("keepEmptyPages", keepEmptyPages); put("loopPages", loopPages)
-        put("dock", dock); put("dockSlots", dockSlots); put("dockRows", dockRows); put("dockStyle", dockStyle); put("dockAlpha", dockAlpha); put("dockIconScale", dockIconScale); put("folderIconScale", folderIconScale); put("folderLabels", folderLabels)
+        put("subgrid", subgrid); put("marginX", marginX); put("marginY", marginY); put("widgetPad", widgetPad); put("widgetFree", widgetFree); put("stackAuto", stackAuto); put("pages", pages); put("homePage", homePage); put("indicator", indicator); put("transition", transition); put("keepEmptyPages", keepEmptyPages); put("loopPages", loopPages)
+        put("dock", dock); put("dockSlots", dockSlots); put("dockRows", dockRows); put("dockPages", dockPages); put("dockStyle", dockStyle); put("dockAlpha", dockAlpha); put("dockIconScale", dockIconScale); put("folderIconScale", folderIconScale); put("folderLabels", folderLabels)
         put("dockLabels", dockLabels)
         put("drawerStyle", drawerStyle); put("drawerBg", drawerBg); put("drawerCols", drawerCols); put("drawerLabels", drawerLabels)
         put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort)
-        put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
+        put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
         put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle); put("folderShape", folderShape); put("folderBg", folderBg); put("folderScale", folderScale)
         put("folderOpen", folderOpen); put("folderPanel", folderPanel); put("folderAlpha", folderAlpha); put("folderCols", folderCols); put("folderTitle", folderTitle)
@@ -166,6 +184,8 @@ data class Settings(
 
     companion object {
         val FOLDER_STYLES = listOf("grid", "grid9", "stack", "plain")
+        val FONTS = listOf("default", "light", "condensed", "serif", "mono", "casual")
+        val WEIGHTS = listOf("normal", "medium", "bold")
         val FOLDER_SHAPES = listOf("icon", "circle", "squircle", "rounded", "square")
         val FOLDER_BGS = listOf("glass", "dark", "accent", "none")
         val FOLDER_OPENS = listOf("popup", "sheet", "full")
@@ -212,17 +232,18 @@ data class Settings(
             val dockStyleDef = if (o.has("dockBg") && !o.optBoolean("dockBg", true)) "none" else d.dockStyle
             val pages = int("pages", d.pages, 1..50)
             return Settings(
-                cols = int("cols", d.cols, 3..8), rows = int("rows", d.rows, 3..10), iconScale = int("iconScale", d.iconScale, 60..150),
+                cols = int("cols", d.cols, 3..8), rows = int("rows", d.rows, 3..10), subgrid = bool("subgrid", d.subgrid), iconScale = int("iconScale", d.iconScale, 60..150),
                 labels = bool("labels", d.labels), labelColor = pick("labelColor", d.labelColor, LABEL_COLORS), labelShadow = bool("labelShadow", d.labelShadow),
-                labelSize = int("labelSize", d.labelSize, 80..130), searchBar = pick("searchBar", d.searchBar, SEARCH_BARS),
+                labelSize = int("labelSize", d.labelSize, 80..130),
+                labelFont = pick("labelFont", d.labelFont, FONTS), labelWeight = pick("labelWeight", d.labelWeight, WEIGHTS), searchBar = pick("searchBar", d.searchBar, SEARCH_BARS),
                 statusBar = bool("statusBar", d.statusBar), lockLayout = bool("lockLayout", d.lockLayout), autoAdd = bool("autoAdd", d.autoAdd),
                 rotate = bool("rotate", d.rotate),
                 marginX = int("marginX", d.marginX, 0..48), marginY = int("marginY", d.marginY, 0..64),
-                widgetPad = int("widgetPad", d.widgetPad, 0..32), widgetFree = bool("widgetFree", d.widgetFree),
+                widgetPad = int("widgetPad", d.widgetPad, 0..32), widgetFree = bool("widgetFree", d.widgetFree), stackAuto = int("stackAuto", d.stackAuto, 0..60),
                 pages = pages, homePage = int("homePage", d.homePage, 0 until 50), indicator = pick("indicator", indicatorDef, INDICATORS),
                 transition = pick("transition", d.transition, TRANSITIONS), keepEmptyPages = bool("keepEmptyPages", d.keepEmptyPages),
                 loopPages = bool("loopPages", d.loopPages),
-                dock = bool("dock", d.dock), dockSlots = int("dockSlots", d.dockSlots, 3..7), dockRows = int("dockRows", d.dockRows, 1..3), dockStyle = pick("dockStyle", dockStyleDef, DOCK_STYLES),
+                dock = bool("dock", d.dock), dockSlots = int("dockSlots", d.dockSlots, 3..7), dockRows = int("dockRows", d.dockRows, 1..3), dockPages = int("dockPages", d.dockPages, 1..3), dockStyle = pick("dockStyle", dockStyleDef, DOCK_STYLES),
                 dockAlpha = int("dockAlpha", d.dockAlpha, 0..100), dockIconScale = int("dockIconScale", d.dockIconScale, 60..150), folderIconScale = int("folderIconScale", d.folderIconScale, 60..150), folderLabels = bool("folderLabels", d.folderLabels),
                 dockLabels = bool("dockLabels", d.dockLabels),
                 drawerStyle = pick("drawerStyle", d.drawerStyle, DRAWER_STYLES), drawerBg = pick("drawerBg", d.drawerBg, DRAWER_BGS),
@@ -230,6 +251,7 @@ data class Settings(
                 drawerAlpha = int("drawerAlpha", d.drawerAlpha, 0..100), drawerIconScale = int("drawerIconScale", d.drawerIconScale, 60..150),
                 drawerSpacing = pick("drawerSpacing", d.drawerSpacing, SPACINGS), drawerSort = pick("drawerSort", d.drawerSort, SORTS),
                 drawerSearch = pick("drawerSearch", d.drawerSearch, TOP_BOTTOM), drawerRecent = bool("drawerRecent", d.drawerRecent),
+                drawerGroups = pick("drawerGroups", d.drawerGroups, listOf("tabs", "folders")), drawerGroupHide = bool("drawerGroupHide", d.drawerGroupHide),
                 drawerKeyboard = bool("drawerKeyboard", d.drawerKeyboard), drawerLetters = bool("drawerLetters", d.drawerLetters), drawerBlur = bool("drawerBlur", d.drawerBlur), groups = groups,
                 iconPack = o.optString("iconPack", d.iconPack).takeIf { it.isEmpty() || it.length < 256 } ?: d.iconPack,
                 shape = pick("shape", d.shape, SHAPES), folderStyle = pick("folderStyle", d.folderStyle, FOLDER_STYLES),
