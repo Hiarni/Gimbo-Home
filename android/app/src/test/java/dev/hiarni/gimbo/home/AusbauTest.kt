@@ -725,4 +725,13 @@ class AusbauTest {
         assertFalse(src.substringAfter("fun rememberSetHome()").substringBefore("\n}\n").contains("openHomeSettings"))
         assertTrue(src.contains("state == UpdateState.Idle && Store.settings.value.updates"))
     }
+
+    /** Hinweise: eingeschränkte Einstellungen im Bedienungshilfe-Dialog, GitHub-Limit, fehlender Kontaktzugriff. */
+    @Test fun hinweiseStimmen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Overlays.kt").contains("Eingeschränkte Einstellungen zulassen"))
+        assertTrue(src("Updater.kt").contains("GitHub-Limit erreicht"))
+        assertTrue(src("SettingsActivity.kt").contains("remember(tick) { ContactSearch.allowed(ctx) }"))
+        assertTrue(src("Finder.kt").contains("s.searchContacts && runCatching { ContactSearch.allowed"))
+    }
 }

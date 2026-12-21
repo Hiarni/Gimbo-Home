@@ -85,7 +85,10 @@ object Updater {
         val info = runCatching { latest() }
         ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putLong("updateChecked", System.currentTimeMillis()).apply()
         state = when {
-            info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(t("Keine Verbindung zu GitHub", "Can't reach GitHub"), null)
+            info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(
+                // GitHub begrenzt Anfragen je IP (oft geteilt im Mobilfunk): das ist keine fehlende Verbindung
+                if (info.exceptionOrNull()?.message.let { it == "HTTP 403" || it == "HTTP 429" }) t("GitHub-Limit erreicht, später erneut versuchen", "GitHub limit reached, try again later")
+                else t("Keine Verbindung zu GitHub", "Can't reach GitHub"), null)
             info.getOrNull()?.let { newer(BuildConfig.VERSION_NAME, it.version) } == true -> UpdateState.Available(info.getOrNull()!!)
             else -> UpdateState.UpToDate
         }

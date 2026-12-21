@@ -875,7 +875,11 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             if (ok) set { it.copy(searchContacts = true) }
             else Apps.toast(ctx, t("Zugriff auf Kontakte unter App-Info › Berechtigungen erlauben", "Allow contacts under App info › Permissions"))
         }
-        Toggle(t("Kontakte", "Contacts"), t("Braucht Zugriff auf Kontakte; nichts verlässt das Gerät", "Needs contacts access; nothing leaves the device"), s.searchContacts) { v ->
+        val contactsOk = remember(tick) { ContactSearch.allowed(ctx) }
+        Toggle(t("Kontakte", "Contacts"),
+            if (s.searchContacts && !contactsOk) t("Zugriff fehlt: zweimal antippen und erlauben", "Access missing: tap twice and allow")
+            else t("Braucht Zugriff auf Kontakte; nichts verlässt das Gerät", "Needs contacts access; nothing leaves the device"),
+            s.searchContacts) { v ->
             if (!v) set { it.copy(searchContacts = false) }
             else if (ContactSearch.allowed(ctx)) set { it.copy(searchContacts = true) } else contacts.launch(android.Manifest.permission.READ_CONTACTS)
         }

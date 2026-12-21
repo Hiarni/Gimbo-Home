@@ -361,7 +361,8 @@ object SearchScope {
         add(ALL); add(APPS)
         if (s.searchShortcuts) add(SHORTCUTS)
         if (s.searchFolders) add(FOLDERS)
-        if (s.searchContacts) add(CONTACTS)
+        // Ohne Erlaubnis (später entzogen) fände der Filter nie etwas
+        if (s.searchContacts && runCatching { ContactSearch.allowed(Apps.context) }.getOrDefault(true)) add(CONTACTS)
         if (s.searchFiles) add(FILES)
         if (s.searchOwn || s.searchSettings) add(SETTINGS)
     }

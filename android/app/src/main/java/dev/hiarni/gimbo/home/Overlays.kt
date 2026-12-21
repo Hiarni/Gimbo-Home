@@ -775,8 +775,11 @@ fun Dialogs(state: HomeState) {
             title = { Text(t("Bedienungshilfe nötig", "Accessibility needed")) },
             text = {
                 Text(t(
-                    "Sperren, „Letzte Apps“, Screenshot, Ein/Aus-Menü und geteilter Bildschirm gehen nur über die Bedienungshilfe „Gimbo Home“. Sie liest keine Inhalte und sieht nichts von anderen Apps, sie löst nur diese Aktionen aus.\n\nIn der Liste „Gimbo Home“ wählen und einschalten.",
-                    "Lock, recent apps, screenshot, power menu and split screen only work through the “Gimbo Home” accessibility service. It reads no content and sees nothing of other apps; it only triggers these actions.\n\nPick “Gimbo Home” in the list and turn it on.",
+                    "Sperren, „Letzte Apps“, Screenshot, Ein/Aus-Menü, geteilter Bildschirm sowie Benachrichtigungen und Schnelleinstellungen (wo Android sie sonst nicht öffnen lässt) gehen nur über die Bedienungshilfe „Gimbo Home“. Sie liest keine Inhalte und sieht nichts von anderen Apps, sie löst nur diese Aktionen aus.\n\nIn der Liste „Gimbo Home“ wählen und einschalten." +
+                        // Ab Android 13 bei Apps aus dem Browser ausgegraut, bis man es freigibt
+                        (if (Build.VERSION.SDK_INT >= 33) "\n\nAusgegraut? App-Info › ⋮ (oben rechts) › „Eingeschränkte Einstellungen zulassen“, dann erneut versuchen." else ""),
+                    "Lock, recent apps, screenshot, power menu, split screen, and notifications and quick settings (where Android won't open them otherwise) only work through the “Gimbo Home” accessibility service. It reads no content and sees nothing of other apps; it only triggers these actions.\n\nPick “Gimbo Home” in the list and turn it on." +
+                        (if (Build.VERSION.SDK_INT >= 33) "\n\nGreyed out? App info › ⋮ (top right) › “Allow restricted settings”, then try again." else ""),
                 ))
             },
             confirmButton = { DialogButton(t("Öffnen", "Open"), onClick = { Actions.needAccessibility.value = false; Actions.openAccessibility(ctx) }) },
