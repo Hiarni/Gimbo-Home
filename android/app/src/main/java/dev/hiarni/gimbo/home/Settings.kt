@@ -46,6 +46,10 @@ object Action {
 }
 
 /** Unveränderlich: jede Änderung ist eine Kopie, so bemerkt Compose sie sofort. */
+/** Paket und Profil („pkg#serial“), deren App-Einträge alle ausgeblendet sind: ihre Verknüpfungen gelten als ausgeblendet. */
+fun hiddenPackages(appKeys: List<String>, hidden: Set<String>): Set<String> =
+    if (hidden.isEmpty()) emptySet() else appKeys.groupBy { it.substringBefore('/') + "#" + it.substringAfterLast('#') }.filterValues { l -> l.all { it in hidden } }.keys
+
 data class Settings(
     val cols: Int = 5,
     val rows: Int = 6,
@@ -237,6 +241,9 @@ data class Settings(
     val seeded: Boolean = false,
 ) {
     val twoFingerGestures get() = listOf(twoUp, twoDown, pinch, spread).any { it != Action.NONE }
+
+    /** Ausblenden nimmt die App auch aus eigenen Gruppen (dort stehen sonst gezielt zugeordnete, auch ausgeblendete Apps). */
+    fun hide(key: String) = copy(hidden = hidden + key, groups = groups.map { (n, k) -> n to (k - key) })
     /** Zellen je Symbol im Layout (2 im Halbraster). */
     val unit get() = if (subgrid) 2 else 1
     val grid get() = Grid(cols * unit, rows * unit, unit)

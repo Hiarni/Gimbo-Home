@@ -252,7 +252,10 @@ object ShortcutSearch {
             val app = Apps.list.value.firstOrNull { it.pkg == sc.`package` && it.serial == serial }?.let(Apps::label) ?: sc.`package`
             Hit(sc.`package`, sc.id, serial, sc.shortLabel.toString(), app)
         }.also { cache = now to it }
-        return Search.filter(all, query) { it.label }.take(max)
+        // Verknüpfungen ausgeblendeter Apps nur, wenn die Suche Ausgeblendete finden darf (nie bei geschützter Liste)
+        val s = Store.settings.value
+        val block = if (s.searchHidden && !s.protectHidden) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
+        return Search.filter(all.filter { "${it.pkg}#${it.serial}" !in block }, query) { it.label }.take(max)
     }
 }
 

@@ -492,7 +492,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
         text = {
             if (mode == "shortcuts") ShortcutList(onPick)
             else LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                if (mode == "apps") items(Apps.list.value, key = { it.key }) { a ->
+                if (mode == "apps") items(pickableApps(), key = { it.key }) { a ->
                     Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(Action.APP + a.key) }.padding(vertical = 10.dp))
                 } else {
                     if (none != null) item { PickRow(Ic.Close, none) { onPick(Action.NONE) } }
@@ -510,6 +510,12 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
     )
 }
 
+/** Apps zur Auswahl; ausgeblendete fehlen, solange ihre Liste geschützt und nicht entsperrt ist. */
+private fun pickableApps(): List<AppInfo> {
+    val s = Store.settings.value
+    return Apps.list.value.let { l -> if (s.protectHidden && !Guard.unlocked) l.filter { it.key !in s.hidden } else l }
+}
+
 /** Verknüpfungen aller Apps (z. B. „Neuer privater Tab“), nach App geordnet; antippen wählt sie als Aktion. */
 @Composable
 fun ShortcutList(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -520,7 +526,9 @@ fun ShortcutList(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     val groups by produceState<List<Pair<String, List<android.content.pm.ShortcutInfo>>>?>(null, allowed) {
         value = withContext(Dispatchers.IO) {
             val coll = java.text.Collator.getInstance()
-            Apps.allShortcuts().groupBy { it.`package` to Apps.serial(it.userHandle) }.map { (k, list) ->
+            val st = Store.settings.value
+            val block = if (st.protectHidden && !Guard.unlocked) hiddenPackages(Apps.list.value.map { it.key }, st.hidden) else emptySet()
+            Apps.allShortcuts().groupBy { it.`package` to Apps.serial(it.userHandle) }.filterKeys { (p, u) -> "$p#$u" !in block }.map { (k, list) ->
                 val app = Apps.list.value.firstOrNull { it.pkg == k.first && it.serial == k.second }?.let(Apps::label) ?: k.first
                 app to list.sortedWith(compareBy({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
             }.sortedWith { a, b -> coll.compare(a.first, b.first) }

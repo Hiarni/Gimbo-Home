@@ -573,4 +573,15 @@ class AusbauTest {
             assertEquals(pages, live.size)
         }
     }
+
+    @Test fun ausgeblendeteGeschuetzt() {
+        val keys = listOf("bank/bank.Main#0", "chat/chat.Main#0", "chat/chat.Pay#0", "bank/bank.Main#10")
+        // Ein Paket gilt nur als ausgeblendet, wenn alle seine Einträge im Profil ausgeblendet sind
+        assertEquals(setOf("bank#0"), hiddenPackages(keys, setOf("bank/bank.Main#0", "chat/chat.Main#0")))
+        assertTrue(hiddenPackages(keys, emptySet()).isEmpty())
+        // Ausblenden nimmt die App aus eigenen Gruppen, Einblenden lässt die Gruppen in Ruhe
+        val s = Settings(groups = listOf("Geld" to setOf("bank/bank.Main#0", "chat/chat.Pay#0"))).hide("bank/bank.Main#0")
+        assertEquals(setOf("bank/bank.Main#0"), s.hidden)
+        assertEquals(setOf("chat/chat.Pay#0"), s.groups.single().second)
+    }
 }

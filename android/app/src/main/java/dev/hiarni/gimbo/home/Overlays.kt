@@ -214,7 +214,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     })
                     add(Entry(Ic.Folder, t("Gruppen", "Groups")) { close(); state.groupApp = app })
                     if (state.drawer > 0f) add(Entry(Ic.Tune, t("Reihenfolge ändern", "Change order")) { close(); state.drawerEdit = true })
-                    add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.copy(hidden = it.hidden + app.key) } })
+                    add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.hide(app.key) } })
                 } else if (!s.lockLayout) {
                     add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
                     // Lang drücken im offenen Ordner: auch von hier aus die Apps des Ordners wählen

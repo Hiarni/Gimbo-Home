@@ -988,7 +988,7 @@ private fun HiddenPage() {
     }
     Group {
         for (app in apps) Row(
-            Modifier.fillMaxWidth().clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().clickable { set { if (app.key in it.hidden) it.copy(hidden = it.hidden - app.key) else it.hide(app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val spec = IconSpec(36.dp, (36 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt())

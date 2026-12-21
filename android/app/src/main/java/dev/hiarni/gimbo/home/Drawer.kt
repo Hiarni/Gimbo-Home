@@ -178,7 +178,8 @@ private fun drawerApps(all: List<AppInfo>, s: Settings, groups: List<Pair<String
     val inTab = when (tab) {
         "" -> visible
         WORK_TAB -> visible.filter { it.user != Apps.myUser }
-        else -> groups.firstOrNull { it.first == tab }?.second?.let { keys -> all.filter { it.key in keys } } ?: visible
+        // Gezielt zugeordnete ausgeblendete Apps stehen in ihrer Gruppe, außer die Liste ist geschützt
+        else -> groups.firstOrNull { it.first == tab }?.second?.let { keys -> all.filter { it.key in keys && (it.key !in s.hidden || !s.protectHidden) } } ?: visible
     }
     fun az(l: List<AppInfo>) = if (s.names.isEmpty()) l else java.text.Collator.getInstance().let { c -> l.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } }
     return when (s.drawerSort) {
@@ -228,15 +229,15 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         drawerApps(all, s, groups, if (searching) "" else tab, usage)
     }
     // Ordner der App-Übersicht: Gruppen mit mindestens einer sichtbaren App; deren Apps auf Wunsch nur im Ordner
-    val tiles = remember(folders, groups, all, s.hidden, tab, searching) {
+    val tiles = remember(folders, groups, all, s.hidden, s.protectHidden, tab, searching) {
         if (!folders || searching || tab.isNotEmpty()) emptyList()
         // Eigens zugeordnete Apps stehen auch ausgeblendet in ihrer Gruppe (automatische Gruppen enthalten keine ausgeblendeten)
-        else groups.mapNotNull { (name, keys) -> all.filter { it.key in keys }.takeIf { it.isNotEmpty() }?.let { name to it } }
+        else groups.mapNotNull { (name, keys) -> all.filter { it.key in keys && (it.key !in s.hidden || !s.protectHidden) }.takeIf { it.isNotEmpty() }?.let { name to it } }
     }
     val inFolders = remember(tiles, s.drawerGroupHide) { if (s.drawerGroupHide) tiles.flatMap { it.second }.map { it.key }.toSet() else emptySet() }
     // Beim Suchen auf Wunsch auch die ausgeblendeten Apps; mit einem Filter auf eine andere Art gar keine
     val appsWanted = !searching || state.searchScope == SearchScope.ALL || state.searchScope == SearchScope.APPS
-    val shown = remember(list, state.query, s.names, inFolders, s.searchHidden, s.hidden, all, appsWanted) {
+    val shown = remember(list, state.query, s.names, inFolders, s.searchHidden, s.protectHidden, s.hidden, all, appsWanted) {
         val pool = if (searching && s.searchHidden && !s.protectHidden) list + all.filter { it.key in s.hidden } else list
         if (!appsWanted) emptyList() else Search.filter(pool.filter { it.key !in inFolders }, state.query) { Apps.label(it) }
     }
