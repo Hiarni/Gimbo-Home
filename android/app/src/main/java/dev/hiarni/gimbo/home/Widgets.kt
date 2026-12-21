@@ -39,6 +39,20 @@ object Widgets {
 
     class Host(ctx: Context) : AppWidgetHost(ctx, HOST_ID) {
         override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView = HostView(context)
+        /** Alle Ansichten beim System abmelden (geschützt in AppWidgetHost). */
+        fun forgetViews() = clearViews()
+    }
+
+    /** Zeit des letzten Aufsetzens auf einer scrollbaren Liste in einem Widget: dann scrollt die Liste statt der Wischgeste. */
+    @Volatile var scrollDownAt = -1L
+
+    /** Steigt, wenn alle Widgets neu aufgebaut werden müssen (Hell/Dunkel, Sprache, Dichte, Drehen). */
+    val generation = androidx.compose.runtime.mutableIntStateOf(0)
+
+    /** Nach einer solchen Änderung: Ansichten verwerfen, damit Android sie mit den passenden Ressourcen neu aufbaut. */
+    fun reinflate() {
+        views.clear()
+        generation.intValue++
     }
 
     /** Fängt langes Drücken ab, ohne das Widget sonst zu stören (Listen darin scrollen weiter, Knöpfe gehen weiter). */
@@ -59,6 +73,18 @@ object Widgets {
             touch?.longPress(itemId, downX - rootX(), downY - rootY())
         }
 
+        /** Liegt unter (x, y) eine Liste oder ein Stapel, der senkrecht scrollen kann? */
+        private fun scrollsAt(v: android.view.View, x: Float, y: Float): Boolean {
+            if (v !== this && v.visibility == VISIBLE && (v is android.widget.StackView || v.canScrollVertically(1) || v.canScrollVertically(-1))) return true
+            if (v is android.view.ViewGroup) for (i in v.childCount - 1 downTo 0) {
+                val c = v.getChildAt(i)
+                val cx = x + v.scrollX - c.left
+                val cy = y + v.scrollY - c.top
+                if (cx >= 0 && cy >= 0 && cx < c.width && cy < c.height && scrollsAt(c, cx, cy)) return true
+            }
+            return false
+        }
+
         private fun rootX(): Float { rootView.getLocationOnScreen(loc); return loc[0].toFloat() }
         private fun rootY(): Float { rootView.getLocationOnScreen(loc); return loc[1].toFloat() }
 
@@ -66,6 +92,7 @@ object Widgets {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY; pressed = false; dragging = false
+                    scrollDownAt = if (scrollsAt(this, ev.x, ev.y)) ev.eventTime else -1L
                     removeCallbacks(longPress)
                     postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
@@ -109,10 +136,10 @@ object Widgets {
             super.onDetachedFromWindow()
         }
 
-        /** Verkleinertes Bild (längste Seite höchstens 360 px); null, wenn noch nicht gezeichnet oder nicht malbar. */
-        fun capture(): android.graphics.Bitmap? {
+        /** Verkleinertes Bild (längste Seite höchstens [max] px); null, wenn noch nicht gezeichnet oder nicht malbar. */
+        fun capture(max: Int = 360): android.graphics.Bitmap? {
             if (width <= 0 || height <= 0) return null
-            val k = minOf(1f, 360f / maxOf(width, height))
+            val k = minOf(1f, max.toFloat() / maxOf(width, height))
             // Widgets mit Hardware-Bildern lassen sich nicht in eine Software-Leinwand zeichnen: dann bleibt das alte Bild
             return runCatching {
                 androidx.core.graphics.createBitmap((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1))
@@ -133,8 +160,11 @@ object Widgets {
         return host.createView(ctx, id, info).also { v -> if (v is HostView) views[id] = v }
     }
 
-    /** Ansichten des beendeten Fensters freigeben (sonst hielten sie es im Speicher). */
-    fun release(ctx: Context) { views.values.removeAll { it.context === ctx } }
+    /** Ansichten des beendeten Fensters freigeben, bei uns und beim System (sonst hielten sie es im Speicher). */
+    fun release(ctx: Context) {
+        views.values.removeAll { it.context === ctx }
+        if (views.isEmpty()) runCatching { host.forgetViews() }
+    }
 
     /** Widget endgültig entfernen: ID beim System freigeben, Ansicht und Bild vergessen. */
     fun delete(id: Int) {
@@ -144,10 +174,13 @@ object Widgets {
     }
 
     /** Bild für die Seitenübersicht und Doppel beim endlosen Blättern: frisch aus der Ansicht, sonst das zuletzt gemachte. */
-    fun shot(id: Int): android.graphics.Bitmap? {
-        views[id]?.capture()?.let { shots[id] = it }
+    fun shot(id: Int, max: Int = 360): android.graphics.Bitmap? {
+        views[id]?.capture(max)?.let { shots[id] = it }
         return shots[id]
     }
+
+    /** Das zuletzt gemachte Bild, ohne neu zu zeichnen (im Aufbau billig). */
+    fun lastShot(id: Int): android.graphics.Bitmap? = shots[id]
 
     /** Alle Widgets aller Profile, nach App sortiert. */
     fun providers(): List<AppWidgetProviderInfo> = runCatching { Apps.la.profiles }.getOrDefault(listOf(Apps.myUser))

@@ -532,7 +532,8 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                 }
                     .then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(18.dp),
             ) {
-                if (s.folderTitle) FolderTitle(itemLabel(folder), s, text, Modifier.clickable { state.edit = Edit(item = folder) })
+                // Eigenes langes Drücken (leer): sonst ginge zusätzlich die App-Auswahl des Fensters auf
+                if (s.folderTitle) FolderTitle(itemLabel(folder), s, text, Modifier.combinedClickable(onLongClick = {}) { state.edit = Edit(item = folder) })
                 Column(
                     Modifier.then(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 420.dp))
                         .verticalScroll(rememberScrollState()),

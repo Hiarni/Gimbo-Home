@@ -126,8 +126,11 @@ const val LOOP = 1000
 /** Seiten, die neben der sichtbaren aufgebaut bleiben: ohne Endlos alle, beim Ziehen samt der neuen Seite (die Ausgangsseite darf nie wegfallen). */
 internal fun keptPages(loop: Boolean, dragging: Boolean, pages: Int) = if (loop) (if (dragging) pages else maxOf(1, pages / 2)) else pages
 
-/** Endlos: welche Kopie einer Seite das echte Widget bekommt (jede Seite genau einmal um [center]). */
-internal fun isLiveCopy(index: Int, center: Int, pages: Int) = (index - center).let { d -> d >= -((pages - 1) / 2) && d <= pages / 2 }
+/** Endlos: welche Kopie einer Seite das echte Widget bekommt (jede Seite genau einmal um [center]). Beim Blättern nach links
+ *  ([leftward]) liegt das Fenster links, damit die Seite, die gerade hereinkommt, ihr echtes Widget zeigt und nicht ein altes Bild. */
+internal fun isLiveCopy(index: Int, center: Int, pages: Int, leftward: Boolean = false) = (index - center).let { d ->
+    if (leftward) d >= -(pages / 2) && d <= (pages - 1) / 2 else d >= -((pages - 1) / 2) && d <= pages / 2
+}
 
 /** Leere Seiten nur aufräumen, wenn so eingestellt (sonst bleiben angelegte Startbildschirme stehen). */
 fun tidyPages(items: List<Item>): List<Item> {
@@ -343,11 +346,14 @@ fun HomeScreen(state: HomeState) {
                 // Alle Seiten bleiben aufgebaut (wie Launcher3): Widgets weiter Seiten bleiben aktuell und die Seitenübersicht hat ihr Bild.
                 // Endlos: jede Seite einmal um die aktuelle herum; eine doppelt erfasste zeigt nur das Bild ihrer Widgets.
                 // Während des Ziehens bleibt die Ausgangsseite aufgebaut und ihr Widget echt: sonst bricht das Ziehen ab, wenn sie aus dem Fenster fällt
-                val frozen = remember(pager) { intArrayOf(pager.currentPage) }
+                val frozen = remember(pager) { intArrayOf(pager.currentPage, 0) }
                 val center by remember(pager) { derivedStateOf { if (state.drag == null) pager.currentPage.also { frozen[0] = it } else frozen[0] } }
+                val leftward by remember(pager) {
+                    derivedStateOf { if (state.drag == null) (pager.currentPageOffsetFraction < 0f).also { frozen[1] = if (it) 1 else 0 } else frozen[1] == 1 }
+                }
                 HorizontalPager(pager, beyondViewportPageCount = keptPages(loop, dragging, pages), key = { it }, modifier = Modifier.fillMaxSize()) { index ->
                     val page = if (loop) index % pages else index
-                    val live = !loop || isLiveCopy(index, center, pages)
+                    val live = !loop || isLiveCopy(index, center, pages, leftward)
                     androidx.compose.runtime.CompositionLocalProvider(LocalWidgetLive provides live) {
                     Box(
                         Modifier.fillMaxSize().pageTransition(pager, index, s.transition).pointerInput(page, s.doubleTap) {
@@ -1032,11 +1038,15 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
         var multi: String? = null
         var own: String? = null
         var ownItem: Item? = null
+        var cancelled = false
         val tracker = VelocityTracker()
         while (true) {
             val ev = awaitPointerEvent()
             val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
+            // Vom System abgebrochen (Anruf, Bildschirm aus): kommt als schon verbrauchtes Loslassen; dann nichts auslösen
+            if (pressed.isEmpty()) { cancelled = ev.changes.all { it.isConsumed }; break }
+            // Hat inzwischen etwas anderes übernommen (Menü nach langem Druck, Ziehen eines Symbols), gilt keine Geste des Startbildschirms
+            if (state.busy && !(claimed && up && own == null && s.swipeUp == Action.DRAWER)) return@awaitEachGesture
             // Zwei Finger: zusammenziehen, auseinanderziehen oder gemeinsam nach oben/unten wischen
             if (pressed.size >= 2 && !claimed) {
                 val span = (pressed[0].position - pressed[1].position).getDistance()
@@ -1062,6 +1072,8 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
             total += c.positionChangeIgnoreConsumed()
             if (!claimed) {
                 if (c.isConsumed) return@awaitEachGesture
+                // Auf einer scrollbaren Liste in einem Widget scrollt die Liste
+                if (abs(Widgets.scrollDownAt - down.uptimeMillis) <= 1) return@awaitEachGesture
                 if (abs(total.y) > slop && abs(total.y) > abs(total.x) * 1.6f) {
                     claimed = true
                     up = total.y < 0
@@ -1077,7 +1089,12 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
                 c.consume()
             }
         }
-        if (pinch0 != 0f) { multi?.let { Actions.run(ctx, it, state.ui(scope)) }; return@awaitEachGesture }
+        if (cancelled) {
+            // Aufgezogene App-Übersicht wieder schließen, sonst bliebe sie halb offen stehen
+            if (claimed && up && own == null && s.swipeUp == Action.DRAWER) state.settle(scope, 0f, 0f)
+            return@awaitEachGesture
+        }
+        if (pinch0 != 0f) { if (!state.busy) multi?.let { Actions.run(ctx, it, state.ui(scope)) }; return@awaitEachGesture }
         if (!claimed) return@awaitEachGesture
         val v = tracker.calculateVelocity().y
         // Weit genug oder schnell genug in dieselbe Richtung, und dabei überwiegend senkrecht

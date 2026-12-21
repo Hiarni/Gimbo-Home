@@ -200,12 +200,22 @@ class HomeActivity : ComponentActivity() {
 
     override fun onDestroy() {
         Widgets.release(this)
+        if (Widgets.touch === touch) Widgets.touch = null
         super.onDestroy()
     }
+
+    private var lastConfig: Configuration? = null
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         orientation(Store.settings.value.rotate)
+        // Widgets haben eigene Ressourcen je Hell/Dunkel, Sprache, Dichte und Lage: die bleiben sonst beim alten Stand
+        val old = lastConfig ?: resources.configuration
+        val diff = old.diff(newConfig)
+        val mask = android.content.pm.ActivityInfo.CONFIG_UI_MODE or android.content.pm.ActivityInfo.CONFIG_LOCALE or
+            android.content.pm.ActivityInfo.CONFIG_DENSITY or android.content.pm.ActivityInfo.CONFIG_ORIENTATION
+        if (lastConfig != null && diff and mask != 0) Widgets.reinflate()
+        lastConfig = Configuration(newConfig)
     }
 
     /** Widgets melden langes Drücken und Ziehen über die eigene HostView, nicht über Compose. */

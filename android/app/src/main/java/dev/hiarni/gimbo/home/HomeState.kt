@@ -263,7 +263,8 @@ fun Modifier.itemGestures(
                     }
                     if (!lc.isAttached) { finish(true); return@awaitEachGesture }
                     val root = lc.localToRoot(c.position)
-                    if (!dragging && (c.position - down.position).getDistance() > slop && may()) {
+                    // Liegt ein zweiter Finger auf, beginnt kein Ziehen (sonst liefe danach noch eine Zwei-Finger-Geste)
+                    if (!dragging && (c.position - down.position).getDistance() > slop && ev.changes.count { it.pressed } < 2 && may()) {
                         dragging = true
                         start(root, down.position, size)
                     }

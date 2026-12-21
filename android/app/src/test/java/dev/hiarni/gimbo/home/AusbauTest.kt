@@ -576,9 +576,13 @@ class AusbauTest {
         for (pages in 2..12) {
             assertTrue(keptPages(loop = true, dragging = true, pages = pages) >= pages)
             val c = pages * 500
-            val live = (c - pages..c + pages).filter { isLiveCopy(it, c, pages) }
-            assertEquals((0 until pages).toSet(), live.map { it % pages }.toSet())
-            assertEquals(pages, live.size)
+            for (left in listOf(false, true)) {
+                val live = (c - pages..c + pages).filter { isLiveCopy(it, c, pages, left) }
+                assertEquals((0 until pages).toSet(), live.map { it % pages }.toSet())
+                assertEquals(pages, live.size)
+                // Die Nachbarseite in Blätter-Richtung ist immer echt
+                assertTrue(isLiveCopy(if (left) c - 1 else c + 1, c, pages, left))
+            }
         }
     }
 
