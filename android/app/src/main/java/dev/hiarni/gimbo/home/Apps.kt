@@ -32,6 +32,8 @@ object Apps {
     val list = mutableStateOf<List<AppInfo>>(emptyList())
     /** Steigt, wenn sich App-Verknüpfungen ändern (angeheftete neu laden). */
     val shortcutsVersion = mutableIntStateOf(0)
+    /** Schon einmal automatisch hinzugefügt (in diesem Prozess): ein Update kurz nach der Installation bringt sie nicht zurück. */
+    private val autoAdded = HashSet<String>()
 
     lateinit var la: LauncherApps
         private set
@@ -55,6 +57,21 @@ object Apps {
         la = app.getSystemService(LauncherApps::class.java)
         um = app.getSystemService(UserManager::class.java)
         la.registerCallback(callback, main)
+        // Arbeitsprofil entfernt, pausiert oder fortgesetzt: LauncherApps meldet das nicht je App
+        val profiles = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
+            addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(app, object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (i.action != Intent.ACTION_MANAGED_PROFILE_REMOVED) return reload()
+                reload { _, _ ->
+                    Store.edit { items -> withoutUsers(items) { s -> s == serial(myUser) || user(s) != null } }
+                }
+            }
+        }, profiles, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         reload()
     }
 
@@ -105,9 +122,10 @@ object Apps {
         override fun onPackageAdded(pkg: String, user: UserHandle) = reload { old, new ->
             Icons.forget(pkg)
             if (!Store.settings.value.autoAdd || user != myUser) return@reload
-            // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen
-            val before = old.filter { it.pkg == pkg }.map { it.key }.toSet()
-            val added = new.filter { it.pkg == pkg && it.serial == serial(user) && it.key !in before }
+            // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
+            // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
+            val added = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded)
+            autoAdded += added.map { it.key }
             if (old.isEmpty() || added.isEmpty()) return@reload
             Store.edit { items ->
                 var out = items
@@ -140,7 +158,8 @@ object Apps {
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = reload { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) = reload { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
-            Icons.forget(pkg)
+            // Chat-Apps melden das bei fast jeder Nachricht: nur die Verknüpfungssymbole, das App-Symbol bleibt
+            Icons.forgetShortcuts(pkg)
             shortcutsVersion.intValue++
         }
     }
@@ -292,3 +311,11 @@ object Usage {
     fun frequent(n: Int): List<String> = data.value.entries.sortedWith(compareByDescending<Map.Entry<String, Pair<Int, Long>>> { it.value.first }.thenByDescending { it.value.second }).take(n).map { it.key }
     fun count(key: String) = data.value[key]?.first ?: 0
 }
+
+/** Neue Apps eines Pakets im Profil [serial]: vor höchstens 10 Minuten installiert und noch nicht hinzugefügt. */
+internal fun freshApps(list: List<AppInfo>, pkg: String, serial: Long, now: Long, done: Set<String>): List<AppInfo> =
+    list.filter { it.pkg == pkg && it.serial == serial && it.key !in done && it.installed > 0 && now - it.installed in 0..10 * 60 * 1000L }
+
+/** Apps und Verknüpfungen aus Profilen, die es nicht mehr gibt, entfernen (Ordner räumen sich dabei selbst auf). */
+internal fun withoutUsers(items: List<Item>, alive: (Long) -> Boolean): List<Item> =
+    items.filter { (it.kind == Kind.APP || it.kind == Kind.SHORTCUT) && !alive(it.user) }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) }

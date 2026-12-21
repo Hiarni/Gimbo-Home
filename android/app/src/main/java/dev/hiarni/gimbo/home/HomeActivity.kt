@@ -223,6 +223,8 @@ class HomeActivity : ComponentActivity() {
         val mask = android.content.pm.ActivityInfo.CONFIG_UI_MODE or android.content.pm.ActivityInfo.CONFIG_LOCALE or
             android.content.pm.ActivityInfo.CONFIG_DENSITY or android.content.pm.ActivityInfo.CONFIG_ORIENTATION
         if (diff and mask != 0) Widgets.reinflate()
+        // Namen und Sortierung der Apps hängen an der Sprache
+        if (diff and android.content.pm.ActivityInfo.CONFIG_LOCALE != 0) Apps.reload()
         lastConfig = Configuration(newConfig)
     }
 

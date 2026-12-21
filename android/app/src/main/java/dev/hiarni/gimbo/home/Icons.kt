@@ -195,6 +195,9 @@ object Icons {
         generation.intValue++
     }
 
+    /** Nur die Verknüpfungssymbole einer App vergessen (das App-Symbol bleibt, nichts wird neu gezeichnet). */
+    fun forgetShortcuts(pkg: String) = cache.snapshot().keys.filter { it.startsWith("sc|$pkg|") }.forEach { cache.remove(it) }
+
     /** [id] nur für einen eigenen Stil im Dock oder in Ordnern; die Größe bleibt am Ende (README-Bilder lesen sie dort). */
     fun appKey(pkg: String, cls: String, serial: Long, px: Int, id: String? = null) = if (id == null) "app|$pkg/$cls#$serial|$px" else "app|$pkg/$cls#$serial|$id|$px"
     fun shortcutKey(pkg: String, id: String, serial: Long, px: Int, area: String? = null) = if (area == null) "sc|$pkg|$id#$serial|$px" else "sc|$pkg|$id#$serial|$area|$px"

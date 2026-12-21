@@ -694,4 +694,24 @@ class AusbauTest {
         val home = act.substringAfter("override fun onNewIntent(").substringBefore("\n    }\n")
         assertTrue(home.contains("Chooser.ask.value = null") && home.contains("needAccessibility.value = false"))
     }
+
+    /** Neu heißt frisch installiert, auch wenn die alte Liste die App schon kannte; entfernte Profile räumen ihre Symbole. */
+    @Test fun neueAppsUndProfile() {
+        val u = android.os.Process.myUserHandle()
+        val now = 1_000_000_000L
+        val a = AppInfo("p", "p.Main", u, 0, "P", false, installed = now - 60_000)
+        val old = AppInfo("p", "p.Old", u, 0, "P2", false, installed = now - 86_400_000)
+        val other = AppInfo("p", "p.Main", u, 10, "P", false, installed = now - 1000)
+        assertEquals(listOf(a), freshApps(listOf(a, old, other), "p", 0, now, emptySet()))
+        assertTrue(freshApps(listOf(a), "p", 0, now, setOf(a.key)).isEmpty())
+        val items = listOf(
+            Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "w", cls = "w.M", user = 10),
+            Item(2, Kind.FOLDER, DESKTOP, 0, 1, 0),
+            Item(3, Kind.APP, 2, 0, 0, 0, pkg = "w2", cls = "w2.M", user = 10),
+            Item(4, Kind.APP, 2, 0, 1, 0, pkg = "a", cls = "a.M"),
+            Item(5, Kind.APP, 2, 0, 2, 0, pkg = "b", cls = "b.M"),
+        )
+        val out = withoutUsers(items) { it == 0L }
+        assertEquals(listOf(2L, 4L, 5L), out.map { it.id }.sorted())
+    }
 }
