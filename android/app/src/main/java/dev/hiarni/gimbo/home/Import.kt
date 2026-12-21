@@ -126,7 +126,9 @@ object LauncherImport {
             when (r.type) {
                 T_FOLDER -> {
                     val kids = (byFolder[r.id] ?: emptyList()).sortedWith(compareBy({ it.rank }, { it.y }, { it.x }))
-                    val made = kids.mapNotNull { k -> leaf(k, 0, 0, 0, 0).also { if (it == null) skipped++ } }
+                    val all = kids.mapNotNull { k -> leaf(k, 0, 0, 0, 0).also { if (it == null) skipped++ } }
+                    // Aktionen gehören nicht in Ordner (sie fielen beim nächsten Laden weg): neben den Ordner, den Platz sucht das Ausrichten
+                    val (acts, made) = all.partition { it.kind == Kind.ACTION }
                     when (made.size) {
                         0 -> Unit
                         1 -> out += made[0].copy(container = c, page = page, x = x, y = y)
@@ -136,6 +138,7 @@ object LauncherImport {
                             made.forEachIndexed { i, k -> out += k.copy(container = folder.id, x = i) }
                         }
                     }
+                    acts.forEach { a -> out += a.copy(container = c, page = page, x = x, y = y) }
                 }
                 T_WIDGET -> {
                     val cn = r.provider?.split('/')

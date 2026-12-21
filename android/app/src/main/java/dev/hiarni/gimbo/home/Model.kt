@@ -310,19 +310,24 @@ object Layout {
         // Alles, was im neuen Raster liegt und sich nicht überlappt, bleibt; der Rest wird neu verteilt
         val keep = mutableListOf<Item>()
         val move = mutableListOf<Item>()
+        val dockUsed = HashSet<Int>()
         for (raw in items) {
             val it = if (raw.onDesktop && raw.kind != Kind.WIDGET && (raw.w != grid.unit || raw.h != grid.unit)) raw.copy(w = grid.unit, h = grid.unit) else raw
             when {
                 it.onDesktop -> if (fitsInGrid(it, grid) && fits(keep, it.page, it.x, it.y, it.w, it.h, grid)) keep += it else move += it
-                it.inDock -> if (dockOn && it.x < dockSlots) keep += it else move += it
+                // Ein Dock-Platz trägt nur einen Eintrag (ein zweiter wäre unsichtbar)
+                it.inDock -> if (dockOn && it.x < dockSlots && dockUsed.add(it.x)) keep += it else move += it
                 else -> keep += it
             }
         }
         var out: List<Item> = keep
+        // Je Größe ab der zuletzt gefundenen Seite weitersuchen: davor ist für diese Größe nichts mehr frei (sonst wächst das bei vielen Einträgen kubisch)
+        val from = HashMap<Pair<Int, Int>, Int>()
         for (it in move) {
             val w = if (it.kind == Kind.WIDGET) it.w.coerceAtMost(grid.cols) else grid.unit
             val h = if (it.kind == Kind.WIDGET) it.h.coerceAtMost(grid.rows) else grid.unit
-            val (p, x, y) = firstFree(out, w, h, grid)
+            val (p, x, y) = firstFree(out, w, h, grid, from[w to h] ?: 0)
+            from[w to h] = p
             out = out + it.copy(container = DESKTOP, page = p, x = x, y = y, w = w, h = h)
         }
         return out

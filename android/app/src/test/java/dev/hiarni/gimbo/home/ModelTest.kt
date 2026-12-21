@@ -198,4 +198,19 @@ class ModelTest {
         val two = Layout.reflowDock(paged, 4, 4, 2, oldRows = 1, newPages = 2)
         assertEquals(listOf(0, 1, 2, 3, 8, 9, 10, 11), two.map { it.x }.sorted())
     }
+
+    /** fit: doppelte Dock-Plätze werden verteilt; viele Einträge außerhalb des Rasters gehen schnell und überlappen nicht. */
+    @Test fun fitDockUndViele() {
+        val g = Settings(cols = 5, rows = 6).grid
+        val dock = listOf(Item(1, Kind.APP, DOCK, 0, 0, 0, pkg = "a.b", cls = "a.b.M"), Item(2, Kind.APP, DOCK, 0, 0, 0, pkg = "c.d", cls = "c.d.M"))
+        val d = Layout.fit(dock, g, 5, true)
+        assertEquals(1, d.count { it.inDock })
+        assertTrue(d.first { it.id == 2L }.onDesktop)
+        val many = (1L..2000L).map { Item(it, Kind.APP, DESKTOP, 0, 2000, 0, pkg = "a.b", cls = "a.b.M$it") }
+        val t0 = System.nanoTime()
+        val out = Layout.fit(many, g, 5, true)
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("fit dauerte $ms ms", ms < 3000)
+        assertEquals(2000, out.map { Triple(it.page, it.x, it.y) }.toSet().size)
+    }
 }

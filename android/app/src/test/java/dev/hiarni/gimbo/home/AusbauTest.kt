@@ -783,4 +783,10 @@ class AusbauTest {
         assertTrue(src("HomeActivity.kt").contains("LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr"))
         assertTrue(src("Overlays.kt").contains("horizontal, vertical, cw, ch)"))
     }
+
+    /** Umzug: Aktionen aus Ordnern landen neben dem Ordner statt darin. */
+    @Test fun umzugAktionenNebenOrdner() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Import.kt").readText()
+        assertTrue(src.contains("all.partition { it.kind == Kind.ACTION }"))
+    }
 }
