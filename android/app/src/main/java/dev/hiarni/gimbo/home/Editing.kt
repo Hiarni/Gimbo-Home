@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,11 +21,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.lazy.LazyColumn
@@ -261,6 +261,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
             },
             confirmButton = { DialogButton(t("Speichern", "Save"), onClick = ::save) },
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = onClose) },
+            scroll = false,
         )
         if (packPick) IconPackPicker(onDismiss = { packPick = false }) { icon = it; packPick = false }
         if (glyphPick) GlyphPicker(onDismiss = { glyphPick = false }) { icon = it; glyphPick = false }
@@ -347,6 +348,7 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
             }
         },
         confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
+        scroll = false,
     )
 }
 
@@ -380,6 +382,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
             }
         },
         confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
+        scroll = false,
     )
 }
 
@@ -418,6 +421,7 @@ fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
             }
         },
         confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
+        scroll = false,
     )
 }
 
@@ -471,6 +475,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
             }
         },
         confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
+        scroll = false,
     )
 }
 
@@ -502,7 +507,7 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
 
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { close() } }
-            .statusBarsPadding().navigationBarsPadding(),
+            .windowInsetsPadding(WindowInsets.safeBars),
     ) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             Text(t("Seiten", "Pages"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(4.dp, 8.dp, 4.dp, 14.dp))
@@ -621,6 +626,7 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
             }
         },
         confirmButton = { DialogButton(t("Fertig", "Done"), onClick = onClose) },
+        scroll = false,
     )
 }
 

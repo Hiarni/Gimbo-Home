@@ -39,10 +39,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -188,6 +188,13 @@ private fun drawerApps(all: List<AppInfo>, s: Settings, groups: List<Pair<String
 
 private const val WORK_TAB = "\u0000work"
 
+/** Spalten der Übersicht: im Querformat mehr, damit die Kacheln so breit bleiben wie hochkant. */
+@Composable
+private fun drawerColumns(s: Settings): Int {
+    val c = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    return if (c.width > c.height && c.height > 0) (s.drawerCols * c.width / c.height).coerceIn(s.drawerCols, 12) else s.drawerCols
+}
+
 @Composable
 fun Drawer(state: HomeState, scope: CoroutineScope) {
     // Nur „offen oder zu“ löst Neuaufbau aus; die Position liest allein die Grafikebene (kein Neuaufbau je Bild)
@@ -225,7 +232,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val inFolders = remember(tiles, s.drawerGroupHide) { if (s.drawerGroupHide) tiles.flatMap { it.second }.map { it.key }.toSet() else emptySet() }
     val shown = remember(list, state.query, s.names, inFolders) { Search.filter(list.filter { it.key !in inFolders }, state.query) { Apps.label(it) } }
     // In der Liste stehen die Apps oben als Symbolreihen zu fünft, sonst in den Spalten der Übersicht
-    val perRow = if (s.drawerStyle == "list") 5 else s.drawerCols
+    val cols = drawerColumns(s)
+    val perRow = if (s.drawerStyle == "list") 5 else cols
     val topCount = perRow * s.drawerTopRows
     val recent = remember(usage, all, s.hidden, s.drawerRecent, topCount, s.drawerTopKind) {
         if (!s.drawerRecent) emptyList() else {
@@ -289,10 +297,11 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
 
     HomeTheme(dark) {
         val text = MaterialTheme.colorScheme.onSurface
-        val spec = remember(s.drawerCols, s.drawerIconScale, state.geo.width, state.geo.cellW, density, s.drawerStyle) {
+        val windowW = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+        val spec = remember(cols, s.drawerIconScale, windowW, state.geo.cellW, density, s.drawerStyle) {
             val g = state.geo
             val home = minOf(g.cellW * g.unit / density.density * 0.64f, 64f)
-            val drawer = g.width / density.density / s.drawerCols * 0.64f
+            val drawer = windowW / density.density / cols * 0.64f
             val base = if (s.drawerStyle == "list") 40f else minOf(home, drawer)
             val dp = (base * s.drawerIconScale / 100f).coerceIn(24f, 96f)
             IconSpec(dp.dp, (dp * density.density).roundToInt())
@@ -309,7 +318,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 .background(bg)
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).imePadding()) {
                 val where = if (s.drawerSearch == "off") (if (wanted || state.query.isNotEmpty()) "top" else "off") else s.drawerSearch
                 if (where == "top") search()
                 if (tabs.isNotEmpty() && state.query.isEmpty()) TabRow(tabs, tab, text, s.drawerTabs) { tab = it }
@@ -334,7 +343,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                         }
                         s.drawerStyle == "pages" && state.query.isEmpty() -> PagedApps(shown, s, state, scope, spec, app, gap)
                         else -> LazyVerticalGrid(
-                            GridCells.Fixed(s.drawerCols), state = grid,
+                            GridCells.Fixed(cols), state = grid,
                             contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
                             modifier = Modifier.fillMaxSize().nestedScroll(nested),
                         ) {
@@ -357,14 +366,14 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
             if (state.drawerEdit) {
                 val apps = remember(all, s.hidden) { drawerApps(all, s, groups, "", usage) }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) { detectTapGestures { } }
-                    .statusBarsPadding().navigationBarsPadding()) {
-                    OrderEditor(state, apps, spec, text, if (s.drawerStyle == "list") 5 else s.drawerCols)
+                    .windowInsetsPadding(WindowInsets.safeBars)) {
+                    OrderEditor(state, apps, spec, text, perRow)
                 }
             }
             tiles.firstOrNull { it.first == openGroup }?.let { (name, apps) ->
                 val sorted = remember(apps, s.names) { java.text.Collator.getInstance().let { c -> apps.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } } }
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { openGroup = null } },
-                    contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { openGroup = null } }
+                    .windowInsetsPadding(WindowInsets.safeBars), contentAlignment = Alignment.Center) {
                     Column(
                         Modifier.padding(24.dp).widthIn(max = 400.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface)
                             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
@@ -522,15 +531,16 @@ private fun PagedApps(
         // Reihenhöhe wie ein Eintrag wirklich ist: Abstand oben und unten, Symbol, Name (6 dp + eine Zeile)
         val rowH = gap * 2 + spec.dp + if (s.drawerLabels) 6.dp + with(LocalDensity.current) { 16.sp.toDp() } else 0.dp
         val rows = ((maxHeight - 28.dp) / rowH).toInt().coerceAtLeast(2)
-        val perPage = rows * s.drawerCols
+        val cols = drawerColumns(s)
+        val perPage = rows * cols
         val pageCount = ((apps.size + perPage - 1) / perPage).coerceAtLeast(1)
         val pager = androidx.compose.foundation.pager.rememberPagerState { pageCount }
         Column(Modifier.fillMaxSize()) {
             androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f)) { p ->
                 Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                    for (row in apps.drop(p * perPage).take(perPage).chunked(s.drawerCols)) Row(Modifier.fillMaxWidth()) {
+                    for (row in apps.drop(p * perPage).take(perPage).chunked(cols)) Row(Modifier.fillMaxWidth()) {
                         for (a in row) Box(Modifier.weight(1f)) { app(a, false) }
-                        repeat(s.drawerCols - row.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

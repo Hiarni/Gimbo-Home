@@ -6,6 +6,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +34,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -155,20 +160,46 @@ fun AirButton(text: String, modifier: Modifier = Modifier, primary: Boolean = tr
     }
 }
 
-/** Wortmarke im Verlauf, darunter der große Titel. */
+/** Status- und Navigationsleiste samt Kamera-Aussparung (im Querformat seitlich), ohne Tastatur. */
+val WindowInsets.Companion.safeBars: WindowInsets
+    @Composable get() = systemBars.union(displayCutout)
+
+/** Wenig Höhe (Handy quer): flacher Seitenkopf, Dock an der Seite, Inhalte zweispaltig. */
+@Composable
+fun isLow(): Boolean {
+    val size = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val h = size.height / androidx.compose.ui.platform.LocalDensity.current.density
+    return size.width > size.height && h < 480f
+}
+
+/** Höchstbreite einer Seite; breiter wird nur der Rand, der Bildlauf bleibt am Fensterrand. */
+val PageWidth = 720.dp
+
+/** Seitenrand, der den Inhalt auf [PageWidth] mittig hält (mindestens [min]). */
+fun sidePad(width: Dp, min: Dp = 16.dp): Dp = maxOf(min, (width - PageWidth) / 2 + min)
+
+/** Wortmarke im Verlauf, darunter der große Titel; bei wenig Höhe eine Zeile. */
 @Composable
 fun Header(title: String, onBack: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.outlineVariant, CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                    Icon(Ic.Back, t("Zurück", "Back"), tint = c.onSurface, modifier = Modifier.size(20.dp))
+    val low = isLow()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val side = sidePad(maxWidth, 20.dp)
+        Column(Modifier.fillMaxWidth().padding(start = side, end = side, top = if (low) 8.dp else 14.dp, bottom = if (low) 4.dp else 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.outlineVariant, CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                        Icon(Ic.Back, t("Zurück", "Back"), tint = c.onSurface, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
                 }
-                Spacer(Modifier.width(12.dp))
+                if (low) Column {
+                    Text("GIMBO HOME", style = androidx.compose.ui.text.TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 3.sp))
+                    Text(title, color = c.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                else Text("GIMBO HOME", style = androidx.compose.ui.text.TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 3.sp))
             }
-            Text("GIMBO HOME", style = androidx.compose.ui.text.TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 3.sp))
+            if (!low) Text(title, color = c.onBackground, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
         }
-        Text(title, color = c.onBackground, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
     }
 }

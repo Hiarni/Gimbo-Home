@@ -31,10 +31,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -212,9 +213,11 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
     }
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(c.background)) {
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         Header(title(page), onBack = back)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = sidePad(maxWidth)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).padding(horizontal = side).padding(bottom = 24.dp)) {
             when (page) {
                 "main" -> Main(go, tick, isHome)
                 "home" -> HomePage()
@@ -234,6 +237,7 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "about" -> AboutPage(go)
                 "licenses" -> LicensesPage()
             }
+        }
         }
     }
         // Bei Tasten-Navigation lassen manche Systeme (MIUI, HyperOS) die Leiste ganz durchsichtig: Inhalt liefe sonst unter die Tasten
@@ -335,6 +339,7 @@ private fun Choice(title: String, value: String, options: List<Pair<String, Stri
             }
         },
         confirmButton = { DialogButton(t("Schließen", "Close"), onClick = { open = false }) },
+        scroll = false,
     )
 }
 
@@ -850,6 +855,7 @@ private fun GroupsPage() {
                 }
             },
             confirmButton = { DialogButton(t("Fertig", "Done"), onClick = { editing = null }) },
+            scroll = false,
         )
     }
 }

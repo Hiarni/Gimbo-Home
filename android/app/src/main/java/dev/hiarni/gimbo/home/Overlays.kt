@@ -25,6 +25,10 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,11 +36,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -224,16 +226,23 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
         val margin = with(density) { 10.dp.toPx() }
         // Viele Verknüpfungen im Querformat: das Menü scrollt, statt oben aus dem Bild zu ragen
         val maxMenuHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.8f).toDp() }
+        // Notch und Tastenleiste (im Querformat seitlich) frei lassen
+        val safe = WindowInsets.safeBars
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
         Box(
             Modifier.fillMaxSize().graphicsLayer { alpha = if (state.menuDragging) 0f else 1f }.layout { measurable, constraints ->
                 val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     val a = m.anchor
+                    val left = safe.getLeft(this, dir) + margin
+                    val right = constraints.maxWidth - safe.getRight(this, dir) - margin
+                    val top = safe.getTop(this) + margin
+                    val bottom = constraints.maxHeight - safe.getBottom(this) - margin
                     // Auch auf sehr schmalen Bildschirmen (größte Anzeigegröße, Außendisplay) nie außerhalb
-                    val x = (a.center.x - p.width / 2f).coerceAtMost(constraints.maxWidth - p.width - margin).coerceAtLeast(margin.coerceAtMost(constraints.maxWidth - p.width.toFloat()).coerceAtLeast(0f))
+                    val x = (a.center.x - p.width / 2f).coerceAtMost(right - p.width).coerceAtLeast(left.coerceAtMost(right - p.width).coerceAtLeast(0f))
                     // Über dem Symbol, wenn Platz ist, sonst darunter
                     val above = a.top - p.height - margin
-                    val y = (if (above > margin * 4) above else (a.bottom + margin).coerceAtMost(constraints.maxHeight - p.height - margin)).coerceAtLeast(0f)
+                    val y = (if (above > top + margin * 3) above else (a.bottom + margin).coerceAtMost(bottom - p.height)).coerceAtLeast(top.coerceAtMost(bottom - p.height).coerceAtLeast(0f))
                     p.place(x.roundToInt(), y.roundToInt())
                 }
             },
@@ -378,19 +387,22 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
             val auto = if (kids.size <= 4) 2 else if (kids.size <= 9) 3 else 4
             val cols = if (s.folderCols > 0) s.folderCols else if (full) maxOf(auto, 4) else auto
             val scale = s.folderIconScale
-            val spec = remember(state.geo.cellW, state.geo.unit, scale, density) {
-                val dp = (minOf(state.geo.cellW * state.geo.unit / density.density * 0.64f, 64f) * scale / 100f).coerceIn(28f, 96f)
+            // So groß wie die Symbole im Raster (Querformat: kleiner, weil die Zeilen niedrig sind)
+            val grid = state.gridIcon
+            val spec = remember(state.geo.cellW, state.geo.unit, scale, density, grid, s.iconScale) {
+                val base = if (grid > 0f) grid * 100f / s.iconScale else minOf(state.geo.cellW * state.geo.unit / density.density * 0.64f, 64f)
+                val dp = (base * scale / 100f).coerceIn(28f, 96f)
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
             }
             val shape = if (sheet) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
             val outer = when {
-                full -> Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)
-                sheet -> Modifier.fillMaxWidth().heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.75f).toDp() })
+                full -> Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).padding(12.dp)
+                sheet -> Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Horizontal)).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.75f).toDp() })
                 else -> Modifier.padding(24.dp).widthIn(max = if (cols > 4) 480.dp else 360.dp)
             }
             Column(
                 outer.clip(shape).background(panel.copy(alpha = panelAlpha)).pointerInput(Unit) { detectTapGestures { } }
-                    .then(if (sheet) Modifier.navigationBarsPadding() else Modifier).padding(18.dp),
+                    .then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(18.dp),
             ) {
                 if (s.folderTitle) Text(itemLabel(folder), color = text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth().clickable { state.edit = Edit(item = folder) }.padding(bottom = 12.dp, start = 4.dp))
@@ -451,16 +463,19 @@ fun WidgetPicker(state: HomeState) {
     }
     HomeTheme {
         val c = MaterialTheme.colorScheme
-        Column(Modifier.fillMaxSize().background(c.background).pointerInput(Unit) { detectTapGestures { } }.statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(c.background).pointerInput(Unit) { detectTapGestures { } }.windowInsetsPadding(WindowInsets.safeBars)) {
             Header(if (state.stackOn != null) t("Widget darüberlegen", "Stack a widget") else t("Widgets", "Widgets")) { state.widgets = false }
             val list = groups
             if (list == null) Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             else if (list.isEmpty()) Text(t("Keine Widgets gefunden", "No widgets found"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
-            else LazyColumn(Modifier.fillMaxSize()) {
+            else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Überschriften und Karten in der mittigen Spalte, die Reihen blättern bis zum Rand
+                val side = sidePad(maxWidth, 20.dp)
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp)) {
                 if (state.stackOn == null) item(key = "gimbo") {
-                    Text("Gimbo Home", color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp))
+                    Text("Gimbo Home", color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = side, top = 18.dp, bottom = 8.dp))
                     Column(
-                        Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surfaceVariant)
+                        Modifier.padding(horizontal = side - 2.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surfaceVariant)
                             .clickable { state.widgets = false; addSearchBar(state.page)?.let { pg -> state.goTo(scope, pg, animate = false) } }.padding(14.dp),
                     ) {
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF2A2F6B)).padding(12.dp)) {
@@ -471,8 +486,8 @@ fun WidgetPicker(state: HomeState) {
                     }
                 }
                 items(list, key = { it.pkg }) { g ->
-                    Text(g.label, color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp))
-                    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
+                    Text(g.label, color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = side, top = 18.dp, bottom = 8.dp))
+                    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = side - 6.dp)) {
                         items(g.list, key = { it.provider.flattenToString() + it.profile.hashCode() }) { info ->
                             val (w, h) = Widgets.span(info, state.geo.cellW / density.density, state.geo.cellH / density.density, density.density, s.grid)
                             WidgetCard(info, "$w × $h") {
@@ -481,6 +496,7 @@ fun WidgetPicker(state: HomeState) {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -607,8 +623,10 @@ fun Dialogs(state: HomeState) {
     HomeTheme {
         state.edit?.let { e -> EditDialog(e) { state.edit = null } }
         ChooserHost()
-        NoticeHost(120.dp)
-        NewsHost(176.dp)
+        // Über dem Dock; liegt es an der Seite (Handy quer), weiter unten
+        val low = isLow()
+        NoticeHost(if (low) 24.dp else 120.dp)
+        NewsHost(if (low) 80.dp else 176.dp)
         state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
         state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
         state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->
@@ -650,25 +668,38 @@ fun Welcome(state: HomeState) {
     HomeTheme {
         val c = MaterialTheme.colorScheme
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.BottomCenter) {
+            // Wenig Höhe (Handy quer): Begrüßung links, Schritte rechts; scrollt, falls es trotzdem nicht passt
+            val low = isLow()
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(14.dp).clip(RoundedCornerShape(30.dp)).background(c.surface).padding(22.dp),
+                Modifier.windowInsetsPadding(WindowInsets.safeBars).padding(14.dp).widthIn(max = if (low) 760.dp else 560.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(30.dp)).background(c.surface).verticalScroll(rememberScrollState()).padding(22.dp),
             ) {
-                Text("GIMBO HOME", style = TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 3.sp))
-                Text(t("Willkommen", "Welcome"), color = c.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-                Text(t("Drei kurze Schritte, alles lässt sich später in den Einstellungen ändern.", "Three quick steps; everything can be changed later in settings."),
-                    color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
-                Step(Ic.Home, t("Als Startbildschirm festlegen", "Set as home screen"), t("Damit die Home-Taste hierher führt", "So the home button leads here"), home) {
-                    runCatching { role.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.openHomeSettings(ctx) }
+                val intro = @Composable {
+                    Text("GIMBO HOME", style = TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 3.sp))
+                    Text(t("Willkommen", "Welcome"), color = c.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                    Text(t("Drei kurze Schritte, alles lässt sich später in den Einstellungen ändern.", "Three quick steps; everything can be changed later in settings."),
+                        color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
                 }
-                Step(Ic.Bell, t("Benachrichtigungsmarken", "Notification dots"), t("Zeigt Punkte an Apps mit neuen Meldungen; nur gezählt, nichts gelesen oder gespeichert", "Shows dots on apps with new notifications; only counted, nothing read or stored"), badges) {
-                    Actions.openNotificationAccess(ctx)
+                val steps = @Composable {
+                    Step(Ic.Home, t("Als Startbildschirm festlegen", "Set as home screen"), t("Damit die Home-Taste hierher führt", "So the home button leads here"), home) {
+                        runCatching { role.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.openHomeSettings(ctx) }
+                    }
+                    Step(Ic.Bell, t("Benachrichtigungsmarken", "Notification dots"), t("Zeigt Punkte an Apps mit neuen Meldungen; nur gezählt, nichts gelesen oder gespeichert", "Shows dots on apps with new notifications; only counted, nothing read or stored"), badges) {
+                        Actions.openNotificationAccess(ctx)
+                    }
+                    if (Build.VERSION.SDK_INT >= 33) Step(Ic.Download, t("Hinweis auf Updates", "Update notices"), t("Eine Meldung, wenn eine neue Version bereitsteht", "A notification when a new version is ready"), notified) {
+                        notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
-                if (Build.VERSION.SDK_INT >= 33) Step(Ic.Download, t("Hinweis auf Updates", "Update notices"), t("Eine Meldung, wenn eine neue Version bereitsteht", "A notification when a new version is ready"), notified) {
-                    notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                val go = @Composable {
+                    AirButton(t("Los geht's", "Let's go"), Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                        Store.update { it.copy(onboarded = true) }
+                    }
                 }
-                AirButton(t("Los geht's", "Let's go"), Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                    Store.update { it.copy(onboarded = true) }
-                }
+                if (low) Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Column(Modifier.weight(0.8f)) { intro(); go() }
+                    Column(Modifier.weight(1.2f)) { steps() }
+                } else { intro(); steps(); go() }
             }
         }
     }

@@ -21,6 +21,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -28,7 +33,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,9 +81,13 @@ fun GimboDialog(
     text: (@Composable () -> Unit)? = null,
     confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null,
+    /** false, wenn [text] selbst scrollt (Liste, eigener Bildlauf); sonst scrollt der Text, wenn er nicht passt (Handy quer). */
+    scroll: Boolean = true,
 ) {
+    val low = isLow()
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
-        DialogCard(title, text, confirmButton, dismissButton, Modifier.padding(horizontal = 20.dp, vertical = 32.dp))
+        DialogCard(title, text, confirmButton, dismissButton, Modifier.windowInsetsPadding(WindowInsets.safeBars)
+            .padding(horizontal = 20.dp, vertical = if (low) 12.dp else 32.dp), scroll)
     }
 }
 
@@ -91,6 +99,7 @@ fun DialogCard(
     confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    scroll: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     Column(
@@ -101,7 +110,7 @@ fun DialogCard(
             ProvideTextStyle(TextStyle(color = c.onSurface, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)) { title() }
             Spacer(Modifier.height(14.dp))
         }
-        if (text != null) Box(Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
+        if (text != null) Box(Modifier.weight(1f, fill = false).then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(end = 8.dp)) {
             CompositionLocalProvider(LocalContentColor provides c.onSurfaceVariant) {
                 ProvideTextStyle(TextStyle(fontSize = 15.sp, lineHeight = 21.sp)) { text() }
             }
@@ -135,7 +144,7 @@ fun GimboSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
         val none = remember { MutableInteractionSource() }
         val bottom = with(density) { (outside - WindowInsets.navigationBars.getBottom(density)).coerceAtLeast(0).toDp() }
         Box(Modifier.fillMaxSize().clickable(none, null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
-            SheetCard(Modifier.navigationBarsPadding().padding(bottom = bottom).padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { }, content)
+            SheetCard(Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(bottom = bottom).padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { }, content)
         }
     }
 }
@@ -179,7 +188,7 @@ fun NoticeHost(bottom: Dp) {
     var last by remember { mutableStateOf("") }
     if (n != null) last = n.first
     LaunchedEffect(n) { if (n != null) { delay(2600 - (SystemClock.uptimeMillis() - n.second)); if (Notice.text.value === n) Notice.text.value = null } }
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(n != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) { NoticePill(last) }
     }
 }
@@ -210,7 +219,7 @@ fun NewsHost(bottom: Dp) {
     val c = MaterialTheme.colorScheme
     LaunchedEffect(v) { delay(9000); if (News.version.value == v) News.version.value = null }
     val pill = RoundedCornerShape(99.dp)
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
         Row(
             Modifier.padding(horizontal = 24.dp).clip(pill).background(c.surface).border(1.dp, c.outlineVariant, pill)
                 .clickable {

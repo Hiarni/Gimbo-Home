@@ -23,6 +23,11 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -30,7 +35,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -266,7 +270,7 @@ fun HomeScreen(state: HomeState) {
     // Hintergrundbild beim Blättern mitbewegen
     val view = LocalView.current
     LaunchedEffect(pager, pages, s.wallpaperScroll) {
-        val wm = WallpaperManager.getInstance(ctx)
+        val wm = runCatching { WallpaperManager.getInstance(ctx) }.getOrNull() ?: return@LaunchedEffect
         var steps = -1
         snapshotFlow { (if (loop) pager.currentPage % pages else pager.currentPage) + pager.currentPageOffsetFraction }.collect { pos ->
             val token = view.windowToken ?: return@collect
@@ -288,9 +292,9 @@ fun HomeScreen(state: HomeState) {
             val p = state.pointer.value
             val g = state.geo
             val dir = when {
-                (hasBar(state.drag) && p.y < g.barBottom) || p.y > g.grid.bottom -> 0
-                p.x < g.width * 0.07f -> -1
-                p.x > g.width * 0.93f -> 1
+                (hasBar(state.drag) && p.y < g.barBottom) || p.y > g.grid.bottom || p.x > g.grid.right -> 0
+                p.x < g.grid.left + g.width * 0.06f -> -1
+                p.x > g.grid.right - g.width * 0.06f -> 1
                 else -> 0
             }
             if (dir == 0) { since = 0; continue }
@@ -310,9 +314,13 @@ fun HomeScreen(state: HomeState) {
     BoxWithConstraints(Modifier.fillMaxSize().watchMultiTouch().homeGestures(state, scope, ctx)) {
         state.geo.width = constraints.maxWidth.toFloat()
         state.geo.height = constraints.maxHeight.toFloat()
+        // Handy quer: das Dock wandert an die Seite, sonst bliebe dem Raster kaum Höhe
+        val side = s.dock && maxWidth > maxHeight && maxHeight < 480.dp
+        state.geo.dockSide = side
         val labels = s.labels
         WallpaperShade(s)
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars)) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
             if (s.searchBar == "top") SearchBar(state, scope, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
             BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = (6 + s.marginX).dp, vertical = (4 + s.marginY).dp)
@@ -325,6 +333,7 @@ fun HomeScreen(state: HomeState) {
                 state.geo.unit = s.unit
                 // Symbolgröße nach der sichtbaren Zelle (im Halbraster zwei Rasterzellen)
                 val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols) { iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value) }
+                SideEffect { state.gridIcon = spec.dp.value }
                 HorizontalPager(pager, beyondViewportPageCount = minOf(pages, 3), key = { it }, modifier = Modifier.fillMaxSize()) { index ->
                     val page = if (loop) index % pages else index
                     Box(
@@ -353,8 +362,10 @@ fun HomeScreen(state: HomeState) {
                 ResizeFrame(state, cellW, cellH)
             }
             if (pages > 1) PageIndicator(s.indicator, pages, pager, loop)
-            if (s.dock) Dock(state, items, scope)
+            if (s.dock && !side) Dock(state, items, scope, side = false)
             if (s.searchBar == "bottom") SearchBar(state, scope, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+        }
+        if (side) Dock(state, items, scope, side = true)
         }
 
         DropBar(state)
@@ -473,22 +484,38 @@ private fun Cell(
 
 /** Dock: eine Reihe fester Plätze in einem der Designs (Glas, Fläche, schwebend, Leiste, Linie, ohne). */
 @Composable
-private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.dockIcons) { DockBody(state, items, scope) }
+private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope, side: Boolean) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.dockIcons) { DockBody(state, items, scope, side) }
 
 @Composable
-private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope) {
+private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope, side: Boolean) {
     val s = Store.settings.value
     val density = LocalDensity.current
     val style = s.dockStyle
     val a = s.dockAlpha / 100f
     val dark = isDark()
-    val outer = when (style) { "bar" -> Modifier.fillMaxWidth(); "float" -> Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp); else -> Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp) }
+    val outer = when (style) {
+        "bar" -> if (side) Modifier.fillMaxHeight() else Modifier.fillMaxWidth()
+        "float" -> if (side) Modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 22.dp) else Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)
+        else -> if (side) Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 10.dp) else Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
+    }
     BoxWithConstraints(outer) {
-        val slotW = maxWidth / s.dockSlots
+        // Ein Platz: hochkant so breit wie eine Spalte, an der Seite so hoch wie eine Zeile
+        val slot = if (side) maxHeight / s.dockSlots else maxWidth / s.dockSlots
         val rows = s.dockRows
-        val spec = remember(slotW, s.dockIconScale, s.drawerCols, s.iconScale) { iconSpec(slotW.value, 80f, false, s.copy(iconScale = s.dockIconScale), density.density, maxWidth.value) }
+        val grid = state.gridIcon
+        val spec = remember(slot, side, grid, s.dockIconScale, s.drawerCols, s.iconScale, s.dockLabels) {
+            if (side) {
+                // So groß wie die Symbole im Raster, aber nie größer als der Platz
+                val base = if (grid > 0f) grid * 100f / s.iconScale else minOf(slot.value * 0.64f, 56f)
+                val cap = (slot.value - if (s.dockLabels) 22f else 0f) * 0.82f
+                val dp = (base * s.dockIconScale / 100f).coerceAtMost(cap).coerceIn(24f, 96f)
+                IconSpec(dp.dp, (dp * density.density).roundToInt())
+            } else iconSpec(slot.value, 80f, false, s.copy(iconScale = s.dockIconScale), density.density, maxWidth.value)
+        }
         val rowH = spec.dp + if (s.dockLabels) 34.dp else 18.dp
+        // An der Seite: Breite einer Spalte (mit Namen breit genug für eine kurze Beschriftung)
+        val colW = maxOf(spec.dp + 24.dp, if (s.dockLabels) 76.dp else 0.dp)
         val h = rowH * rows + 6.dp
         val shape = when (style) { "bar" -> RoundedCornerShape(0.dp); "float" -> RoundedCornerShape(32.dp); else -> RoundedCornerShape(28.dp) }
         val bg = when (style) {
@@ -496,7 +523,11 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope)
             "solid" -> Modifier.clip(shape).background((if (dark) Color(0xFF151B30) else Color.White).copy(alpha = 0.35f + 0.65f * a))
             "float" -> Modifier.shadow(10.dp, shape).clip(shape).background((if (dark) Color(0xFF1C2340) else Color.White).copy(alpha = 0.5f + 0.5f * a))
             "bar" -> Modifier.background(Color.Black.copy(alpha = 0.6f * a))
-            "line" -> Modifier.drawBehind { drawLine(Color.White.copy(alpha = 0.25f + 0.5f * a), Offset(24.dp.toPx(), 0f), Offset(size.width - 24.dp.toPx(), 0f), 1.dp.toPx()) }
+            "line" -> Modifier.drawBehind {
+                val c = Color.White.copy(alpha = 0.25f + 0.5f * a)
+                if (side) drawLine(c, Offset(0f, 24.dp.toPx()), Offset(0f, size.height - 24.dp.toPx()), 1.dp.toPx())
+                else drawLine(c, Offset(24.dp.toPx(), 0f), Offset(size.width - 24.dp.toPx(), 0f), 1.dp.toPx())
+            }
             else -> Modifier
         }
         val dockPages = s.dockPages
@@ -514,8 +545,10 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope)
                 val g = state.geo.dock
                 val dir = when {
                     !g.contains(p) -> 0
-                    p.x < g.left + g.width * 0.08f -> -1
-                    p.x > g.right - g.width * 0.08f -> 1
+                    side && p.y < g.top + g.height * 0.08f -> -1
+                    side && p.y > g.bottom - g.height * 0.08f -> 1
+                    !side && p.x < g.left + g.width * 0.08f -> -1
+                    !side && p.x > g.right - g.width * 0.08f -> 1
                     else -> 0
                 }
                 if (dir == 0) { since = 0; continue }
@@ -528,14 +561,34 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope)
                 }
             }
         }
-        Column {
+        if (side) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (dockPages > 1) Column(Modifier.padding(end = 4.dp)) {
+                repeat(dockPages) { i ->
+                    Box(Modifier.padding(vertical = 3.dp).size(5.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (i == pager.currentPage) 0.9f else 0.4f)))
+                }
+            }
+            Box(Modifier.fillMaxHeight().width(colW * rows + 6.dp).then(bg).onGloballyPositioned { state.geo.dock = it.boundsInRoot() }) {
+                VerticalPager(pager, userScrollEnabled = dockPages > 1, beyondViewportPageCount = dockPages - 1, modifier = Modifier.fillMaxSize()) { pg ->
+                    Row(Modifier.fillMaxSize().padding(horizontal = 3.dp)) {
+                        for (r in 0 until rows) Column(Modifier.width(colW).fillMaxHeight()) {
+                            for (col in 0 until s.dockSlots) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Layout.dockAt(items, pg * s.dockPerPage + r * s.dockSlots + col)?.let { item ->
+                                    key(item.id) { Cell(item, items, spec, s.dockLabels, state, scope, colW, slot) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else Column {
             Box(Modifier.fillMaxWidth().height(h).then(bg).onGloballyPositioned { state.geo.dock = it.boundsInRoot() }) {
                 HorizontalPager(pager, userScrollEnabled = dockPages > 1, beyondViewportPageCount = dockPages - 1, modifier = Modifier.fillMaxSize()) { pg ->
                     Column(Modifier.fillMaxSize().padding(vertical = 3.dp)) {
                         for (r in 0 until rows) Row(Modifier.fillMaxWidth().height(rowH), verticalAlignment = Alignment.CenterVertically) {
                             for (col in 0 until s.dockSlots) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Layout.dockAt(items, pg * s.dockPerPage + r * s.dockSlots + col)?.let { item ->
-                                    key(item.id) { Cell(item, items, spec, s.dockLabels, state, scope, slotW, rowH) }
+                                    key(item.id) { Cell(item, items, spec, s.dockLabels, state, scope, slot, rowH) }
                                 }
                             }
                         }
@@ -680,9 +733,11 @@ fun dropSpan(item: Item, s: Settings): Pair<Int, Int> = if (item.kind == Kind.WI
 /** Ziel unter dem Finger: Dock-Platz oder Rasterzelle der aktuellen Seite; null = außerhalb. */
 fun targetAt(state: HomeState, p: Offset, d: Drag, s: Settings): Target? {
     val g = state.geo
-    if (s.dock && d.item.kind != Kind.WIDGET && p.y >= g.dock.top - 8 && p.y <= g.dock.bottom + 24 && g.dock.width > 0) {
-        val col = floor((p.x - g.dock.left) / (g.dock.width / s.dockSlots)).toInt().coerceIn(0, s.dockSlots - 1)
-        val row = floor((p.y - g.dock.top) / (g.dock.height / s.dockRows)).toInt().coerceIn(0, s.dockRows - 1)
+    val inDock = if (g.dockSide) p.x >= g.dock.left - 8 && p.x <= g.dock.right + 24 else p.y >= g.dock.top - 8 && p.y <= g.dock.bottom + 24
+    if (s.dock && d.item.kind != Kind.WIDGET && inDock && g.dock.width > 0) {
+        val (c, r) = dockCell(g, s, p)
+        val col = c.coerceIn(0, s.dockSlots - 1)
+        val row = r.coerceIn(0, s.dockRows - 1)
         val slot = state.dockPage.coerceIn(0, s.dockPages - 1) * s.dockPerPage + row * s.dockSlots + col
         return Target.Dock(slot)
     }
@@ -805,11 +860,13 @@ private fun DropHighlight(state: HomeState, s: Settings) {
             Rect(g.grid.left + t.x * g.cellW, g.grid.top + t.y * g.cellH, g.grid.left + (t.x + w) * g.cellW, g.grid.top + (t.y + h) * g.cellH)
         }
         is Target.Dock -> {
-            val sw = g.dock.width / s.dockSlots
-            val sh = g.dock.height / s.dockRows
             val c = t.slot % s.dockSlots
             val r = (t.slot % s.dockPerPage) / s.dockSlots
-            Rect(g.dock.left + c * sw, g.dock.top + r * sh, g.dock.left + (c + 1) * sw, g.dock.top + (r + 1) * sh)
+            // An der Seite sind die Achsen getauscht: Plätze untereinander, Reihen nebeneinander
+            val (x, y) = if (g.dockSide) r to c else c to r
+            val sw = g.dock.width / if (g.dockSide) s.dockRows else s.dockSlots
+            val sh = g.dock.height / if (g.dockSide) s.dockSlots else s.dockRows
+            Rect(g.dock.left + x * sw, g.dock.top + y * sh, g.dock.left + (x + 1) * sw, g.dock.top + (y + 1) * sh)
         }
         null -> return
     }
@@ -847,14 +904,20 @@ private fun Ghost(state: HomeState, items: List<Item>) {
     }
 }
 
+/** Dock-Platz unter [p] als (Platz in der Reihe, Reihe); beim Dock an der Seite sind die Achsen getauscht. */
+private fun dockCell(g: Geometry, s: Settings, p: Offset): Pair<Int, Int> {
+    val d = g.dock
+    return if (g.dockSide) floor((p.y - d.top) / (d.height / s.dockSlots)).toInt() to floor((p.x - d.left) / (d.width / s.dockRows)).toInt()
+    else floor((p.x - d.left) / (d.width / s.dockSlots)).toInt() to floor((p.y - d.top) / (d.height / s.dockRows)).toInt()
+}
+
 /** Eintrag unter einem Punkt (Fenster-Koordinaten): Rasterzelle der aktuellen Seite oder Dock-Platz. */
 fun itemAt(state: HomeState, p: Offset): Item? {
     val g = state.geo
     val s = Store.settings.value
     val items = Store.items.value
     if (s.dock && g.dock.contains(p) && g.dock.width > 0) {
-        val col = ((p.x - g.dock.left) / (g.dock.width / s.dockSlots)).toInt()
-        val row = ((p.y - g.dock.top) / (g.dock.height / s.dockRows)).toInt()
+        val (col, row) = dockCell(g, s, p)
         return Layout.dockAt(items, state.dockPage.coerceIn(0, s.dockPages - 1) * s.dockPerPage + row * s.dockSlots + col)
     }
     if (!g.grid.contains(p)) return null

@@ -45,6 +45,8 @@ class Geometry {
     var barBottom = 0f
     var width = 1f
     var height = 1f
+    /** Dock an der Seite (Handy quer): Plätze laufen von oben nach unten, Reihen werden Spalten. */
+    var dockSide = false
 }
 
 /** Nicht gespeichert: nach einem Neustart ist alles zu. */
@@ -85,6 +87,8 @@ class HomeState {
     /** Steigt bei jedem onResume: Berechtigungen und Standard-Launcher neu prüfen. */
     var resumed by mutableIntStateOf(0)
     val geo = Geometry()
+    /** Symbolgröße im Raster (dp), für das Dock an der Seite. */
+    var gridIcon by mutableFloatStateOf(0f)
     // Von der Activity gesetzt (brauchen Activity-Ergebnisse)
     var addWidget: (android.appwidget.AppWidgetProviderInfo, Int) -> Unit = { _, _ -> }
     var setupWidget: (Item) -> Unit = {}
