@@ -1496,7 +1496,7 @@ private fun LicensesPage() {
             for ((name, by) in listOf(
                 "AndroidX Activity, Core, Lifecycle" to "The Android Open Source Project",
                 "Jetpack Compose (UI, Foundation, Material 3, Material Icons)" to "The Android Open Source Project",
-                t("Kotlin-Standardbibliothek", "Kotlin standard library") to "JetBrains s.r.o.",
+                t("Kotlin-Standardbibliothek, kotlinx.coroutines", "Kotlin standard library, kotlinx.coroutines") to "JetBrains s.r.o.",
             )) Column {
                 Text(name, color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text("Apache-2.0 · © $by", color = c.onSurfaceVariant, fontSize = 12.sp)
