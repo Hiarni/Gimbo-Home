@@ -187,6 +187,47 @@ class AusbauTest {
         assertNotNull(r)
     }
 
+    @Test fun umzugDockSeitenUndLayoutExport() {
+        fun row(id: Long, type: Int, intent: String?, container: Long, screen: Long, x: Int, provider: String? = null) =
+            LauncherImport.Row(id, null, intent, container, screen, x, 0, 1, 1, type, provider, null, 0)
+        fun app(p: String) = "#Intent;component=$p/.Main;end"
+        val all: (String, String?, Long) -> String? = { p, c, _ -> if (p == "com.teslacoilsw.launcher") "x.Y" else c ?: "$p.Main" }
+        // Dock mit Seiten: Platz in cellX, Seite in screen; nur die erste Seite zählt, die übrigen gelten als übersprungen
+        val drawer = "#Intent;action=x.ACTION;component=com.teslacoilsw.launcher/.Handler;S.LAUNCHER_ACTION=APP_DRAWER;end"
+        val r = LauncherImport.convert(listOf(
+            row(1, 0, app("com.a"), -101, 0, 0), row(2, 0, app("com.b"), -101, 0, 1), row(3, 1, drawer, -101, 0, 3),
+            row(4, 1, drawer, -101, 2, 2), row(5, 1, drawer, -101, 3, 2),
+            row(6, 4, null, -100, 0, 0, provider = "com.teslacoilsw.launcher/#custom-widget-0"),
+            row(7, 1, "#Intent;component=com.teslacoilsw.launcher/.Sonst;end", -100, 0, 1),
+        ), 0, resolve = all)!!
+        assertEquals(listOf(0 to "com.a", 1 to "com.b", 3 to ""), r.items.filter { it.inDock }.sortedBy { it.x }.map { it.x to it.pkg })
+        assertEquals(Action.DRAWER, r.items.single { it.kind == Kind.ACTION }.shortcut)
+        assertEquals(4, r.skipped) // zwei weitere Dock-Seiten, eigenes Widget und eigene Verknüpfung des Quell-Launchers
+        // Halbe Zellen als Kommazahl: alles in halben Zellen
+        val (half, placed) = LauncherImport.scaled(listOf(row(1, 0, app("com.a"), -100, 0, 0) to doubleArrayOf(1.5, 2.0, 1.0, 1.0)))
+        assertTrue(half)
+        assertEquals(listOf(3, 4, 2, 2), placed.single().let { listOf(it.x, it.y, it.w, it.h) })
+        assertFalse(LauncherImport.scaled(listOf(row(1, 0, app("com.a"), -100, 0, 0) to doubleArrayOf(1.0, 2.0, 1.0, 1.0))).first)
+        // Layout-Export als JSON
+        val json = """{"kind":"home","version":1,"columns":7,"rows":7,"subgrid":true,"dockColumns":5,"items":[
+            {"placement":{"kind":"dock","page":0,"column":3},"content":{"kind":"folder","title":"Apps","apps":[
+                {"component":"com.c/com.c.Main","profile":"personal"},{"component":"com.d/com.d.Start","profile":"personal"},
+                {"component":"com.e/com.e.Main","profile":"work"}]}},
+            {"placement":{"kind":"dock","page":0,"column":0},"content":{"kind":"app","app":{"component":"com.a/com.a.Main","profile":"personal"}}},
+            {"placement":{"kind":"page","page":1,"column":2,"row":4},"content":{"kind":"app","app":{"component":"com.b/com.b.Main","profile":"personal"}}},
+            {"placement":{"kind":"dock","page":0,"column":1},"content":{"kind":"etwas"}}]}"""
+        val j = LauncherImport.fromHomeJson(json, 0) { p, c, _ -> if (p == "com.fehlt") null else c }!!
+        val folder = j.items.single { it.kind == Kind.FOLDER }
+        assertEquals(listOf(true, 3, "Apps"), listOf(folder.inDock, folder.x, folder.label))
+        assertEquals(listOf("com.c" to "com.c.Main", "com.d" to "com.d.Start"), Layout.children(j.items, folder.id).map { it.pkg to it.cls })
+        assertEquals(0, j.items.single { it.pkg == "com.a" }.x)
+        assertEquals(listOf(0, 2, 4), j.items.single { it.pkg == "com.b" }.let { listOf(it.page, it.x, it.y) })
+        assertEquals(listOf(7, 7, 5), listOf(j.cols, j.rows, j.dockSlots))
+        assertEquals(2, j.skipped) // Arbeitsprofil und unbekannter Inhalt
+        assertNull(LauncherImport.fromHomeJson("""{"kind":"andere","items":[]}""", 0) { _, c, _ -> c })
+        assertNull(LauncherImport.fromHomeJson("kaputt", 0) { _, c, _ -> c })
+    }
+
     /** ZIP im Speicher bauen: Name zu Größe (Nullen, packen sich winzig klein). */
     private fun zip(vararg entries: Pair<String, Int>): java.io.ByteArrayInputStream {
         val bytes = java.io.ByteArrayOutputStream()

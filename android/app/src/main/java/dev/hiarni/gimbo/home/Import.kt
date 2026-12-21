@@ -7,7 +7,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
-/** Nova-Sicherung (.novabackup: ZIP mit Datenbank) oder Launcher3-Datenbank (Tabelle „favorites“); nur lesen, Unpassendes fällt weg und wird gezählt. */
+/** Launcher-Sicherung (ZIP mit Datenbank), Layout-Export (JSON) oder Launcher3-Datenbank (Tabelle „favorites“); nur lesen, Unpassendes fällt weg und wird gezählt. */
 object LauncherImport {
     /** Eine Zeile der Tabelle „favorites“ (Launcher3-Aufbau). */
     data class Row(
@@ -63,9 +63,12 @@ object LauncherImport {
     private fun decode(s: String) = runCatching { java.net.URLDecoder.decode(s.replace("+", "%2B"), "UTF-8") }.getOrDefault(s)
 
     private val NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+    /** Paket des Quell-Launchers: seine eigenen Einträge (Aktionen, Widgets) gibt es nur dort. */
+    private const val SOURCE = "com.teslacoilsw.launcher"
+    private const val MAX_JSON = 4 * 1024 * 1024
 
     /** [resolve] liefert zu (Paket, Klasse oder null, Profil) die startbare Klasse oder null, wenn nicht installiert; [me] = eigenes Profil. */
-    fun convert(rows: List<Row>, me: Long, screens: Map<Long, Int>? = null, resolve: (String, String?, Long) -> String?): Result? {
+    fun convert(rows: List<Row>, me: Long, screens: Map<Long, Int>? = null, half: Boolean = false, resolve: (String, String?, Long) -> String?): Result? {
         if (rows.isEmpty()) return null
         var skipped = 0
         var next = 1L
@@ -74,25 +77,31 @@ object LauncherImport {
         val desktopScreens = rows.filter { it.container == L_DESKTOP }.map { it.screen }.distinct()
             .sortedWith(compareBy({ screens?.get(it) ?: Int.MAX_VALUE }, { it }))
         val pageOf = desktopScreens.mapIndexed { i, s -> s to i }.toMap()
-        // Dock: Plätze nach Rang (screen), Lücken bleiben
-        val hotseat = rows.filter { it.container == L_HOTSEAT }.sortedWith(compareBy({ it.screen }, { it.x }))
+        // Dock: Launcher3 führt den Platz als Rang in screen (= cellX), andere den Platz in cellX und die Dock-Seite in screen
+        val allSeat = rows.filter { it.container == L_HOTSEAT }
+        // Erkennbar daran, dass sich mehrere Einträge eine Dock-Seite teilen (bei Launcher3 hat jeder Platz seinen Rang)
+        val paged = allSeat.map { it.screen }.distinct().size < allSeat.size && allSeat.any { it.screen != it.x.toLong() }
+        val firstSeat = allSeat.minOfOrNull { it.screen } ?: 0L
+        val hotseat = (if (paged) allSeat.filter { it.screen == firstSeat } else allSeat).sortedWith(compareBy({ it.screen }, { it.x }))
         val slotOf = HashMap<Long, Int>()
-        val ranks = hotseat.map { it.screen }
+        val ranks = hotseat.map { if (paged) it.x.toLong() else it.screen }
         val gapless = ranks.any { it < 0 || it > 6 } || ranks.distinct().size != ranks.size
-        hotseat.forEachIndexed { i, r -> slotOf[r.id] = if (gapless) i else r.screen.toInt() }
+        hotseat.forEachIndexed { i, r -> slotOf[r.id] = if (gapless) i else ranks[i].toInt() }
 
         fun place(r: Row): Triple<Long, Int, Pair<Int, Int>>? = when (r.container) {
             L_DESKTOP -> Triple(DESKTOP, pageOf[r.screen] ?: 0, r.x.coerceAtLeast(0) to r.y.coerceAtLeast(0))
-            L_HOTSEAT -> Triple(DOCK, 0, (slotOf[r.id] ?: 0) to 0)
+            L_HOTSEAT -> slotOf[r.id]?.let { Triple(DOCK, 0, it to 0) }
             else -> null
         }
 
         fun leaf(r: Row, container: Long, page: Int, x: Int, y: Int): Item? {
             val user = r.profile ?: me
             val (pkg, cls, sc) = parseIntent(r.intent)
+            // Verknüpfung des Quell-Launchers zur App-Übersicht
+            if (r.intent?.contains("S.LAUNCHER_ACTION=APP_DRAWER") == true) return Item(next++, Kind.ACTION, container, page, x, y, shortcut = Action.DRAWER)
             return when (r.type) {
                 T_APP, T_SHORTCUT -> {
-                    if (pkg == null || !NAME.matches(pkg)) return null
+                    if (pkg == null || !NAME.matches(pkg) || pkg == SOURCE) return null
                     val found = resolve(pkg, cls, user) ?: return null
                     Item(next++, Kind.APP, container, page, x, y, pkg = pkg, cls = found, user = user,
                         label = r.title?.take(100)?.takeIf { r.type == T_SHORTCUT })
@@ -108,7 +117,7 @@ object LauncherImport {
 
         val byFolder = rows.filter { it.container >= 0 }.groupBy { it.container }
         for (r in rows.filter { it.container == L_DESKTOP || it.container == L_HOTSEAT }) {
-            val (c, page, pos) = place(r) ?: continue
+            val (c, page, pos) = place(r) ?: run { skipped++; null } ?: continue
             val (x, y) = pos
             when (r.type) {
                 T_FOLDER -> {
@@ -126,7 +135,9 @@ object LauncherImport {
                 }
                 T_WIDGET -> {
                     val cn = r.provider?.split('/')
-                    if (c != DESKTOP || cn == null || cn.size != 2 || !NAME.matches(cn[0]) || resolve(cn[0], null, r.profile ?: me) == null) { skipped++; continue }
+                    // Eigene Widgets des Quell-Launchers („#custom-widget-0“, Suchleiste) gibt es nur dort
+                    if (c != DESKTOP || cn == null || cn.size != 2 || !NAME.matches(cn[0]) || cn[0] == SOURCE || cn[1].startsWith('#') ||
+                        resolve(cn[0], null, r.profile ?: me) == null) { skipped++; continue }
                     val cls = if (cn[1].startsWith('.')) cn[0] + cn[1] else cn[1]
                     out += Item(next++, Kind.WIDGET, DESKTOP, page, x, y, r.w.coerceIn(1, 24), r.h.coerceIn(1, 24), pkg = cn[0], cls = cls,
                         user = r.profile ?: me, widget = -1)
@@ -140,14 +151,88 @@ object LauncherImport {
         val desk = out.filter { it.onDesktop }
         val maxX = desk.maxOfOrNull { it.x + it.w } ?: 0
         val maxY = desk.maxOfOrNull { it.y + it.h } ?: 0
-        val sub = maxX > 8 || maxY > 10
+        val sub = half || maxX > 8 || maxY > 10
         val cols = (if (sub) (maxX + 1) / 2 else maxX).coerceIn(3, 8)
         val rowsN = (if (sub) (maxY + 1) / 2 else maxY).coerceIn(3, 10)
         val dock = out.filter { it.inDock }.maxOfOrNull { it.x + 1 } ?: 0
         return Result(out, cols, rowsN, sub, dock.coerceIn(3, 7), skipped)
     }
 
-    /** ZIP oder Datenbank; im Hintergrund aufrufen, null = nichts Brauchbares gefunden. */
+    /**
+     * Layout-Export (`{"kind":"home",…}`): wird in Zeilen wie aus der Datenbank übersetzt. Vertrauensgrenze wie dort;
+     * Arbeitsprofil und unbekannte Inhalte fallen weg und werden gezählt.
+     */
+    fun fromHomeJson(text: String, me: Long, resolve: (String, String?, Long) -> String?): Result? = runCatching {
+        if (text.length > MAX_JSON) return null
+        val o = org.json.JSONObject(text)
+        if (o.optString("kind") != "home") return null
+        val list = o.optJSONArray("items") ?: return null
+        val rows = mutableListOf<Row>()
+        var skipped = 0
+        var id = 1L
+        fun num(p: org.json.JSONObject, vararg keys: String, d: Double) = keys.firstOrNull { p.has(it) }?.let { p.optDouble(it, d) } ?: d
+        fun intent(app: org.json.JSONObject?): String? {
+            val cn = app?.optString("component").orEmpty()
+            if (app == null || '/' !in cn || app.optString("profile", "personal") != "personal") return null
+            return "#Intent;component=$cn;end"
+        }
+        val raw = mutableListOf<Pair<Row, DoubleArray>>()
+        for (i in 0 until minOf(list.length(), Layout.MAX_ITEMS)) {
+            val e = list.optJSONObject(i) ?: continue
+            val p = e.optJSONObject("placement") ?: run { skipped++; null } ?: continue
+            val c = e.optJSONObject("content") ?: run { skipped++; null } ?: continue
+            val dock = p.optString("kind") == "dock"
+            val container = if (dock) L_HOTSEAT else L_DESKTOP
+            val page = p.optInt("page", 0).coerceIn(0, 50).toLong()
+            val pos = doubleArrayOf(num(p, "column", "x", d = 0.0), if (dock) 0.0 else num(p, "row", "y", d = 0.0),
+                num(p, "columnSpan", "spanX", "width", d = 1.0), num(p, "rowSpan", "spanY", "height", d = 1.0))
+            val rowId = id++
+            when (c.optString("kind")) {
+                "app" -> intent(c.optJSONObject("app"))?.let { raw += Row(rowId, null, it, container, page, 0, 0, 1, 1, T_APP, null, null, 0) to pos } ?: skipped++
+                "folder" -> {
+                    val apps = c.optJSONArray("apps") ?: org.json.JSONArray()
+                    raw += Row(rowId, c.optString("title").take(100), null, container, page, 0, 0, 1, 1, T_FOLDER, null, null, 0) to pos
+                    for (k in 0 until minOf(apps.length(), 500)) {
+                        val it = intent(apps.optJSONObject(k)) ?: run { skipped++; null } ?: continue
+                        rows += Row(id++, null, it, rowId, 0, 0, 0, 1, 1, T_APP, null, null, k)
+                    }
+                }
+                "widget" -> {
+                    val prov = c.optString("provider").ifEmpty { c.optJSONObject("widget")?.optString("provider").orEmpty() }
+                    raw += Row(rowId, null, null, container, page, 0, 0, 1, 1, T_WIDGET, prov.ifEmpty { null }, null, 0) to pos
+                }
+                else -> skipped++
+            }
+        }
+        val (half, placed) = scaled(raw)
+        val r = convert(rows + placed, me, null, half, resolve) ?: return null
+        // Raster und Dock-Breite stehen im Export; sonst gilt, was convert aus den Plätzen schließt
+        val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols && !half } ?: r.cols
+        val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows && !half } ?: r.rows
+        val dockSlots = o.optInt("dockColumns", 0).takeIf { it in 3..7 && it >= r.dockSlots } ?: r.dockSlots
+        r.copy(cols = cols, rows = rowsN, dockSlots = dockSlots, skipped = r.skipped + skipped)
+    }.getOrNull()
+
+    /** Plätze aus Kommazahlen [x, y, w, h]: steht irgendwo eine halbe Zelle (1.5), zählt alles in halben Zellen. */
+    internal fun scaled(raw: List<Pair<Row, DoubleArray>>): Pair<Boolean, List<Row>> {
+        val half = raw.any { (_, v) -> v.any { d -> d % 1.0 != 0.0 } }
+        val f = if (half) 2.0 else 1.0
+        return half to raw.map { (r, v) ->
+            r.copy(x = (v[0] * f).toInt().coerceIn(0, 50), y = (v[1] * f).toInt().coerceIn(0, 50),
+                w = (v[2] * f).toInt().coerceIn(1, 24), h = (v[3] * f).toInt().coerceIn(1, 24))
+        }
+    }
+
+    /** Startbare Klasse einer installierten App (die gesuchte, sonst die erste des Pakets) oder null. */
+    private fun installed(): (String, String?, Long) -> String? {
+        val apps = Apps.list.value
+        return { pkg, cls, user ->
+            val mine = apps.filter { it.pkg == pkg && it.serial == user }
+            (mine.firstOrNull { it.cls == cls } ?: mine.firstOrNull())?.cls
+        }
+    }
+
+    /** ZIP, Datenbank oder JSON-Export; im Hintergrund aufrufen, null = nichts Brauchbares gefunden. */
     fun read(ctx: Context, uri: Uri): Result? {
         val work = File(ctx.cacheDir, "import").apply { deleteRecursively(); mkdirs() }
         try {
@@ -159,6 +244,15 @@ object LauncherImport {
             } ?: return null
             if (head.size >= 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
                 ctx.contentResolver.openInputStream(uri)?.use { raw -> dbs += unzipDbs(raw, work) }
+            } else if (String(head, Charsets.ISO_8859_1).trimStart('\uFEFF', '\u00EF', '\u00BB', '\u00BF', ' ', '\n', '\r', '\t').startsWith("{")) {
+                val text = ctx.contentResolver.openInputStream(uri)?.use { input ->
+                    // readNBytes gibt es erst ab Android 13
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(64 * 1024)
+                    while (out.size() <= MAX_JSON) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                    if (out.size() > MAX_JSON) null else out.toByteArray().decodeToString().removePrefix("\uFEFF")
+                } ?: return null
+                return fromHomeJson(text, Apps.serial(Apps.myUser), installed())
             } else if (String(head, Charsets.ISO_8859_1).startsWith("SQLite format 3")) {
                 val f = File(work, "db0.db")
                 if (ctx.contentResolver.openInputStream(uri)?.use { copy(it, f) } == true) dbs += "launcher.db" to f
@@ -237,20 +331,18 @@ object LauncherImport {
                 val iType = col("itemType"); val iProv = col("appWidgetProvider"); val iProf = col("profileId"); val iRank = col("rank")
                 if (iId < 0 || iCont < 0 || iType < 0) return null
                 fun int(i: Int, d: Int) = if (i < 0 || c.isNull(i)) d else c.getInt(i)
+                fun num(i: Int, d: Double) = if (i < 0 || c.isNull(i)) d else c.getDouble(i)
                 fun str(i: Int) = if (i < 0 || c.isNull(i)) null else c.getString(i)?.take(2048)
                 buildList {
                     while (c.moveToNext()) add(Row(
                         c.getLong(iId), str(iTitle), str(iIntent), c.getLong(iCont), if (iScreen < 0) 0 else c.getLong(iScreen),
-                        int(iX, 0).coerceIn(0, 50), int(iY, 0).coerceIn(0, 50), int(iW, 1).coerceIn(1, 24), int(iH, 1).coerceIn(1, 24),
-                        int(iType, -1), str(iProv), if (iProf < 0 || c.isNull(iProf)) null else c.getLong(iProf), int(iRank, 0),
-                    ))
+                        0, 0, 1, 1, int(iType, -1), str(iProv),
+                        // -1 steht bei manchen Launchern für das eigene Profil
+                        if (iProf < 0 || c.isNull(iProf) || c.getLong(iProf) < 0) null else c.getLong(iProf), int(iRank, 0),
+                    ) to doubleArrayOf(num(iX, 0.0), num(iY, 0.0), num(iW, 1.0), num(iH, 1.0)))
                 }
-            }
-            val apps = Apps.list.value
-            return convert(rows, Apps.serial(Apps.myUser), screens) { pkg, cls, user ->
-                val mine = apps.filter { it.pkg == pkg && it.serial == user }
-                (mine.firstOrNull { it.cls == cls } ?: mine.firstOrNull())?.cls
-            }
+            }.let(::scaled)
+            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, installed())
         }
     }
 }
