@@ -214,12 +214,26 @@ object Apps {
         la.getShortcuts(q, user)?.firstOrNull()
     }.getOrNull()
 
-    /** Android merkt sich angeheftete Verknüpfungen je Paket als Ganzes: immer alle vom Startbildschirm melden. */
-    fun syncPins(items: List<Item>, pkg: String, serial: Long) {
+    /** Android merkt sich angeheftete Verknüpfungen je Paket als Ganzes: immer alle melden (Startbildschirm, Gesten, Knöpfe). */
+    fun syncPins(items: List<Item>, pkg: String, serial: Long) =
+        pin(pkg, serial, pinTargets(Store.settings.value, items)[pkg to serial].orEmpty())
+
+    private fun pin(pkg: String, serial: Long, ids: Set<String>) {
         if (!canShortcuts()) return
         val user = user(serial) ?: return
-        val ids = items.filter { it.kind == Kind.SHORTCUT && it.pkg == pkg && it.user == serial }.mapNotNull { it.shortcut }.distinct()
-        runCatching { la.pinShortcuts(pkg, ids, user) }
+        runCatching { la.pinShortcuts(pkg, ids.toList(), user) }
+    }
+
+    private var pinned: Map<Pair<String, Long>, Set<String>>? = null
+
+    /** Nach jeder Änderung (Geste gewählt, Sicherung geladen …): Pakete, deren Satz sich geändert hat, neu melden; beim ersten Mal alle. */
+    fun syncAllPins(targets: Map<Pair<String, Long>, Set<String>>) {
+        // Nicht Standard: Android nimmt nichts an; erst merken, wenn es wirklich gemeldet werden konnte
+        if (!canShortcuts()) { pinned = null; return }
+        val old = pinned
+        pinned = targets
+        for (k in if (old == null) targets.keys else old.keys + targets.keys)
+            if (old == null || old[k] != targets[k]) pin(k.first, k.second, targets[k].orEmpty())
     }
 
     fun startShortcut(ctx: Context, pkg: String, id: String, serial: Long, bounds: Rect? = null) {

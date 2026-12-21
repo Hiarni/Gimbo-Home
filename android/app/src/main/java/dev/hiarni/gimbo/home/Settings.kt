@@ -46,6 +46,17 @@ object Action {
 }
 
 /** Unveränderlich: jede Änderung ist eine Kopie, so bemerkt Compose sie sofort. */
+/** Verknüpfungen, die Android angeheftet halten soll, je (Paket, Profil): auf dem Startbildschirm und als Geste, Wischen auf
+ *  einem Symbol oder Knopf. Nicht angeheftete verschwinden, sobald die App ihre Liste wechselt. */
+fun pinTargets(s: Settings, items: List<Item>): Map<Pair<String, Long>, Set<String>> {
+    val out = HashMap<Pair<String, Long>, MutableSet<String>>()
+    for (i in items) if (i.kind == Kind.SHORTCUT) i.shortcut?.let { out.getOrPut(i.pkg to i.user) { HashSet() } += it }
+    val actions = listOf(s.swipeUp, s.swipeDown, s.twoUp, s.twoDown, s.doubleTap, s.pinch, s.spread, s.homePress) +
+        s.searchButtons + s.drawerSearchButtons + items.flatMap { listOfNotNull(it.swipe, it.swipeDown) }
+    for (a in actions) Action.parseShortcut(a)?.let { (pkg, id, serial) -> out.getOrPut(pkg to serial) { HashSet() } += id }
+    return out
+}
+
 /** Paket und Profil („pkg#serial“), deren App-Einträge alle ausgeblendet sind: ihre Verknüpfungen gelten als ausgeblendet. */
 fun hiddenPackages(appKeys: List<String>, hidden: Set<String>): Set<String> =
     if (hidden.isEmpty()) emptySet() else appKeys.groupBy { it.substringBefore('/') + "#" + it.substringAfterLast('#') }.filterValues { l -> l.all { it in hidden } }.keys

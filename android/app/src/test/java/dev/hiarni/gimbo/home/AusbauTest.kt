@@ -592,4 +592,17 @@ class AusbauTest {
         assertEquals(setOf("bank/bank.Main#0"), s.hidden)
         assertEquals(setOf("chat/chat.Pay#0"), s.groups.single().second)
     }
+
+    @Test fun verknuepfungenAngeheftet() {
+        val geste = Action.shortcut("org.mozilla.firefox", "private", 0L)
+        val knopf = Action.shortcut("com.chat", "anna", 10L)
+        val items = listOf(
+            Item(1, Kind.SHORTCUT, DESKTOP, 0, 0, 0, pkg = "com.chat", shortcut = "bob"),
+            Item(2, Kind.APP, DESKTOP, 0, 1, 0, pkg = "a", cls = "a.M", swipe = Action.shortcut("com.chat", "bob", 0L)),
+        )
+        val t = pinTargets(Settings(swipeUp = geste, searchButtons = listOf(knopf)), items)
+        assertEquals(setOf("private"), t["org.mozilla.firefox" to 0L])
+        assertEquals(setOf("bob"), t["com.chat" to 0L])
+        assertEquals(setOf("anna"), t["com.chat" to 10L])
+    }
 }

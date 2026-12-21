@@ -30,7 +30,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
 
 class HomeApp : Application() {
@@ -129,6 +132,11 @@ class HomeActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(s.rotate) { orientation(s.rotate) }
+            // Verknüpfungen aus Gesten, Knöpfen und vom Startbildschirm angeheftet halten (nur bei Änderung, im Hintergrund)
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.snapshotFlow { pinTargets(Store.settings.value, Store.items.value) }
+                    .distinctUntilChanged().collect { t -> withContext(Dispatchers.IO) { Apps.syncAllPins(t) } }
+            }
             HomeTheme(dark) { HomeScreen(state) }
         }
     }
