@@ -219,8 +219,8 @@ object Store {
         val old = read(File(dir, "layout.json")) ?: return
         val s = read(File(dir, "settings.json"))?.let { runCatching { Settings.fromJson(JSONObject(it)) }.getOrNull() } ?: return
         val list = runCatching { Layout.fromJson(JSONObject(old).getJSONArray("items")) }.getOrNull() ?: return
-        atomic(f, backupJson(s, list).toString(), warn = false)
-        runCatching { mark.writeText(day) }
+        // Merker nur nach geglückter Sicherung, sonst fehlt sie für den ganzen Tag (z. B. Speicher fast voll)
+        if (atomic(f, backupJson(s, list).toString(), warn = false)) runCatching { mark.writeText(day) }
         autoBackups().drop(KEEP).forEach { it.delete() }
     }
 
