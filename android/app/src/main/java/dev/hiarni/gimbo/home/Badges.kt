@@ -58,8 +58,15 @@ object Badges {
     @android.annotation.SuppressLint("StaticFieldLeak") // nur solange verbunden, beim Trennen wieder null
     @Volatile private var listener: Listener? = null
 
-    /** Nach Wechsel zwischen Punkt und Zahl sofort neu zählen. */
-    fun refresh() { listener?.recount() }
+    /** Nach Wechsel zwischen Punkt und Zahl sofort neu zählen; abgeschaltet: Verbindung lösen (Einschalten bindet über [ensure] neu). */
+    fun refresh() {
+        val l = listener
+        when {
+            Store.settings.value.badges == "off" -> runCatching { l?.requestUnbind() }
+            l != null -> l.recount()
+            else -> runCatching { ensure(Apps.context) }
+        }
+    }
 
     internal fun publish(map: Map<String, Int>, notes: Map<String, List<Note>> = recent.value) = main.post {
         if (counts.value != map) counts.value = map
@@ -94,6 +101,8 @@ object Badges {
         private val items = HashMap<String, Raw>()
 
         override fun onListenerConnected() {
+            // Marken aus: nicht mitzählen, sondern gleich wieder lösen
+            if (Store.settings.value.badges == "off") { runCatching { requestUnbind() }; return }
             listener = this
             connected.value = true
             worker.post { full() }
@@ -104,7 +113,7 @@ object Badges {
             connected.value = false
             worker.post { items.clear() }
             publish(emptyMap(), emptyMap())
-            runCatching { requestRebind(ComponentName(this, Listener::class.java)) }
+            if (Store.settings.value.badges != "off") runCatching { requestRebind(ComponentName(this, Listener::class.java)) }
         }
 
         // Android liefert die Meldung mit: nur sie wird eingetragen, nicht alle neu geholt. Ein sekündlich

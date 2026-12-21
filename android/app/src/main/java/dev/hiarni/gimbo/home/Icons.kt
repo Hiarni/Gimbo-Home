@@ -190,7 +190,8 @@ object Icons {
         // Auch alles, was das Symbol dieser App nur übernommen hat („app:…“)
         val borrowers = Store.settings.value.icons.filterValues { it.startsWith("app:$pkg/") }.keys
         cache.snapshot().keys.filter { k ->
-            k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || borrowers.any { b -> k.startsWith("app|$b|") }
+            // „pack:<Paket>:“: einzelne Symbole, die aus diesem Icon-Paket gewählt wurden
+            k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
         }.forEach { cache.remove(it) }
         generation.intValue++
     }

@@ -734,4 +734,13 @@ class AusbauTest {
         assertTrue(src("SettingsActivity.kt").contains("remember(tick) { ContactSearch.allowed(ctx) }"))
         assertTrue(src("Finder.kt").contains("s.searchContacts && runCatching { ContactSearch.allowed"))
     }
+
+    /** Icon-Paket-Update vergisst gewählte Einzelsymbole, Laden richtet ins Raster aus, Widget-Abfrage gemerkt, Marken aus lösen den Dienst. */
+    @Test fun speicherWidgetsMarken() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Icons.kt").substringAfter("fun forget(pkg: String)").substringBefore("\n    }\n").contains("pack:\$pkg:"))
+        assertTrue(src("Store.kt").substringAfter("fun init(ctx: Context)").substringBefore("\n    }\n").contains("Layout.fit("))
+        for (f in listOf("Views.kt", "Overlays.kt")) assertFalse("$f fragt bei jedem Neuzeichnen", Regex("""^    val info = Widgets\.info\(""", RegexOption.MULTILINE).containsMatchIn(src(f)))
+        assertTrue(src("Badges.kt").contains("requestUnbind()"))
+    }
 }

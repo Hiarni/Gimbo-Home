@@ -412,7 +412,8 @@ val LocalWidgetLive = androidx.compose.runtime.staticCompositionLocalOf { true }
 /** Ein Widget; ohne gültige ID (nach Wiederherstellen) ein Platzhalter zum Einrichten. */
 @Composable
 fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Unit = {}, onSetup: () -> Unit) {
-    val info = Widgets.info(item.widget)
+    // Systemabfrage: nur neu, wenn sich Widget, Widgets oder Apps ändern (nicht bei jedem Neuzeichnen beim Ziehen)
+    val info = remember(item.widget, Widgets.generation.intValue, Apps.list.value) { Widgets.info(item.widget) }
     if (info == null) {
         Box(
             Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.35f))

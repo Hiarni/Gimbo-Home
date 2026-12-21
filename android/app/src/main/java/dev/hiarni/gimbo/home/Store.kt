@@ -41,7 +41,10 @@ object Store {
         app = ctx.applicationContext
         dir = app.filesDir
         settings.value = Settings.fromJson(read(File(dir, "settings.json"))?.let { runCatching { JSONObject(it) }.getOrNull() })
-        items.value = read(File(dir, "layout.json"))?.let { runCatching { Layout.fromJson(JSONObject(it).getJSONArray("items")) }.getOrNull() } ?: emptyList()
+        val loaded = read(File(dir, "layout.json"))?.let { runCatching { Layout.fromJson(JSONObject(it).getJSONArray("items")) }.getOrNull() } ?: emptyList()
+        // Wurde nach einer Rasteränderung nur die Einstellung gespeichert, lägen Einträge sonst außerhalb
+        val s = settings.value
+        items.value = Layout.fit(loaded, s.grid, s.dockCapacity, s.dock)
     }
 
     fun update(f: (Settings) -> Settings) {

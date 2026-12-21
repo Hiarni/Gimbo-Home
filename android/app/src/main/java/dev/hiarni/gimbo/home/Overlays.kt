@@ -671,7 +671,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
     val item = Store.items.value.firstOrNull { it.id == id && it.kind == Kind.WIDGET && it.onDesktop }
     if (item == null || item.page != state.page) { state.resize = null; return }
     val density = LocalDensity.current
-    val info = Widgets.info(item.widget)
+    val info = remember(item.widget, Widgets.generation.intValue, Apps.list.value) { Widgets.info(item.widget) }
     // Frei: jede Richtung, ab einer Zelle (das Widget erfährt seine echte Größe)
     val free = s.widgetFree
     val (minW, minH) = if (free) 1 to 1 else Widgets.minSpan(info, cellW.value, cellH.value, density.density)
