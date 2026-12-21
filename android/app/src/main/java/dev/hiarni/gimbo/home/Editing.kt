@@ -102,14 +102,21 @@ fun cleanupCustomIcons() {
     val used = (Store.settings.value.icons.values + Store.items.value.mapNotNull { it.icon })
         .filter { it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
     kotlin.concurrent.thread(name = "gimbo-icons") {
+        // Bilder, auf die noch eine lokale Sicherung verweist, zählen als benutzt: sonst fehlen sie beim Zurückholen eines Stands
+        val inBackups = Store.autoBackups().flatMap { f -> Store.readBackup(f)?.let(::iconFilesIn) ?: emptySet() }
+        val keep = used + inBackups
         val now = System.currentTimeMillis()
         val old = now - 8L * 24 * 3600 * 1000
         // Benutzte Bilder bekommen das heutige Datum, es heißt so „zuletzt in Gebrauch gesehen“
         for (f in Icons.customDir.listFiles() ?: emptyArray()) {
-            if (f.name in used) f.setLastModified(now) else if (f.lastModified() < old) f.delete()
+            if (f.name in keep) f.setLastModified(now) else if (f.lastModified() < old) f.delete()
         }
     }
 }
+
+/** Namen eigener Symbol-Bilder („file:…“), auf die der Text einer Sicherung verweist. */
+internal fun iconFilesIn(text: String): Set<String> =
+    Regex("\"file:([A-Za-z0-9._-]{1,80})\"").findAll(text).map { it.groupValues[1] }.toSet()
 
 @Composable
 fun EditDialog(e: Edit, onClose: () -> Unit) {
@@ -382,7 +389,8 @@ fun ButtonGlyphPicker(current: String?, onDismiss: () -> Unit, onPick: (String?)
 fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val apps = remember { Apps.list.value.filter { it.user == Apps.myUser }.sortedBy { Apps.label(it).lowercase() } }
+    // Wie alle Auswahllisten: geschützte ausgeblendete Apps nur entsperrt
+    val apps = remember { pickableApps().filter { it.user == Apps.myUser }.sortedBy { Apps.label(it).lowercase() } }
     var query by remember { mutableStateOf("") }
     val px = (44 * density.density).roundToInt()
     val spec = IconSpec(44.dp, px)
@@ -393,7 +401,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
             Column {
                 OutlinedTextField(query, { query = it.take(40) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth())
                 val q = query.trim().lowercase()
-                val shown = remember(apps, q) { if (q.isEmpty()) apps else apps.filter { q in Apps.label(it).lowercase() } }
+                val shown = remember(apps, q) { if (q.isEmpty()) apps else Search.filter(apps, q) { Apps.label(it) } }
                 LazyVerticalGrid(GridCells.Adaptive(68.dp), Modifier.heightIn(max = 380.dp).padding(top = 8.dp)) {
                     items(shown, key = { it.key }) { a ->
                         Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { onPick("app:${a.pkg}/${a.cls}") }.padding(4.dp),
@@ -513,8 +521,11 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
 /** Apps zur Auswahl; ausgeblendete fehlen, solange ihre Liste geschützt und nicht entsperrt ist. */
 private fun pickableApps(): List<AppInfo> {
     val s = Store.settings.value
-    return Apps.list.value.let { l -> if (s.protectHidden && !Guard.unlocked) l.filter { it.key !in s.hidden } else l }
+    return Apps.list.value.let { l -> if (hiddenLocked()) l.filter { it.key !in s.hidden } else l }
 }
+
+/** Ausgeblendete Apps sind geschützt und gerade nicht entsperrt: dann zeigt keine Auswahlliste sie. */
+internal fun hiddenLocked() = Store.settings.value.protectHidden && !Guard.unlocked
 
 /** Verknüpfungen aller Apps (z. B. „Neuer privater Tab“), nach App geordnet; antippen wählt sie als Aktion. */
 @Composable
@@ -725,8 +736,8 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
 fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit, onDone: (List<AppInfo>) -> Unit) {
     val s = Store.settings.value
     val sel = remember(selected) { selected.distinct() }
-    // Geschützte ausgeblendete Apps zeigt nur die entsperrte Liste; schon gewählte bleiben sichtbar
-    val all = Apps.list.value.let { l -> if (s.protectHidden && !Guard.unlocked) l.filter { it.key !in s.hidden || it.key in sel } else l }
+    // Geschützte ausgeblendete Apps zeigt nur die entsperrte Liste, auch schon gewählte nicht; die Aufrufer behalten sie
+    val all = Apps.list.value.let { l -> if (hiddenLocked()) l.filter { it.key !in s.hidden } else l }
     var chosen by remember { mutableStateOf(sel.filter { k -> all.any { it.key == k } }) }
     var query by remember { mutableStateOf("") }
     // Reihenfolge beim Öffnen festhalten, damit beim Anhaken nichts springt
@@ -783,8 +794,8 @@ fun FolderAppsDialog(folderId: Long, onClose: () -> Unit) {
     val folder = items.firstOrNull { it.id == folderId && it.kind == Kind.FOLDER } ?: run { onClose(); return }
     val selected = remember(folderId) { Layout.children(items, folderId).filter { it.kind == Kind.APP }.map { it.appKey } }
     AppSelectDialog(itemLabel(folder).ifBlank { t("Ordner", "Folder") }, selected, onClose) { apps ->
-        // Nur Apps, die die Liste zeigen konnte, dürfen wegfallen (pausiertes Arbeitsprofil, ausgehängter Speicher)
-        val known = Apps.list.value.map { it.key }.toSet()
+        // Nur Apps, die die Liste zeigen konnte, dürfen wegfallen (pausiertes Arbeitsprofil, ausgehängter Speicher, gesperrte ausgeblendete)
+        val known = Apps.list.value.map { it.key }.toSet().let { k -> if (hiddenLocked()) k - Store.settings.value.hidden else k }
         Store.edit { tidyPages(Layout.setFolderApps(it, folderId, apps.map { a -> Triple(a.pkg, a.cls, a.serial) }, known)) }
         onClose()
     }
@@ -799,7 +810,8 @@ fun GroupAppsDialog(name: String, onClose: () -> Unit) {
     }
     AppSelectDialog(name, selected, onClose) { apps ->
         val known = Apps.list.value.map { it.key }.toSet()
-        val keys = apps.map { it.key }.toSet() + selected.filter { it !in known }
+        // Nicht gezeigte bleiben: Apps, die gerade fehlen, und gesperrte ausgeblendete
+        val keys = apps.map { it.key }.toSet() + selected.filter { it !in known || (hiddenLocked() && it in s.hidden) }
         Store.update { st ->
             if (st.groups.any { it.first == name }) st.copy(groups = st.groups.map { if (it.first == name) name to keys else it })
             else st.copy(groups = st.groups + (name to keys))

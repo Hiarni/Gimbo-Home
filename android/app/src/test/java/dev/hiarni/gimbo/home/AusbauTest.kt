@@ -621,4 +621,23 @@ class AusbauTest {
         assertTrue("lifecycleScope direkt an die Oberfläche gegeben: $bad", bad.isEmpty())
         assertTrue(src.contains("AndroidUiDispatcher.Main"))
     }
+
+    /** Eigene Bilder, auf die eine lokale Sicherung verweist, gelten beim Aufräumen als benutzt. */
+    @Test fun bilderInSicherungen() {
+        val s = Settings(icons = mapOf("a/a.M#0" to "file:0123abcd.png", "b/b.M#0" to "pack:p.q:ic_b"))
+        val items = listOf(Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "c", cls = "c.M", icon = "file:feedbeef99.png"))
+        val text = JSONObject().put("settings", s.toJson()).put("items", Layout.toJson(items)).toString(2)
+        assertEquals(setOf("0123abcd.png", "feedbeef99.png"), iconFilesIn(text))
+        assertTrue(iconFilesIn("{}").isEmpty())
+    }
+
+    /** Geschützte ausgeblendete Apps erscheinen in keiner Auswahlliste, auch nicht als schon gewählte. */
+    @Test fun auswahlOhneGeschuetzte() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText()
+        val picker = src.substringAfter("fun AppIconPicker(").substringBefore("\n}\n")
+        assertTrue("Symbol einer anderen App ohne Schutz", picker.contains("pickableApps()"))
+        val select = src.substringAfter("fun AppSelectDialog(").substringBefore("\n}\n")
+        assertFalse("Schon gewählte geschützte Apps sichtbar", select.contains("it.key in sel }"))
+        assertTrue(select.contains("hiddenLocked()"))
+    }
 }
