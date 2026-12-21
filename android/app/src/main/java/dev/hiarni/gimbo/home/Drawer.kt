@@ -73,6 +73,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -376,13 +377,13 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 val sorted = remember(apps, s.names) { java.text.Collator.getInstance().let { c -> apps.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } } }
                 // Wie ein Ordner des Startbildschirms: Hintergrund, Deckkraft und Stelle aus „Geöffneter Ordner“ (ohne Dock: „unten“ = über der Navigationsleiste)
                 val (panel, ink) = folderColors(s)
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { openGroup = null } }
-                    .windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Horizontal))) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.folderDim / 100f)).pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
+                    val sh = folderWindowShape(s)
                     Column(
-                        Modifier.folderPlace(s, null, 0f).padding(24.dp).widthIn(max = 400.dp).clip(RoundedCornerShape(28.dp)).background(panel)
+                        Modifier.folderPlace(s, null, 0f).folderSize(s, wide = false).folderWindow(s, sh, panel, ink)
                             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
                     ) {
-                        Text(name, color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+                        if (s.folderTitle) FolderTitle(name, s, ink)
                         LazyVerticalGrid(GridCells.Fixed(minOf(4, s.drawerCols)), Modifier.heightIn(max = 440.dp)) {
                             items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, spec, true, ink, state, scope, haptic, false, gap) }
                         }
@@ -429,20 +430,43 @@ private fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequ
     val c = MaterialTheme.colorScheme
     val s = Store.settings.value
     val sh = barShape(s.drawerSearchShape)
-    val look = when (s.drawerSearchStyle) {
-        "outline" -> Modifier.clip(sh).border(1.dp, c.outlineVariant, sh)
-        // Nur eine Linie darunter, ganz ohne Fläche
-        "line" -> Modifier.drawBehind { drawLine(c.onSurfaceVariant.copy(alpha = 0.4f), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-        else -> Modifier.clip(sh).background(c.surfaceVariant)
+    val k = s.drawerSearchAlpha / 100f
+    // Farbe von Text, Lupe und Knöpfen: passend zum Stil oder fest gewählt (nie gleich der Fläche)
+    val auto = if (s.drawerSearchStyle == "accent") Color.White else c.onSurfaceVariant
+    val chosen = when (s.drawerSearchTint) {
+        "white" -> Color.White
+        "dark" -> Color(0xFF2A2F3A)
+        "accent" -> Accent
+        else -> auto
     }
+    // Wie bei der Suchleiste: eine Farbe, die auf der Fläche kaum zu sehen wäre, weicht der passenden ([text] hebt sich vom Hintergrund ab)
+    val ink = when {
+        s.drawerSearchStyle == "accent" -> if (s.drawerSearchTint == "white") chosen else auto
+        s.drawerSearchTint == "accent" -> chosen
+        kotlin.math.abs(chosen.luminance() - text.luminance()) > 0.5f -> auto
+        else -> chosen
+    }
+    val typed = if (s.drawerSearchTint == "auto") (if (s.drawerSearchStyle == "accent") Color.White else text) else ink
+    val look = when (s.drawerSearchStyle) {
+        "outline" -> Modifier.clip(sh).border(1.dp, c.outlineVariant.copy(alpha = c.outlineVariant.alpha * k), sh)
+        // Nur eine Linie darunter, ganz ohne Fläche
+        "line" -> Modifier.drawBehind { drawLine(c.onSurfaceVariant.copy(alpha = 0.4f * k), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+        "accent" -> Modifier.clip(sh).background(Accent.copy(alpha = 0.92f * k))
+        "clear" -> Modifier
+        else -> Modifier.clip(sh).background(c.surfaceVariant.copy(alpha = c.surfaceVariant.alpha * k))
+    }
+    val h = s.drawerSearchHeight.dp
+    val font = (h.value * 0.33f).sp
     Row(
-        modifier.fillMaxWidth().then(look).padding(horizontal = if (s.drawerSearchStyle == "line") 4.dp else 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().height(h).then(look).padding(horizontal = if (s.drawerSearchStyle == "line" || s.drawerSearchStyle == "clear") 4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Ic.Search, null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        if (s.drawerSearchIcon) {
+            Icon(Ic.Search, null, tint = ink, modifier = Modifier.size(h * 0.42f))
+            Spacer(Modifier.width(10.dp))
+        }
         Box(Modifier.weight(1f)) {
-            if (state.query.isEmpty()) Text(t("Apps suchen", "Search apps"), color = c.onSurfaceVariant, fontSize = 16.sp)
+            if (state.query.isEmpty() && s.drawerSearchHint) Text(t("Apps suchen", "Search apps"), color = ink, fontSize = font, maxLines = 1)
             val field = rememberTextFieldState(state.query)
             // Beide Richtungen abgleichen: Tippen setzt die Suche, Schließen der Übersicht leert das Feld
             LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (it != state.query) state.query = it } }
@@ -451,21 +475,17 @@ private fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequ
                 field,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 inputTransformation = InputTransformation.maxLengthTrim(60),
-                textStyle = TextStyle(color = text, fontSize = 16.sp),
-                cursorBrush = SolidColor(Accent),
+                textStyle = TextStyle(color = typed, fontSize = font),
+                cursorBrush = SolidColor(if (s.drawerSearchStyle == "accent") Color.White else Accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 onKeyboardAction = { shown.firstOrNull()?.let(onFirst) ?: run { if (s.searchWeb) webSearch(ctx, state.query) } },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
-        if (state.query.isNotEmpty()) Icon(Ic.Close, t("Leeren", "Clear"), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp).clickable { state.query = "" })
+        if (state.query.isNotEmpty()) Icon(Ic.Close, t("Leeren", "Clear"), tint = ink, modifier = Modifier.size(20.dp).clickable { state.query = "" })
         else for (b in s.drawerSearchButtons) {
-            val app = if (b.startsWith(Action.APP)) Apps.list.value.firstOrNull { it.key == b.removePrefix(Action.APP) } else null
-            val px = with(LocalDensity.current) { 22.dp.roundToPx() }
-            val img = app?.let { appIcon(it.pkg, it.cls, it.serial, px) }
-            Box(Modifier.padding(start = 6.dp).size(32.dp).clip(CircleShape).clickable { onButton(b) }, contentAlignment = Alignment.Center) {
-                if (img != null) Image(img.bitmap, Actions.label(b), Modifier.size(22.dp))
-                else Icon(Actions.icon(b), Actions.label(b), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Box(Modifier.padding(start = 6.dp).size(h * 0.7f).clip(CircleShape).clickable { onButton(b) }, contentAlignment = Alignment.Center) {
+                SearchButtonFace(b, s.buttonIcons, ink, h * 0.42f)
             }
         }
     }

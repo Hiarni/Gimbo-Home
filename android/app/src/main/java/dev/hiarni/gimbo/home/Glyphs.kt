@@ -47,6 +47,8 @@ object Glyphs {
 
     fun spec(name: String, color: String, style: String) = "glyph:$name:$color:$style"
 
+    fun vector(name: String): ImageVector? = byName[name]
+
     /** (Bild, Farbe als ARGB, Stil) oder null, wenn das Format nicht stimmt oder der Name unbekannt ist. */
     fun parse(spec: String): Triple<ImageVector, Int, String>? {
         val p = spec.removePrefix("glyph:").split(':')

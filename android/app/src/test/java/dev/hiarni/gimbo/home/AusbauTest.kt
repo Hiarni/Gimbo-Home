@@ -300,9 +300,9 @@ class AusbauTest {
         assertEquals(Settings().searchStyle, bad.searchStyle)
         assertEquals(1, bad.drawerTopRows)
         assertEquals("chips", bad.drawerTabs)
-        // Höchstens drei Knöpfe, unbekannte Aktionen und „nichts“ fallen weg
-        val many = Settings.fromJson(JSONObject().put("searchButtons", org.json.JSONArray(listOf("camera", "boom", "none", "store", "calendar", "browser"))))
-        assertEquals(listOf(Action.CAMERA, Action.STORE, Action.CALENDAR), many.searchButtons)
+        // Höchstens vier Knöpfe, unbekannte Aktionen und „nichts“ fallen weg
+        val many = Settings.fromJson(JSONObject().put("searchButtons", org.json.JSONArray(listOf("camera", "boom", "none", "store", "calendar", "browser", "settings"))))
+        assertEquals(listOf(Action.CAMERA, Action.STORE, Action.CALENDAR, Action.BROWSER), many.searchButtons)
     }
 
     @Test fun meistgenutztVorZuletztBenutzt() {
@@ -437,5 +437,46 @@ class AusbauTest {
         assertEquals(1250, top("icon", icon = 1950f)) // Symbol ganz unten: nicht unter die Navigationsleiste
         assertEquals(700, top("icon")) // Lage unbekannt: Mitte
         assertEquals(0, top("center", ph = 2400)) // höher als der Bildschirm: oben bündig
+        assertEquals(1200, folderTop("dock", 50, null, 1700f, 2000, 600, 100, 150, dockTop = 1800f)) // knapp über dem Dock, nicht über dem Raster-Ende
+        assertEquals(1250, folderTop("dock", 50, null, 1700f, 2000, 600, 100, 150)) // ohne Dock: unten
+        assertEquals(1250, top("screen", bottom = 1700f))
+    }
+
+    @Test fun ordnerFensterWaagrecht() {
+        // Bildschirm 1000 px, Fenster 400 px, seitliche Leisten links 30 und rechts 20
+        fun left(a: String, percent: Int = 50, icon: Float? = null, pw: Int = 400) = folderLeft(a, percent, icon, 1000, pw, 30, 20)
+        assertEquals(300, left("center"))
+        assertEquals(30, left("left"))
+        assertEquals(580, left("right"))
+        assertEquals(580, left("icon", icon = 990f)) // Symbol am Rand: Fenster bleibt ganz sichtbar
+        assertEquals(300, left("icon")) // Lage unbekannt: Mitte
+        assertEquals(30, left("custom", 0))
+        assertEquals(500, left("custom", 70))
+        assertEquals(0, left("center", pw = 1200)) // breiter als der Bildschirm: links bündig
+    }
+
+    @Test fun sucheUndOrdnerOptionen() {
+        val s = Settings(searchBar = "dock", searchWidth = 80, searchButtons = listOf(Action.CALENDAR, Action.STORE, Action.CAMERA, Action.ASSISTANT),
+            buttonIcons = mapOf(Action.STORE to "cart"), drawerSearchStyle = "clear", drawerSearchAlpha = 60, drawerSearchHeight = 40, drawerSearchHint = false,
+            drawerSearchIcon = false, drawerSearchTint = "white", folderPos = "dock", folderAlign = "custom", folderX = 30, folderWidth = 80, folderMargin = 8,
+            folderFrame = "accent", folderCorner = "none", folderTitleStyle = "small", folderDim = 0, folderGap = "wide", folderPanel = "black")
+        assertEquals(s, Settings.fromJson(s.toJson()))
+        val bad = Settings.fromJson(JSONObject().put("searchBar", "mitte").put("searchWidth", 20).put("folderWidth", 20).put("folderAlign", "oben")
+            .put("folderDim", 99).put("buttonIcons", JSONObject().put(Action.STORE, "Wagen!").put("unbekannt", "cart"))
+            .put("searchButtons", org.json.JSONArray(listOf(Action.CALENDAR, Action.STORE, Action.CAMERA, Action.ASSISTANT, Action.SETTINGS))))
+        val d = Settings()
+        assertEquals(d.searchBar, bad.searchBar)
+        assertEquals(d.searchWidth, bad.searchWidth)
+        assertEquals(d.folderWidth, bad.folderWidth)
+        assertEquals(d.folderAlign, bad.folderAlign)
+        assertEquals(d.folderDim, bad.folderDim)
+        assertEquals(emptyMap<String, String>(), bad.buttonIcons)
+        assertEquals(Settings.MAX_BUTTONS, bad.searchButtons.size)
+        assertEquals(Glyphs.vector("cart"), buttonGlyph(Action.STORE, mapOf(Action.STORE to "cart")))
+        assertEquals(Actions.icon(Action.STORE), buttonGlyph(Action.STORE, mapOf(Action.STORE to "gibtsnicht"))) // unbekanntes Zeichen: Standard
+        // Zeichen entfernter Knöpfe werden nicht mitgespeichert, die Liste wächst nicht
+        val stale = Settings(searchButtons = listOf(Action.CALENDAR), drawerSearchButtons = listOf(Action.STORE),
+            buttonIcons = mapOf(Action.CALENDAR to "star", Action.STORE to "cart", Action.CAMERA to "photos"))
+        assertEquals(mapOf(Action.CALENDAR to "star", Action.STORE to "cart"), Settings.fromJson(stale.toJson()).buttonIcons)
     }
 }

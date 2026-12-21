@@ -110,11 +110,21 @@ data class Settings(
     val searchIcon: Boolean = true,
     val searchDate: String = "off",
     val searchTint: String = "auto",
-    /** Knöpfe rechts in der Suchleiste (höchstens 3): Aktionen oder Apps. */
+    /** Breite der Suchleiste oben oder unten in % (mittig). */
+    val searchWidth: Int = 100,
+    /** Knöpfe rechts in der Suchleiste (höchstens [MAX_BUTTONS]): Aktionen oder Apps, in dieser Reihenfolge. */
     val searchButtons: List<String> = listOf(Action.ASSISTANT),
     val drawerSearchStyle: String = "filled",
     val drawerSearchShape: String = "round",
     val drawerSearchButtons: List<String> = emptyList(),
+    /** Suchfeld der App-Übersicht: wie die Suchleiste (Deckkraft, Höhe, Text, Lupe, Farbe). */
+    val drawerSearchAlpha: Int = 100,
+    val drawerSearchHeight: Int = 48,
+    val drawerSearchHint: Boolean = true,
+    val drawerSearchIcon: Boolean = true,
+    val drawerSearchTint: String = "auto",
+    /** Eigenes Zeichen je Knopf (Aktion oder App → Name eines eingebauten Gimbo-Zeichens), für beide Suchleisten. */
+    val buttonIcons: Map<String, String> = emptyMap(),
     val drawerTopKind: String = "recent",
     val drawerTopRows: Int = 1,
     val drawerTopStyle: String = "plain",
@@ -148,9 +158,20 @@ data class Settings(
     val folderAlpha: Int = 97,
     val folderCols: Int = 0,
     val folderTitle: Boolean = true,
-    /** Wo der Ordner aufgeht (nur Fenster): Mitte, beim Symbol, oben, unten (über dem Dock) oder frei auf [folderY] % der Höhe. */
+    /** Wo der Ordner aufgeht (nur Fenster): senkrecht [folderPos] (frei: [folderY] % der Höhe), waagrecht [folderAlign] (frei: [folderX] % der Breite). */
     val folderPos: String = "center",
     val folderY: Int = 50,
+    val folderAlign: String = "center",
+    val folderX: Int = 50,
+    /** Fensterbreite in % des Bildschirms, 0 = automatisch; Abstand des Fensters zum Rand in dp. */
+    val folderWidth: Int = 0,
+    val folderMargin: Int = 24,
+    /** Fenster: Rahmen, Ecken, Titel, Abdunkeln dahinter in %, Abstand der Symbole. */
+    val folderFrame: String = "plain",
+    val folderCorner: String = "large",
+    val folderTitleStyle: String = "left",
+    val folderDim: Int = 35,
+    val folderGap: String = "normal",
     val folderBorder: Boolean = false,
     val badges: String = "dot",
     val badgeColor: String = "app",
@@ -212,12 +233,16 @@ data class Settings(
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
         put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
         put("searchWeb", searchWeb); put("searchStyle", searchStyle); put("searchShape", searchShape); put("searchAlpha", searchAlpha); put("searchHeight", searchHeight); put("searchHint", searchHint); put("searchIcon", searchIcon); put("searchDate", searchDate); put("searchTint", searchTint); put("searchButtons", JSONArray(searchButtons))
+        put("searchWidth", searchWidth); put("buttonIcons", JSONObject(buttonIcons.filterKeys { it in searchButtons || it in drawerSearchButtons })); put("drawerSearchAlpha", drawerSearchAlpha); put("drawerSearchHeight", drawerSearchHeight)
+        put("drawerSearchHint", drawerSearchHint); put("drawerSearchIcon", drawerSearchIcon); put("drawerSearchTint", drawerSearchTint)
         put("drawerSearchStyle", drawerSearchStyle); put("drawerSearchShape", drawerSearchShape); put("drawerSearchButtons", JSONArray(drawerSearchButtons)); put("drawerTopKind", drawerTopKind); put("drawerTopRows", drawerTopRows)
         put("drawerTopStyle", drawerTopStyle); put("drawerHeaders", drawerHeaders); put("drawerTabs", drawerTabs)
         put("protectHidden", protectHidden); put("launchAnim", launchAnim); put("dockIcons", dockIcons); put("folderIcons", folderIcons); put("monoColor", monoColor); put("bwTone", bwTone)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
         put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle); put("folderShape", folderShape); put("folderBg", folderBg); put("folderScale", folderScale)
         put("folderOpen", folderOpen); put("folderPanel", folderPanel); put("folderAlpha", folderAlpha); put("folderCols", folderCols); put("folderTitle", folderTitle); put("folderPos", folderPos); put("folderY", folderY); put("folderBorder", folderBorder)
+        put("folderAlign", folderAlign); put("folderX", folderX); put("folderWidth", folderWidth); put("folderMargin", folderMargin); put("folderFrame", folderFrame)
+        put("folderCorner", folderCorner); put("folderTitleStyle", folderTitleStyle); put("folderDim", folderDim); put("folderGap", folderGap)
         put("badges", badges); put("badgeColor", badgeColor); put("badgePos", badgePos); put("badgeSize", badgeSize); put("badgeRing", badgeRing); put("badgeShape", badgeShape); put("badgeStyle", badgeStyle); put("badgeEdge", badgeEdge)
         put("badgeDock", badgeDock); put("badgeDrawer", badgeDrawer); put("badgeFolders", badgeFolders)
         put("swipeUp", swipeUp); put("swipeDown", swipeDown); put("twoUp", twoUp); put("twoDown", twoDown); put("doubleTap", doubleTap)
@@ -233,9 +258,13 @@ data class Settings(
         val WEIGHTS = listOf("normal", "medium", "bold")
         val FOLDER_SHAPES = listOf("icon", "circle", "squircle", "rounded", "square", "teardrop", "leaf", "pebble", "hexagon", "octagon", "flower")
         val FOLDER_BGS = listOf("glass", "light", "dark", "black", "accent", "none")
-        val FOLDER_POS = listOf("center", "icon", "top", "bottom", "custom")
+        val FOLDER_POS = listOf("center", "icon", "top", "bottom", "dock", "screen", "custom")
+        val FOLDER_ALIGNS = listOf("center", "left", "right", "icon", "custom")
+        val FOLDER_FRAMES = listOf("plain", "shadow", "outline", "accent")
+        val FOLDER_CORNERS = listOf("large", "medium", "small", "none")
+        val FOLDER_TITLES = listOf("left", "center", "large", "small")
         val FOLDER_OPENS = listOf("popup", "sheet", "full")
-        val FOLDER_PANELS = listOf("theme", "light", "dark", "glass")
+        val FOLDER_PANELS = listOf("theme", "light", "dark", "glass", "black", "accent")
         val SHAPES = listOf("system", "circle", "squircle", "rounded", "square", "teardrop", "leaf", "pebble", "hexagon", "octagon", "flower")
         val BADGES = listOf("off", "dot", "count")
         val BADGE_COLORS = listOf("app", "red", "orange", "yellow", "green", "teal", "accent", "blue", "purple", "pink", "white", "black")
@@ -245,7 +274,8 @@ data class Settings(
         val BADGE_POS = listOf("topEnd", "topStart", "bottomEnd", "bottomStart")
         val THEMES = listOf("system", "light", "dark")
         val LABEL_COLORS = listOf("white", "dark")
-        val SEARCH_BARS = listOf("off", "top", "bottom")
+        val SEARCH_BARS = listOf("off", "top", "dock", "bottom")
+        const val MAX_BUTTONS = 4
         val INDICATORS = listOf("dots", "line", "number", "none")
         val TRANSITIONS = listOf("slide", "depth", "zoom", "cube", "fade", "stack")
         val DOCK_STYLES = listOf("glass", "solid", "float", "bar", "line", "none")
@@ -257,9 +287,11 @@ data class Settings(
         val SEARCH_STYLES = listOf("light", "dark", "glass", "outline", "accent", "black", "clear")
         val SEARCH_DATES = listOf("off", "start", "end")
         val SEARCH_TINTS = listOf("auto", "white", "dark", "accent")
-        val DRAWER_SEARCH_STYLES = listOf("filled", "outline", "line")
+        val DRAWER_SEARCH_STYLES = listOf("filled", "outline", "line", "accent", "clear")
         val BAR_SHAPES = listOf("round", "rounded", "square")
         val TOP_KINDS = listOf("recent", "frequent")
+        /** Name eines eingebauten Zeichens ([Glyphs.ALL]); unbekannte zeigt die Leiste mit dem Standard-Zeichen. */
+        val GLYPH_NAME = Regex("[a-z]{2,20}")
         val TOP_STYLES = listOf("plain", "card")
         val TAB_STYLES = listOf("chips", "text")
         val BAR_ICONS = listOf("auto", "light", "dark")
@@ -277,7 +309,9 @@ data class Settings(
             fun valid(v: String) = v in Action.ALL || (v.startsWith(Action.APP) && v.length < 600)
             fun action(k: String, def: String) = o.optString(k, def).let { if (valid(it)) it else def }
             fun buttons(k: String) = o.optJSONArray(k)?.let { a -> (0 until minOf(a.length(), 20)).map { a.optString(it) } }
-                ?.filter { valid(it) && it != Action.NONE }?.distinct()?.take(3)
+                ?.filter { valid(it) && it != Action.NONE }?.distinct()?.take(MAX_BUTTONS)
+            val buttonIcons = o.optJSONObject("buttonIcons")?.let { n -> n.keys().asSequence().take(40).filter { valid(it) }.associateWith { n.optString(it) }
+                .filterValues { GLYPH_NAME.matches(it) } } ?: d.buttonIcons
             val hidden = o.optJSONArray("hidden")?.let { a -> (0 until minOf(a.length(), 2000)).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() && s.length < 600 } }.toSet() } ?: d.hidden
             val names = o.optJSONObject("names")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it).take(60) }.filterValues { it.isNotBlank() } } ?: d.names
             val defaults = o.optJSONObject("defaults")?.let { n -> n.keys().asSequence().take(20).filter { it.length < 40 }.associateWith { n.optString(it) }.filterValues { it.isNotBlank() && it.length < 256 } } ?: d.defaults
@@ -324,6 +358,10 @@ data class Settings(
                 searchShape = pick("searchShape", d.searchShape, BAR_SHAPES),
                 searchAlpha = int("searchAlpha", d.searchAlpha, 0..100), searchHeight = int("searchHeight", d.searchHeight, 36..64),
                 searchHint = bool("searchHint", d.searchHint), searchIcon = bool("searchIcon", d.searchIcon),
+                searchWidth = int("searchWidth", d.searchWidth, 50..100), buttonIcons = buttonIcons,
+                drawerSearchAlpha = int("drawerSearchAlpha", d.drawerSearchAlpha, 0..100), drawerSearchHeight = int("drawerSearchHeight", d.drawerSearchHeight, 36..64),
+                drawerSearchHint = bool("drawerSearchHint", d.drawerSearchHint), drawerSearchIcon = bool("drawerSearchIcon", d.drawerSearchIcon),
+                drawerSearchTint = pick("drawerSearchTint", d.drawerSearchTint, SEARCH_TINTS),
                 searchDate = pick("searchDate", d.searchDate, SEARCH_DATES), searchTint = pick("searchTint", d.searchTint, SEARCH_TINTS), searchButtons = buttons("searchButtons") ?: d.searchButtons, drawerSearchButtons = buttons("drawerSearchButtons") ?: d.drawerSearchButtons,
                 drawerSearchStyle = pick("drawerSearchStyle", d.drawerSearchStyle, DRAWER_SEARCH_STYLES), drawerSearchShape = pick("drawerSearchShape", d.drawerSearchShape, BAR_SHAPES),
                 drawerTopKind = pick("drawerTopKind", d.drawerTopKind, TOP_KINDS), drawerTopRows = int("drawerTopRows", d.drawerTopRows, 1..3),
@@ -339,7 +377,12 @@ data class Settings(
                 folderScale = int("folderScale", d.folderScale, 70..115), folderOpen = pick("folderOpen", d.folderOpen, FOLDER_OPENS),
                 folderPanel = pick("folderPanel", d.folderPanel, FOLDER_PANELS), folderAlpha = int("folderAlpha", d.folderAlpha, 40..100),
                 folderCols = o.optInt("folderCols", d.folderCols).let { v -> if (v == 0 || v in 2..6) v else d.folderCols }, folderTitle = bool("folderTitle", d.folderTitle),
-                folderPos = pick("folderPos", d.folderPos, FOLDER_POS), folderY = int("folderY", d.folderY, 10..90), folderBorder = bool("folderBorder", d.folderBorder),
+                folderPos = pick("folderPos", d.folderPos, FOLDER_POS), folderY = int("folderY", d.folderY, 10..90),
+                folderAlign = pick("folderAlign", d.folderAlign, FOLDER_ALIGNS), folderX = int("folderX", d.folderX, 0..100),
+                folderWidth = o.optInt("folderWidth", d.folderWidth).let { if (it == 0 || it in 40..100) it else d.folderWidth },
+                folderMargin = int("folderMargin", d.folderMargin, 0..48), folderFrame = pick("folderFrame", d.folderFrame, FOLDER_FRAMES),
+                folderCorner = pick("folderCorner", d.folderCorner, FOLDER_CORNERS), folderTitleStyle = pick("folderTitleStyle", d.folderTitleStyle, FOLDER_TITLES),
+                folderDim = int("folderDim", d.folderDim, 0..80), folderGap = pick("folderGap", d.folderGap, SPACINGS), folderBorder = bool("folderBorder", d.folderBorder),
                 badges = pick("badges", d.badges, BADGES), badgeColor = pick("badgeColor", d.badgeColor, BADGE_COLORS),
                 badgePos = pick("badgePos", d.badgePos, BADGE_POS), badgeSize = int("badgeSize", d.badgeSize, 60..160),
                 badgeRing = bool("badgeRing", d.badgeRing),

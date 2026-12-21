@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -350,6 +351,8 @@ fun folderColors(s: Settings): Pair<Color, Color> {
         "light" -> Color(0xFFF6F7FB) to Color(0xFF1B2030)
         "dark" -> Color(0xFF181B23) to Color.White
         "glass" -> Color(0xFF10131C) to Color.White
+        "black" -> Color.Black to Color.White
+        "accent" -> androidx.compose.ui.graphics.lerp(Color(0xFF10131C), Accent, 0.55f) to Color.White
         else -> c.surface to c.onSurface
     }
     // Glas: dieselbe Einstellung, aber deutlich durchsichtiger
@@ -362,24 +365,89 @@ fun folderColors(s: Settings): Pair<Color, Color> {
  * (Unterkante des Rasters in px, 0 = Bildschirmrand), mittig auf der Höhe von [at] (angetipptes Symbol) oder frei.
  */
 @Composable
-fun Modifier.folderPlace(s: Settings, at: androidx.compose.ui.geometry.Rect?, bottom: Float): Modifier {
+fun Modifier.folderPlace(s: Settings, at: androidx.compose.ui.geometry.Rect?, bottom: Float, dockTop: Float = 0f): Modifier {
     val density = LocalDensity.current
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     val bars = WindowInsets.safeBars
     val topPad = bars.getTop(density) + with(density) { 8.dp.roundToPx() }
     val bottomPad = bars.getBottom(density) + with(density) { 8.dp.roundToPx() }
+    val leftPad = bars.getLeft(density, dir)
+    val rightPad = bars.getRight(density, dir)
     return layout { m, c ->
-        val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
+        val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = (c.maxWidth - leftPad - rightPad).coerceAtLeast(0)))
         layout(c.maxWidth, c.maxHeight) {
-            p.place((c.maxWidth - p.width) / 2, folderTop(s.folderPos, s.folderY, at?.center?.y, bottom, c.maxHeight, p.height, topPad, bottomPad))
+            p.place(
+                folderLeft(s.folderAlign, s.folderX, at?.center?.x, c.maxWidth, p.width, leftPad, rightPad),
+                folderTop(s.folderPos, s.folderY, at?.center?.y, bottom, c.maxHeight, p.height, topPad, bottomPad, dockTop),
+            )
         }
     }
 }
 
+/** Fenstergröße: automatisch (höchstens 360 dp, bei vielen Spalten 480 dp) oder ein Anteil der Bildschirmbreite; der Rand liegt innen. */
+fun Modifier.folderSize(s: Settings, wide: Boolean): Modifier =
+    if (s.folderWidth == 0) padding(s.folderMargin.dp).widthIn(max = if (wide) 480.dp else 360.dp)
+    else layout { m, c ->
+        // Mindestens 240 dp breit (sofern der Bildschirm das hergibt); der Rand lässt dem Fenster selbst immer 200 dp
+        val w = maxOf(c.maxWidth * s.folderWidth / 100f, 240.dp.toPx()).roundToInt().coerceAtMost(c.maxWidth)
+        val pad = minOf(s.folderMargin.dp.roundToPx(), ((w - 200.dp.roundToPx()) / 2).coerceAtLeast(0))
+        val inner = (w - 2 * pad).coerceAtLeast(0)
+        val p = m.measure(c.copy(minWidth = inner, maxWidth = inner, minHeight = 0, maxHeight = (c.maxHeight - 2 * pad).coerceAtLeast(0)))
+        layout(p.width + 2 * pad, p.height + 2 * pad) { p.place(pad, pad) }
+    }
+
+fun folderWindowShape(s: Settings, sheet: Boolean = false): androidx.compose.ui.graphics.Shape {
+    val r = when (s.folderCorner) { "medium" -> 18.dp; "small" -> 8.dp; "none" -> 0.dp; else -> 28.dp }
+    return if (sheet) RoundedCornerShape(topStart = r, topEnd = r) else RoundedCornerShape(r)
+}
+
+/** Fläche und Rahmen des Ordnerfensters. */
+@Composable
+fun Modifier.folderWindow(s: Settings, shape: androidx.compose.ui.graphics.Shape, panel: Color, text: Color): Modifier {
+    // Unter einer durchscheinenden Fläche schiene der Schatten als dunkler Fleck durch
+    val base = (if (s.folderFrame == "shadow" && panel.alpha >= 0.9f) shadow(18.dp, shape, clip = false) else this).clip(shape).background(panel)
+    return when (s.folderFrame) {
+        "outline" -> base.border(1.dp, text.copy(alpha = 0.22f), shape)
+        "accent" -> base.border(1.5.dp, Accent.copy(alpha = 0.85f), shape)
+        else -> base
+    }
+}
+
+@Composable
+fun FolderTitle(name: String, s: Settings, text: Color, modifier: Modifier = Modifier) {
+    val m = modifier.fillMaxWidth()
+    when (s.folderTitleStyle) {
+        "center" -> Text(name, color = text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = m.padding(bottom = 12.dp))
+        "large" -> Text(name, color = text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = m.padding(bottom = 14.dp, start = 4.dp))
+        "small" -> Text(name.uppercase(), color = text.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = m.padding(bottom = 10.dp, start = 4.dp))
+        else -> Text(name, color = text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = m.padding(bottom = 12.dp, start = 4.dp))
+    }
+}
+
+/** Linke Kante des Ordnerfensters (Breite [pw]) auf einem Bildschirm der Breite [w]; bleibt innerhalb der seitlichen Leisten. */
+internal fun folderLeft(align: String, percent: Int, iconX: Float?, w: Int, pw: Int, leftPad: Int, rightPad: Int): Int {
+    val x = when (align) {
+        "left" -> leftPad
+        "right" -> w - rightPad - pw
+        "icon" -> iconX?.let { (it - pw / 2f).roundToInt() } ?: ((w - pw) / 2)
+        "custom" -> (w * percent / 100f - pw / 2f).roundToInt()
+        else -> (w - pw) / 2
+    }
+    return x.coerceAtMost(w - rightPad - pw).coerceAtLeast(leftPad.coerceAtMost(maxOf(0, w - pw)))
+}
+
 /** Oberkante des Ordnerfensters (Höhe [ph]) auf einem Bildschirm der Höhe [h]; bleibt zwischen den Leisten, ist es höher, oben bündig. */
-internal fun folderTop(pos: String, percent: Int, iconY: Float?, bottom: Float, h: Int, ph: Int, topPad: Int, bottomPad: Int): Int {
+internal fun folderTop(pos: String, percent: Int, iconY: Float?, bottom: Float, h: Int, ph: Int, topPad: Int, bottomPad: Int, dockTop: Float = 0f): Int {
     val y = when (pos) {
         "top" -> topPad
         "bottom" -> (if (bottom > 0f) bottom.roundToInt() else h - bottomPad) - ph
+        // Knapp über dem Dock; ohne Dock unten (das Fenster bringt seinen Rand selbst mit)
+        "dock" -> (if (dockTop > 0f) dockTop.roundToInt() else h - bottomPad) - ph
+        "screen" -> h - bottomPad - ph
         "icon" -> iconY?.let { (it - ph / 2f).roundToInt() } ?: ((h - ph) / 2)
         "custom" -> (h * percent / 100f - ph / 2f).roundToInt()
         else -> (h - ph) / 2
@@ -417,7 +485,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
         val full = s.folderOpen == "full"
         val sheet = s.folderOpen == "sheet"
         Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = if (draggingOut) 0f else 1f }.background(Color.Black.copy(alpha = if (full) 0.5f else 0.35f))
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (draggingOut) 0f else 1f }.background(Color.Black.copy(alpha = (s.folderDim / 100f + if (full) 0.15f else 0f).coerceAtMost(0.9f)))
                 .pointerInput(Unit) { detectTapGestures { state.folder = null } },
             contentAlignment = if (sheet) Alignment.BottomCenter else Alignment.Center,
         ) {
@@ -431,19 +499,19 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                 val dp = (base * scale / 100f).coerceIn(28f, 96f)
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
             }
-            val shape = if (sheet) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
-            val place = if (full || sheet) Modifier else Modifier.folderPlace(s, state.folderAt, state.geo.grid.bottom)
+            val shape = folderWindowShape(s, sheet)
+            val dockTop = if (s.dock && !state.geo.dockSide) state.geo.dock.top else 0f
+            val place = if (full || sheet) Modifier else Modifier.folderPlace(s, state.folderAt, state.geo.grid.bottom, dockTop)
             val outer = when {
                 full -> Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).padding(12.dp)
                 sheet -> Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Horizontal)).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.75f).toDp() })
-                else -> Modifier.padding(24.dp).widthIn(max = if (cols > 4) 480.dp else 360.dp)
+                else -> Modifier.folderSize(s, cols > 4)
             }
             Column(
-                place.then(outer).clip(shape).background(panel).pointerInput(Unit) { detectTapGestures { } }
+                place.then(outer).folderWindow(s, shape, panel, text).pointerInput(Unit) { detectTapGestures { } }
                     .then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(18.dp),
             ) {
-                if (s.folderTitle) Text(itemLabel(folder), color = text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.fillMaxWidth().clickable { state.edit = Edit(item = folder) }.padding(bottom = 12.dp, start = 4.dp))
+                if (s.folderTitle) FolderTitle(itemLabel(folder), s, text, Modifier.clickable { state.edit = Edit(item = folder) })
                 Column(
                     Modifier.then(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 420.dp))
                         .verticalScroll(rememberScrollState()),
@@ -459,7 +527,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                                         if (i == hover) drawRoundRect(mark, cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
                                     }
                                     .graphicsLayer { alpha = if (state.drag?.item?.id == k.id) 0.25f else 1f }
-                                    .padding(vertical = 8.dp).itemGestures(
+                                    .padding(vertical = when (s.folderGap) { "compact" -> 4.dp; "wide" -> 14.dp; else -> 8.dp }).itemGestures(
                                     key = k.id,
                                     onTap = { b -> openItem(ctx, state, k, b, scope); state.folder = null },
                                     onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, item = k) },

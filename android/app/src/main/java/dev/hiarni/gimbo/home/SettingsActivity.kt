@@ -404,7 +404,7 @@ private fun badgeLabel(b: String) = when (b) { "off" -> t("Aus", "Off"); "count"
 private fun themeLabel(v: String) = when (v) { "light" -> t("Hell", "Light"); "dark" -> t("Dunkel", "Dark"); else -> t("Wie das System", "System") }
 
 private val LABEL_COLOR_NAMES get() = listOf("white" to t("Weiß", "White"), "dark" to t("Dunkel", "Dark"))
-private val SEARCH_BAR_NAMES get() = listOf("off" to t("Aus", "Off"), "top" to t("Oben", "Top"), "bottom" to t("Unter dem Dock", "Below dock"))
+private val SEARCH_BAR_NAMES get() = listOf("off" to t("Aus", "Off"), "top" to t("Oben", "Top"), "dock" to t("Über dem Dock", "Above dock"), "bottom" to t("Unter dem Dock", "Below dock"))
 private val INDICATOR_NAMES get() = listOf("dots" to t("Punkte", "Dots"), "line" to t("Strich", "Line"), "number" to t("Zahl", "Number"), "none" to t("Keine", "None"))
 private val TRANSITION_NAMES get() = listOf("slide" to t("Schieben", "Slide"), "depth" to t("Tiefe", "Depth"), "zoom" to "Zoom", "cube" to t("Würfel", "Cube"),
     "fade" to t("Überblenden", "Fade"), "stack" to t("Stapel", "Stack"))
@@ -417,7 +417,8 @@ private val SPACING_NAMES get() = listOf("compact" to t("Eng", "Compact"), "norm
 private val SORT_NAMES get() = listOf("az" to "A–Z", "new" to t("Neueste zuerst", "Newest first"), "used" to t("Meistgenutzt", "Most used"), "custom" to t("Eigene Reihenfolge", "Own order"))
 private val SEARCH_STYLE_NAMES get() = listOf("light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"), "outline" to t("Umriss", "Outline"),
     "accent" to t("Akzent", "Accent"), "black" to t("Schwarz", "Black"), "clear" to t("Ohne Fläche", "No background"))
-private val DRAWER_SEARCH_NAMES get() = listOf("filled" to t("Gefüllt", "Filled"), "outline" to t("Umriss", "Outline"), "line" to t("Linie", "Line"))
+private val DRAWER_SEARCH_NAMES get() = listOf("filled" to t("Gefüllt", "Filled"), "outline" to t("Umriss", "Outline"), "line" to t("Linie", "Line"),
+    "accent" to t("Akzent", "Accent"), "clear" to t("Ohne Fläche", "No background"))
 private val BAR_SHAPE_NAMES get() = listOf("round" to t("Rund", "Round"), "rounded" to t("Abgerundet", "Rounded"), "square" to t("Eckig", "Square"))
 private val TOP_KIND_NAMES get() = listOf("recent" to t("Zuletzt benutzt", "Recently used"), "frequent" to t("Meistgenutzt", "Most used"))
 private val TOP_STYLE_NAMES get() = listOf("plain" to t("Schlicht", "Plain"), "card" to t("Karte", "Card"))
@@ -436,7 +437,13 @@ private val SHAPE_NAMES get() = listOf("system" to t("Wie das System", "System")
 private val SEARCH_DATE_NAMES get() = listOf("off" to t("Aus", "Off"), "start" to t("Links", "Left"), "end" to t("Rechts", "Right"))
 private val SEARCH_TINT_NAMES get() = listOf("auto" to t("Passend zum Stil", "Match the style"), "white" to t("Weiß", "White"), "dark" to t("Dunkel", "Dark"), "accent" to t("Akzent", "Accent"))
 private val FOLDER_POS_NAMES get() = listOf("center" to t("Mitte", "Centre"), "icon" to t("Beim Ordnersymbol", "Next to the folder"), "top" to t("Oben", "Top"),
-    "bottom" to t("Unten, über dem Dock", "Bottom, above the dock"), "custom" to t("Frei", "Custom"))
+    "bottom" to t("Unten am Raster", "Bottom of the grid"), "dock" to t("Knapp über dem Dock", "Just above the dock"), "screen" to t("Ganz unten", "Very bottom"),
+    "custom" to t("Frei", "Custom"))
+private val FOLDER_ALIGN_NAMES get() = listOf("center" to t("Mitte", "Centre"), "left" to t("Links", "Left"), "right" to t("Rechts", "Right"),
+    "icon" to t("Beim Ordnersymbol", "Next to the folder"), "custom" to t("Frei", "Custom"))
+private val FOLDER_FRAME_NAMES get() = listOf("plain" to t("Schlicht", "Plain"), "shadow" to t("Schatten", "Shadow"), "outline" to t("Rahmen", "Outline"), "accent" to t("Akzent-Rahmen", "Accent outline"))
+private val FOLDER_CORNER_NAMES get() = listOf("large" to t("Stark gerundet", "Very round"), "medium" to t("Gerundet", "Round"), "small" to t("Leicht gerundet", "Slightly round"), "none" to t("Eckig", "Square"))
+private val FOLDER_TITLE_NAMES get() = listOf("left" to t("Links", "Left"), "center" to t("Mittig", "Centred"), "large" to t("Groß", "Large"), "small" to t("Klein, Großbuchstaben", "Small caps"))
 private val BADGE_POS_NAMES get() = listOf("topEnd" to t("Oben rechts", "Top right"), "topStart" to t("Oben links", "Top left"),
     "bottomEnd" to t("Unten rechts", "Bottom right"), "bottomStart" to t("Unten links", "Bottom left"))
 private val BAR_ICON_NAMES get() = listOf("auto" to t("Automatisch (nach Hintergrundbild)", "Automatic (by wallpaper)"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
@@ -451,7 +458,8 @@ private val FOLDER_SHAPE_NAMES get() = listOf("icon" to t("Wie die Symbole", "Li
 private val FOLDER_BG_NAMES get() = listOf("glass" to t("Glas", "Glass"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "black" to t("Schwarz", "Black"),
     "accent" to t("Akzentfarbe", "Accent colour"), "none" to t("Ohne", "None"))
 private val FOLDER_OPEN_NAMES get() = listOf("popup" to t("Fenster", "Window"), "sheet" to t("Von unten", "From below"), "full" to t("Ganzer Bildschirm", "Full screen"))
-private val FOLDER_PANEL_NAMES get() = listOf("theme" to t("Wie das Design", "Like the theme"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"))
+private val FOLDER_PANEL_NAMES get() = listOf("theme" to t("Wie das Design", "Like the theme"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"),
+    "black" to t("Schwarz", "Black"), "accent" to t("Akzent", "Accent"))
 
 private fun label(list: List<Pair<String, String>>, v: String) = list.firstOrNull { it.first == v }?.second ?: v
 
@@ -514,24 +522,37 @@ private fun DockPreview(style: String) {
 @Composable
 private fun SearchPreview(look: SearchLook) {
     Box(Modifier.fillMaxSize().background(Wall).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-        SearchBarFace(look.copy(buttons = look.buttons.take(2)), Modifier, height = 30.dp)
+        SearchBarFace(look.copy(buttons = look.buttons.take(2)), Modifier, height = 30.dp, fit = false)
     }
 }
 
-/** Bis zu drei Knöpfe rechts in der Suchleiste: Antippen ändert, „Kein Knopf“ entfernt. */
+/** Knöpfe rechts in einer Suchleiste: Antippen ändert die Aktion, Pfeile ändern die Reihenfolge, das Zeichen ist wählbar. */
 @Composable
 private fun SearchButtons(value: List<String>, onChange: (List<String>) -> Unit) {
     val c = MaterialTheme.colorScheme
+    val s = Store.settings.value
     var edit by remember { mutableStateOf<Int?>(null) }
-    val slots = if (value.size < 3) value + Action.NONE else value
+    var glyph by remember { mutableStateOf<String?>(null) }
+    val slots = if (value.size < Settings.MAX_BUTTONS) value + Action.NONE else value
     slots.forEachIndexed { i, b ->
         val add = b == Action.NONE
-        Row(Modifier.fillMaxWidth().clickable { edit = i }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (add) Ic.Plus else Actions.icon(b), null, tint = Accent, modifier = Modifier.size(22.dp))
-            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { edit = i }.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                if (add) Icon(Ic.Plus, null, tint = Accent, modifier = Modifier.size(22.dp)) else SearchButtonFace(b, s.buttonIcons, Accent, 20.dp, label = null)
+            }
+            Column(Modifier.weight(1f).padding(start = 16.dp, top = 6.dp, bottom = 6.dp)) {
                 Text(if (add) t("Knopf hinzufügen", "Add button") else Actions.label(b), color = c.onSurface, fontSize = 16.sp)
-                Text(if (add) t("Kalender, App-Store, Kamera, eine App …", "Calendar, app store, camera, an app …") else t("Knopf ${i + 1} rechts in der Leiste", "Button ${i + 1} on the right of the bar"),
+                Text(if (add) t("Kalender, App-Store, Kamera, eine App …", "Calendar, app store, camera, an app …") else t("Knopf ${i + 1}", "Button ${i + 1}"),
                     color = c.onSurfaceVariant, fontSize = 13.sp)
+            }
+            if (!add) {
+                IconButton({ glyph = b }) { Icon(Ic.Palette, t("Zeichen wählen", "Choose symbol"), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+                IconButton({ onChange(value.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) {
+                    Icon(Ic.Chevron, t("Weiter nach vorn", "Move forward"), tint = if (i > 0) c.onSurfaceVariant else c.outlineVariant, modifier = Modifier.size(20.dp).rotate(-90f))
+                }
+                IconButton({ onChange(value.toMutableList().apply { add(i + 1, removeAt(i)) }) }, enabled = i < value.size - 1) {
+                    Icon(Ic.Chevron, t("Weiter nach hinten", "Move back"), tint = if (i < value.size - 1) c.onSurfaceVariant else c.outlineVariant, modifier = Modifier.size(20.dp).rotate(90f))
+                }
             }
         }
     }
@@ -544,7 +565,13 @@ private fun SearchButtons(value: List<String>, onChange: (List<String>) -> Unit)
                 i < list.size -> list[i] = a
                 else -> list += a
             }
-            onChange(list.distinct().take(3))
+            onChange(list.distinct().take(Settings.MAX_BUTTONS))
+        }
+    }
+    glyph?.let { b ->
+        ButtonGlyphPicker(s.buttonIcons[b], onDismiss = { glyph = null }) { name ->
+            glyph = null
+            set { st -> st.copy(buttonIcons = if (name == null) st.buttonIcons - b else st.buttonIcons + (b to name)) }
         }
     }
 }
@@ -560,9 +587,12 @@ private fun DrawerSearchPreview(style: String, shape: String, bg: String) {
         Box(when (style) {
             "outline" -> m.clip(sh).border(1.dp, line, sh)
             "line" -> m.drawBehind { drawLine(line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+            "accent" -> m.clip(sh).background(Accent.copy(alpha = 0.92f))
+            "clear" -> m
             else -> m.clip(sh).background(line.copy(alpha = 0.35f))
         }, contentAlignment = Alignment.CenterStart) {
-            Icon(Ic.Search, null, tint = if (dark) Color.White.copy(alpha = 0.7f) else Color(0xFF5A6378), modifier = Modifier.padding(start = 8.dp).size(14.dp))
+            val ink = when { style == "accent" -> Color.White; dark -> Color.White.copy(alpha = 0.7f); else -> Color(0xFF5A6378) }
+            Icon(Ic.Search, null, tint = ink, modifier = Modifier.padding(start = 8.dp).size(14.dp))
         }
     }
 }
@@ -667,6 +697,7 @@ private fun HomePage() {
     }
     Group(t("Suchleiste", "Search bar")) {
         Choice(t("Position", "Position"), s.searchBar, SEARCH_BAR_NAMES) { v -> set { it.copy(searchBar = v) } }
+        if (s.searchBar != "off") Steps(t("Breite", "Width"), s.searchWidth, 50..100, 5, { "$it %" }) { v -> set { it.copy(searchWidth = v) } }
         Nav(Ic.Plus, t("Frei auf den Startbildschirm legen", "Place freely on the home screen"),
             t("Wie ein Widget: verschieben, Breite ändern, auf mehreren Seiten", "Like a widget: move, resize, on several pages")) {
             val pg = addSearchBar(s.homePage)
@@ -789,7 +820,12 @@ private fun DrawerPage(go: (String) -> Unit) {
     Group(t("Suche", "Search")) {
         Choice(t("Suchfeld", "Search field"), s.drawerSearch, DRAWER_SEARCH_POS_NAMES) { v -> set { it.copy(drawerSearch = v) } }
         StylePicker(DRAWER_SEARCH_NAMES, s.drawerSearchStyle, { k -> DrawerSearchPreview(k, s.drawerSearchShape, s.drawerBg) }) { v -> set { it.copy(drawerSearchStyle = v) } }
-        if (s.drawerSearchStyle != "line") Choice(t("Form", "Shape"), s.drawerSearchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(drawerSearchShape = v) } }
+        if (s.drawerSearchStyle != "line" && s.drawerSearchStyle != "clear") Choice(t("Form", "Shape"), s.drawerSearchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(drawerSearchShape = v) } }
+        Steps(t("Deckkraft", "Opacity"), s.drawerSearchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(drawerSearchAlpha = v) } }
+        Steps(t("Höhe", "Height"), s.drawerSearchHeight, 36..64, 4, { "$it dp" }) { v -> set { it.copy(drawerSearchHeight = v) } }
+        Choice(t("Schriftfarbe", "Text colour"), s.drawerSearchTint, SEARCH_TINT_NAMES) { v -> set { it.copy(drawerSearchTint = v) } }
+        Toggle(t("Text „Apps suchen“", "“Search apps” text"), value = s.drawerSearchHint) { v -> set { it.copy(drawerSearchHint = v) } }
+        Toggle(t("Lupe", "Magnifier"), value = s.drawerSearchIcon) { v -> set { it.copy(drawerSearchIcon = v) } }
         SearchButtons(s.drawerSearchButtons) { v -> set { it.copy(drawerSearchButtons = v) } }
         Toggle(t("Websuche anbieten", "Offer web search"), t("Unter den Treffern und mit der Eingabetaste, wenn keine App passt", "Below the results and with Enter when no app matches"), s.searchWeb) { v -> set { it.copy(searchWeb = v) } }
         Toggle(t("Tastatur sofort öffnen", "Open keyboard right away"), value = s.drawerKeyboard) { v -> set { it.copy(drawerKeyboard = v) } }
@@ -1047,17 +1083,33 @@ private fun FoldersPage() {
     Group(t("Geöffneter Ordner", "Open folder")) {
         StylePicker(FOLDER_OPEN_NAMES, s.folderOpen, { k -> FolderOpenPreview(k, s.folderPanel) }) { v -> set { it.copy(folderOpen = v) } }
         if (s.folderOpen == "popup") {
-            Choice(t("Wo er aufgeht", "Where it opens"), s.folderPos, FOLDER_POS_NAMES) { v -> set { it.copy(folderPos = v) } }
+            FolderPlacePreview(s)
+            Choice(t("Senkrecht", "Vertical"), s.folderPos, FOLDER_POS_NAMES) { v -> set { it.copy(folderPos = v) } }
             if (s.folderPos == "custom") Steps(t("Höhe auf dem Bildschirm", "Height on screen"), s.folderY, 10..90, 5, { t("$it % von oben", "$it % from top") }) { v -> set { it.copy(folderY = v) } }
+            Choice(t("Waagrecht", "Horizontal"), s.folderAlign, FOLDER_ALIGN_NAMES) { v -> set { it.copy(folderAlign = v) } }
+            if (s.folderAlign == "custom") Steps(t("Stelle in der Breite", "Position across"), s.folderX, 0..100, 5, { t("$it % von links", "$it % from left") }) { v -> set { it.copy(folderX = v) } }
+            // 35 steht für „automatisch“ (gespeichert als 0)
+            Steps(t("Breite", "Width"), if (s.folderWidth == 0) 35 else s.folderWidth, 35..100, 5, { if (it == 35) t("Automatisch", "Automatic") else "$it %" }) { v ->
+                set { it.copy(folderWidth = if (v == 35) 0 else v) }
+            }
+            Steps(t("Abstand zum Rand", "Distance to edge"), s.folderMargin, 0..48, 4, { "$it dp" }) { v -> set { it.copy(folderMargin = v) } }
         }
+    }
+    Group(t("Aussehen des Ordnerfensters", "Folder window look")) {
+        StylePicker(FOLDER_FRAME_NAMES, s.folderFrame, { k -> FolderFramePreview(s.copy(folderFrame = k)) }) { v -> set { it.copy(folderFrame = v) } }
+        Choice(t("Ecken", "Corners"), s.folderCorner, FOLDER_CORNER_NAMES) { v -> set { it.copy(folderCorner = v) } }
         Choice(t("Hintergrund", "Background"), s.folderPanel, FOLDER_PANEL_NAMES) { v -> set { it.copy(folderPanel = v) } }
         Steps(t("Deckkraft", "Opacity"), s.folderAlpha, 40..100, 5, { "$it %" }) { v -> set { it.copy(folderAlpha = v) } }
+        Steps(t("Dahinter abdunkeln", "Dim behind"), s.folderDim, 0..80, 5, { "$it %" }) { v -> set { it.copy(folderDim = v) } }
+        Toggle(t("Ordnername oben", "Folder name on top"), value = s.folderTitle) { v -> set { it.copy(folderTitle = v) } }
+        if (s.folderTitle) Choice(t("Darstellung des Namens", "Name style"), s.folderTitleStyle, FOLDER_TITLE_NAMES) { v -> set { it.copy(folderTitleStyle = v) } }
         Choice(t("Spalten", "Columns"), s.folderCols.toString(), listOf("0" to t("Automatisch", "Automatic")) + (2..6).map { "$it" to "$it" }) { v ->
             set { it.copy(folderCols = v.toInt()) }
         }
         Steps(t("Symbolgröße", "Icon size"), s.folderIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(folderIconScale = v) } }
-        Toggle(t("Ordnername oben", "Folder name on top"), value = s.folderTitle) { v -> set { it.copy(folderTitle = v) } }
+        Choice(t("Abstand der Symbole", "Icon spacing"), s.folderGap, SPACING_NAMES) { v -> set { it.copy(folderGap = v) } }
         Toggle(t("Namen der Apps", "App labels"), value = s.folderLabels) { v -> set { it.copy(folderLabels = v) } }
+        Note(t("Gilt auch für die Gruppen-Ordner der App-Übersicht.", "Also applies to group folders in the app drawer."))
     }
 }
 
@@ -1085,12 +1137,65 @@ private fun ShapePreview(shape: String) {
     }
 }
 
+/** Kleines Handy mit Dock: zeigt, wo das Ordnerfenster mit den aktuellen Einstellungen aufgeht. */
+@Composable
+private fun FolderPlacePreview(s: Settings) {
+    val w = 150; val h = 250
+    val k = w / 400f
+    val dockTop = if (s.dock) h - 8 - 24 else 0
+    val gridBottom = if (s.dock) dockTop - 14 else h - 22
+    val pw = (if (s.folderWidth == 0) minOf(w * 0.9f, 360 * k + 2 * s.folderMargin * k) else w * s.folderWidth / 100f).roundToInt()
+    val ph = (62 + 2 * s.folderMargin * k).roundToInt()
+    val x = folderLeft(s.folderAlign, s.folderX, w * 0.7f, w, pw, 0, 0)
+    val y = folderTop(s.folderPos, s.folderY, h * 0.45f, gridBottom.toFloat(), h, ph, 12, 8, dockTop.toFloat())
+    val (panel, text) = folderColors(s)
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(20.dp)).background(Wall)) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.folderDim / 100f)))
+            // Ordnersymbol, an dem „beim Ordnersymbol“ ausgerichtet wird
+            Box(Modifier.offset((w * 0.7f - 9).dp, (h * 0.45f - 9).dp).size(18.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.35f)))
+            if (s.dock) Box(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 8.dp).fillMaxWidth().height(24.dp)
+                .clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.18f)))
+            val m = (s.folderMargin * k).dp
+            Box(Modifier.offset(x.dp, y.dp).size(pw.dp, ph.dp).padding(m)) {
+                Column(Modifier.fillMaxSize().folderWindow(s, RoundedCornerShape(when (s.folderCorner) { "medium" -> 8.dp; "small" -> 4.dp; "none" -> 0.dp; else -> 12.dp }), panel, text)
+                    .padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (s.folderTitle) Box(Modifier.width(34.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(text.copy(alpha = 0.6f)))
+                    repeat(2) { r ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            repeat(3) { c -> Box(Modifier.size(10.dp).clip(CircleShape).background(PreviewKids[(r * 3 + c) % PreviewKids.size])) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Ordnerfenster im gewählten Rahmen auf dem Hintergrund. */
+@Composable
+private fun FolderFramePreview(s: Settings) {
+    val (panel, text) = folderColors(s)
+    Box(Modifier.fillMaxSize().background(Wall), contentAlignment = Alignment.Center) {
+        Column(Modifier.size(70.dp, 56.dp).folderWindow(s, RoundedCornerShape(12.dp), panel, text).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            repeat(2) { r ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    repeat(3) { c -> Box(Modifier.size(9.dp).clip(CircleShape).background(PreviewKids[(r * 3 + c) % PreviewKids.size])) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun FolderOpenPreview(open: String, panel: String) {
     val pc = when (panel) {
         "light" -> Color(0xFFF6F7FB)
         "dark" -> Color(0xFF181B23)
         "glass" -> Color(0xFF10131C).copy(alpha = 0.55f)
+        "black" -> Color.Black
+        "accent" -> androidx.compose.ui.graphics.lerp(Color(0xFF10131C), Accent, 0.55f)
         else -> MaterialTheme.colorScheme.surface
     }
     Box(Modifier.fillMaxSize().background(Wall)) {

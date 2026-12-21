@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -318,7 +319,8 @@ fun HomeScreen(state: HomeState) {
         WallpaperShade(s)
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            if (s.searchBar == "top") SearchBar(state, scope, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            val barPad = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth(s.searchWidth / 100f)
+            if (s.searchBar == "top") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 8.dp))
             BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = (6 + s.marginX).dp, vertical = (4 + s.marginY).dp)
                     .onGloballyPositioned { state.geo.grid = it.boundsInRoot() },
@@ -359,8 +361,10 @@ fun HomeScreen(state: HomeState) {
                 ResizeFrame(state, cellW, cellH)
             }
             if (pages > 1) PageIndicator(s.indicator, pages, pager, loop)
+            // Über dem Dock: zwischen Seitenanzeige und Dock; steht das Dock quer an der Seite, unten wie „unter dem Dock“
+            if (s.searchBar == "dock") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = if (s.dock && !side) 4.dp else 8.dp))
             if (s.dock && !side) Dock(state, items, scope, dockPager, side = false)
-            if (s.searchBar == "bottom") SearchBar(state, scope, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            if (s.searchBar == "bottom") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
         }
         if (side) Dock(state, items, scope, dockPager, side = true)
         }
@@ -641,10 +645,26 @@ private fun SearchBar(state: HomeState, scope: CoroutineScope, modifier: Modifie
 data class SearchLook(
     val style: String, val shape: String, val buttons: List<String>, val web: Boolean,
     val alpha: Int = 100, val hint: Boolean = true, val icon: Boolean = true, val date: String = "off", val tint: String = "auto",
+    val icons: Map<String, String> = emptyMap(),
 ) {
     companion object {
-        fun of(s: Settings) = SearchLook(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, s.searchAlpha, s.searchHint, s.searchIcon, s.searchDate, s.searchTint)
+        fun of(s: Settings) = SearchLook(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, s.searchAlpha, s.searchHint, s.searchIcon, s.searchDate, s.searchTint, s.buttonIcons)
     }
+}
+
+/** Zeichen eines Knopfs der Suchleiste: das eigene, sonst das Bild der App (null) oder das der Aktion. */
+fun buttonGlyph(b: String, icons: Map<String, String>): ImageVector? = icons[b]?.let(Glyphs::vector) ?: if (b.startsWith(Action.APP)) null else Actions.icon(b)
+
+/** Knopf-Inhalt: eigenes oder Aktions-Zeichen in [tint], bei Apps ohne eigenes Zeichen das App-Symbol. */
+@Composable
+fun SearchButtonFace(b: String, icons: Map<String, String>, tint: Color, size: Dp, label: String? = Actions.label(b)) {
+    val glyph = buttonGlyph(b, icons)
+    if (glyph != null) { Icon(glyph, label, tint = tint, modifier = Modifier.size(size)); return }
+    val app = Apps.list.value.firstOrNull { it.key == b.removePrefix(Action.APP) }
+    val px = with(LocalDensity.current) { (size * 1.1f).roundToPx() }
+    val img = app?.let { appIcon(it.pkg, it.cls, it.serial, px) }
+    if (img != null) Image(img.bitmap, label, Modifier.size(size * 1.1f))
+    else Icon(Actions.icon(b), label, tint = tint, modifier = Modifier.size(size))
 }
 
 /** Heutiges Datum, kurz („So., 21. Dez.“); wechselt um Mitternacht von selbst. */
@@ -665,10 +685,12 @@ private fun todayText(): String {
 @Composable
 fun SearchBarFace(
     look: SearchLook, modifier: Modifier, height: Dp = 48.dp,
-    onClick: (() -> Unit)? = null, onButton: ((String) -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    /** false in der kleinen Stil-Vorschau: dort zählt das Aussehen, nicht der Platz für Text. */
+    fit: Boolean = true,
+    onButton: ((String) -> Unit)? = null,
 ) {
     val style = look.style
-    val buttons = look.buttons
     var (bg, fg, icon) = when (style) {
         "dark" -> Triple(Color(0xFF17181B).copy(alpha = 0.88f), Color(0xFFD9DBE3), Color(0xFF9DB0F0))
         "glass" -> Triple(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.92f), Color.White)
@@ -691,8 +713,12 @@ fun SearchBarFace(
     // Ohne Fläche braucht die Schrift einen Schatten, sonst geht sie auf hellen Bildern unter
     val shadow = if (style == "clear") Shadow(Color(0xAA000000), Offset(0f, 1.5f), 4f) else null
     val textStyle = TextStyle(color = fg, fontSize = (height.value * 0.31f).sp, shadow = shadow)
+    BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
+    // Schmale Leiste: hintere Knöpfe weglassen statt sie auf null zu quetschen (Platz für Ränder, Lupe und etwas Text bleibt)
+    val room = maxWidth - height * 2 / 3 - (if (look.icon) height * 0.46f + height / 4 else 0.dp) - (if (look.date != "off") 64.dp else 0.dp) - 32.dp
+    val buttons = if (!fit) look.buttons else look.buttons.take((room / (height * 0.8f)).toInt().coerceIn(0, look.buttons.size))
     Row(
-        modifier.fillMaxWidth().height(height).clip(sh).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+        Modifier.fillMaxSize().clip(sh).let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .background(bg).border(if (style == "outline") 1.5.dp else 1.dp, edge, sh).padding(horizontal = height / 3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -707,7 +733,6 @@ fun SearchBarFace(
         }
         Text(hint, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (look.date == "end") Text(todayText(), style = textStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, modifier = Modifier.padding(start = height / 4))
-        val px = with(LocalDensity.current) { (height * 0.5f).roundToPx() }
         for (b in buttons) {
             // Ganze Höhe als Trefferfläche, das Zeichen bleibt klein
             // Das Aufsetzen nicht abfangen: so lässt sich die Leiste auch hier lange drücken und ziehen
@@ -722,13 +747,9 @@ fun SearchBarFace(
                     }
                 }
             }
-            Box(tap, contentAlignment = Alignment.Center) {
-                val app = if (b.startsWith(Action.APP)) Apps.list.value.firstOrNull { it.key == b.removePrefix(Action.APP) } else null
-                val img = app?.let { appIcon(it.pkg, it.cls, it.serial, px) }
-                if (img != null) Image(img.bitmap, Actions.label(b), Modifier.size(height * 0.5f))
-                else Icon(Actions.icon(b), Actions.label(b), tint = fg, modifier = Modifier.size(height * 0.46f))
-            }
+            Box(tap, contentAlignment = Alignment.Center) { SearchButtonFace(b, look.icons, fg, height * 0.46f) }
         }
+    }
     }
 }
 

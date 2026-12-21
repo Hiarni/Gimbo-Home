@@ -352,6 +352,31 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     )
 }
 
+/** Zeichen für einen Knopf der Suchleiste; die Farbe folgt der Leiste. null = Standard-Zeichen. */
+@Composable
+fun ButtonGlyphPicker(current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    GimboDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Zeichen für den Knopf", "Button symbol")) },
+        text = {
+            LazyVerticalGrid(GridCells.Adaptive(48.dp), Modifier.heightIn(max = 380.dp)) {
+                items(Glyphs.ALL, key = { it.first }) { (name, vec) ->
+                    val on = name == current
+                    Box(
+                        Modifier.padding(4.dp).size(40.dp).clip(CircleShape).background(if (on) c.primary.copy(alpha = 0.14f) else Color.Transparent)
+                            .border(1.dp, if (on) c.primary else Color.Transparent, CircleShape).clickable { onPick(name) },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(vec, name, tint = if (on) c.primary else c.onSurface, modifier = Modifier.size(22.dp)) }
+                }
+            }
+        },
+        confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
+        dismissButton = if (current != null) ({ DialogButton(t("Standard", "Default"), primary = false) { onPick(null) } }) else null,
+        scroll = false,
+    )
+}
+
 @Composable
 fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
