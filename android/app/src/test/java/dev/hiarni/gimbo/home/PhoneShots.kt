@@ -161,8 +161,9 @@ class PhoneShots {
             }
         }
         // Suche: Treffer in Abschnitten, Suchwort hervorgehoben, Filter-Knopf im Suchfeld
+        val word = if (locale.language == "en") "la" else "sp"
         paparazzi.snapshot("2s") {
-            val state = HomeState().apply { drawer = 1f; query = if (Locale.getDefault().language == "en") "la" else "sp" }
+            val state = HomeState().apply { drawer = 1f; query = word }
             state.geo.width = 1080f; state.geo.cellW = 216f; state.geo.cellH = 330f
             Box(Modifier.fillMaxSize().background(Wallpaper)) {
                 HomeTheme(dark = true) {
