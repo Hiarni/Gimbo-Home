@@ -745,4 +745,11 @@ class AusbauTest {
         for (f in listOf("Views.kt", "Overlays.kt")) assertFalse("$f fragt bei jedem Neuzeichnen", Regex("""^    val info = Widgets\.info\(""", RegexOption.MULTILINE).containsMatchIn(src(f)))
         assertTrue(src("Badges.kt").contains("requestUnbind()"))
     }
+
+    /** Nach dem Bestätigungsdialog des Installers bleibt der Updater nicht auf „Wird installiert“ stehen. */
+    @Test fun updaterNachBestaetigung() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Updater.kt").readText()
+        val pending = src.substringAfter("STATUS_PENDING_USER_ACTION ->").substringBefore("STATUS_SUCCESS")
+        assertTrue(pending.contains("state = "))
+    }
 }

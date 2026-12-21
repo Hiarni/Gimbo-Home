@@ -275,8 +275,12 @@ object Updater {
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
-                    val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                    runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    val info = infoOf(state)
+                    val confirm = runCatching { intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) }.getOrNull()
+                    val shown = confirm != null && runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+                    // Verlässt man den Dialog mit Home, meldet Android nichts mehr: wieder den Knopf zeigen statt endlos „Wird installiert“
+                    state = if (shown && info != null) UpdateState.Available(info)
+                        else UpdateState.Failed(t("Bestätigung ließ sich nicht öffnen", "Couldn't open the confirmation"), info)
                 }
                 PackageInstaller.STATUS_SUCCESS -> Unit
                 else -> state = UpdateState.Failed(t("Installation abgebrochen", "Installation cancelled"), infoOf(state))
