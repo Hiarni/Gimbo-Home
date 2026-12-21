@@ -1502,7 +1502,10 @@ private fun BackupPage() {
             confirmButton = { DialogButton(t("Übernehmen", "Import"), onClick = {
                 foreign = null
                 scope.launch {
-                    withContext(Dispatchers.IO) { Store.snapshot("import") }
+                    if (!withContext(Dispatchers.IO) { Store.snapshot("import") }) {
+                        Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing imported"))
+                        return@launch
+                    }
                     val cur = Store.settings.value
                     val dockUsed = r.items.any { it.inDock }
                     Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
@@ -1564,6 +1567,23 @@ private fun BackupPage() {
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { remove = null }) },
         )
     }
+    // Übernehmen ersetzt auch die ausgeblendeten Apps und ihren Schutz: bei geschützter Liste erst entsperren
+    var confirmed by remember { mutableStateOf<Pair<Settings, List<Item>>?>(null) }
+    val restoreNow: () -> Unit = {
+        val data = confirmed
+        val images = pendingImages
+        confirmed = null
+        pendingImages = emptyMap()
+        if (data != null) scope.launch {
+            // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen; geht das nicht, wird nichts ersetzt
+            val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) Store.restoreImages(images) } }
+            if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
+            Store.restore(data); Widgets.rebind(); Widgets.cleanup(Store.items.value); Icons.clear(); Badges.refresh()
+            list = Store.autoBackups()
+            Apps.toast(ctx, t("Übernommen", "Restored"))
+        }
+    }
+    val unlockRestore = rememberUnlock(restoreNow)
     pending?.let { data ->
         GimboDialog(
             onDismissRequest = { pending = null },
@@ -1571,16 +1591,9 @@ private fun BackupPage() {
             text = { Text(t("Startbildschirm und Einstellungen werden ersetzt (${data.second.size} Einträge). Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“.",
                 "Home screen and settings will be replaced (${data.second.size} items). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
             confirmButton = { DialogButton(t("Übernehmen", "Restore"), onClick = {
-                val images = pendingImages
                 pending = null
-                pendingImages = emptyMap()
-                scope.launch {
-                    // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen
-                    withContext(Dispatchers.IO) { Store.snapshot("load"); Store.restoreImages(images) }
-                    Store.restore(data); Widgets.rebind(); Widgets.cleanup(Store.items.value); Icons.clear(); Badges.refresh()
-                    list = Store.autoBackups()
-                    Apps.toast(ctx, t("Übernommen", "Restored"))
-                }
+                confirmed = data
+                if (Store.settings.value.protectHidden) unlockRestore() else restoreNow()
             }) },
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { pending = null }) },
         )

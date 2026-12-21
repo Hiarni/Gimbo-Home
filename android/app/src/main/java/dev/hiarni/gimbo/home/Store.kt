@@ -225,16 +225,17 @@ object Store {
         pruneBackups()
     }
 
-    /** Stand vor einem Umzug ([kind] "import") oder dem Laden einer Sicherung ("load"); im Hintergrund aufrufen. */
-    fun snapshot(kind: String) {
+    /** Stand vor einem Umzug ([kind] "import") oder dem Laden einer Sicherung ("load"); im Hintergrund aufrufen. false: nicht gesichert. */
+    fun snapshot(kind: String): Boolean {
         val s = settings.value
         val list = items.value
         val stamp = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT).format(Date())
         var f = File(backups, "auto-$stamp-$kind.json")
         var n = 1
         while (f.exists()) f = File(backups, "auto-$stamp-${n++}-$kind.json")
-        runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }
+        val ok = runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }.getOrDefault(false)
         pruneBackups()
+        return ok
     }
 
     private fun pruneBackups() = surplus(autoBackups().map { it.name }).forEach { File(backups, it).delete() }
