@@ -494,13 +494,17 @@ class AusbauTest {
         val days = (1..7).map { "auto-2026-12-%02d.json".format(it) }
         val snaps = (1..7).map { "auto-2026-12-21-1200%02d-import.json".format(it) } + "auto-2026-12-21-130000-load.json"
         val names = (days + snaps).sortedDescending()
-        val gone = Store.surplus(names)
-        assertTrue(gone.none { it in days })
-        assertEquals(5, gone.size)
-        assertEquals(listOf("auto-2026-12-21-130000-load.json", "auto-2026-12-21-120007-import.json", "auto-2026-12-21-120006-import.json"),
-            names.filter { Store.isSnapshot(it) && it !in gone })
+        val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).parse("2026-12-21 14:00")!!.time
+        // Junge Stände bleiben bis zu zehn, auch der Ausgangsstand vor dem ersten Versuch
+        assertTrue(Store.surplus(names, now).isEmpty())
+        val many = (1..12).map { "auto-2026-12-20-1000%02d-load.json".format(it) }.sortedDescending()
+        assertEquals(listOf("auto-2026-12-20-100002-load.json", "auto-2026-12-20-100001-load.json"), Store.surplus(many, now))
+        // Ältere als sieben Tage gehen, die neuesten drei bleiben immer
+        val old = (1..5).map { "auto-2026-11-0${it}-090000-import.json" }.sortedDescending()
+        assertEquals(old.drop(3), Store.surplus(old, now))
+        assertEquals(listOf("auto-2026-11-01-090000-import.json"), Store.surplus((old.take(2) + snaps.take(1) + old.drop(4)).sortedDescending(), now))
         // Mehr als sieben Tage: der älteste Tag geht
-        assertEquals(listOf("auto-2026-11-30.json"), Store.surplus((days + "auto-2026-11-30.json").sortedDescending()))
+        assertEquals(listOf("auto-2026-11-30.json"), Store.surplus((days + "auto-2026-11-30.json").sortedDescending(), now))
     }
 
     @Test fun ordnerLageBeimWischen() {

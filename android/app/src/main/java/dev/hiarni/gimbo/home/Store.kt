@@ -18,6 +18,7 @@ object Store {
     const val FORMAT = 1
     private const val KEEP = 7
     private const val KEEP_SNAPSHOTS = 3
+    private const val MAX_SNAPSHOTS = 10
     /** Sicherungen mit eigenen Symbol-Bildern werden größer (je Bild etwa 30–60 KB). */
     const val MAX_FILE = 8 * 1024 * 1024
     /** Rohbytes aller Bilder; als Base64 (×4/3) samt Rest bleibt die Datei sicher unter [MAX_FILE]. */
@@ -32,6 +33,8 @@ object Store {
     private lateinit var app: Context
     private lateinit var dir: File
     private val io by lazy { Handler(HandlerThread("gimbo-store").apply { start() }.looper) }
+    /** Eigener Faden für den Sicherungsordner: ein hängender Anbieter (Netz, Cloud) hält das lokale Speichern nicht auf. */
+    private val folderIo by lazy { Handler(HandlerThread("gimbo-folder").apply { start() }.looper) }
     private val write = Runnable { writeNow() }
 
     fun init(ctx: Context) {
@@ -77,6 +80,7 @@ object Store {
         io.post(write)
     }
 
+    /** Nur in [folderIo] benutzt. */
     private var folderAt = 0L
     private var folderFor = ""
 
@@ -94,12 +98,16 @@ object Store {
             atomic(File(dir, "layout.json"), JSONObject().put("items", Layout.toJson(list)).toString())
         // Gescheitert: beim nächsten Anlass (Änderung, flush) erneut versuchen
         if (!ok) written = null
-        // Eigener Ordner (oft Cloud) höchstens stündlich; Änderungen dazwischen holt ein Nachzügler nach
-        if (s.autoBackup && s.backupFolder.isNotEmpty()) {
-            val wait = 3_600_000L - (System.currentTimeMillis() - folderAt)
-            if (s.backupFolder != folderFor || wait <= 0) writeFolder(s, list)
-            else { io.removeCallbacks(folderLater); io.postDelayed(folderLater, wait) }
-        }
+        if (s.autoBackup && s.backupFolder.isNotEmpty()) { folderIo.removeCallbacks(folderTick); folderIo.post(folderTick) }
+    }
+
+    /** Eigener Ordner (oft Cloud) höchstens stündlich; Änderungen dazwischen holt ein Nachzügler nach. Läuft in [folderIo]. */
+    private val folderTick = Runnable {
+        val s = settings.value
+        if (!s.autoBackup || s.backupFolder.isEmpty()) return@Runnable
+        val wait = 3_600_000L - (System.currentTimeMillis() - folderAt)
+        if (s.backupFolder != folderFor || wait <= 0) writeFolder(s, items.value)
+        else { folderIo.removeCallbacks(folderLater); folderIo.postDelayed(folderLater, wait) }
     }
 
     private val folderLater = Runnable {
@@ -108,7 +116,7 @@ object Store {
     }
 
     private fun writeFolder(s: Settings, list: List<Item>) {
-        io.removeCallbacks(folderLater)
+        folderIo.removeCallbacks(folderLater)
         folderAt = System.currentTimeMillis()
         folderFor = s.backupFolder
         val err = runCatching { toFolder(Uri.parse(s.backupFolder), backupBytes(s, list, images = true)) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
@@ -243,10 +251,15 @@ object Store {
     /** Stand vor Umzug oder Laden (nicht Tagessicherung). */
     fun isSnapshot(name: String) = name.endsWith("-import.json") || name.endsWith("-load.json")
 
-    /** Was weg kann ([names] neueste zuerst): Tagessicherungen und Stände vor Umzug/Laden getrennt gekürzt, damit Ausprobieren keine Tage verdrängt. */
-    internal fun surplus(names: List<String>): List<String> {
+    /** Was weg kann ([names] neueste zuerst): Tagessicherungen und Stände vor Umzug/Laden getrennt gekürzt, damit Ausprobieren keine Tage verdrängt.
+     *  Stände vor Umzug/Laden nach Alter: die neuesten [KEEP_SNAPSHOTS] immer, sonst alle der letzten [KEEP] Tage, höchstens [MAX_SNAPSHOTS]. */
+    internal fun surplus(names: List<String>, now: Long = System.currentTimeMillis()): List<String> {
         val (snaps, days) = names.partition(::isSnapshot)
-        return days.drop(KEEP) + snaps.drop(KEEP_SNAPSHOTS)
+        val since = now - KEEP * 24L * 3600 * 1000
+        val fmt = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT)
+        val young = { n: String -> runCatching { fmt.parse(n.substring(5, 22))!!.time >= since }.getOrDefault(false) }
+        val keep = snaps.filterIndexed { i, n -> i < KEEP_SNAPSHOTS || (i < MAX_SNAPSHOTS && young(n)) }.toSet()
+        return days.drop(KEEP) + snaps.filter { it !in keep }
     }
 
     /** Nur eigene automatische Sicherungen in [backups]; true, wenn sie danach weg ist. */
@@ -274,16 +287,38 @@ object Store {
         save()
     }
 
+    /** Erst eine neue Datei ganz schreiben, dann die alte ersetzen: bricht das Schreiben ab (Speicher voll, Netz weg),
+     *  bleibt die letzte gute Sicherung heil. Kann der Anbieter nicht umbenennen, wird die alte erst nach geglücktem Probeschreiben überschrieben. */
     private fun toFolder(tree: Uri, bytes: ByteArray) {
         val cr = app.contentResolver
         val name = "Gimbo-Home-Sicherung.json"
+        val tmpName = "Gimbo-Home-Sicherung.neu.json"
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        var target: Uri? = null
-        cr.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
-            while (c.moveToNext()) if (c.getString(1) == name) { target = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)); break }
+        val found = HashMap<String, Pair<Uri, Int>>()
+        val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_FLAGS)
+        cr.query(children, cols, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val n = c.getString(1)
+                if (n == name || n == tmpName) found[n] = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)) to c.getInt(2)
+            }
         }
-        val uri = target ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
-        cr.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("openOutputStream")
+        val old = found[name]
+        val tmp = found[tmpName]?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
+        val failed = runCatching { cr.openOutputStream(tmp, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
+        if (failed != null) { runCatching { DocumentsContract.deleteDocument(cr, tmp) }; throw failed }
+        // Flags der neuen Datei erst jetzt abfragen (eben angelegt: nicht in der Liste)
+        val flags = found[tmpName]?.second ?: cr.query(tmp, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } ?: 0
+        val canSwap = flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0 &&
+            (old == null || old.second and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0)
+        if (canSwap && (old == null || runCatching { DocumentsContract.deleteDocument(cr, old.first) }.getOrDefault(false))) {
+            // Scheitert nur das Umbenennen, liegt die ganze Sicherung in der neuen Datei und wird beim nächsten Mal übernommen
+            DocumentsContract.renameDocument(cr, tmp, name) ?: error("renameDocument")
+            return
+        }
+        // Ohne Umbenennen: der Platz hat eben gereicht, also die alte Datei überschreiben und die neue wieder entfernen
+        val target = old?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
+        cr.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: error("openOutputStream")
+        runCatching { DocumentsContract.deleteDocument(cr, tmp) }
     }
 }
