@@ -57,8 +57,8 @@ object Calc {
 
     /** Ergebnis als „Ausdruck = Wert“-Paar oder null, wenn es keine Rechnung ist. */
     fun eval(query: String, locale: Locale = Locale.getDefault()): Pair<String, String>? {
-        val q = query.trim().lowercase(Locale.ROOT)
-        if (q.length > 80 || q.none { it.isDigit() }) return null
+        if (query.length > 80 || query.none { it.isDigit() }) return null
+        val q = NUMBER.replace(query.trim().lowercase(Locale.ROOT)) { plain(it.value, locale) }
         PERCENT_OF.matchEntire(q)?.let { m ->
             val a = num(m.groupValues[1]) ?: return null
             val b = num(m.groupValues[2]) ?: return null
@@ -82,6 +82,26 @@ object Calc {
     }
 
     private fun num(s: String) = s.replace(',', '.').toDoubleOrNull()
+
+    private val NUMBER = Regex("\\d+(?:[.,]\\d+)+")
+
+    /** Zahl mit Trennzeichen in die Form „1234.5“: Tausendertrenner der Sprache (genau 3 Ziffern danach) fallen weg,
+     *  ein einzelnes übriges Trennzeichen ist das Komma. Stehen beide da, ist das letzte das Komma („12,345.5“, „12.345,5“). */
+    internal fun plain(n: String, locale: Locale): String {
+        val dec = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
+        val group = if (dec == ',') '.' else ','
+        if ('.' in n && ',' in n) {
+            val last = n.indexOfLast { it == '.' || it == ',' }
+            return n.substring(0, last).filter { it.isDigit() } + "." + n.substring(last + 1)
+        }
+        val sep = if ('.' in n) '.' else ','
+        val parts = n.split(sep)
+        return when {
+            sep == group && parts.drop(1).all { it.length == 3 } -> parts.joinToString("")
+            parts.size == 2 -> parts[0] + "." + parts[1]
+            else -> n
+        }
+    }
 
     fun format(v: Double, locale: Locale): String {
         val f = java.text.NumberFormat.getInstance(locale)
