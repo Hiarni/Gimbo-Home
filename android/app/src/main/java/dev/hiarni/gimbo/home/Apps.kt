@@ -223,6 +223,8 @@ object Apps {
     private var pinned: Map<Pair<String, Long>, Set<String>>? = null
 
     /** Nach jeder Änderung (Geste gewählt, Sicherung geladen …): Pakete, deren Satz sich geändert hat, neu melden; beim ersten Mal alle. */
+    // Läuft vom Startbildschirm und nach Laden/Umzug aus den Einstellungen, beide im Hintergrund: nie gleichzeitig
+    @Synchronized
     fun syncAllPins(targets: Map<Pair<String, Long>, Set<String>>) {
         // Nicht Standard: Android nimmt nichts an; erst merken, wenn es wirklich gemeldet werden konnte
         if (!canShortcuts()) { pinned = null; return }
