@@ -488,4 +488,18 @@ class AusbauTest {
         assertEquals(4, folderColumns(3, Settings(), full = true))
         assertEquals(5, folderColumns(3, Settings(folderCols = 5)))
     }
+
+    @Test fun sicherungenGetrenntGekuerzt() {
+        // Sieben Versuche mit dem Umzug dürfen keine Tagessicherung verdrängen
+        val days = (1..7).map { "auto-2026-12-%02d.json".format(it) }
+        val snaps = (1..7).map { "auto-2026-12-21-1200%02d-import.json".format(it) } + "auto-2026-12-21-130000-load.json"
+        val names = (days + snaps).sortedDescending()
+        val gone = Store.surplus(names)
+        assertTrue(gone.none { it in days })
+        assertEquals(5, gone.size)
+        assertEquals(listOf("auto-2026-12-21-130000-load.json", "auto-2026-12-21-120007-import.json", "auto-2026-12-21-120006-import.json"),
+            names.filter { Store.isSnapshot(it) && it !in gone })
+        // Mehr als sieben Tage: der älteste Tag geht
+        assertEquals(listOf("auto-2026-11-30.json"), Store.surplus((days + "auto-2026-11-30.json").sortedDescending()))
+    }
 }

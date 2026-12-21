@@ -1474,16 +1474,18 @@ private fun BackupPage() {
             )) },
             confirmButton = { DialogButton(t("Übernehmen", "Import"), onClick = {
                 foreign = null
-                Store.snapshot()
-                val cur = Store.settings.value
-                val dockUsed = r.items.any { it.inDock }
-                Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
-                    dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
-                    dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
-                Widgets.rebind(); Widgets.cleanup(Store.items.value)
-                r.items.filter { it.kind == Kind.SHORTCUT }.map { it.pkg to it.user }.distinct().forEach { (p, u) -> Apps.syncPins(Store.items.value, p, u) }
-                list = Store.autoBackups()
-                Apps.toast(ctx, t("Übernommen", "Imported"))
+                scope.launch {
+                    withContext(Dispatchers.IO) { Store.snapshot("import") }
+                    val cur = Store.settings.value
+                    val dockUsed = r.items.any { it.inDock }
+                    Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
+                        dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
+                        dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
+                    Widgets.rebind(); Widgets.cleanup(Store.items.value)
+                    r.items.filter { it.kind == Kind.SHORTCUT }.map { it.pkg to it.user }.distinct().forEach { (p, u) -> Apps.syncPins(Store.items.value, p, u) }
+                    list = Store.autoBackups()
+                    Apps.toast(ctx, t("Übernommen", "Imported"))
+                }
             }) },
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { foreign = null }) },
         )
@@ -1508,6 +1510,7 @@ private fun BackupPage() {
             Box(Modifier.weight(1f)) {
                 Nav(Ic.History, day(f),
                     if (f.name.endsWith("-import.json")) t("Stand vor der Übernahme aus einem anderen Launcher", "State before importing from another launcher")
+                    else if (f.name.endsWith("-load.json")) t("Stand vor dem Laden einer Sicherung", "State before loading a backup")
                     else t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
                     pendingImages = emptyMap()
                     pending = Store.readBackup(f)?.let { Store.parseBackup(it, local = true) }
@@ -1545,7 +1548,8 @@ private fun BackupPage() {
                 pending = null
                 pendingImages = emptyMap()
                 scope.launch {
-                    withContext(Dispatchers.IO) { Store.restoreImages(images) }
+                    // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen
+                    withContext(Dispatchers.IO) { Store.snapshot("load"); Store.restoreImages(images) }
                     Store.restore(data); Widgets.rebind(); Widgets.cleanup(Store.items.value); Icons.clear(); Badges.refresh()
                     list = Store.autoBackups()
                     Apps.toast(ctx, t("Übernommen", "Restored"))
@@ -1558,8 +1562,8 @@ private fun BackupPage() {
 
 private fun day(f: File): String = runCatching {
     val name = f.name.removePrefix("auto-").removeSuffix(".json")
-    if (name.endsWith("-import")) {
-        val d = java.text.SimpleDateFormat("yyyy-MM-dd-HHmmss", java.util.Locale.ROOT).parse(name.removeSuffix("-import"))!!
+    if (Store.isSnapshot(f.name)) {
+        val d = java.text.SimpleDateFormat("yyyy-MM-dd-HHmmss", java.util.Locale.ROOT).parse(name.take(17))!!
         DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT).format(d)
     } else DateFormat.getDateInstance(DateFormat.FULL).format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(name)!!)
 }.getOrDefault(f.name)

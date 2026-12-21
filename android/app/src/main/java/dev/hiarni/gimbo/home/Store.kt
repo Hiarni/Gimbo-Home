@@ -17,6 +17,7 @@ import java.util.Locale
 object Store {
     const val FORMAT = 1
     private const val KEEP = 7
+    private const val KEEP_SNAPSHOTS = 3
     /** Sicherungen mit eigenen Symbol-Bildern werden größer (je Bild etwa 30–60 KB). */
     const val MAX_FILE = 8 * 1024 * 1024
     /** Rohbytes aller Bilder; als Base64 (×4/3) samt Rest bleibt die Datei sicher unter [MAX_FILE]. */
@@ -221,21 +222,30 @@ object Store {
         val list = runCatching { Layout.fromJson(JSONObject(old).getJSONArray("items")) }.getOrNull() ?: return
         // Merker nur nach geglückter Sicherung, sonst fehlt sie für den ganzen Tag (z. B. Speicher fast voll)
         if (atomic(f, backupJson(s, list).toString(), warn = false)) runCatching { mark.writeText(day) }
-        autoBackups().drop(KEEP).forEach { it.delete() }
+        pruneBackups()
     }
 
-    /** Vor einem Umzug aus einem anderen Launcher; zählt zu den automatischen Sicherungen. */
-    fun snapshot() {
+    /** Stand vor einem Umzug ([kind] "import") oder dem Laden einer Sicherung ("load"); im Hintergrund aufrufen. */
+    fun snapshot(kind: String) {
         val s = settings.value
         val list = items.value
         val stamp = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT).format(Date())
-        io.post {
-            var f = File(backups, "auto-$stamp-import.json")
-            var n = 1
-            while (f.exists()) f = File(backups, "auto-$stamp${n++}-import.json")
-            runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }
-            autoBackups().drop(KEEP).forEach { it.delete() }
-        }
+        var f = File(backups, "auto-$stamp-$kind.json")
+        var n = 1
+        while (f.exists()) f = File(backups, "auto-$stamp-${n++}-$kind.json")
+        runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }
+        pruneBackups()
+    }
+
+    private fun pruneBackups() = surplus(autoBackups().map { it.name }).forEach { File(backups, it).delete() }
+
+    /** Stand vor Umzug oder Laden (nicht Tagessicherung). */
+    fun isSnapshot(name: String) = name.endsWith("-import.json") || name.endsWith("-load.json")
+
+    /** Was weg kann ([names] neueste zuerst): Tagessicherungen und Stände vor Umzug/Laden getrennt gekürzt, damit Ausprobieren keine Tage verdrängt. */
+    internal fun surplus(names: List<String>): List<String> {
+        val (snaps, days) = names.partition(::isSnapshot)
+        return days.drop(KEEP) + snaps.drop(KEEP_SNAPSHOTS)
     }
 
     /** Nur eigene automatische Sicherungen in [backups]; true, wenn sie danach weg ist. */
