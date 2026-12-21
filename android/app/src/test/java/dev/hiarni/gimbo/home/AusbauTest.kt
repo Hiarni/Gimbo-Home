@@ -789,4 +789,11 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Import.kt").readText()
         assertTrue(src.contains("all.partition { it.kind == Kind.ACTION }"))
     }
+
+    /** Sortierung nach Nutzung/Neu ordnet Gleichstand nach eigenen Namen; Dateien-Filter nur mit Zugriff. */
+    @Test fun sortierungUndDateienFilter() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Drawer.kt").contains("\"used\" -> az(inTab).sortedByDescending"))
+        assertTrue(src("Finder.kt").contains("s.searchFiles && runCatching { FileSearch.allowed"))
+    }
 }

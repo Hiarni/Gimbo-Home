@@ -142,4 +142,12 @@ class SucheTest {
         assertEquals(setOf("mail#0"), out.keys)
         assertEquals(listOf(5L, 4L, 3L), out.getValue("mail#0").map { it.time })
     }
+
+    /** Wortanfang zählt auch, wenn der Suchtext vorher schon mitten im Wort vorkommt. */
+    @Test fun wortanfangSpaeter() {
+        assertEquals(1, Search.rank("Firefox Focus", "fo"))
+        assertEquals(8, Search.matchAt(Search.norm("Firefox Focus"), "fo"))
+        assertEquals(2, Search.rank("Telegram", "gram"))
+        assertEquals(-1, Search.matchAt("uhr", "x"))
+    }
 }

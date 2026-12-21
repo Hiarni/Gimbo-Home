@@ -363,7 +363,7 @@ object SearchScope {
         if (s.searchFolders) add(FOLDERS)
         // Ohne Erlaubnis (später entzogen) fände der Filter nie etwas
         if (s.searchContacts && runCatching { ContactSearch.allowed(Apps.context) }.getOrDefault(true)) add(CONTACTS)
-        if (s.searchFiles) add(FILES)
+        if (s.searchFiles && runCatching { FileSearch.allowed(Apps.context) }.getOrDefault(true)) add(FILES)
         if (s.searchOwn || s.searchSettings) add(SETTINGS)
     }
 
@@ -401,7 +401,7 @@ object SearchScope {
 fun highlight(label: String, query: String): androidx.compose.ui.text.AnnotatedString {
     val q = Search.norm(query.trim())
     val l = Search.norm(label)
-    val i = if (q.isEmpty() || l.length != label.length) -1 else l.indexOf(q)
+    val i = if (q.isEmpty() || l.length != label.length) -1 else Search.matchAt(l, q)
     return androidx.compose.ui.text.buildAnnotatedString {
         append(label)
         if (i >= 0) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold), i, i + q.length)

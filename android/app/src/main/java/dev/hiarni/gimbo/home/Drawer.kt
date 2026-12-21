@@ -110,13 +110,24 @@ object Search {
         val q = norm(query.trim())
         if (q.isEmpty()) return 0
         val l = norm(label)
-        val i = l.indexOf(q)
+        val i = matchAt(l, q)
         return when {
             i < 0 -> if (initials(l).startsWith(q) && q.length >= 2) 2 else -1
             i == 0 -> 0
             !l[i - 1].isLetterOrDigit() -> 1
             else -> 2
         }
+    }
+
+    /** Beste Fundstelle von [q] in [l] (beide normiert): Anfang, sonst ein Wortanfang, sonst die erste („fo“ in „Firefox Focus“ → „Focus“). */
+    fun matchAt(l: String, q: String): Int {
+        val first = l.indexOf(q)
+        var j = first
+        while (j > 0) {
+            if (!l[j - 1].isLetterOrDigit()) return j
+            j = l.indexOf(q, j + 1)
+        }
+        return first
     }
 
     /** „Google Maps“ → „gm“: Suche nach Anfangsbuchstaben. */
@@ -183,8 +194,9 @@ private fun drawerApps(all: List<AppInfo>, s: Settings, groups: List<Pair<String
     }
     fun az(l: List<AppInfo>) = if (s.names.isEmpty()) l else java.text.Collator.getInstance().let { c -> l.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } }
     return when (s.drawerSort) {
-        "new" -> inTab.sortedByDescending { it.installed }
-        "used" -> inTab.sortedByDescending { usage[it.key]?.first ?: 0 } // stabil: bei gleicher Nutzung bleibt A–Z
+        // Stabil sortiert: bei Gleichstand bleibt A–Z, mit den eigenen Namen
+        "new" -> az(inTab).sortedByDescending { it.installed }
+        "used" -> az(inTab).sortedByDescending { usage[it.key]?.first ?: 0 }
         "custom" -> customOrder(inTab, { it.key }, s.drawerOrder, s.drawerNewTop, ::az)
         else -> az(inTab)
     }
