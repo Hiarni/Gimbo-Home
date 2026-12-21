@@ -270,13 +270,20 @@ object Chooser {
 
     /** Gespeicherte Wahl, einzige App oder Auswahl; ohne passende App [fallback]. */
     fun open(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null) {
-        val list = options(ctx, intent)
-        val saved = Store.settings.value.defaults[key]?.let { s -> list.firstOrNull { it.pkg == s } }
-        when {
-            saved != null -> launch(ctx, intent, saved)
-            list.size == 1 -> launch(ctx, intent, list[0])
-            list.isEmpty() -> if (fallback == null || !Actions.open(ctx, fallback)) Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found"))
-            else -> ask.value = Ask(key, title, intent, options(ctx, intent, icons = true))
+        val savedPkg = Store.settings.value.defaults[key]
+        val main = Handler(Looper.getMainLooper())
+        // Systemabfragen und Symbole im Hintergrund: mit mehreren Stores oder Hintergrund-Apps sonst spürbares Stocken
+        kotlin.concurrent.thread(name = "gimbo-chooser") {
+            val list = options(ctx, intent)
+            val pick = savedPkg?.let { s -> list.firstOrNull { it.pkg == s } } ?: list.singleOrNull()
+            val shown = if (pick == null && list.size > 1) options(ctx, intent, icons = true) else emptyList()
+            main.post {
+                when {
+                    pick != null -> launch(ctx, intent, pick)
+                    shown.isEmpty() -> if (fallback == null || !Actions.open(ctx, fallback)) Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found"))
+                    else -> ask.value = Ask(key, title, intent, shown)
+                }
+            }
         }
     }
 

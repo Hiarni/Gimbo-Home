@@ -9,6 +9,10 @@ import java.util.zip.ZipInputStream
 
 /** Launcher-Sicherung (ZIP mit Datenbank), Layout-Export (JSON) oder Launcher3-Datenbank (Tabelle „favorites“); nur lesen, Unpassendes fällt weg und wird gezählt. */
 object LauncherImport {
+    /** Spalten der Tabelle favorites, die der Umzug liest (keine Bilder). */
+    private val FAVORITE_COLUMNS = listOf("_id", "title", "intent", "container", "screen", "cellX", "cellY", "spanX", "spanY", "itemType", "appWidgetProvider", "profileId", "rank")
+    private val TEXT_COLUMNS = setOf("title", "intent", "appWidgetProvider")
+
     /** Eine Zeile der Tabelle „favorites“ (Launcher3-Aufbau). */
     data class Row(
         val id: Long, val title: String?, val intent: String?, val container: Long, val screen: Long,
@@ -318,13 +322,17 @@ object LauncherImport {
             }
             if ("favorites" !in tables) return null
             val screens: Map<Long, Int>? = if ("workspaceScreens" in tables) runCatching<Map<Long, Int>?> {
-                db.rawQuery("SELECT * FROM workspaceScreens", null).use { c ->
+                db.rawQuery("SELECT _id, screenRank FROM workspaceScreens", null).use { c ->
                     val id = c.getColumnIndex("_id")
                     val rank = c.getColumnIndex("screenRank")
                     if (id < 0 || rank < 0) null else buildMap<Long, Int> { while (c.moveToNext()) put(c.getLong(id), c.getInt(rank)) }
                 }
             }.getOrNull() else null
-            val rows = db.rawQuery("SELECT * FROM favorites LIMIT ${Layout.MAX_ITEMS}", null).use { c ->
+            // Nur gebrauchte Spalten, Texte gekürzt: die Bildspalte oder eine riesige Zeile ließe sonst den ganzen Umzug scheitern
+            val have = db.rawQuery("PRAGMA table_info(favorites)", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(1)) } }
+            val select = FAVORITE_COLUMNS.filter { it in have }.joinToString { if (it in TEXT_COLUMNS) "substr(\"$it\", 1, 2048) AS \"$it\"" else "\"$it\"" }
+            if (select.isEmpty()) return null
+            val rows = db.rawQuery("SELECT $select FROM favorites LIMIT ${Layout.MAX_ITEMS}", null).use { c ->
                 fun col(n: String) = c.getColumnIndex(n)
                 val iId = col("_id"); val iTitle = col("title"); val iIntent = col("intent"); val iCont = col("container")
                 val iScreen = col("screen"); val iX = col("cellX"); val iY = col("cellY"); val iW = col("spanX"); val iH = col("spanY")

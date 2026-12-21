@@ -665,4 +665,14 @@ class AusbauTest {
         val drawer = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
         assertTrue(drawer.substringAfter("fun ScopeButton(").substringBefore("\n}\n").contains("keyboard?.show()"))
     }
+
+    /** Systemabfragen nicht beim Aufbau der Oberfläche; Umzug liest keine Bildspalte. */
+    @Test fun ohneHauptthreadAbfragen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertFalse(src("Editing.kt").contains("remember { IconPacks.installed(ctx) }"))
+        assertTrue(src("Sheets.kt").substringAfter("fun open(ctx: Context, key: String").substringBefore("\n    }\n").contains("thread("))
+        val imp = src("Import.kt")
+        assertFalse(imp.contains("SELECT * FROM"))
+        assertTrue(imp.contains("PRAGMA table_info(favorites)"))
+    }
 }

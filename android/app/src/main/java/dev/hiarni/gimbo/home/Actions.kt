@@ -250,6 +250,8 @@ object Torch {
     private val state = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private var registered = false
     private var pending = false
+    /** Kamera mit Blitz: einmal gesucht, die Liste der Kameras ändert sich nicht. */
+    private var flash: String? = null
 
     fun toggle(ctx: Context) {
         val cm = ctx.getSystemService(CameraManager::class.java) ?: return
@@ -267,8 +269,8 @@ object Torch {
             main.postDelayed({ pending = false; toggle(ctx) }, 150)
             return
         }
-        val id = runCatching { cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
-            ?: return Apps.toast(ctx, t("Kein Blitzlicht gefunden", "No flashlight found"))
+        val id = flash ?: runCatching { cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
+            ?.also { flash = it } ?: return Apps.toast(ctx, t("Kein Blitzlicht gefunden", "No flashlight found"))
         val on = state[id] == true
         runCatching { cm.setTorchMode(id, !on); state[id] = !on }.onFailure { Apps.toast(ctx, t("Taschenlampe gerade nicht verfügbar", "Flashlight not available right now")) }
     }

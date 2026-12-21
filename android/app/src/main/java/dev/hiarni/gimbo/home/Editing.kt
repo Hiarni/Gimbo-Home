@@ -423,8 +423,11 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
 @Composable
 fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val ctx = LocalContext.current
-    val packs = remember { IconPacks.installed(ctx) }
-    var pack by remember { mutableStateOf(packs.singleOrNull()?.first) }
+    // Paketsuche fragt das System mehrfach: im Hintergrund, nicht beim Aufbau des Fensters
+    val found by androidx.compose.runtime.produceState<List<Pair<String, String>>?>(null) { value = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
+    val packs = found ?: emptyList()
+    var pack by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(found) { if (pack == null) found?.singleOrNull()?.let { pack = it.first } }
     var query by remember { mutableStateOf("") }
     var names by remember(pack) { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(pack) {
