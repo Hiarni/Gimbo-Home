@@ -123,6 +123,12 @@ private const val OPEN_FOLDER = "\u0000open"
 /** Faktor für endloses Blättern (so weit kommt niemand). */
 const val LOOP = 1000
 
+/** Seiten, die neben der sichtbaren aufgebaut bleiben: ohne Endlos alle, beim Ziehen samt der neuen Seite (die Ausgangsseite darf nie wegfallen). */
+internal fun keptPages(loop: Boolean, dragging: Boolean, pages: Int) = if (loop) (if (dragging) pages else maxOf(1, pages / 2)) else pages
+
+/** Endlos: welche Kopie einer Seite das echte Widget bekommt (jede Seite genau einmal um [center]). */
+internal fun isLiveCopy(index: Int, center: Int, pages: Int) = (index - center).let { d -> d >= -((pages - 1) / 2) && d <= pages / 2 }
+
 /** Leere Seiten nur aufräumen, wenn so eingestellt (sonst bleiben angelegte Startbildschirme stehen). */
 fun tidyPages(items: List<Item>): List<Item> {
     val s = Store.settings.value
@@ -336,9 +342,12 @@ fun HomeScreen(state: HomeState) {
                 SideEffect { state.gridIcon = spec.dp.value }
                 // Alle Seiten bleiben aufgebaut (wie Launcher3): Widgets weiter Seiten bleiben aktuell und die Seitenübersicht hat ihr Bild.
                 // Endlos: jede Seite einmal um die aktuelle herum; eine doppelt erfasste zeigt nur das Bild ihrer Widgets.
-                HorizontalPager(pager, beyondViewportPageCount = if (loop) maxOf(1, pages / 2) else pages - 1, key = { it }, modifier = Modifier.fillMaxSize()) { index ->
+                // Während des Ziehens bleibt die Ausgangsseite aufgebaut und ihr Widget echt: sonst bricht das Ziehen ab, wenn sie aus dem Fenster fällt
+                val frozen = remember(pager) { intArrayOf(pager.currentPage) }
+                val center by remember(pager) { derivedStateOf { if (state.drag == null) pager.currentPage.also { frozen[0] = it } else frozen[0] } }
+                HorizontalPager(pager, beyondViewportPageCount = keptPages(loop, dragging, pages), key = { it }, modifier = Modifier.fillMaxSize()) { index ->
                     val page = if (loop) index % pages else index
-                    val live = !loop || (index - pager.currentPage).let { d -> d >= -((pages - 1) / 2) && d <= pages / 2 }
+                    val live = !loop || isLiveCopy(index, center, pages)
                     androidx.compose.runtime.CompositionLocalProvider(LocalWidgetLive provides live) {
                     Box(
                         Modifier.fillMaxSize().pageTransition(pager, index, s.transition).pointerInput(page, s.doubleTap) {

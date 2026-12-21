@@ -560,4 +560,17 @@ class AusbauTest {
         assertEquals(listOf(Action.FILTER, Action.ASSISTANT), Settings.fromJson(old).drawerSearchButtons)
         assertEquals(listOf(Action.ASSISTANT), Settings.fromJson(Settings(drawerSearchButtons = listOf(Action.ASSISTANT)).toJson()).drawerSearchButtons)
     }
+
+    @Test fun ziehenHaeltAusgangsseite() {
+        // Ohne Endlos: von Seite 0 bis zur neuen Seite (Index = Seitenzahl) bleibt Seite 0 im Fenster
+        for (pages in 1..12) assertTrue(keptPages(loop = false, dragging = true, pages = pages) >= pages)
+        // Endlos: beim Ziehen bleibt eine ganze Runde aufgebaut, und jede Seite hat um die Mitte genau eine echte Kopie
+        for (pages in 2..12) {
+            assertTrue(keptPages(loop = true, dragging = true, pages = pages) >= pages)
+            val c = pages * 500
+            val live = (c - pages..c + pages).filter { isLiveCopy(it, c, pages) }
+            assertEquals((0 until pages).toSet(), live.map { it % pages }.toSet())
+            assertEquals(pages, live.size)
+        }
+    }
 }
