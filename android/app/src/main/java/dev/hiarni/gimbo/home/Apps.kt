@@ -145,6 +145,8 @@ object Apps {
             val serial = serial(user)
             // Erst entfernen, wenn die App wirklich weg ist (nicht nur kurz während eines Updates)
             if (new.any { it.pkg == pkg && it.serial == serial }) return@reload
+            // Neu installiert zählt wieder als neu
+            autoAdded.removeAll { it.startsWith("$pkg/") && it.endsWith("#$serial") }
             val before = Store.items.value
             Store.edit { items -> items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) } }
             // IDs der weggefallenen Widgets gleich freigeben

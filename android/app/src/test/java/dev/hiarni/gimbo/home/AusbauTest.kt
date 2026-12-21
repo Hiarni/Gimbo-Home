@@ -711,6 +711,8 @@ class AusbauTest {
             Item(4, Kind.APP, 2, 0, 1, 0, pkg = "a", cls = "a.M"),
             Item(5, Kind.APP, 2, 0, 2, 0, pkg = "b", cls = "b.M"),
         )
+        val apps = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue("Neuinstallation nach Deinstallation blockiert", apps.substringAfter("onPackageRemoved").substringBefore("override fun").contains("autoAdded.removeAll"))
         val out = withoutUsers(items) { it == 0L }
         assertEquals(listOf(2L, 4L, 5L), out.map { it.id }.sorted())
     }
