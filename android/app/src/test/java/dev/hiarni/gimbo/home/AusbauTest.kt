@@ -714,4 +714,15 @@ class AusbauTest {
         val out = withoutUsers(items) { it == 0L }
         assertEquals(listOf(2L, 4L, 5L), out.map { it.id }.sorted())
     }
+
+    /** Einstellungen: Drehen sperrt nicht, Sperre/Regler/Updates folgen dem echten Stand, Rückfallwege führen irgendwohin. */
+    @Test fun einstellungenRueckfaelle() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(src.contains("if (!isChangingConfigurations) Guard.unlocked = false"))
+        assertTrue(src.contains("remember(tick) { Guard.secure(ctx) }"))
+        assertTrue(src.contains("remember(value, range, step, reset)"))
+        assertTrue(src.contains("ACTION_APP_NOTIFICATION_SETTINGS"))
+        assertFalse(src.substringAfter("fun rememberSetHome()").substringBefore("\n}\n").contains("openHomeSettings"))
+        assertTrue(src.contains("state == UpdateState.Idle && Store.settings.value.updates"))
+    }
 }

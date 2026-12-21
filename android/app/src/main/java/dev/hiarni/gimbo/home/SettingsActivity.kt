@@ -151,7 +151,8 @@ class SettingsActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         Store.flush()
-        Guard.unlocked = false
+        // Drehen, Hell/Dunkel, geteilter Bildschirm: kein Verlassen, die Liste bleibt offen
+        if (!isChangingConfigurations) Guard.unlocked = false
     }
 }
 
@@ -337,7 +338,9 @@ private fun Toggle(title: String, sub: String? = null, value: Boolean, onChange:
 @Composable
 private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, format: (Int) -> String = { it.toString() }, onChange: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val st = remember(value, range, step) {
+    // Nach dem Loslassen neu: wurde der Wert begrenzt (z. B. Seiten mit Symbolen), springt der Regler auf den gültigen
+    var reset by remember { mutableIntStateOf(0) }
+    val st = remember(value, range, step, reset) {
         androidx.compose.material3.SliderState(value.toFloat(), (range.last - range.first) / step - 1, range.first.toFloat()..range.last.toFloat())
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
@@ -347,7 +350,7 @@ private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, for
         }
         Slider(
             st, { st.value = it },
-            onValueChangeFinished = { onChange((st.value / step).roundToInt() * step) },
+            onValueChangeFinished = { onChange((st.value / step).roundToInt() * step); reset++ },
             colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
         )
     }
@@ -924,7 +927,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
     val stopProtect = rememberUnlock { set { it.copy(protectHidden = false) } }
     Group {
         Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
-        val secure = remember { Guard.secure(ctx) }
+        // Neu prüfen bei jeder Rückkehr: die Bildschirmsperre wird oft erst jetzt eingerichtet
+        val secure = remember(tick) { Guard.secure(ctx) }
         Toggle(t("Liste schützen", "Protect the list"),
             if (secure) t("Nur nach Fingerabdruck oder PIN des Geräts", "Only after fingerprint or device PIN") else t("Erst eine Bildschirmsperre einrichten", "Set up a screen lock first"),
             s.protectHidden) { v -> if (!v) stopProtect() else if (secure) { Guard.unlocked = true; set { it.copy(protectHidden = true) } } }
@@ -1378,7 +1382,12 @@ private fun AccessPage(tick: Int) {
     val access = remember(tick) { Actions.accessibilityOn(ctx) }
     val battery = remember(tick) { Actions.ignoresBattery(ctx) }
     var notify by remember(tick) { mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notify = it }
+    val asked = remember { longArrayOf(0L) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        notify = ok
+        // Zweimal abgelehnt: Android fragt nicht mehr und antwortet sofort; dann die Benachrichtigungs-Einstellungen der App
+        if (!ok && System.currentTimeMillis() - asked[0] < 700) Actions.open(ctx, Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+    }
     Group(t("Nötig", "Required")) {
         Status(t("Standard-Startbildschirm", "Default home app"), t("Damit die Home-Taste hierher führt", "So the home button leads here"), home) {
             setHome()
@@ -1388,7 +1397,7 @@ private fun AccessPage(tick: Int) {
     Group(t("Für Extras", "For extras")) {
         Status(t("Benachrichtigungszugriff", "Notification access"), t("Für die Marken an den Symbolen", "For the dots on icons"), badges) { Actions.openNotificationAccess(ctx) }
         Status(t("Bedienungshilfe", "Accessibility"), t("Nur für Sperren und „Letzte Apps“ per Geste", "Only for lock and “Recent apps” gestures"), access) { Actions.openAccessibility(ctx) }
-        if (Build.VERSION.SDK_INT >= 33) Status(t("Benachrichtigungen", "Notifications"), t("Für den Hinweis auf Updates", "For update notices"), notify) { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        if (Build.VERSION.SDK_INT >= 33) Status(t("Benachrichtigungen", "Notifications"), t("Für den Hinweis auf Updates", "For update notices"), notify) { asked[0] = System.currentTimeMillis(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
     if (!badges || !access) RestrictedHint()
     if (Actions.strictMaker) Group(t("Für deinen Hersteller", "For your device maker")) {
@@ -1408,9 +1417,10 @@ private fun rememberSetHome(): () -> Unit {
     val started = remember { longArrayOf(0L) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         // Nur wenn Android die Abfrage gar nicht gezeigt hat (kommt sofort zurück); wer bewusst ablehnt, bleibt hier.
-        if (Build.VERSION.SDK_INT >= 29 && !Actions.isDefaultHome(ctx) && System.currentTimeMillis() - started[0] < 700) Actions.openHomeSettings(ctx)
+        if (Build.VERSION.SDK_INT >= 29 && !Actions.isDefaultHome(ctx) && System.currentTimeMillis() - started[0] < 700) Actions.switchHome(ctx)
     }
-    return { started[0] = System.currentTimeMillis(); runCatching { launcher.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.openHomeSettings(ctx) } }
+    // Ohne passende Systemseite (manche Geräte mit Android 8/9): die Rückfallkette über Standard-Apps und Einstellungen
+    return { started[0] = System.currentTimeMillis(); runCatching { launcher.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.switchHome(ctx) } }
 }
 
 /** Ab Android 13 sperrt das System bei Apps aus dem Browser Benachrichtigungszugriff und Bedienungshilfen, bis man sie freigibt. */
@@ -1647,7 +1657,8 @@ private fun AboutPage(go: (String) -> Unit) {
     val uri = LocalUriHandler.current
     val c = MaterialTheme.colorScheme
     val state = Updater.state
-    LaunchedEffect(Unit) { if (state == UpdateState.Idle) thread { Updater.check(ctx) } }
+    // Mit abgeschalteter Prüfung nicht von selbst bei GitHub fragen; „Jetzt prüfen“ bleibt
+    LaunchedEffect(Unit) { if (state == UpdateState.Idle && Store.settings.value.updates) thread { Updater.check(ctx) } }
     val info = (state as? UpdateState.Available)?.info
     val busy = state == UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
     Group {
