@@ -796,4 +796,15 @@ class AusbauTest {
         assertTrue(src("Drawer.kt").contains("\"used\" -> az(inTab).sortedByDescending"))
         assertTrue(src("Finder.kt").contains("s.searchFiles && runCatching { FileSearch.allowed"))
     }
+
+    /** Gesten-Auswahl, Vorschauen, Widget-Liste und „Sicherung speichern“ verraten geschützte ausgeblendete Apps nicht. */
+    @Test fun geschuetzteAppsUeberall() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val set = src("SettingsActivity.kt")
+        assertTrue(set.contains("items(pickableApps(), key"))
+        assertTrue(set.contains("val all = pickableApps()"))
+        assertTrue(set.contains("(previewApps() + pickableApps())"))
+        assertTrue(set.contains("if (Store.settings.value.protectHidden) save() else export.launch"))
+        assertTrue(src("Overlays.kt").contains("!in block }"))
+    }
 }

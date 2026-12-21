@@ -524,7 +524,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
 }
 
 /** Apps zur Auswahl; ausgeblendete fehlen, solange ihre Liste geschützt und nicht entsperrt ist. */
-private fun pickableApps(): List<AppInfo> {
+internal fun pickableApps(): List<AppInfo> {
     val s = Store.settings.value
     return Apps.list.value.let { l -> if (hiddenLocked()) l.filter { it.key !in s.hidden } else l }
 }

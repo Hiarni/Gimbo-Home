@@ -1040,7 +1040,7 @@ private fun HiddenPage() {
 
 /** Erste fünf Apps des Docks, sonst der Liste: daran zeigt jede Option ihre Wirkung. */
 private fun previewApps(): List<AppInfo> {
-    val all = Apps.list.value
+    val all = pickableApps()
     val dock = Store.items.value.filter { it.kind == Kind.APP && it.inDock }.sortedBy { it.x }
         .mapNotNull { i -> all.firstOrNull { it.pkg == i.pkg && it.cls == i.cls && it.serial == i.user } }
     return (dock + all).distinctBy { it.key }.take(5)
@@ -1170,7 +1170,7 @@ private val PreviewKids = listOf(0xFFE5484D, 0xFF2FA36B, 0xFFF08A24, 0xFF8B5CF6,
 
 @Composable
 private fun FolderStylePreview(style: String) {
-    val sample = remember(Apps.list.value) { (previewApps() + Apps.list.value).distinctBy { it.key }.take(9) }
+    val sample = remember(Apps.list.value) { (previewApps() + pickableApps()).distinctBy { it.key }.take(9) }
     val items = remember(sample) {
         listOf(Item(1, Kind.FOLDER, DESKTOP)) + sample.mapIndexed { i, a -> Item(10L + i, Kind.APP, 1, 0, i, 0, pkg = a.pkg, cls = a.cls, user = a.serial) }
     }
@@ -1319,7 +1319,7 @@ private fun AppPick(onPick: (String) -> Unit) {
     }
     if (open) Column(Modifier.heightIn(max = 320.dp)) {
         LazyColumn {
-            items(Apps.list.value, key = { it.key }) { a ->
+            items(pickableApps(), key = { it.key }) { a ->
                 Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(a.key) }.padding(vertical = 9.dp, horizontal = 12.dp))
             }
         }
@@ -1518,9 +1518,11 @@ private fun BackupPage() {
         set { it.copy(backupFolder = uri.toString()) }
         Store.flush()
     }
+    // Die Datei enthält die Liste ausgeblendeter Apps: bei geschützter Liste erst entsperren, wie beim Laden
+    val save = rememberUnlock { export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json") }
     Group(t("Von Hand", "Manual")) {
         Nav(Ic.Upload, t("Sicherung speichern", "Save backup"), t("Startbildschirm, alle Einstellungen und eigene Symbole in eine Datei", "Home screen, all settings and custom icons to a file")) {
-            export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json")
+            if (Store.settings.value.protectHidden) save() else export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json")
         }
         Nav(Ic.Download, t("Sicherung laden", "Load backup"), t("Ersetzt Startbildschirm und Einstellungen", "Replaces home screen and settings")) {
             import.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
