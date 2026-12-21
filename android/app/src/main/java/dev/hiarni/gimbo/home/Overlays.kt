@@ -86,6 +86,7 @@ import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -126,9 +127,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
             m.group != null -> {
                 val g = m.group
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(group = g) })
-                add(Entry(Ic.Apps, t("Apps der Gruppen", "Apps in groups")) {
-                    close(); Actions.open(ctx, SettingsActivity.page(ctx, "groups"))
-                })
+                add(Entry(Ic.Apps, t("Apps auswählen", "Select apps")) { close(); state.pickGroup = g })
                 if (s.groups.any { it.first == g }) add(Entry(Ic.Close, t("Gruppe auflösen", "Ungroup")) {
                     close(); Store.update { st -> st.copy(groups = st.groups.filter { it.first != g }, icons = st.icons - groupKey(g)) }
                 })
@@ -185,7 +184,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 if (!s.lockLayout && stack.size > 1) add(Entry(Ic.Close, t("Aus dem Stapel nehmen", "Remove from stack")) {
                     close()
                     Store.edit { Layout.removeFromStack(it, item.id, shown.id) }
-                    if (shown.widget >= 0) runCatching { Widgets.host.deleteAppWidgetId(shown.widget) }
+                    if (shown.widget >= 0) Widgets.delete(shown.widget)
                     state.stackIndex.remove(item.id)
                     // Ging die Basis, gehört die sichtbare Stelle nun zur neuen Basis
                     Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == item.page && it.x == item.x && it.y == item.y }
@@ -195,6 +194,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
             }
             item?.kind == Kind.FOLDER -> {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
+                if (!s.lockLayout) add(Entry(Ic.Plus, t("Apps auswählen", "Select apps")) { close(); state.pickFolder = item.id })
                 if (!s.lockLayout) add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
                     close(); Store.edit { tidyPages(Layout.unfold(it, item.id, s.grid)) }
                 })
@@ -215,7 +215,11 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     add(Entry(Ic.Folder, t("Gruppen", "Groups")) { close(); state.groupApp = app })
                     if (state.drawer > 0f) add(Entry(Ic.Tune, t("Reihenfolge ändern", "Change order")) { close(); state.drawerEdit = true })
                     add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.copy(hidden = it.hidden + app.key) } })
-                } else if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
+                } else if (!s.lockLayout) {
+                    add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
+                    // Lang drücken im offenen Ordner: auch von hier aus die Apps des Ordners wählen
+                    if (item!!.inFolder) add(Entry(Ic.Plus, t("Apps im Ordner auswählen", "Select apps in folder")) { close(); state.pickFolder = item.container })
+                }
                 if (item?.kind != Kind.SHORTCUT && !Apps.isSystem(p, u)) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, p, u) })
             }
         }
@@ -514,7 +518,18 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                 else -> Modifier.folderSize(s, cols > 4)
             }
             Column(
-                place.then(outer).folderWindow(s, shape, panel, text).pointerInput(Unit) { detectTapGestures { } }
+                // Lang drücken auf eine freie Stelle im Ordner: Apps auswählen
+                place.then(outer).folderWindow(s, shape, panel, text).pointerInput(id) {
+                    detectTapGestures(onLongPress = {
+                        // Lag ein Symbol unter dem Finger, hat dessen Menü Vorrang (beide Zeitgeber laufen gleichzeitig ab)
+                        scope.launch {
+                            kotlinx.coroutines.delay(60)
+                            if (state.menu == null && state.drag == null && !Store.settings.value.lockLayout) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickFolder = id
+                            }
+                        }
+                    })
+                }
                     .then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(18.dp),
             ) {
                 if (s.folderTitle) FolderTitle(itemLabel(folder), s, text, Modifier.clickable { state.edit = Edit(item = folder) })
@@ -740,6 +755,8 @@ fun Dialogs(state: HomeState) {
         NoticeHost(if (low) 24.dp else 120.dp)
         NewsHost(if (low) 80.dp else 176.dp)
         state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
+        state.pickFolder?.let { id -> FolderAppsDialog(id) { state.pickFolder = null } }
+        state.pickGroup?.let { g -> GroupAppsDialog(g) { state.pickGroup = null } }
         state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
         state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->
             state.addAction = null

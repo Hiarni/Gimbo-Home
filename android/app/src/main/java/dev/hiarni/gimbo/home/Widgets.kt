@@ -104,17 +104,8 @@ object Widgets {
             return true
         }
 
-        override fun onAttachedToWindow() {
-            super.onAttachedToWindow()
-            live[appWidgetId] = java.lang.ref.WeakReference(this)
-        }
-
         override fun onDetachedFromWindow() {
             removeCallbacks(longPress)
-            // Nur, wenn das letzte Bild älter als eine Minute ist: beim Drehen hängen alle Widgets ab, ein Bild je Widget reicht da
-            val now = android.os.SystemClock.uptimeMillis()
-            if (now - (shotAt[appWidgetId] ?: Long.MIN_VALUE / 2) > 60_000) capture()?.let { shots[appWidgetId] = it; shotAt[appWidgetId] = now }
-            if (live[appWidgetId]?.get() === this) live.remove(appWidgetId)
             super.onDetachedFromWindow()
         }
 
@@ -130,14 +121,31 @@ object Widgets {
         }
     }
 
-    // Nur im Hauptthread benutzt (Ansichten und Compose)
-    private val live = HashMap<Int, java.lang.ref.WeakReference<HostView>>()
+    // Nur im Hauptthread benutzt (Ansichten und Compose).
+    // Je Widget genau eine Ansicht: Android schickt Updates und geänderte Listen nur an die zuletzt erzeugte. Eine zweite
+    // (Seite neu aufgebaut, endloses Blättern) ließ die sichtbare bis zum Neustart veralten.
+    private val views = HashMap<Int, HostView>()
     private val shots = HashMap<Int, android.graphics.Bitmap>()
-    private val shotAt = HashMap<Int, Long>()
 
-    /** Bild für die Seitenübersicht: frisch, wenn das Widget gerade angezeigt wird, sonst das zuletzt gemachte. */
+    /** Die eine Ansicht zu [id]; hängt sie noch an einer alten Stelle, zieht sie hierher um. */
+    fun view(ctx: Context, id: Int, info: AppWidgetProviderInfo): AppWidgetHostView {
+        views[id]?.takeIf { it.context === ctx }?.let { v -> (v.parent as? android.view.ViewGroup)?.removeView(v); return v }
+        return host.createView(ctx, id, info).also { v -> if (v is HostView) views[id] = v }
+    }
+
+    /** Ansichten des beendeten Fensters freigeben (sonst hielten sie es im Speicher). */
+    fun release(ctx: Context) { views.values.removeAll { it.context === ctx } }
+
+    /** Widget endgültig entfernen: ID beim System freigeben, Ansicht und Bild vergessen. */
+    fun delete(id: Int) {
+        views.remove(id)
+        shots.remove(id)
+        runCatching { host.deleteAppWidgetId(id) }
+    }
+
+    /** Bild für die Seitenübersicht und Doppel beim endlosen Blättern: frisch aus der Ansicht, sonst das zuletzt gemachte. */
     fun shot(id: Int): android.graphics.Bitmap? {
-        live[id]?.get()?.capture()?.let { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() }
+        views[id]?.capture()?.let { shots[id] = it }
         return shots[id]
     }
 
@@ -216,7 +224,7 @@ object Widgets {
     fun cleanup(items: List<Item>, keep: Set<Int> = setOf(pendingId(), pinId())) {
         val used = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + keep
         shots.keys.retainAll(used)
-        shotAt.keys.retainAll(used)
+        views.keys.retainAll(used)
         runCatching { host.appWidgetIds }.getOrNull()?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }
     }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -24,12 +25,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -211,7 +215,7 @@ object SettingsSearch {
 
 /** Kontakte nur mit Erlaubnis und nur, wenn in den Einstellungen eingeschaltet; nichts wird gespeichert. */
 object ContactSearch {
-    class Contact(val name: String, val uri: Uri)
+    class Contact(val name: String, val uri: Uri, val photo: androidx.compose.ui.graphics.ImageBitmap? = null)
 
     fun allowed(ctx: Context) = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
@@ -220,16 +224,185 @@ object ContactSearch {
         if (q.length < 2 || !allowed(ctx)) return emptyList()
         val out = ArrayList<Contact>()
         val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(q))
-        val cols = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+        val cols = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.PHOTO_THUMBNAIL_URI)
         runCatching {
             ctx.contentResolver.query(uri, cols, null, null, null)?.use { c ->
                 while (c.moveToNext() && out.size < max) {
                     val name = c.getString(2) ?: continue
-                    out += Contact(name.take(60), ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1) ?: continue))
+                    val photo = c.getString(3)?.let { p -> thumb(ctx, p.toUri()) }
+                    out += Contact(name.take(60), ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1) ?: continue), photo)
                 }
             }
         }
         return out
+    }
+}
+
+/** Verknüpfungen aller Apps; einmal geladen, solange die Suche offen ist (höchstens eine halbe Minute alt). */
+object ShortcutSearch {
+    class Hit(val pkg: String, val id: String, val serial: Long, val label: String, val app: String)
+
+    @Volatile private var cache: Pair<Long, List<Hit>>? = null
+
+    fun find(query: String, max: Int = 4): List<Hit> {
+        if (query.trim().length < 2) return emptyList()
+        val now = android.os.SystemClock.uptimeMillis()
+        val all = cache?.takeIf { now - it.first < 30_000 }?.second ?: Apps.allShortcuts(pinned = true).map { sc ->
+            val serial = Apps.serial(sc.userHandle)
+            val app = Apps.list.value.firstOrNull { it.pkg == sc.`package` && it.serial == serial }?.let(Apps::label) ?: sc.`package`
+            Hit(sc.`package`, sc.id, serial, sc.shortLabel.toString(), app)
+        }.also { cache = now to it }
+        return Search.filter(all, query) { it.label }.take(max)
+    }
+}
+
+/** Dateien nur mit Erlaubnis und nur, wenn eingeschaltet. Gelesen wird allein der Index des Systems (Name, Art, Ordner); nichts wird gespeichert. */
+object FileSearch {
+    class Hit(val name: String, val uri: Uri, val mime: String, val where: String, val thumb: androidx.compose.ui.graphics.ImageBitmap? = null)
+
+    /** Zeichen nach Art der Datei, wenn es kein Vorschaubild gibt. */
+    fun glyph(mime: String) = when {
+        mime.startsWith("image/") -> Ic.Image
+        mime.startsWith("video/") -> Ic.Video
+        mime.startsWith("audio/") -> Ic.Music
+        mime == "application/vnd.android.package-archive" -> Ic.Apps
+        else -> Ic.File
+    }
+
+    fun allowed(ctx: Context) = if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
+        else ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    /** Ab Android 11 die Systemseite „Zugriff auf alle Dateien“ für Gimbo Home. */
+    @androidx.annotation.RequiresApi(30)
+    fun settingsIntent(ctx: Context): Intent =
+        Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, ("package:" + ctx.packageName).toUri())
+
+    fun find(ctx: Context, query: String, max: Int = 5): List<Hit> {
+        val q = query.trim()
+        if (q.length < 2 || !allowed(ctx)) return emptyList()
+        val files = android.provider.MediaStore.Files.getContentUri("external")
+        val name = android.provider.MediaStore.MediaColumns.DISPLAY_NAME
+        val mime = android.provider.MediaStore.MediaColumns.MIME_TYPE
+        @Suppress("DEPRECATION")
+        val path = if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.MediaStore.MediaColumns.RELATIVE_PATH else android.provider.MediaStore.MediaColumns.DATA
+        fun like(v: String) = "%" + v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        // LIKE ignoriert Groß/Klein nur bei A–Z: Umlaute klein, groß und mit großem Anfang einzeln fragen
+        val forms = listOf(q.lowercase(), q.uppercase(), q.lowercase().replaceFirstChar { it.uppercaseChar() }, q).distinct().map(::like)
+        val out = ArrayList<Hit>()
+        runCatching {
+            // Ordner haben keine Art; versteckte Dateien (Punkt am Anfang) bleiben draußen
+            ctx.contentResolver.query(files, arrayOf(android.provider.BaseColumns._ID, name, mime, path),
+                "(" + forms.joinToString(" OR ") { "$name LIKE ? ESCAPE '\\'" } + ") AND $mime IS NOT NULL AND $name NOT LIKE '.%'", forms.toTypedArray(),
+                android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { c ->
+                while (c.moveToNext() && out.size < max) {
+                    val n = c.getString(1) ?: continue
+                    val p = c.getString(3).orEmpty().let { if (android.os.Build.VERSION.SDK_INT >= 29) it else it.substringBeforeLast('/').substringAfter("/0/") }
+                    val uri = android.content.ContentUris.withAppendedId(files, c.getLong(0))
+                    val type = c.getString(2) ?: "*/*"
+                    // Vorschau für Bilder, Videos und Musik (Albumbild); das System hält sie ohnehin bereit
+                    val small = if (android.os.Build.VERSION.SDK_INT >= 29 && (type.startsWith("image/") || type.startsWith("video/") || type.startsWith("audio/")))
+                        runCatching { ctx.contentResolver.loadThumbnail(uri, android.util.Size(96, 96), null).asImageBitmap() }.getOrNull() else null
+                    out += Hit(n.take(80), uri, type, p.trimEnd('/').take(60), small)
+                }
+            }
+        }
+        return out
+    }
+
+    fun open(ctx: Context, f: Hit) {
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(f.uri, f.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (!Actions.open(ctx, i)) Apps.toast(ctx, t("Keine App für diese Datei", "No app for this file"))
+    }
+}
+
+/** Bildchen aus einer Inhalts-Adresse (Kontaktfoto), klein gelesen. */
+private fun thumb(ctx: Context, uri: Uri): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+    ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+}.getOrNull()
+
+/** Worauf sich die Suche beschränken lässt (Filter im Suchfeld). */
+object SearchScope {
+    const val ALL = ""
+    const val APPS = "apps"
+    const val SHORTCUTS = "shortcuts"
+    const val FOLDERS = "folders"
+    const val CONTACTS = "contacts"
+    const val FILES = "files"
+    const val SETTINGS = "settings"
+
+    /** Nur die eingeschalteten Arten. */
+    fun available(s: Settings) = buildList {
+        add(ALL); add(APPS)
+        if (s.searchShortcuts) add(SHORTCUTS)
+        if (s.searchFolders) add(FOLDERS)
+        if (s.searchContacts) add(CONTACTS)
+        if (s.searchFiles) add(FILES)
+        if (s.searchOwn || s.searchSettings) add(SETTINGS)
+    }
+
+    fun label(k: String) = when (k) {
+        APPS -> t("Apps", "Apps")
+        SHORTCUTS -> t("Verknüpfungen", "Shortcuts")
+        FOLDERS -> t("Ordner", "Folders")
+        CONTACTS -> t("Kontakte", "Contacts")
+        FILES -> t("Dateien", "Files")
+        SETTINGS -> t("Einstellungen", "Settings")
+        else -> t("Alles", "Everything")
+    }
+
+    fun icon(k: String) = when (k) {
+        APPS -> Ic.Apps
+        SHORTCUTS -> Ic.Link
+        FOLDERS -> Ic.Folder
+        CONTACTS -> Ic.Person
+        FILES -> Ic.File
+        SETTINGS -> Ic.Settings
+        else -> Ic.Search
+    }
+
+    /** Text im leeren Suchfeld. */
+    fun hint(k: String) = when (k) {
+        ALL, APPS -> t("Apps suchen", "Search apps")
+        else -> t("${label(k)} suchen", "Search ${label(k).lowercase()}")
+    }
+}
+
+/** Der Teil von [label], auf den [query] passt, fett (ohne Groß/Klein und Akzente wie die Suche selbst). */
+fun highlight(label: String, query: String): androidx.compose.ui.text.AnnotatedString {
+    val q = Search.norm(query.trim())
+    val l = Search.norm(label)
+    val i = if (q.isEmpty() || l.length != label.length) -1 else l.indexOf(q)
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(label)
+        if (i >= 0) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold), i, i + q.length)
+    }
+}
+
+/** Seiten der eigenen Einstellungen, über Titel und Stichwörter. */
+object OwnSettingsSearch {
+    private val WORDS = listOf(
+        "home" to "startbildschirm raster grid spalten reihen namen beschriftung labels suchleiste search bar sperren lock",
+        "pages" to "seiten pages endlos loop übergang transition",
+        "wallpaper" to "hintergrund wallpaper abdunkeln dim",
+        "dock" to "dock leiste bar",
+        "drawer" to "app-übersicht schublade drawer suche search sortieren sort",
+        "icons" to "symbole icons symbolpaket icon pack form shape größe size",
+        "folders" to "ordner folder vorschau preview fenster",
+        "gestures" to "gesten gestures wischen swipe doppelt tippen double tap finger",
+        "badges" to "benachrichtigungsmarken marken punkte dots badges zahl",
+        "look" to "darstellung erscheinungsbild thema theme dunkel dark hell light schrift font",
+        "hidden" to "ausgeblendete apps verstecken hide hidden",
+        "access" to "berechtigungen permissions akku battery standard default",
+        "backup" to "sicherung backup wiederherstellen restore importieren import exportieren export",
+        "about" to "über about version update aktualisierung",
+    )
+
+    fun find(query: String, max: Int = 2): List<String> {
+        if (query.trim().length < 2) return emptyList()
+        return WORDS.mapNotNull { (key, words) ->
+            val r = Search.rank(settingsTitle(key), query).takeIf { it >= 0 } ?: words.split(' ').map { Search.rank(it, query) }.filter { it >= 0 }.minOrNull()?.plus(3)
+            r?.let { key to it }
+        }.sortedBy { it.second }.take(max).map { it.first }
     }
 }
 
@@ -254,41 +427,124 @@ private fun copy(ctx: Context, s: String) {
     if (android.os.Build.VERSION.SDK_INT < 33) Apps.toast(ctx, t("Kopiert", "Copied"))
 }
 
-/** Unter den Apps: Einstellungen, Kontakte, Websuche. */
+/** Was außer Apps gesucht wird, auf einen Blick: Ordner, Verknüpfungen, Kontakte, Dateien. */
+private class Found(
+    val folders: List<Item> = emptyList(),
+    val shortcuts: List<ShortcutSearch.Hit> = emptyList(),
+    val contacts: List<ContactSearch.Contact> = emptyList(),
+    val files: List<FileSearch.Hit> = emptyList(),
+)
+
+/** Unter den Apps, je Art ein Abschnitt mit Überschrift: Ordner, Verknüpfungen, Kontakte, Dateien, Einstellungen, Weitersuchen.
+ *  Mit Filter nur diese Art, dafür mehr Treffer. */
 @Composable
-fun SearchExtras(query: String, text: Color) {
+fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.coroutines.CoroutineScope) {
     val ctx = LocalContext.current
     val s = Store.settings.value
-    val pages = remember(query, s.searchSettings) { if (s.searchSettings) SettingsSearch.find(query) else emptyList() }
+    val only = state.searchScope
+    fun wants(k: String) = only == SearchScope.ALL || only == k
+    val many = only != SearchScope.ALL
+    val pages = remember(query, s.searchSettings, only) { if (s.searchSettings && wants(SearchScope.SETTINGS)) SettingsSearch.find(query, if (many) 8 else 3) else emptyList() }
+    val own = remember(query, s.searchOwn, only) { if (s.searchOwn && wants(SearchScope.SETTINGS)) OwnSettingsSearch.find(query, if (many) 8 else 2) else emptyList() }
+    val store = remember(s.searchStore) { s.searchStore && Chooser.options(ctx, storeSearch("x")).isNotEmpty() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
-    val contacts by produceState(emptyList<ContactSearch.Contact>(), query, s.searchContacts) {
-        if (!s.searchContacts) { value = emptyList(); return@produceState }
+    val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles) {
         delay(150) // erst wenn das Tippen kurz ruht
-        value = withContext(Dispatchers.IO) { ContactSearch.find(ctx, query) }
-    }
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        for (c in contacts) ExtraRow(Ic.Person, c.name, t("Kontakt", "Contact"), text, initial = c.name.firstOrNull()?.uppercaseChar()) {
-            Actions.open(ctx, Intent(Intent.ACTION_VIEW, c.uri))
+        val items = Store.items.value
+        val max = if (many) 30 else 0
+        value = withContext(Dispatchers.IO) {
+            Found(
+                folders = if (!s.searchFolders || !wants(SearchScope.FOLDERS) || query.trim().length < 2) emptyList()
+                    else Search.filter(items.filter { it.kind == Kind.FOLDER && !it.label.isNullOrBlank() }, query) { it.label.orEmpty() }.take(maxOf(max, 3)),
+                shortcuts = if (s.searchShortcuts && wants(SearchScope.SHORTCUTS)) ShortcutSearch.find(query, maxOf(max, 4)) else emptyList(),
+                contacts = if (s.searchContacts && wants(SearchScope.CONTACTS)) ContactSearch.find(ctx, query, maxOf(max, 4)) else emptyList(),
+                files = if (s.searchFiles && wants(SearchScope.FILES)) FileSearch.find(ctx, query, maxOf(max, 5)) else emptyList(),
+            )
         }
-        for (p in pages) ExtraRow(Ic.Settings, p.label, t("Android-Einstellungen", "Android settings"), text) { SettingsSearch.open(ctx, p) }
-        if (s.searchWeb) ExtraRow(Ic.Search, t("„$query“ im Web suchen", "Search the web for “$query”"), null, text) { webSearch(ctx, query) }
+    }
+    val small = with(density) { 36.dp.roundToPx() }
+    val badge = with(density) { 18.dp.roundToPx() }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        if (found.folders.isNotEmpty()) Section(t("Ordner", "Folders"), text) {
+            val all = Store.items.value
+            for (f in found.folders) key(f.id) {
+                ExtraRow(Ic.Folder, highlight(f.label.orEmpty(), query), t("Ordner", "Folder"), text,
+                    image = { FolderIcon(f, all, IconSpec(36.dp, small), 0) }) {
+                    state.closeDrawer(scope); state.folderAt = null; state.folder = f.id
+                }
+            }
+        }
+        if (found.shortcuts.isNotEmpty()) Section(t("Verknüpfungen", "Shortcuts"), text) {
+            for (h in found.shortcuts) key(h.pkg, h.id, h.serial) {
+                val img = shortcutIcon(h.pkg, h.id, h.serial, small)
+                // Kleines App-Symbol unten rechts: man sieht gleich, zu welcher App die Verknüpfung gehört
+                val app = Apps.list.value.firstOrNull { it.pkg == h.pkg && it.serial == h.serial }
+                val appImg = app?.let { appIcon(it.pkg, it.cls, it.serial, badge) }
+                ExtraRow(Ic.Link, highlight(h.label, query), h.app, text, image = img?.let { i -> {
+                    Box(Modifier.size(36.dp)) {
+                        IconImage(i, IconSpec(36.dp, small))
+                        if (appImg != null) Box(Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 3.dp)) { IconImage(appImg, IconSpec(18.dp, badge)) }
+                    }
+                } }) {
+                    Apps.startShortcut(ctx, h.pkg, h.id, h.serial); state.closeDrawer(scope)
+                }
+            }
+        }
+        if (found.contacts.isNotEmpty()) Section(t("Kontakte", "Contacts"), text) {
+            for (c in found.contacts) key(c.uri) { ExtraRow(Ic.Person, highlight(c.name, query), t("Kontakt", "Contact"), text, initial = c.name.firstOrNull()?.uppercaseChar(),
+                image = c.photo?.let { p -> { androidx.compose.foundation.Image(p, null, Modifier.size(36.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } }) {
+                Actions.open(ctx, Intent(Intent.ACTION_VIEW, c.uri))
+            } }
+        }
+        if (found.files.isNotEmpty()) Section(t("Dateien", "Files"), text) {
+            for (f in found.files) key(f.uri) { ExtraRow(FileSearch.glyph(f.mime), highlight(f.name, query), f.where.ifEmpty { t("Datei", "File") }, text,
+                image = f.thumb?.let { p -> { androidx.compose.foundation.Image(p, null, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } }) {
+                FileSearch.open(ctx, f)
+            } }
+        }
+        if (own.isNotEmpty() || pages.isNotEmpty()) Section(t("Einstellungen", "Settings"), text) {
+            for (k in own) ExtraRow(Ic.Tune, highlight(settingsTitle(k), query), "Gimbo Home", text) { Actions.open(ctx, SettingsActivity.page(ctx, k)) }
+            for (p in pages) ExtraRow(Ic.Settings, highlight(p.label, query), t("Android", "Android"), text) { SettingsSearch.open(ctx, p) }
+        }
+        if (!many && (s.searchWeb || store)) Section(t("Weitersuchen", "Search elsewhere"), text) {
+            if (s.searchWeb) ExtraRow(Ic.Globe, androidx.compose.ui.text.AnnotatedString(t("„$query“ im Web", "“$query” on the web")), null, text) { webSearch(ctx, query) }
+            if (store) ExtraRow(Ic.Store, androidx.compose.ui.text.AnnotatedString(t("„$query“ im App-Store", "“$query” in the app store")), null, text) {
+                Chooser.open(ctx, Chooser.MARKET, t("App-Store", "App store"), storeSearch(query))
+            }
+        }
     }
 }
 
+/** Überschrift über einer Art von Treffern; darunter eine Karte wie die Gruppen der Einstellungen. */
 @Composable
-private fun ExtraRow(icon: ImageVector, title: String, sub: String?, text: Color, initial: Char? = null, onClick: () -> Unit) {
+fun SearchHeader(title: String, text: Color) {
+    Text(title.uppercase(), color = text.copy(alpha = 0.6f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(start = 22.dp, top = 14.dp, bottom = 6.dp))
+}
+
+@Composable
+private fun Section(title: String, text: Color, content: @Composable () -> Unit) {
+    SearchHeader(title, text)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))) { content() }
+}
+
+private fun storeSearch(q: String) = Intent(Intent.ACTION_VIEW, ("market://search?q=" + Uri.encode(q) + "&c=apps").toUri())
+
+@Composable
+internal fun ExtraRow(icon: ImageVector, title: androidx.compose.ui.text.AnnotatedString, sub: String?, text: Color, initial: Char? = null, image: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        if (image != null) Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { image() }
+        else Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             if (initial != null) Text(initial.toString(), color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            else Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
+            else Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(19.dp))
         }
         Column(Modifier.padding(start = 14.dp)) {
             Text(title, color = text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub != null) Text(sub, color = text.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
+            if (sub != null) Text(sub, color = text.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

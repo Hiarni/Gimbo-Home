@@ -26,6 +26,17 @@ object Action {
     const val STORE = "store"
     const val BROWSER = "browser"
     const val APP = "app:"
+    /** Nur im Suchfeld der App-Übersicht: wählt, worin gesucht wird. */
+    const val FILTER = "filter"
+    /** Verknüpfung einer App („Neuer privater Tab“): „sc:<Profil>/<Paket>/<ID>“; die ID steht zuletzt, sie darf „/“ enthalten. */
+    const val SHORTCUT = "sc:"
+    fun shortcut(pkg: String, id: String, serial: Long) = "$SHORTCUT$serial/$pkg/$id"
+    fun parseShortcut(a: String): Triple<String, String, Long>? {
+        if (!a.startsWith(SHORTCUT) || a.length >= 600) return null
+        val p = a.removePrefix(SHORTCUT).split('/', limit = 3)
+        val serial = p.getOrNull(0)?.toLongOrNull() ?: return null
+        return if (p.size == 3 && p[1].isNotEmpty() && p[2].isNotEmpty()) Triple(p[1], p[2], serial) else null
+    }
     /** Nur als Wischaktion eines Ordners: dessen erste App starten. */
     const val FIRST = "first"
     val ALL = listOf(NONE, DRAWER, SEARCH, NOTIFICATIONS, QUICK, PAGES, LOCK, RECENTS, SCREENSHOT, POWER, SPLIT, FLASHLIGHT, CAMERA, ASSISTANT,
@@ -98,6 +109,17 @@ data class Settings(
     val drawerAutoGroups: Boolean = false,
     /** Suche: Kontakte (Berechtigung nötig), Rechner und Einheiten, Einstellungen von Android. */
     val searchContacts: Boolean = false,
+    /** Ausgeblendete Apps erscheinen in der Suche (nur dort). */
+    val searchHidden: Boolean = true,
+    /** Verknüpfungen der Apps („Neuer privater Tab“, angeheftete Webseiten). */
+    val searchShortcuts: Boolean = true,
+    /** Ordner des Startbildschirms nach Namen. */
+    val searchFolders: Boolean = true,
+    /** Dateien auf dem Gerät; braucht Zugriff auf alle Dateien (bis Android 10: Speicher lesen). */
+    val searchFiles: Boolean = false,
+    val searchStore: Boolean = true,
+    /** Seiten der eigenen Einstellungen („Dock“, „Gesten“ …). */
+    val searchOwn: Boolean = true,
     val searchCalc: Boolean = true,
     val searchSettings: Boolean = true,
     val searchWeb: Boolean = true,
@@ -116,7 +138,7 @@ data class Settings(
     val searchButtons: List<String> = listOf(Action.ASSISTANT),
     val drawerSearchStyle: String = "filled",
     val drawerSearchShape: String = "round",
-    val drawerSearchButtons: List<String> = emptyList(),
+    val drawerSearchButtons: List<String> = listOf(Action.FILTER),
     /** Suchfeld der App-Übersicht: wie die Suchleiste (Deckkraft, Höhe, Text, Lupe, Farbe). */
     val drawerSearchAlpha: Int = 100,
     val drawerSearchHeight: Int = 48,
@@ -214,6 +236,7 @@ data class Settings(
     /** Grundausstattung (Dock, Einstellungen-Symbol) schon einmal angelegt. */
     val seeded: Boolean = false,
 ) {
+    val twoFingerGestures get() = listOf(twoUp, twoDown, pinch, spread).any { it != Action.NONE }
     /** Zellen je Symbol im Layout (2 im Halbraster). */
     val unit get() = if (subgrid) 2 else 1
     val grid get() = Grid(cols * unit, rows * unit, unit)
@@ -231,11 +254,12 @@ data class Settings(
         put("drawerStyle", drawerStyle); put("drawerBg", drawerBg); put("drawerCols", drawerCols); put("drawerLabels", drawerLabels)
         put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort); put("drawerOrder", JSONArray(drawerOrder)); put("drawerNewTop", drawerNewTop)
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
-        put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
+        put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchHidden", searchHidden); put("searchShortcuts", searchShortcuts)
+        put("searchFolders", searchFolders); put("searchFiles", searchFiles); put("searchStore", searchStore); put("searchOwn", searchOwn); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
         put("searchWeb", searchWeb); put("searchStyle", searchStyle); put("searchShape", searchShape); put("searchAlpha", searchAlpha); put("searchHeight", searchHeight); put("searchHint", searchHint); put("searchIcon", searchIcon); put("searchDate", searchDate); put("searchTint", searchTint); put("searchButtons", JSONArray(searchButtons))
         put("searchWidth", searchWidth); put("buttonIcons", JSONObject(buttonIcons.filterKeys { it in searchButtons || it in drawerSearchButtons })); put("drawerSearchAlpha", drawerSearchAlpha); put("drawerSearchHeight", drawerSearchHeight)
         put("drawerSearchHint", drawerSearchHint); put("drawerSearchIcon", drawerSearchIcon); put("drawerSearchTint", drawerSearchTint)
-        put("drawerSearchStyle", drawerSearchStyle); put("drawerSearchShape", drawerSearchShape); put("drawerSearchButtons", JSONArray(drawerSearchButtons)); put("drawerTopKind", drawerTopKind); put("drawerTopRows", drawerTopRows)
+        put("drawerSearchStyle", drawerSearchStyle); put("drawerSearchShape", drawerSearchShape); put("drawerSearchButtons", JSONArray(drawerSearchButtons)); put("drawerFilter", true); put("drawerTopKind", drawerTopKind); put("drawerTopRows", drawerTopRows)
         put("drawerTopStyle", drawerTopStyle); put("drawerHeaders", drawerHeaders); put("drawerTabs", drawerTabs)
         put("protectHidden", protectHidden); put("launchAnim", launchAnim); put("dockIcons", dockIcons); put("folderIcons", folderIcons); put("monoColor", monoColor); put("bwTone", bwTone)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
@@ -306,11 +330,11 @@ data class Settings(
             fun int(k: String, def: Int, r: IntRange) = o.optInt(k, def).let { if (it in r) it else def }
             fun bool(k: String, def: Boolean) = o.optBoolean(k, def)
             fun pick(k: String, def: String, allowed: List<String>) = o.optString(k, def).let { if (it in allowed) it else def }
-            fun valid(v: String) = v in Action.ALL || (v.startsWith(Action.APP) && v.length < 600)
+            fun valid(v: String) = v in Action.ALL || (v.startsWith(Action.APP) && v.length < 600) || Action.parseShortcut(v) != null
             fun action(k: String, def: String) = o.optString(k, def).let { if (valid(it)) it else def }
             fun buttons(k: String) = o.optJSONArray(k)?.let { a -> (0 until minOf(a.length(), 20)).map { a.optString(it) } }
-                ?.filter { valid(it) && it != Action.NONE }?.distinct()?.take(MAX_BUTTONS)
-            val buttonIcons = o.optJSONObject("buttonIcons")?.let { n -> n.keys().asSequence().take(40).filter { valid(it) }.associateWith { n.optString(it) }
+                ?.filter { (valid(it) || (k == "drawerSearchButtons" && it == Action.FILTER)) && it != Action.NONE }?.distinct()?.take(MAX_BUTTONS)
+            val buttonIcons = o.optJSONObject("buttonIcons")?.let { n -> n.keys().asSequence().take(40).filter { valid(it) || it == Action.FILTER }.associateWith { n.optString(it) }
                 .filterValues { GLYPH_NAME.matches(it) } } ?: d.buttonIcons
             val hidden = o.optJSONArray("hidden")?.let { a -> (0 until minOf(a.length(), 2000)).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() && s.length < 600 } }.toSet() } ?: d.hidden
             val names = o.optJSONObject("names")?.let { n -> n.keys().asSequence().take(2000).filter { it.length < 600 }.associateWith { n.optString(it).take(60) }.filterValues { it.isNotBlank() } } ?: d.names
@@ -353,7 +377,9 @@ data class Settings(
                 drawerGroups = pick("drawerGroups", d.drawerGroups, listOf("tabs", "folders")), drawerGroupHide = bool("drawerGroupHide", d.drawerGroupHide),
                 drawerKeyboard = bool("drawerKeyboard", d.drawerKeyboard), drawerLetters = bool("drawerLetters", d.drawerLetters), drawerBlur = bool("drawerBlur", d.drawerBlur), groups = groups,
                 drawerNew = bool("drawerNew", d.drawerNew), drawerAutoGroups = bool("drawerAutoGroups", d.drawerAutoGroups),
-                searchContacts = bool("searchContacts", d.searchContacts), searchCalc = bool("searchCalc", d.searchCalc), searchSettings = bool("searchSettings", d.searchSettings),
+                searchContacts = bool("searchContacts", d.searchContacts), searchHidden = bool("searchHidden", d.searchHidden),
+                searchShortcuts = bool("searchShortcuts", d.searchShortcuts), searchFolders = bool("searchFolders", d.searchFolders),
+                searchFiles = bool("searchFiles", d.searchFiles), searchStore = bool("searchStore", d.searchStore), searchOwn = bool("searchOwn", d.searchOwn), searchCalc = bool("searchCalc", d.searchCalc), searchSettings = bool("searchSettings", d.searchSettings),
                 searchWeb = bool("searchWeb", d.searchWeb), searchStyle = pick("searchStyle", d.searchStyle, SEARCH_STYLES),
                 searchShape = pick("searchShape", d.searchShape, BAR_SHAPES),
                 searchAlpha = int("searchAlpha", d.searchAlpha, 0..100), searchHeight = int("searchHeight", d.searchHeight, 36..64),
@@ -362,7 +388,10 @@ data class Settings(
                 drawerSearchAlpha = int("drawerSearchAlpha", d.drawerSearchAlpha, 0..100), drawerSearchHeight = int("drawerSearchHeight", d.drawerSearchHeight, 36..64),
                 drawerSearchHint = bool("drawerSearchHint", d.drawerSearchHint), drawerSearchIcon = bool("drawerSearchIcon", d.drawerSearchIcon),
                 drawerSearchTint = pick("drawerSearchTint", d.drawerSearchTint, SEARCH_TINTS),
-                searchDate = pick("searchDate", d.searchDate, SEARCH_DATES), searchTint = pick("searchTint", d.searchTint, SEARCH_TINTS), searchButtons = buttons("searchButtons") ?: d.searchButtons, drawerSearchButtons = buttons("drawerSearchButtons") ?: d.drawerSearchButtons,
+                searchDate = pick("searchDate", d.searchDate, SEARCH_DATES), searchTint = pick("searchTint", d.searchTint, SEARCH_TINTS), searchButtons = buttons("searchButtons") ?: d.searchButtons, drawerSearchButtons = buttons("drawerSearchButtons")?.let { b ->
+                    // Ältere Stände kennen den Filter-Knopf noch nicht: einmal vorn dazu, danach entscheidet die eigene Liste
+                    if (o.has("drawerFilter")) b else (listOf(Action.FILTER) + b).distinct().take(MAX_BUTTONS)
+                } ?: d.drawerSearchButtons,
                 drawerSearchStyle = pick("drawerSearchStyle", d.drawerSearchStyle, DRAWER_SEARCH_STYLES), drawerSearchShape = pick("drawerSearchShape", d.drawerSearchShape, BAR_SHAPES),
                 drawerTopKind = pick("drawerTopKind", d.drawerTopKind, TOP_KINDS), drawerTopRows = int("drawerTopRows", d.drawerTopRows, 1..3),
                 drawerTopStyle = pick("drawerTopStyle", d.drawerTopStyle, TOP_STYLES), drawerHeaders = bool("drawerHeaders", d.drawerHeaders),

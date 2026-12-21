@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -93,7 +94,7 @@ fun removeItem(item: Item) {
     Store.edit { tidyPages(Layout.remove(it, item.id)) }
     val gone = before.filter { b -> Store.items.value.none { it.id == b.id } }
     for (g in gone) when (g.kind) {
-        Kind.WIDGET -> if (g.widget >= 0) runCatching { Widgets.host.deleteAppWidgetId(g.widget) }
+        Kind.WIDGET -> if (g.widget >= 0) Widgets.delete(g.widget)
         Kind.SHORTCUT -> Apps.syncPins(Store.items.value, g.pkg, g.user)
         else -> Unit
     }
@@ -309,7 +310,7 @@ fun HomeScreen(state: HomeState) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().watchMultiTouch().homeGestures(state, scope, ctx)) {
+    BoxWithConstraints(Modifier.fillMaxSize().watchMultiTouch(state).homeGestures(state, scope, ctx)) {
         state.geo.width = constraints.maxWidth.toFloat()
         state.geo.height = constraints.maxHeight.toFloat()
         // Handy quer: das Dock wandert an die Seite, sonst bliebe dem Raster kaum Höhe
@@ -333,8 +334,12 @@ fun HomeScreen(state: HomeState) {
                 // Symbolgröße nach der sichtbaren Zelle (im Halbraster zwei Rasterzellen)
                 val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols) { iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value) }
                 SideEffect { state.gridIcon = spec.dp.value }
-                HorizontalPager(pager, beyondViewportPageCount = minOf(pages, 3), key = { it }, modifier = Modifier.fillMaxSize()) { index ->
+                // Alle Seiten bleiben aufgebaut (wie Launcher3): Widgets weiter Seiten bleiben aktuell und die Seitenübersicht hat ihr Bild.
+                // Endlos: jede Seite einmal um die aktuelle herum; eine doppelt erfasste zeigt nur das Bild ihrer Widgets.
+                HorizontalPager(pager, beyondViewportPageCount = if (loop) maxOf(1, pages / 2) else pages - 1, key = { it }, modifier = Modifier.fillMaxSize()) { index ->
                     val page = if (loop) index % pages else index
+                    val live = !loop || (index - pager.currentPage).let { d -> d >= -((pages - 1) / 2) && d <= pages / 2 }
+                    androidx.compose.runtime.CompositionLocalProvider(LocalWidgetLive provides live) {
                     Box(
                         Modifier.fillMaxSize().pageTransition(pager, index, s.transition).pointerInput(page, s.doubleTap) {
                             detectTapGestures(
@@ -356,6 +361,7 @@ fun HomeScreen(state: HomeState) {
                                 Cell(item, items, spec, labels, state, scope, cellW * item.w, cellH * item.h)
                             }
                         }
+                    }
                     }
                 }
                 ResizeFrame(state, cellW, cellH)
@@ -653,7 +659,7 @@ data class SearchLook(
 }
 
 /** Zeichen eines Knopfs der Suchleiste: das eigene, sonst das Bild der App (null) oder das der Aktion. */
-fun buttonGlyph(b: String, icons: Map<String, String>): ImageVector? = icons[b]?.let(Glyphs::vector) ?: if (b.startsWith(Action.APP)) null else Actions.icon(b)
+fun buttonGlyph(b: String, icons: Map<String, String>): ImageVector? = icons[b]?.let(Glyphs::vector) ?: if (b.startsWith(Action.APP) || b.startsWith(Action.SHORTCUT)) null else Actions.icon(b)
 
 /** Knopf-Inhalt: eigenes oder Aktions-Zeichen in [tint], bei Apps ohne eigenes Zeichen das App-Symbol. */
 @Composable
@@ -662,7 +668,8 @@ fun SearchButtonFace(b: String, icons: Map<String, String>, tint: Color, size: D
     if (glyph != null) { Icon(glyph, label, tint = tint, modifier = Modifier.size(size)); return }
     val app = Apps.list.value.firstOrNull { it.key == b.removePrefix(Action.APP) }
     val px = with(LocalDensity.current) { (size * 1.1f).roundToPx() }
-    val img = app?.let { appIcon(it.pkg, it.cls, it.serial, px) }
+    val sc = Action.parseShortcut(b)
+    val img = if (sc != null) shortcutIcon(sc.first, sc.second, sc.third, px) else app?.let { appIcon(it.pkg, it.cls, it.serial, px) }
     if (img != null) Image(img.bitmap, label, Modifier.size(size * 1.1f))
     else Icon(Actions.icon(b), label, tint = tint, modifier = Modifier.size(size))
 }
@@ -844,7 +851,7 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
                 if (stack.size > 1) {
                     val shown = stack[(state.stackIndex[d.item.id] ?: 0).coerceIn(0, stack.size - 1)]
                     Store.edit { Layout.removeFromStack(it, d.item.id, shown.id) }
-                    if (shown.widget >= 0) runCatching { Widgets.host.deleteAppWidgetId(shown.widget) }
+                    if (shown.widget >= 0) Widgets.delete(shown.widget)
                     state.stackIndex.remove(d.item.id)
                     Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == d.item.page && it.x == d.item.x && it.y == d.item.y }
                         ?.let { state.stackIndex.remove(it.id) }
@@ -1012,7 +1019,8 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
         var up = false
         var pinch0 = 0f
         var center0 = Offset.Zero
-        var multiDone = false
+        // Zwei Finger: zuletzt erkannte Geste, ausgeführt erst beim Loslassen (eine gestartete App bekommt dann sofort den Fokus)
+        var multi: String? = null
         var own: String? = null
         var ownItem: Item? = null
         val tracker = VelocityTracker()
@@ -1024,26 +1032,28 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
             if (pressed.size >= 2 && !claimed) {
                 val span = (pressed[0].position - pressed[1].position).getDistance()
                 val center = (pressed[0].position + pressed[1].position) / 2f
-                if (pinch0 == 0f) { pinch0 = span; center0 = center }
-                else if (!multiDone) {
+                if (pinch0 == 0f) { pinch0 = span.coerceAtLeast(1f); center0 = center }
+                else {
                     val dy = center.y - center0.y
-                    val act = when {
-                        span < pinch0 * 0.65f -> s.pinch
-                        span > pinch0 * 1.5f -> s.spread
-                        abs(dy) > 72.dp.toPx() && span > pinch0 * 0.75f && span < pinch0 * 1.3f -> if (dy < 0) s.twoUp else s.twoDown
+                    val dx = center.x - center0.x
+                    val ratio = span / pinch0
+                    // Wischen nur, wenn beide Finger klar gemeinsam senkrecht laufen; sonst Ziehen/Spreizen mit deutlichem Abstand
+                    multi = when {
+                        ratio < 0.6f && abs(dy) < 120.dp.toPx() -> s.pinch
+                        ratio > 1.6f && abs(dy) < 120.dp.toPx() -> s.spread
+                        abs(dy) > 80.dp.toPx() && abs(dx) < abs(dy) * 0.6f && ratio > 0.75f && ratio < 1.33f -> if (dy < 0) s.twoUp else s.twoDown
                         else -> null
                     }
-                    if (act != null) { multiDone = true; Actions.run(ctx, act, state.ui(scope)) }
                 }
                 ev.changes.forEach { it.consume() }
                 continue
             }
             if (pinch0 != 0f) continue
             val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+            total += c.positionChangeIgnoreConsumed()
             if (!claimed) {
                 if (c.isConsumed) return@awaitEachGesture
-                total += c.positionChange()
-                if (abs(total.y) > slop && abs(total.y) > abs(total.x) * 1.3f) {
+                if (abs(total.y) > slop && abs(total.y) > abs(total.x) * 1.6f) {
                     claimed = true
                     up = total.y < 0
                     // Wischen auf einem Symbol mit eigener Wischaktion: die gilt statt der Geste des Startbildschirms
@@ -1058,9 +1068,12 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
                 c.consume()
             }
         }
+        if (pinch0 != 0f) { multi?.let { Actions.run(ctx, it, state.ui(scope)) }; return@awaitEachGesture }
         if (!claimed) return@awaitEachGesture
         val v = tracker.calculateVelocity().y
-        val far = abs(total.y) > 64.dp.toPx() || abs(v) > 900f
+        // Weit genug oder schnell genug in dieselbe Richtung, und dabei überwiegend senkrecht
+        val sameWay = if (up) total.y < 0 && v < 300f else total.y > 0 && v > -300f
+        val far = sameWay && abs(total.y) > abs(total.x) && (abs(total.y) > 88.dp.toPx() || (abs(total.y) > 32.dp.toPx() && abs(v) > 700.dp.toPx()))
         if (own != null) {
             if (far) when (own) {
                 Action.FIRST -> ownItem?.let { f -> Layout.children(Store.items.value, f.id).firstOrNull() }?.let { k ->

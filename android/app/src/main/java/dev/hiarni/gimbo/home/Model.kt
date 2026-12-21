@@ -234,6 +234,21 @@ object Layout {
             folder + moving.copy(container = folder.id, page = 0, x = 1, y = 0, w = 1, h = 1)
     }
 
+    /** Ordnerinhalt nach einer Auswahl ([apps] als Paket, Klasse, Profil): Abgewählte gehen, Neue kommen hinten dazu, Verknüpfungen
+     *  bleiben. Bleibt nur ein Eintrag, löst sich der Ordner auf (wie beim Herausziehen), ohne einen ist er weg. */
+    fun setFolderApps(items: List<Item>, folderId: Long, apps: List<Triple<String, String, Long>>, known: Set<String>? = null): List<Item> {
+        if (items.none { it.id == folderId && it.kind == Kind.FOLDER }) return items
+        val want = apps.map { "${it.first}/${it.second}#${it.third}" }.toSet()
+        val kids = children(items, folderId)
+        // [known]: was die Auswahl zeigen konnte; Apps, die gerade nicht da sind, bleiben stehen
+        val gone = kids.filter { it.kind == Kind.APP && it.appKey !in want && (known == null || it.appKey in known) }.map { it.id }.toSet()
+        var out = items.filter { it.id !in gone }
+        val have = kids.filter { it.id !in gone && it.kind == Kind.APP }.map { it.appKey }.toSet()
+        var x = kids.size
+        for ((p, c, u) in apps) if ("$p/$c#$u" !in have) out = out + Item(nextId(out), Kind.APP, folderId, 0, x++, 0, 1, 1, pkg = p, cls = c, user = u)
+        return tidyFolder(out, folderId)
+    }
+
     /** Ordner auflösen: der erste Eintrag nimmt den Platz des Ordners, die anderen die nächsten freien Plätze. */
     fun unfold(items: List<Item>, folderId: Long, grid: Grid): List<Item> {
         val folder = items.firstOrNull { it.id == folderId && it.kind == Kind.FOLDER } ?: return items
@@ -393,5 +408,5 @@ object Layout {
     private val NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
 
     /** Erlaubte Wischaktion eines Eintrags: Aktion, App oder (nur Ordner) „erste App starten“. */
-    fun validSwipe(v: String, kind: Kind) = v in Action.ITEMS || (v.startsWith(Action.APP) && v.length < 600) || (kind == Kind.FOLDER && v == Action.FIRST)
+    fun validSwipe(v: String, kind: Kind) = v in Action.ITEMS || (v.startsWith(Action.APP) && v.length < 600) || Action.parseShortcut(v) != null || (kind == Kind.FOLDER && v == Action.FIRST)
 }

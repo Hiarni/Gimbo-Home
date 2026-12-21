@@ -513,4 +513,51 @@ class AusbauTest {
         assertNull(itemRect(g, s.copy(dock = false), dock))
         assertNull(itemRect(g, s, Item(3, Kind.APP, 1L)))
     }
+
+    @Test fun ordnerAppsAuswaehlen() {
+        val f = Item(10, Kind.FOLDER, DESKTOP, 0, 1, 1)
+        val a = Item(11, Kind.APP, 10, x = 0, pkg = "a", cls = "a.M")
+        val b = Item(12, Kind.APP, 10, x = 1, pkg = "b", cls = "b.M")
+        val sc = Item(13, Kind.SHORTCUT, 10, x = 2, pkg = "c", shortcut = "neu")
+        val items = listOf(f, a, b, sc)
+        // b ab, d dazu: Verknüpfung bleibt, d hinten, Reihenfolge lückenlos
+        val out = Layout.setFolderApps(items, 10, listOf(Triple("a", "a.M", 0L), Triple("d", "d.M", 0L)))
+        val kids = Layout.children(out, 10)
+        assertEquals(listOf("a", "c", "d"), kids.map { it.pkg })
+        assertEquals(listOf(0, 1, 2), kids.map { it.x })
+        // Nur eine App übrig: der Ordner löst sich auf, sie nimmt seinen Platz
+        val one = Layout.setFolderApps(listOf(f, a, b), 10, listOf(Triple("b", "b.M", 0L)))
+        assertTrue(one.none { it.id == 10L })
+        assertEquals(DESKTOP to (1 to 1), one.single().let { it.container to (it.x to it.y) })
+        // Nichts gewählt: der Ordner ist weg
+        assertTrue(Layout.setFolderApps(listOf(f, a, b), 10, emptyList()).isEmpty())
+        // App, die die Liste gerade nicht kennt (pausiertes Arbeitsprofil), bleibt im Ordner
+        val kept = Layout.setFolderApps(items, 10, listOf(Triple("a", "a.M", 0L)), known = setOf("a/a.M#0"))
+        assertEquals(listOf("a", "b", "c"), Layout.children(kept, 10).map { it.pkg })
+    }
+
+    @Test fun verknuepfungAlsAktion() {
+        val a = Action.shortcut("org.mozilla.firefox", "private/tab", 0L)
+        assertEquals(Triple("org.mozilla.firefox", "private/tab", 0L), Action.parseShortcut(a))
+        assertNull(Action.parseShortcut("sc:x/org.a"))
+        assertNull(Action.parseShortcut("sc://id"))
+        // Bleibt beim Sichern und Laden erhalten; Kaputtes fällt auf den Standard zurück
+        assertEquals(a, Settings.fromJson(Settings(swipeUp = a).toJson()).swipeUp)
+        assertEquals(Settings().swipeUp, Settings.fromJson(JSONObject().put("swipeUp", "sc:kaputt")).swipeUp)
+        assertTrue(Layout.validSwipe(a, Kind.APP))
+    }
+
+    @Test fun suchEinstellungen() {
+        val s = Settings(searchHidden = false, searchFiles = true, searchStore = false)
+        val back = Settings.fromJson(s.toJson())
+        assertFalse(back.searchHidden)
+        assertTrue(back.searchFiles)
+        assertFalse(back.searchStore)
+        assertTrue(Settings().searchHidden && Settings().searchShortcuts && !Settings().searchFiles)
+        assertFalse(Settings(twoUp = Action.NONE, twoDown = Action.NONE, pinch = Action.NONE, spread = Action.NONE).twoFingerGestures)
+        // Filter-Knopf: neu vorn bei älteren Ständen, danach bleibt die eigene Wahl (auch ohne Filter)
+        val old = Settings(drawerSearchButtons = listOf(Action.ASSISTANT)).toJson().apply { remove("drawerFilter") }
+        assertEquals(listOf(Action.FILTER, Action.ASSISTANT), Settings.fromJson(old).drawerSearchButtons)
+        assertEquals(listOf(Action.ASSISTANT), Settings.fromJson(Settings(drawerSearchButtons = listOf(Action.ASSISTANT)).toJson()).drawerSearchButtons)
+    }
 }

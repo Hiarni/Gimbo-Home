@@ -131,7 +131,7 @@ object Apps {
             Store.edit { items -> items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) } }
             // IDs der weggefallenen Widgets gleich freigeben
             before.filter { b -> b.kind == Kind.WIDGET && b.widget >= 0 && Store.items.value.none { it.id == b.id } }
-                .forEach { runCatching { Widgets.host.deleteAppWidgetId(it.widget) } }
+                .forEach { Widgets.delete(it.widget) }
         }
 
         override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, _ -> Icons.forget(pkg) }
@@ -191,6 +191,20 @@ object Apps {
             .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
         (la.getShortcuts(q, user) ?: emptyList()).filter { it.isEnabled }
             .sortedWith(compareBy<ShortcutInfo>({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank })).take(5)
+    }.getOrDefault(emptyList())
+
+    /** Alle Verknüpfungen aller Apps und Profile (aus dem Manifest und dynamische, auf Wunsch auch angeheftete). Nicht im Hauptthread. */
+    fun allShortcuts(pinned: Boolean = false): List<ShortcutInfo> = runCatching {
+        if (!canShortcuts()) return emptyList()
+        val flags = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+            (if (pinned) LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED else 0)
+        la.profiles.flatMap { u ->
+            // Ohne Paket liefert das System alle; manche Geräte wollen ein Paket, dann einzeln je App
+            runCatching { la.getShortcuts(LauncherApps.ShortcutQuery().setQueryFlags(flags), u) }.getOrNull()
+                ?: list.value.filter { it.user == u }.map { it.pkg }.distinct().flatMap { p ->
+                    runCatching { la.getShortcuts(LauncherApps.ShortcutQuery().setPackage(p).setQueryFlags(flags), u) }.getOrNull().orEmpty()
+                }
+        }.filter { it.isEnabled && !it.shortLabel.isNullOrBlank() }.distinctBy { Triple(it.`package`, it.id, it.userHandle) }
     }.getOrDefault(emptyList())
 
     fun pinned(pkg: String, id: String, serial: Long): ShortcutInfo? = runCatching {

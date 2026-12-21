@@ -79,9 +79,15 @@ class HomeState {
     var addAction by mutableStateOf<Triple<Int, Int, Int>?>(null)
     /** App einer Gruppe (Tab der Schublade) zuordnen. */
     var groupApp by mutableStateOf<AppInfo?>(null)
+    /** Ordner des Startbildschirms, dessen Apps gerade ausgewählt werden. */
+    var pickFolder by mutableStateOf<Long?>(null)
+    /** Gruppe der App-Übersicht, deren Apps gerade ausgewählt werden. */
+    var pickGroup by mutableStateOf<String?>(null)
     /** Eine Verknüpfung wird gerade aus dem Menü gezogen: Menü unsichtbar, aber noch da (sonst bricht die Geste ab). */
     var menuDragging by mutableStateOf(false)
     var query by mutableStateOf("")
+    /** Worin gesucht wird: "" = alles, sonst nur eine Art (siehe [SearchScope]). */
+    var searchScope by mutableStateOf("")
     /** Steigt, wenn die Suche den Fokus bekommen soll. */
     var focusSearch by mutableIntStateOf(0)
     /** Steigt bei jedem Druck auf die Home-Taste, während der Startbildschirm schon vorne ist. */
@@ -131,6 +137,7 @@ class HomeState {
 
     fun closeDrawer(scope: CoroutineScope) {
         query = ""
+        searchScope = ""
         drawerEdit = false
         settle(scope, 0f)
     }
@@ -276,12 +283,17 @@ object Touch {
     @Volatile var multiAt = -1L
 }
 
-/** Beobachtet nur (verbraucht nichts), vor allen Kindern. */
-fun Modifier.watchMultiTouch(): Modifier = pointerInput(Unit) {
+/** Vor allen Kindern: merkt sich Berührungen mit mehreren Fingern. Ist eine Zwei-Finger-Geste belegt, bekommt sie allein der
+ *  Startbildschirm: sonst blättert die Seite mit, wenn der erste Finger etwas schräg aufsetzt. */
+fun Modifier.watchMultiTouch(state: HomeState): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         do {
             val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-            if (ev.changes.count { it.pressed } > 1) Touch.multiAt = ev.changes.maxOf { it.uptimeMillis }
+            if (ev.changes.count { it.pressed } > 1) {
+                Touch.multiAt = ev.changes.maxOf { it.uptimeMillis }
+                // Offene Ebenen (Übersicht, Ordner, Seitenübersicht) behalten ihr Scrollen mit zwei Fingern
+                if (Store.settings.value.twoFingerGestures && !state.busy) ev.changes.forEach { it.consume() }
+            }
         } while (ev.changes.any { it.pressed })
     }
 }

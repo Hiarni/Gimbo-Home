@@ -32,6 +32,7 @@ object Actions {
         a == Action.NONE -> t("Nichts", "Nothing")
         a == Action.DRAWER -> t("App-Übersicht", "App drawer")
         a == Action.SEARCH -> t("Apps suchen", "Search apps")
+        a == Action.FILTER -> t("Suche eingrenzen", "Narrow search")
         a == Action.NOTIFICATIONS -> t("Benachrichtigungen", "Notifications")
         a == Action.QUICK -> t("Schnelleinstellungen", "Quick settings")
         a == Action.LOCK -> t("Bildschirm sperren", "Lock screen")
@@ -50,7 +51,31 @@ object Actions {
         a == Action.STORE -> t("App-Store", "App store")
         a == Action.BROWSER -> t("Browser", "Browser")
         a.startsWith(Action.APP) -> a.removePrefix(Action.APP).let { key -> Apps.list.value.firstOrNull { it.key == key }?.let(Apps::label) ?: t("App", "App") }
+        a.startsWith(Action.SHORTCUT) -> shortcutLabel(a)
         else -> a
+    }
+
+    // Nur im Hauptthread; ein Eintrag je gewählter Verknüpfung, gültig bis sich Verknüpfungen oder Apps ändern
+    private val shortcutLabels = HashMap<String, String>()
+    private var labelsFor = 0 to Any()
+
+    /** Beim Auswählen schon bekannt: dann braucht die Anzeige keine Abfrage beim System. */
+    fun rememberShortcutLabel(a: String, label: String) { checkLabels(); shortcutLabels[a] = label }
+
+    private fun checkLabels() {
+        val now = Apps.shortcutsVersion.intValue to (Apps.list.value as Any)
+        if (now.first != labelsFor.first || now.second !== labelsFor.second) { shortcutLabels.clear(); labelsFor = now }
+    }
+
+    /** „App · Verknüpfung“; fehlt die Verknüpfung (Gimbo Home nicht Standard, App entfernt), nur der App-Name. */
+    private fun shortcutLabel(a: String): String {
+        checkLabels()
+        shortcutLabels[a]?.let { return it }
+        val (pkg, id, serial) = Action.parseShortcut(a) ?: return t("Verknüpfung", "Shortcut")
+        val app = Apps.list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.let(Apps::label)
+        val sc = Apps.pinned(pkg, id, serial)?.shortLabel?.toString()?.takeIf { it.isNotBlank() }
+        // Auch ohne Treffer merken: sonst fragt jede Neuzeichnung wieder beim System nach
+        return listOfNotNull(app, sc).joinToString(" · ").ifEmpty { t("Verknüpfung", "Shortcut") }.also { shortcutLabels[a] = it }
     }
 
     /** Kurzer Name unter einem Aktions-Symbol (passt in eine Rasterzelle). */
@@ -97,6 +122,7 @@ object Actions {
                 Build.VERSION.SDK_INT < 28 -> Apps.toast(ctx, t("Sperren per Geste gibt es erst ab Android 9", "Lock gesture needs Android 9 or newer"))
                 !LockService.global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) -> needAccessibility.value = true
             }
+            a.startsWith(Action.SHORTCUT) -> Action.parseShortcut(a)?.let { (pkg, id, serial) -> Apps.startShortcut(ctx, pkg, id, serial) }
             a.startsWith(Action.APP) -> {
                 val key = a.removePrefix(Action.APP)
                 val app = Apps.list.value.firstOrNull { it.key == key } ?: return Apps.toast(ctx, t("App nicht gefunden", "App not found"))
@@ -119,13 +145,14 @@ object Actions {
         Action.FLASHLIGHT -> Ic.Flashlight
         Action.CAMERA -> Ic.Camera
         Action.ASSISTANT -> Ic.Mic
+        Action.FILTER -> Ic.Filter
         Action.WIDGETS -> Ic.Widgets
         Action.WALLPAPER -> Ic.Wallpaper
         Action.SETTINGS -> Ic.Settings
         Action.CALENDAR -> Ic.Calendar
         Action.STORE -> Ic.Store
         Action.BROWSER -> Ic.Globe
-        else -> Ic.Home
+        else -> if (a.startsWith(Action.SHORTCUT)) Ic.Link else Ic.Home
     }
 
     /** Die Standard-App einer Art (Kalender, App-Store, Browser) öffnen; das System fragt, wenn es mehrere gibt. */

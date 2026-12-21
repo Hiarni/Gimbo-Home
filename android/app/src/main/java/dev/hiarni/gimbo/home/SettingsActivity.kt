@@ -226,7 +226,7 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "wallpaper" -> WallpaperPage()
                 "groups" -> GroupsPage()
                 "dock" -> DockPage()
-                "drawer" -> DrawerPage(go)
+                "drawer" -> DrawerPage(go, tick)
                 "icons" -> IconsPage()
                 "folders" -> FoldersPage()
                 "gestures" -> GesturesPage()
@@ -245,6 +245,9 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(c.background.copy(alpha = 0.94f)))
     }
 }
+
+/** Seitentitel auch für die Suche des Startbildschirms. */
+internal fun settingsTitle(p: String) = title(p)
 
 private fun title(p: String) = when (p) {
     "home" -> t("Startbildschirm", "Home screen")
@@ -528,7 +531,7 @@ private fun SearchPreview(look: SearchLook) {
 
 /** Knöpfe rechts in einer Suchleiste: Antippen ändert die Aktion, Pfeile ändern die Reihenfolge, das Zeichen ist wählbar. */
 @Composable
-private fun SearchButtons(value: List<String>, onChange: (List<String>) -> Unit) {
+private fun SearchButtons(value: List<String>, extra: List<String> = emptyList(), onChange: (List<String>) -> Unit) {
     val c = MaterialTheme.colorScheme
     val s = Store.settings.value
     var edit by remember { mutableStateOf<Int?>(null) }
@@ -557,7 +560,7 @@ private fun SearchButtons(value: List<String>, onChange: (List<String>) -> Unit)
         }
     }
     edit?.let { i ->
-        ActionPicker(withApps = true, none = if (i < value.size) t("Kein Knopf", "No button") else null, onDismiss = { edit = null }) { a ->
+        ActionPicker(withApps = true, none = if (i < value.size) t("Kein Knopf", "No button") else null, extra = extra.filter { it !in value }, onDismiss = { edit = null }) { a ->
             edit = null
             val list = value.toMutableList()
             when {
@@ -778,7 +781,7 @@ private fun DockPage() {
 }
 
 @Composable
-private fun DrawerPage(go: (String) -> Unit) {
+private fun DrawerPage(go: (String) -> Unit, tick: Int) {
     val s = Store.settings.value
     val ctx = LocalContext.current
     Group(t("Design", "Design")) {
@@ -826,11 +829,14 @@ private fun DrawerPage(go: (String) -> Unit) {
         Choice(t("Schriftfarbe", "Text colour"), s.drawerSearchTint, SEARCH_TINT_NAMES) { v -> set { it.copy(drawerSearchTint = v) } }
         Toggle(t("Text „Apps suchen“", "“Search apps” text"), value = s.drawerSearchHint) { v -> set { it.copy(drawerSearchHint = v) } }
         Toggle(t("Lupe", "Magnifier"), value = s.drawerSearchIcon) { v -> set { it.copy(drawerSearchIcon = v) } }
-        SearchButtons(s.drawerSearchButtons) { v -> set { it.copy(drawerSearchButtons = v) } }
-        Toggle(t("Websuche anbieten", "Offer web search"), t("Unter den Treffern und mit der Eingabetaste, wenn keine App passt", "Below the results and with Enter when no app matches"), s.searchWeb) { v -> set { it.copy(searchWeb = v) } }
+        SearchButtons(s.drawerSearchButtons, extra = listOf(Action.FILTER)) { v -> set { it.copy(drawerSearchButtons = v) } }
         Toggle(t("Tastatur sofort öffnen", "Open keyboard right away"), value = s.drawerKeyboard) { v -> set { it.copy(drawerKeyboard = v) } }
-        Toggle(t("Rechner und Einheiten", "Calculator and units"), t("„12*7“, „19 % von 240“, „5 km in mi“", "“12*7”, “19 % of 240”, “5 km in mi”"), s.searchCalc) { v -> set { it.copy(searchCalc = v) } }
-        Toggle(t("Android-Einstellungen", "Android settings"), t("Etwa „WLAN“ oder „Akku“ direkt öffnen", "Open e.g. “Wi-Fi” or “Battery” directly"), s.searchSettings) { v -> set { it.copy(searchSettings = v) } }
+    }
+    // Gilt auch für die Suchleiste des Startbildschirms: sie öffnet dieselbe Suche
+    Group(t("Was die Suche findet", "What search finds")) {
+        Toggle(t("Ausgeblendete Apps", "Hidden apps"), t("Nur in der Suche, nicht in der Liste", "Only in search, not in the list"), s.searchHidden) { v -> set { it.copy(searchHidden = v) } }
+        Toggle(t("App-Verknüpfungen", "App shortcuts"), t("Etwa „Neuer privater Tab“ oder angeheftete Webseiten", "E.g. “New private tab” or pinned web pages"), s.searchShortcuts) { v -> set { it.copy(searchShortcuts = v) } }
+        Toggle(t("Ordner", "Folders"), t("Ordner des Startbildschirms nach Namen", "Home screen folders by name"), s.searchFolders) { v -> set { it.copy(searchFolders = v) } }
         val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) set { it.copy(searchContacts = true) }
             else Apps.toast(ctx, t("Zugriff auf Kontakte unter App-Info › Berechtigungen erlauben", "Allow contacts under App info › Permissions"))
@@ -839,6 +845,31 @@ private fun DrawerPage(go: (String) -> Unit) {
             if (!v) set { it.copy(searchContacts = false) }
             else if (ContactSearch.allowed(ctx)) set { it.copy(searchContacts = true) } else contacts.launch(android.Manifest.permission.READ_CONTACTS)
         }
+        val filesOk = remember(tick) { FileSearch.allowed(ctx) }
+        val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) set { it.copy(searchFiles = true) }
+            else Apps.toast(ctx, t("Zugriff auf Speicher unter App-Info › Berechtigungen erlauben", "Allow storage under App info › Permissions"))
+        }
+        Toggle(t("Dateien", "Files"),
+            if (s.searchFiles && !filesOk) t("Zugriff fehlt: antippen und „Zugriff auf alle Dateien“ erlauben", "Access missing: tap and allow “All files access”")
+            else t("Sucht im Dateiindex des Geräts; liest nur Namen, nichts verlässt das Gerät", "Searches the device file index; reads names only, nothing leaves the device"),
+            s.searchFiles) { v ->
+            when {
+                !v -> set { it.copy(searchFiles = false) }
+                filesOk -> set { it.copy(searchFiles = true) }
+                android.os.Build.VERSION.SDK_INT >= 30 -> {
+                    // Die Systemseite meldet kein Ergebnis zurück: eingeschaltet wird gleich, gesucht erst mit Zugriff
+                    set { it.copy(searchFiles = true) }
+                    if (!Actions.open(ctx, FileSearch.settingsIntent(ctx))) Actions.open(ctx, Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }
+                else -> storage.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+        }
+        Toggle(t("Einstellungen von Gimbo Home", "Gimbo Home settings"), t("Etwa „Dock“ oder „Gesten“ direkt öffnen", "Open e.g. “Dock” or “Gestures” directly"), s.searchOwn) { v -> set { it.copy(searchOwn = v) } }
+        Toggle(t("Android-Einstellungen", "Android settings"), t("Etwa „WLAN“ oder „Akku“ direkt öffnen", "Open e.g. “Wi-Fi” or “Battery” directly"), s.searchSettings) { v -> set { it.copy(searchSettings = v) } }
+        Toggle(t("Rechner und Einheiten", "Calculator and units"), t("„12*7“, „19 % von 240“, „5 km in mi“", "“12*7”, “19 % of 240”, “5 km in mi”"), s.searchCalc) { v -> set { it.copy(searchCalc = v) } }
+        Toggle(t("Websuche anbieten", "Offer web search"), t("Unter den Treffern und mit der Eingabetaste, wenn keine App passt", "Below the results and with Enter when no app matches"), s.searchWeb) { v -> set { it.copy(searchWeb = v) } }
+        Toggle(t("Im App-Store suchen", "Search the app store"), value = s.searchStore) { v -> set { it.copy(searchStore = v) } }
     }
     Group(t("Gruppen und Ordner", "Groups and folders")) {
         Nav(Ic.Folder, title("groups"), if (s.groups.isEmpty()) t("Keine", "None") else s.groups.joinToString(" · ") { it.first }) { go("groups") }
@@ -897,25 +928,7 @@ private fun GroupsPage() {
             }) { Text(t("Anlegen", "Add")) }
         }
     }
-    editing?.let { name ->
-        val apps = s.groups.firstOrNull { it.first == name }?.second ?: emptySet()
-        GimboDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(name) },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                    items(Apps.list.value, key = { it.key }) { a ->
-                        Row(Modifier.fillMaxWidth().clickable { toggleGroup(name, a.key) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(a.key in apps, { toggleGroup(name, a.key) }, colors = CheckboxDefaults.colors(checkedColor = Accent))
-                            Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp)
-                        }
-                    }
-                }
-            },
-            confirmButton = { DialogButton(t("Fertig", "Done"), onClick = { editing = null }) },
-            scroll = false,
-        )
-    }
+    editing?.let { name -> GroupAppsDialog(name) { editing = null } }
 }
 
 @Composable
@@ -954,7 +967,8 @@ private fun WallpaperPage() {
 private fun HiddenPage() {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
-    Note(t("Ausgeblendete Apps fehlen in der App-Übersicht und in der Suche. Auf dem Startbildschirm bleiben sie, wenn sie dort liegen.", "Hidden apps are missing from the drawer and search. They stay on the home screen if placed there."))
+    Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist.",
+        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there."))
     // Sortierung gilt nur für diese Liste; „Ausgeblendete zuerst“ springt beim Antippen nicht um, erst beim nächsten Öffnen
     var sort by remember { mutableStateOf("name") }
     val hiddenAtOpen = remember(sort) { s.hidden }
@@ -1222,7 +1236,10 @@ private fun GesturesPage() {
     @Composable
     fun row(title: String, value: String, home: Boolean = false, onChange: (String) -> Unit) {
         val opts = if (home) actions.map { if (it.first == Action.NONE) it.first to t("Zur Startseite", "Go to default page") else it } else actions
-        Choice(title, value, opts, extra = { close -> AppPick { key -> onChange(Action.APP + key); close() } }, onChange = onChange)
+        Choice(title, value, opts, extra = { close ->
+            AppPick { key -> onChange(Action.APP + key); close() }
+            ShortcutPick { a -> onChange(a); close() }
+        }, onChange = onChange)
     }
     Group(t("Ein Finger", "One finger")) {
         row(t("Nach oben wischen", "Swipe up"), s.swipeUp) { v -> set { it.copy(swipeUp = v) } }
@@ -1242,6 +1259,16 @@ private fun GesturesPage() {
         "Swipe up can be set per icon: long press › Edit."))
     Note(t("Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü und geteilter Bildschirm brauchen die Bedienungshilfe von Gimbo Home (siehe Berechtigungen). Sie liest keine Inhalte.",
         "Lock, recent apps, screenshot, power menu and split screen need the Gimbo Home accessibility service (see Permissions). It reads no content."))
+}
+
+/** Aufklappbar wie [AppPick]: eine Verknüpfung einer App als Geste (öffnet z. B. gleich einen privaten Tab mit Tastatur). */
+@Composable
+private fun ShortcutPick(onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp, horizontal = 12.dp)) {
+        Text(t("App-Verknüpfung …", "App shortcut …"), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+    if (open) Box(Modifier.padding(horizontal = 12.dp)) { ShortcutList(onPick, Modifier.heightIn(max = 320.dp)) }
 }
 
 @Composable

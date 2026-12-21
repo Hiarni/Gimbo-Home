@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -483,25 +484,78 @@ private fun PackCell(pkg: String, name: String, onClick: () -> Unit) {
 @Composable
 fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<String> = emptyList(), onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
-    var apps by remember { mutableStateOf(false) }
+    // "", "apps" oder "shortcuts"
+    var mode by remember { mutableStateOf("") }
     GimboDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (apps) t("App öffnen", "Open app") else t("Aktion", "Action")) },
+        title = { Text(when (mode) { "apps" -> t("App öffnen", "Open app"); "shortcuts" -> t("App-Verknüpfung", "App shortcut"); else -> t("Aktion", "Action") }) },
         text = {
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                if (apps) items(Apps.list.value, key = { it.key }) { a ->
+            if (mode == "shortcuts") ShortcutList(onPick)
+            else LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                if (mode == "apps") items(Apps.list.value, key = { it.key }) { a ->
                     Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(Action.APP + a.key) }.padding(vertical = 10.dp))
                 } else {
                     if (none != null) item { PickRow(Ic.Close, none) { onPick(Action.NONE) } }
                     items(extra) { a -> PickRow(swipeIcon(a), swipeLabel(a)) { onPick(a) } }
                     items(Action.ITEMS) { a -> PickRow(Actions.icon(a), Actions.label(a)) { onPick(a) } }
-                    if (withApps) item { PickRow(Ic.Apps, t("App öffnen …", "Open app …")) { apps = true } }
+                    if (withApps) {
+                        item { PickRow(Ic.Apps, t("App öffnen …", "Open app …")) { mode = "apps" } }
+                        item { PickRow(Ic.Link, t("App-Verknüpfung …", "App shortcut …")) { mode = "shortcuts" } }
+                    }
                 }
             }
         },
         confirmButton = { DialogButton(t("Abbrechen", "Cancel"), onClick = onDismiss) },
         scroll = false,
     )
+}
+
+/** Verknüpfungen aller Apps (z. B. „Neuer privater Tab“), nach App geordnet; antippen wählt sie als Aktion. */
+@Composable
+fun ShortcutList(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val allowed = remember { Apps.canShortcuts() }
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
+    val groups by produceState<List<Pair<String, List<android.content.pm.ShortcutInfo>>>?>(null, allowed) {
+        value = withContext(Dispatchers.IO) {
+            val coll = java.text.Collator.getInstance()
+            Apps.allShortcuts().groupBy { it.`package` to Apps.serial(it.userHandle) }.map { (k, list) ->
+                val app = Apps.list.value.firstOrNull { it.pkg == k.first && it.serial == k.second }?.let(Apps::label) ?: k.first
+                app to list.sortedWith(compareBy({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
+            }.sortedWith { a, b -> coll.compare(a.first, b.first) }
+        }
+    }
+    val g = groups
+    when {
+        !allowed -> Text(t("Verknüpfungen gibt Android nur dem Standard-Startbildschirm. Gimbo Home zuerst als Standard festlegen.",
+            "Android only shares shortcuts with the default home app. Set Gimbo Home as default first."), color = c.onSurfaceVariant, fontSize = 14.sp)
+        g == null -> Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, fontSize = 14.sp)
+        g.isEmpty() -> Text(t("Keine Verknüpfungen gefunden", "No shortcuts found"), color = c.onSurfaceVariant, fontSize = 14.sp)
+        else -> LazyColumn(Modifier.heightIn(max = 460.dp).then(modifier)) {
+            for ((app, list) in g) {
+                item(key = "h:" + list.first().`package` + "#" + list.first().userHandle.hashCode()) {
+                    Text(app, color = c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+                }
+                items(list, key = { it.`package` + "/" + it.id + "#" + it.userHandle.hashCode() }) { sc ->
+                    val serial = remember(sc) { Apps.serial(sc.userHandle) }
+                    val px = with(density) { 28.dp.roundToPx() }
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                            val a = Action.shortcut(sc.`package`, sc.id, serial)
+                            Actions.rememberShortcutLabel(a, "$app · ${sc.shortLabel}")
+                            onPick(a)
+                        }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(28.dp)) { shortcutIcon(sc.`package`, sc.id, serial, px)?.let { IconImage(it, IconSpec(28.dp, px)) } }
+                        Text(sc.shortLabel.toString(), color = c.onSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 14.dp))
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Auch „erste App starten“ bei Ordnern. */
@@ -658,6 +712,95 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
         confirmButton = { DialogButton(t("Fertig", "Done"), onClick = onClose) },
         scroll = false,
     )
+}
+
+/** Mehrere Apps auf einmal wählen (Ordner, Gruppen), mit Suche; ausgeblendete Apps sind dabei und so gekennzeichnet.
+ *  Gewählte stehen oben in ihrer Reihenfolge; neu Angehakte kommen beim Übernehmen hinten dazu. */
+@Composable
+fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit, onDone: (List<AppInfo>) -> Unit) {
+    val s = Store.settings.value
+    val sel = remember(selected) { selected.distinct() }
+    // Geschützte ausgeblendete Apps zeigt nur die entsperrte Liste; schon gewählte bleiben sichtbar
+    val all = Apps.list.value.let { l -> if (s.protectHidden && !Guard.unlocked) l.filter { it.key !in s.hidden || it.key in sel } else l }
+    var chosen by remember { mutableStateOf(sel.filter { k -> all.any { it.key == k } }) }
+    var query by remember { mutableStateOf("") }
+    // Reihenfolge beim Öffnen festhalten, damit beim Anhaken nichts springt
+    val ordered = remember(all) {
+        val byKey = all.associateBy { it.key }
+        val first = sel.mapNotNull { byKey[it] }
+        first + all.filter { it.key !in sel }.sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) })
+    }
+    GimboDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { AppSelectList(ordered, chosen, query, { query = it }) { k -> chosen = if (k in chosen) chosen - k else chosen + k } },
+        confirmButton = { DialogButton(t("Übernehmen (${chosen.size})", "Apply (${chosen.size})"), onClick = {
+            val byKey = all.associateBy { it.key }
+            onDone(chosen.mapNotNull { byKey[it] })
+        }) },
+        dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = onDismiss) },
+        scroll = false,
+    )
+}
+
+/** Inhalt von [AppSelectDialog]; eigene Funktion, damit die README-Bilder ihn ohne Fenster zeichnen. */
+@Composable
+fun AppSelectList(ordered: List<AppInfo>, chosen: List<String>, query: String, onQuery: (String) -> Unit, onToggle: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val s = Store.settings.value
+    val px = with(LocalDensity.current) { 36.dp.roundToPx() }
+    val shown = remember(ordered, query) { Search.filter(ordered, query) { Apps.label(it) } }
+    Column {
+        OutlinedTextField(query, { onQuery(it.take(40)) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth())
+        LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
+            items(shown, key = { it.key }) { a ->
+                val on = a.key in chosen
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onToggle(a.key) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconImage(appIcon(a.pkg, a.cls, a.serial, px), IconSpec(36.dp, px))
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (a.key in s.hidden) Text(t("Ausgeblendet", "Hidden"), color = c.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                    androidx.compose.material3.Checkbox(on, null, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Accent))
+                }
+            }
+        }
+    }
+}
+
+/** Apps eines Ordners des Startbildschirms wählen. */
+@Composable
+fun FolderAppsDialog(folderId: Long, onClose: () -> Unit) {
+    val items = Store.items.value
+    val folder = items.firstOrNull { it.id == folderId && it.kind == Kind.FOLDER } ?: run { onClose(); return }
+    val selected = remember(folderId) { Layout.children(items, folderId).filter { it.kind == Kind.APP }.map { it.appKey } }
+    AppSelectDialog(itemLabel(folder).ifBlank { t("Ordner", "Folder") }, selected, onClose) { apps ->
+        // Nur Apps, die die Liste zeigen konnte, dürfen wegfallen (pausiertes Arbeitsprofil, ausgehängter Speicher)
+        val known = Apps.list.value.map { it.key }.toSet()
+        Store.edit { tidyPages(Layout.setFolderApps(it, folderId, apps.map { a -> Triple(a.pkg, a.cls, a.serial) }, known)) }
+        onClose()
+    }
+}
+
+/** Apps einer Gruppe der App-Übersicht wählen; eine automatische Gruppe wird dadurch zur eigenen. */
+@Composable
+fun GroupAppsDialog(name: String, onClose: () -> Unit) {
+    val s = Store.settings.value
+    val selected = remember(name) {
+        (s.groups.firstOrNull { it.first == name }?.second ?: drawerGroups(Apps.list.value, s).firstOrNull { it.first == name }?.second ?: emptySet()).toList()
+    }
+    AppSelectDialog(name, selected, onClose) { apps ->
+        val known = Apps.list.value.map { it.key }.toSet()
+        val keys = apps.map { it.key }.toSet() + selected.filter { it !in known }
+        Store.update { st ->
+            if (st.groups.any { it.first == name }) st.copy(groups = st.groups.map { if (it.first == name) name to keys else it })
+            else st.copy(groups = st.groups + (name to keys))
+        }
+        onClose()
+    }
 }
 
 fun toggleGroup(name: String, key: String) = Store.update { s ->
