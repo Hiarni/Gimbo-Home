@@ -344,4 +344,24 @@ class AusbauTest {
         val apache = reflowLicense(java.io.File("../../LICENSES/Apache-2.0.txt").readText())
         assertTrue(apache.lines().any { it.startsWith("(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and") })
     }
+
+    @Test fun randBlaetternUndDockPlaetze() {
+        fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
+        // Hochkant 1080 px breit, Raster mit 16 px Rand, Dock unten mit 5 Plätzen in 2 Reihen
+        val g = Geometry().apply { width = 1080f; height = 2400f; grid = androidx.compose.ui.geometry.Rect(16f, 100f, 1064f, 2000f); dock = androidx.compose.ui.geometry.Rect(0f, 2050f, 1080f, 2250f) }
+        assertEquals(1, edgeDir(g, o(1075f, 800f), false)) // ganz am rechten Rand, hinter dem Raster
+        assertEquals(1, edgeDir(g, o(1040f, 800f), false))
+        assertEquals(-1, edgeDir(g, o(3f, 800f), false))
+        assertEquals(0, edgeDir(g, o(540f, 800f), false))
+        assertEquals(0, edgeDir(g, o(1075f, 2100f), false)) // unter dem Raster (Dock)
+        val s = Settings(dockSlots = 5, dockRows = 2)
+        assertEquals(3 to 1, dockCell(g, s, o(3.5f * 216f, 2200f)))
+        // Handy quer: Dock rechts, Plätze untereinander, Reihen nebeneinander
+        val q = Geometry().apply { width = 2340f; height = 1080f; dockSide = true; grid = androidx.compose.ui.geometry.Rect(100f, 60f, 2000f, 1000f); dock = androidx.compose.ui.geometry.Rect(2040f, 0f, 2240f, 1080f) }
+        assertEquals(0, edgeDir(q, o(2100f, 500f), false)) // über dem seitlichen Dock nicht blättern
+        assertEquals(1, edgeDir(q, o(1980f, 500f), false))
+        assertEquals(-1, edgeDir(q, o(40f, 500f), false)) // unter der Notch links
+        assertEquals(4 to 1, dockCell(q, s, o(2200f, 1070f)))
+        assertEquals(0 to 0, dockCell(q, s, o(2050f, 10f)))
+    }
 }

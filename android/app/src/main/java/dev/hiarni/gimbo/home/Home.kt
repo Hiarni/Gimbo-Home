@@ -289,14 +289,7 @@ fun HomeScreen(state: HomeState) {
         var since = 0L
         try { while (true) {
             delay(80)
-            val p = state.pointer.value
-            val g = state.geo
-            val dir = when {
-                (hasBar(state.drag) && p.y < g.barBottom) || p.y > g.grid.bottom || p.x > g.grid.right -> 0
-                p.x < g.grid.left + g.width * 0.06f -> -1
-                p.x > g.grid.right - g.width * 0.06f -> 1
-                else -> 0
-            }
+            val dir = edgeDir(state.geo, state.pointer.value, hasBar(state.drag))
             if (dir == 0) { since = 0; continue }
             val now = System.currentTimeMillis()
             if (since == 0L) since = now
@@ -904,8 +897,16 @@ private fun Ghost(state: HomeState, items: List<Item>) {
     }
 }
 
+/** Blätterrichtung, wenn der Finger beim Ziehen am Rand des Rasters verweilt; 0 = nicht blättern (Leiste oben, unter dem Raster, über dem seitlichen Dock). */
+internal fun edgeDir(g: Geometry, p: Offset, bar: Boolean): Int = when {
+    (bar && p.y < g.barBottom) || p.y > g.grid.bottom || (g.dockSide && p.x > g.grid.right) -> 0
+    p.x < g.grid.left + g.width * 0.06f -> -1
+    p.x > g.grid.right - g.width * 0.06f -> 1
+    else -> 0
+}
+
 /** Dock-Platz unter [p] als (Platz in der Reihe, Reihe); beim Dock an der Seite sind die Achsen getauscht. */
-private fun dockCell(g: Geometry, s: Settings, p: Offset): Pair<Int, Int> {
+internal fun dockCell(g: Geometry, s: Settings, p: Offset): Pair<Int, Int> {
     val d = g.dock
     return if (g.dockSide) floor((p.y - d.top) / (d.height / s.dockSlots)).toInt() to floor((p.x - d.left) / (d.width / s.dockRows)).toInt()
     else floor((p.x - d.left) / (d.width / s.dockSlots)).toInt() to floor((p.y - d.top) / (d.height / s.dockRows)).toInt()
