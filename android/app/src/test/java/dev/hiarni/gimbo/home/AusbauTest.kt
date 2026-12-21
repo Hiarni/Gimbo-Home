@@ -609,4 +609,12 @@ class AusbauTest {
         assertEquals(setOf("bob"), t["com.chat" to 0L])
         assertEquals(setOf("anna"), t["com.chat" to 10L])
     }
+
+    /** Animationen (Zurück, Home-Taste, Ablegen) brauchen die Bild-Uhr von Compose: lifecycleScope allein ließ Zurück abstürzen. */
+    @Test fun animationenMitBildUhr() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText()
+        val bad = Regex("""[(,]\s*lifecycleScope\s*[,)]""").findAll(src).map { it.value }.toList()
+        assertTrue("lifecycleScope direkt an die Oberfläche gegeben: $bad", bad.isEmpty())
+        assertTrue(src.contains("AndroidUiDispatcher.Main"))
+    }
 }

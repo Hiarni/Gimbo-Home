@@ -59,6 +59,9 @@ const val EXTRA_DRAWER_ORDER = "drawerOrder"
 
 class HomeActivity : ComponentActivity() {
     private val state = HomeState()
+    /** Für Animationen von außerhalb der Oberfläche (Zurück, Home-Taste, Widget ablegen): sie brauchen die Bild-Uhr von
+     *  Compose, die lifecycleScope allein nicht hat (sonst Absturz „MonotonicFrameClock is not available“). */
+    private val uiScope by lazy { kotlinx.coroutines.CoroutineScope(lifecycleScope.coroutineContext + androidx.compose.ui.platform.AndroidUiDispatcher.Main) }
     /** Widget, das gerade verbunden oder eingerichtet wird; [replace] = Platzhalter, der es bekommt. */
     private class Pending(val id: Int, val info: AppWidgetProviderInfo, val page: Int, val replace: Long = -1, val stackOn: Long = -1)
     private var pending: Pending? = null
@@ -83,7 +86,7 @@ class HomeActivity : ComponentActivity() {
         state.reconfigure = ::reconfigure
         // Ein Startbildschirm schließt sich nie mit Zurück
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { state.back(lifecycleScope) }
+            override fun handleOnBackPressed() { state.back(uiScope) }
         })
         Widgets.cleanup(Store.items.value)
         if (savedInstanceState == null) openOrder(intent)
@@ -153,7 +156,7 @@ class HomeActivity : ComponentActivity() {
     private fun openOrder(intent: Intent?): Boolean {
         if (intent?.getBooleanExtra(EXTRA_DRAWER_ORDER, false) != true) return false
         intent.removeExtra(EXTRA_DRAWER_ORDER)
-        state.openDrawer(lifecycleScope); state.focusHandled = state.focusSearch; state.drawerEdit = true
+        state.openDrawer(uiScope); state.focusHandled = state.focusSearch; state.drawerEdit = true
         return true
     }
 
@@ -238,8 +241,8 @@ class HomeActivity : ComponentActivity() {
                 androidx.compose.ui.unit.IntSize((item.w * g.cellW).toInt(), (item.h * g.cellH).toInt()), false)
         }
         override fun drag(x: Float, y: Float) { state.pointer.value = androidx.compose.ui.geometry.Offset(x, y) }
-        override fun dragEnd() = drop(state, lifecycleScope, this@HomeActivity, false)
-        override fun dragCancel() = drop(state, lifecycleScope, this@HomeActivity, true)
+        override fun dragEnd() = drop(state, uiScope, this@HomeActivity, false)
+        override fun dragCancel() = drop(state, uiScope, this@HomeActivity, true)
     }
 
     private fun bind(p: Pending) {
@@ -300,7 +303,7 @@ class HomeActivity : ComponentActivity() {
             list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, w, h, pkg = p.info.provider.packageName,
                 cls = p.info.provider.className, user = Apps.serial(p.info.profile), widget = p.id)
         }
-        state.goTo(lifecycleScope, page)
+        state.goTo(uiScope, page)
     }
 
     private fun cancel() {
