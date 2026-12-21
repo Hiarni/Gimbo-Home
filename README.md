@@ -21,7 +21,7 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,9 MB · kos
 
 </div>
 
-<p align="center"><img src="docs/handy.png" width="960" alt="Startbildschirm, App-Übersicht mit Gruppen, Ordner, Einstellungen, Symbolstile"></p>
+<p align="center"><img src="docs/handy.png" width="960" alt="Startbildschirm, App-Übersicht mit Gruppen, Suche mit Abschnitten, Ordner, Einstellungen, Symbolstile"></p>
 
 ## Highlights
 

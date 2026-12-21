@@ -160,6 +160,20 @@ class PhoneShots {
                 StatusBar(Color.White)
             }
         }
+        // Suche: Treffer in Abschnitten, Suchwort hervorgehoben, Filter-Knopf im Suchfeld
+        paparazzi.snapshot("2s") {
+            val state = HomeState().apply { drawer = 1f; query = if (Locale.getDefault().language == "en") "la" else "sp" }
+            state.geo.width = 1080f; state.geo.cellW = 216f; state.geo.cellH = 330f
+            Box(Modifier.fillMaxSize().background(Wallpaper)) {
+                HomeTheme(dark = true) {
+                    Column(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.height(38.dp))
+                        Box(Modifier.weight(1f)) { Drawer(state, rememberCoroutineScope()) }
+                    }
+                }
+                StatusBar(Color.White)
+            }
+        }
         Store.settings.value = Settings(onboarded = true)
         paparazzi.snapshot("3") {
             val state = HomeState().apply { folder = 1 }
@@ -188,7 +202,16 @@ class PhoneShots {
                 }
             }
         }
-        paparazzi.snapshot("5") {
+        // Die Vorschau-Symbole laden sonst nebenher und fehlen im Bild: vorher in den Speicher legen
+        Icons.setDark(false)
+        val dock = Store.items.value.filter { it.kind == Kind.APP && it.inDock }.sortedBy { it.x }
+            .mapNotNull { i -> Apps.list.value.firstOrNull { it.pkg == i.pkg && it.cls == i.cls } }
+        val px = (40 * paparazzi.context.resources.displayMetrics.density).roundToInt()
+        kotlinx.coroutines.runBlocking {
+            for (id in listOf("", IconStyle.MONO, IconStyle.PASTEL, IconStyle.GRAY)) for (a in (dock + Apps.list.value).distinctBy { it.key }.take(5))
+                Icons.previewWith(id, a.pkg, a.cls, a.serial, px)
+        }
+        run { paparazzi.snapshot("5") {
             HomeTheme(dark = false) {
                 Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
                     Column(Modifier.fillMaxSize()) {
@@ -205,7 +228,7 @@ class PhoneShots {
                     StatusBar(Color(0xFF1B2030))
                 }
             }
-        }
+        } }
         Icons.preview = null
         Usage.data.value = emptyMap()
         if (!System.getProperty("paparazzi.test.record").toBoolean()) return

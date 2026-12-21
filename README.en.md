@@ -21,7 +21,7 @@ Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no a
 
 </div>
 
-<p align="center"><img src="docs/en/handy.png" width="960" alt="Home screen, app drawer with groups, folder, settings, icon styles"></p>
+<p align="center"><img src="docs/en/handy.png" width="960" alt="Home screen, app drawer with groups, search with sections, folder, settings, icon styles"></p>
 
 ## Highlights
 
