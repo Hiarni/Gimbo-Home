@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.3.3
+
+- Import from another launcher now also reads its layout export (JSON), not just the backup
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Importing from another launcher reads real backups in full again instead of reporting “No home screen found” |
+
+</details>
+
 ## 1.3.2
 
 - Landscape and notch: home screen, app drawer, folders, menus and dialogs keep clear of the camera cutout and the button bar

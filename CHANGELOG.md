@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.3.3
+
+- Umzug aus einem anderen Launcher: liest jetzt auch dessen Layout-Export (JSON), nicht nur die Sicherung
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Der Umzug aus einem anderen Launcher liest echte Sicherungen wieder vollständig, statt „Kein Startbildschirm gefunden“ zu melden |
+
+</details>
+
 ## 1.3.2
 
 - Querformat und Notch: Startbildschirm, App-Übersicht, Ordner, Menüs und Dialoge halten Abstand zu Kamera-Aussparung und Tastenleiste
