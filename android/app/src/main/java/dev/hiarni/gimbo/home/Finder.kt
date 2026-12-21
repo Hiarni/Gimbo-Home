@@ -363,6 +363,9 @@ object SearchScope {
         else -> Ic.Search
     }
 
+    /** Der Filter, der gerade gilt: nur eine eingeschaltete Art und nur, solange der Filter-Knopf da ist; sonst alles. */
+    fun effective(k: String, s: Settings) = if (k != ALL && k in available(s) && Action.FILTER in s.drawerSearchButtons) k else ALL
+
     /** Text im leeren Suchfeld. */
     fun hint(k: String) = when (k) {
         ALL, APPS -> t("Apps suchen", "Search apps")
@@ -444,7 +447,7 @@ private class Found(
 fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.coroutines.CoroutineScope) {
     val ctx = LocalContext.current
     val s = Store.settings.value
-    val only = state.searchScope
+    val only = SearchScope.effective(state.searchScope, s)
     fun wants(k: String) = only == SearchScope.ALL || only == k
     val many = only != SearchScope.ALL
     val pages = remember(query, s.searchSettings, only) { if (s.searchSettings && wants(SearchScope.SETTINGS)) SettingsSearch.find(query, if (many) 8 else 3) else emptyList() }

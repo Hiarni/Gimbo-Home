@@ -559,6 +559,14 @@ class AusbauTest {
         val old = Settings(drawerSearchButtons = listOf(Action.ASSISTANT)).toJson().apply { remove("drawerFilter") }
         assertEquals(listOf(Action.FILTER, Action.ASSISTANT), Settings.fromJson(old).drawerSearchButtons)
         assertEquals(listOf(Action.ASSISTANT), Settings.fromJson(Settings(drawerSearchButtons = listOf(Action.ASSISTANT)).toJson()).drawerSearchButtons)
+        // Vier eigene Knöpfe: keiner wird für den Filter verdrängt
+        val four = listOf(Action.ASSISTANT, Action.CALENDAR, Action.STORE, Action.CAMERA)
+        val full = Settings(drawerSearchButtons = four).toJson().apply { remove("drawerFilter") }
+        assertEquals(four, Settings.fromJson(full).drawerSearchButtons)
+        // Filter gilt nur für eingeschaltete Arten und nur mit Filter-Knopf
+        assertEquals(SearchScope.CONTACTS, SearchScope.effective(SearchScope.CONTACTS, Settings(searchContacts = true)))
+        assertEquals(SearchScope.ALL, SearchScope.effective(SearchScope.CONTACTS, Settings(searchContacts = false)))
+        assertEquals(SearchScope.ALL, SearchScope.effective(SearchScope.CONTACTS, Settings(searchContacts = true, drawerSearchButtons = listOf(Action.ASSISTANT))))
     }
 
     @Test fun ziehenHaeltAusgangsseite() {

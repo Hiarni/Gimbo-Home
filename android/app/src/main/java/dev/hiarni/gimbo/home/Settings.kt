@@ -397,7 +397,8 @@ data class Settings(
                 drawerSearchTint = pick("drawerSearchTint", d.drawerSearchTint, SEARCH_TINTS),
                 searchDate = pick("searchDate", d.searchDate, SEARCH_DATES), searchTint = pick("searchTint", d.searchTint, SEARCH_TINTS), searchButtons = buttons("searchButtons") ?: d.searchButtons, drawerSearchButtons = buttons("drawerSearchButtons")?.let { b ->
                     // Ältere Stände kennen den Filter-Knopf noch nicht: einmal vorn dazu, danach entscheidet die eigene Liste
-                    if (o.has("drawerFilter")) b else (listOf(Action.FILTER) + b).distinct().take(MAX_BUTTONS)
+                    // (nur bei freiem Platz: ein eigener Knopf wird nie verdrängt)
+                    if (o.has("drawerFilter") || Action.FILTER in b || b.size >= MAX_BUTTONS) b else listOf(Action.FILTER) + b
                 } ?: d.drawerSearchButtons,
                 drawerSearchStyle = pick("drawerSearchStyle", d.drawerSearchStyle, DRAWER_SEARCH_STYLES), drawerSearchShape = pick("drawerSearchShape", d.drawerSearchShape, BAR_SHAPES),
                 drawerTopKind = pick("drawerTopKind", d.drawerTopKind, TOP_KINDS), drawerTopRows = int("drawerTopRows", d.drawerTopRows, 1..3),

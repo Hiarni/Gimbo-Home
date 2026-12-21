@@ -236,13 +236,14 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     }
     val inFolders = remember(tiles, s.drawerGroupHide) { if (s.drawerGroupHide) tiles.flatMap { it.second }.map { it.key }.toSet() else emptySet() }
     // Beim Suchen auf Wunsch auch die ausgeblendeten Apps; mit einem Filter auf eine andere Art gar keine
-    val appsWanted = !searching || state.searchScope == SearchScope.ALL || state.searchScope == SearchScope.APPS
+    val scope0 = SearchScope.effective(state.searchScope, s)
+    val appsWanted = !searching || scope0 == SearchScope.ALL || scope0 == SearchScope.APPS
     val shown = remember(list, state.query, s.names, inFolders, s.searchHidden, s.protectHidden, s.hidden, all, appsWanted) {
         val pool = if (searching && s.searchHidden && !s.protectHidden) list + all.filter { it.key in s.hidden } else list
         if (!appsWanted) emptyList() else Search.filter(pool.filter { it.key !in inFolders }, state.query) { Apps.label(it) }
     }
-    val extrasWanted = searching && state.searchScope != SearchScope.APPS
-    val calcWanted = searching && s.searchCalc && state.searchScope == SearchScope.ALL
+    val extrasWanted = searching && scope0 != SearchScope.APPS
+    val calcWanted = searching && s.searchCalc && scope0 == SearchScope.ALL
     val appsHead = searching && shown.isNotEmpty()
     // In der Liste stehen die Apps oben als Symbolreihen zu fünft, sonst in den Spalten der Übersicht
     val cols = drawerColumns(s)
@@ -257,7 +258,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         }
     }
     val topTitle = if (s.drawerTopKind == "frequent") t("Meistgenutzt", "Most used") else t("Zuletzt benutzt", "Recently used")
-    val showTop = recent.isNotEmpty() && state.query.isEmpty() && tab.isEmpty()
+    val showTop = recent.isNotEmpty() && !searching && tab.isEmpty()
     val card = s.drawerTopStyle == "card"
     // Einträge vor der eigentlichen Liste, für die Buchstabenleiste
     val topRows = remember(recent, perRow) { recent.chunked(perRow) }
@@ -334,9 +335,9 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).imePadding()) {
                 val where = if (s.drawerSearch == "off") (if (wanted || state.query.isNotEmpty()) "top" else "off") else s.drawerSearch
                 if (where == "top") search()
-                if (tabs.isNotEmpty() && state.query.isEmpty()) TabRow(tabs, tab, text, s.drawerTabs) { tab = it }
+                if (tabs.isNotEmpty() && !searching) TabRow(tabs, tab, text, s.drawerTabs) { tab = it }
                 Box(Modifier.weight(1f)) {
-                    val letters = s.drawerLetters && state.query.isEmpty() && shown.size > 30 && s.drawerStyle != "pages" && s.drawerSort == "az"
+                    val letters = s.drawerLetters && !searching && shown.size > 30 && s.drawerStyle != "pages" && s.drawerSort == "az"
                     val app = @Composable { a: AppInfo, list: Boolean -> DrawerApp(a, spec, s.drawerLabels, text, state, scope, haptic, list, gap) }
                     when {
                         s.drawerStyle == "list" -> LazyColumn(
@@ -355,7 +356,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             items(shown, key = { it.key }) { app(it, true) }
                             if (extrasWanted) item(key = "extras") { SearchExtras(state.query, text, state, scope) }
                         }
-                        s.drawerStyle == "pages" && state.query.isEmpty() -> PagedApps(shown, s, state, scope, spec, app, gap)
+                        s.drawerStyle == "pages" && !searching -> PagedApps(shown, s, state, scope, spec, app, gap)
                         else -> LazyVerticalGrid(
                             GridCells.Fixed(cols), state = grid,
                             contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
@@ -454,6 +455,7 @@ private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: C
 @Composable
 internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequester, text: Color, modifier: Modifier, onButton: (String) -> Unit, onFirst: (AppInfo) -> Unit) {
     val ctx = LocalContext.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val c = MaterialTheme.colorScheme
     val s = Store.settings.value
     val sh = barShape(s.drawerSearchShape)
@@ -488,7 +490,7 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
         modifier.fillMaxWidth().height(h).then(look).padding(horizontal = if (s.drawerSearchStyle == "line" || s.drawerSearchStyle == "clear") 4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val only = state.searchScope
+        val only = SearchScope.effective(state.searchScope, s)
         // Mit Filter zeigt das Feld dessen Zeichen in der Akzentfarbe (auch ohne Lupe), sonst die Lupe
         if (only != SearchScope.ALL) {
             Icon(SearchScope.icon(only), SearchScope.label(only), tint = if (s.drawerSearchStyle == "accent") Color.White else Accent, modifier = Modifier.size(h * 0.42f))
@@ -510,7 +512,15 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
                 textStyle = TextStyle(color = typed, fontSize = font),
                 cursorBrush = SolidColor(if (s.drawerSearchStyle == "accent") Color.White else Accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                onKeyboardAction = { shown.firstOrNull()?.let(onFirst) ?: run { if (s.searchWeb) webSearch(ctx, state.query) } },
+                // Leeres Feld: nichts starten; mit Filter auf eine andere Art als Apps nur die Tastatur schließen
+                onKeyboardAction = { _ ->
+                    val only = SearchScope.effective(state.searchScope, s)
+                    when {
+                        state.query.isBlank() -> Unit
+                        only != SearchScope.ALL && only != SearchScope.APPS -> focusManager.clearFocus()
+                        else -> shown.firstOrNull()?.let(onFirst) ?: run { if (s.searchWeb && only == SearchScope.ALL) webSearch(ctx, state.query) }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
@@ -534,7 +544,8 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     // Aktiver Filter: zarter Kreis dahinter, das Zeichen in der Akzentfarbe (auf Akzent-Fläche bleibt es in der Feldfarbe)
-    val active = state.searchScope != SearchScope.ALL
+    val current = SearchScope.effective(state.searchScope, s)
+    val active = current != SearchScope.ALL
     val tint = if (active && !onAccent) Accent else ink
     Box(Modifier.padding(start = 6.dp)) {
         Box(Modifier.size(h * 0.7f).clip(CircleShape).background(if (active) tint.copy(alpha = 0.18f) else Color.Transparent).clickable { open = true }, contentAlignment = Alignment.Center) {
@@ -545,7 +556,7 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
             border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant),
         ) {
             for (k in SearchScope.available(s)) {
-                val on = k == state.searchScope
+                val on = k == current
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(SearchScope.label(k), color = if (on) Accent else c.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
                     leadingIcon = { Icon(SearchScope.icon(k), null, tint = if (on) Accent else c.onSurfaceVariant, modifier = Modifier.size(20.dp)) },
