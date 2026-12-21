@@ -479,4 +479,13 @@ class AusbauTest {
             buttonIcons = mapOf(Action.CALENDAR to "star", Action.STORE to "cart", Action.CAMERA to "photos"))
         assertEquals(mapOf(Action.CALENDAR to "star", Action.STORE to "cart"), Settings.fromJson(stale.toJson()).buttonIcons)
     }
+
+    @Test fun ordnerSpalten() {
+        // Gilt für Ordner des Startbildschirms und Gruppen-Ordner der App-Übersicht gleich
+        assertEquals(2, folderColumns(3, Settings()))
+        assertEquals(3, folderColumns(7, Settings()))
+        assertEquals(4, folderColumns(12, Settings()))
+        assertEquals(4, folderColumns(3, Settings(), full = true))
+        assertEquals(5, folderColumns(3, Settings(folderCols = 5)))
+    }
 }

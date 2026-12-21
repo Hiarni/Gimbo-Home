@@ -379,13 +379,20 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 val (panel, ink) = folderColors(s)
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.folderDim / 100f)).pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
                     val sh = folderWindowShape(s)
+                    // Spalten, Namen, Abstand und Symbolgröße wie beim Ordner des Startbildschirms
+                    val inCols = folderColumns(sorted.size, s)
                     Column(
-                        Modifier.folderPlace(s, null, 0f).folderSize(s, wide = false).folderWindow(s, sh, panel, ink)
+                        Modifier.folderPlace(s, null, 0f).folderSize(s, wide = inCols > 4).folderWindow(s, sh, panel, ink)
                             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
                     ) {
                         if (s.folderTitle) FolderTitle(name, s, ink)
-                        LazyVerticalGrid(GridCells.Fixed(minOf(4, s.drawerCols)), Modifier.heightIn(max = 440.dp)) {
-                            items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, spec, true, ink, state, scope, haptic, false, gap) }
+                        val inSpec = remember(spec, s.folderIconScale) {
+                            val dp = (spec.dp.value * s.folderIconScale / 100f).coerceIn(24f, 96f)
+                            IconSpec(dp.dp, (dp * density.density).roundToInt())
+                        }
+                        val inGap = when (s.folderGap) { "compact" -> 4.dp; "wide" -> 14.dp; else -> 8.dp }
+                        LazyVerticalGrid(GridCells.Fixed(inCols), Modifier.heightIn(max = 440.dp)) {
+                            items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, inSpec, s.folderLabels, ink, state, scope, haptic, false, inGap) }
                         }
                     }
                 }

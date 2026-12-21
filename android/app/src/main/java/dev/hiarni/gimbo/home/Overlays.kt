@@ -455,6 +455,13 @@ internal fun folderTop(pos: String, percent: Int, iconY: Float?, bottom: Float, 
     return y.coerceAtMost(h - bottomPad - ph).coerceAtLeast(topPad.coerceAtMost(maxOf(0, h - ph)))
 }
 
+/** Spalten im offenen Ordner (auch Gruppen-Ordner der App-Übersicht): eingestellt oder nach Anzahl. */
+internal fun folderColumns(count: Int, s: Settings, full: Boolean = false): Int {
+    if (s.folderCols > 0) return s.folderCols
+    val auto = if (count <= 4) 2 else if (count <= 9) 3 else 4
+    return if (full) maxOf(auto, 4) else auto
+}
+
 @Composable
 private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
     val id = state.folder ?: return
@@ -489,8 +496,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                 .pointerInput(Unit) { detectTapGestures { state.folder = null } },
             contentAlignment = if (sheet) Alignment.BottomCenter else Alignment.Center,
         ) {
-            val auto = if (kids.size <= 4) 2 else if (kids.size <= 9) 3 else 4
-            val cols = if (s.folderCols > 0) s.folderCols else if (full) maxOf(auto, 4) else auto
+            val cols = folderColumns(kids.size, s, full)
             val scale = s.folderIconScale
             // So groß wie die Symbole im Raster (Querformat: kleiner, weil die Zeilen niedrig sind)
             val grid = state.gridIcon
