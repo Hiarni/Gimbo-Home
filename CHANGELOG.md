@@ -12,6 +12,40 @@
 
 </div>
 
+## 1.6.0
+
+- Suche findet alles: Apps, Ordner, App-Verknüpfungen, Kontakte mit Foto, Dateien mit Vorschau, eigene und Android-Einstellungen, App-Store; ausgeblendete Apps nur, wenn die Liste nicht geschützt ist
+- Treffer in Abschnitten mit Überschrift und fett hervorgehobenem Suchwort, Filter-Knopf im Suchfeld zum Eingrenzen auf eine Art, verschiebbar zwischen den eigenen Knöpfen
+- Apps für Ordner und Gruppen per langem Druck auswählen, auch ausgeblendete
+- App-Verknüpfungen (z. B. privates Fenster im Browser) als Geste, Knopf oder Wischaktion eines Symbols
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-17.svg" alt="17 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Widgets zeigen geänderte Inhalte sofort, auch auf noch nicht besuchten Seiten und in der Seitenübersicht |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Widgets folgen Hell/Dunkel, Sprache und Drehen, schon beim ersten Wechsel nach dem Start |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Listen in Widgets (Kalender, Mail) lassen sich wieder scrollen |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Beim endlosen Blättern zeigt die nächste Seite ihr echtes Widget statt eines alten Bilds |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Wischgesten reagieren ruhiger und erst bei klarer Richtung, zwei Finger blättern nicht mehr nebenbei um |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Kein versehentliches Ziehen von Symbolen oder Widgets und keine Zwei-Finger-Aktion durch einen zweiten Finger; abgebrochene Gesten lösen nichts aus |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Symbole und Widgets lassen sich wieder auf eine neue Seite ziehen, ohne dass das Ziehen abbricht |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Langer Druck auf den Ordnertitel öffnet nur noch ein Fenster |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Verknüpfungen als Geste, Knopf oder Symbol bleiben erhalten, auch wenn die App ihre Liste wechselt, nach dem Laden einer Sicherung und nach der Wahl als Standard |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Geschützte ausgeblendete Apps erscheinen nirgends mehr, auch nicht als Verknüpfung in der Suche oder in Gruppen |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Ausblenden einer App in einem Gruppen-Reiter wirkt wieder |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Der Filter-Knopf verdrängt keinen eigenen Knopf, Enter im leeren Suchfeld startet keine App mehr |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Suche bleibt beim schnellen Tippen flüssig und zeigt beim Filterwechsel sofort die richtigen Abschnitte |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Laden einer Sicherung verlangt bei geschützten ausgeblendeten Apps das Entsperren und geht beim Drehen nicht verloren |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Ließ sich der jetzige Stand nicht sichern, ersetzt Laden oder Umzug nichts |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Ausblenden in den Einstellungen nimmt Apps nicht mehr aus Gruppen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Ein Update lässt sich nicht mehr doppelt starten |
+
+</details>
+
 ## 1.5.0
 
 - Suchleiste auch über dem Dock und in wählbarer Breite, bis zu vier Knöpfe mit eigenem Zeichen und eigener Reihenfolge

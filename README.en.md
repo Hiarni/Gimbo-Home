@@ -27,7 +27,7 @@ Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no a
 
 - **Everything familiar, nothing superfluous.** Free grid, up to 12 pages, dock with pages, folders, widget stacks, gestures, icon packs. No pro version.
 - **Everything customizable, everywhere.** Three own icon styles without an icon pack, optionally per dock and folder, rename any icon and pick it freely, designs for dock, app drawer and page transition with preview.
-- **One search for everything.** Apps, contacts, Android settings pages, calculator and units ("5 km in mi"), offline.
+- **One search for everything.** Apps, folders, app shortcuts, contacts with photo, files with preview, Android and own settings pages, calculator and units ("5 km in mi"), offline and sorted by kind.
 - **Notification dots that are right.** Counted by Android's own settings, without ongoing services, reconnected by itself after a drop. The latest notifications show in the icon's menu.
 - **Frugal.** No background service, widgets rest while you don't see them, icons are rendered once and cached.
 - **Your setup moves with you.** Daily backup, manual backup and restore, import from other launchers.
@@ -47,13 +47,13 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | Area | What it does |
 |---|---|
 | **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, freely placed search bar (also above the dock, adjustable width) with up to four buttons and their own symbols, opacity, height and date, lock layout |
-| **Folders** | Seven styles, three ways to open, window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming, own color or own icon, reorder by dragging, also in the dock |
+| **Folders** | Seven styles, three ways to open, pick apps by long-pressing (hidden ones too), window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming, own color or own icon, reorder by dragging, also in the dock |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
 | **Widgets** | Free resizing, margin per widget, stacks to cycle through |
 | **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint |
-| **Search** | Apps also by initials, contacts, Android settings, calculator, percent and units, web search; app drawer search field with own buttons, style, opacity and height |
+| **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings, calculator, percent and units, web search and app store; results in sections with the search term highlighted, filter button in the search field; app drawer search field with own buttons, style, opacity and height |
 | **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, eleven shapes |
-| **Gestures** | One and two fingers, swipe per icon, 16 actions or an app |
+| **Gestures** | One and two fingers, swipe per icon, 16 actions, an app or an app shortcut (e.g. a private browser window) |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors, corner, edge position and size adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar and dock |
 | **Backup** | Daily (7 days, deletable), state kept before every load or import, own folder, file including own pictures, import from other launchers (backup, layout export, database) |

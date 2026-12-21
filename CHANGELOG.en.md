@@ -12,6 +12,40 @@
 
 </div>
 
+## 1.6.0
+
+- Search finds everything: apps, folders, app shortcuts, contacts with photo, files with preview, own and Android settings, app store; hidden apps only when the list isn't protected
+- Results in sections with headings and the search term in bold, filter button in the search field to narrow to one kind, movable among your own buttons
+- Pick apps for folders and groups with a long press, hidden ones too
+- App shortcuts (e.g. a private browser window) as gesture, button or an icon's swipe action
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-17.svg" alt="17 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Widgets show changed content right away, also on pages not yet visited and in the page overview |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Widgets follow dark mode, language and rotation, from the first switch after start |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Lists in widgets (calendar, mail) scroll again |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | With endless paging the incoming page shows its live widget instead of an old picture |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Swipe gestures are calmer and need a clear direction, two fingers no longer also flip the page |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | No accidental dragging of icons or widgets and no two-finger action from a second finger; cancelled gestures do nothing |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Icons and widgets can be dragged onto a new page again without the drag being cancelled |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Long-pressing the folder title opens just one window |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Shortcuts used as gesture, button or icon stay available even when the app changes its list, after restoring a backup and after choosing the default launcher |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Protected hidden apps no longer show up anywhere, not as shortcuts in search nor in groups |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Hiding an app from a group tab works again |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | The filter button no longer pushes out one of your own buttons, Enter in an empty search field no longer launches an app |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Search stays smooth while typing fast and shows the right sections right away when the filter changes |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Restoring a backup asks to unlock when hidden apps are protected and isn't lost when rotating |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Restore and import replace nothing if the current state couldn't be backed up first |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Hiding in settings no longer removes apps from groups |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | An update can no longer be started twice |
+
+</details>
+
 ## 1.5.0
 
 - Search bar also above the dock and in a chosen width, up to four buttons with their own symbol and order

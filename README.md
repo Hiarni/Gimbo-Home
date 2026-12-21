@@ -27,7 +27,7 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,9 MB · kos
 
 - **Alles Gewohnte, nichts Überflüssiges.** Freies Raster, bis zu 12 Seiten, Dock mit Seiten, Ordner, Widgets als Stapel, Gesten, Icon-Pakete. Keine Pro-Version.
 - **Alles anpassbar, überall.** Drei eigene Symbolstile ohne Icon-Paket, auf Wunsch je Dock und Ordner, jedes Symbol umbenennen und frei wählen, Designs für Dock, App-Übersicht und Seitenwechsel mit Vorschau.
-- **Eine Suche für alles.** Apps, Kontakte, Seiten der Android-Einstellungen, Rechner und Einheiten („5 km in mi“), offline.
+- **Eine Suche für alles.** Apps, Ordner, App-Verknüpfungen, Kontakte mit Foto, Dateien mit Vorschau, Seiten der Android- und eigenen Einstellungen, Rechner und Einheiten („5 km in mi“), offline und nach Art sortiert.
 - **Benachrichtigungsmarken, die stimmen.** Gezählt nach den Einstellungen von Android, ohne laufende Dienste, nach einem Abbruch von selbst wieder verbunden. Die letzten Meldungen stehen im Menü des Symbols.
 - **Sparsam.** Kein Hintergrunddienst, Widgets ruhen, wenn man sie nicht sieht, Symbole werden einmal gerendert und zwischengespeichert.
 - **Deine Einrichtung zieht mit um.** Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus anderen Launchern.
@@ -47,13 +47,13 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | Bereich | Was es tut |
 |---|---|
 | **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste (auch über dem Dock, Breite wählbar) mit bis zu vier Knöpfen samt eigenem Zeichen, Deckkraft, Höhe und Datum, Layout sperren |
-| **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
+| **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Apps per langem Druck auswählen (auch ausgeblendete), Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
 | **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt |
-| **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche; Suchfeld der App-Übersicht mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
+| **Suche** | Apps auch nach Anfangsbuchstaben, Ordner, App-Verknüpfungen, Kontakte, Dateien, Android- und eigene Einstellungen, Rechner, Prozent und Einheiten, Websuche und App-Store; Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld; Suchfeld der App-Übersicht mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
 | **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete anderer Launcher samt Kalendersymbol, umbenennen, eigenes Bild, elf Formen |
-| **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen oder eine App |
+| **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen, eine App oder eine App-Verknüpfung (z. B. privates Fenster im Browser) |
 | **Marken** | Punkt oder Zahl, vier Füllungen, drei Formen, zwölf Farben, Ecke, Lage am Rand und Größe einstellbar, letzte Meldungen im Menü des Symbols |
 | **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste und Dock |
 | **Sicherung** | Täglich (7 Tage, löschbar), Stand vor jedem Laden oder Umzug, eigener Ordner, Datei samt eigener Bilder, Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |

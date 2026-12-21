@@ -15,7 +15,7 @@ android {
         applicationId = "dev.hiarni.gimbo.home"
         minSdk = 26
         targetSdk = 36
-        versionName = "1.5.0"
+        versionName = "1.6.0"
         // Aus der Version berechnet (1.2.3 -> 10203): Android installiert nur höhere Nummern
         versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
