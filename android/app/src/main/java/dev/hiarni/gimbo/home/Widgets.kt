@@ -137,10 +137,10 @@ object Widgets {
             super.onDetachedFromWindow()
         }
 
-        /** Verkleinertes Bild (längste Seite höchstens [max] px); null, wenn noch nicht gezeichnet oder nicht malbar. */
-        fun capture(max: Int = 360): android.graphics.Bitmap? {
+        /** Verkleinertes Bild (längste Seite höchstens 360 px); null, wenn noch nicht gezeichnet oder nicht malbar. */
+        fun capture(): android.graphics.Bitmap? {
             if (width <= 0 || height <= 0) return null
-            val k = minOf(1f, max.toFloat() / maxOf(width, height))
+            val k = minOf(1f, 360f / maxOf(width, height))
             // Widgets mit Hardware-Bildern lassen sich nicht in eine Software-Leinwand zeichnen: dann bleibt das alte Bild
             return runCatching {
                 androidx.core.graphics.createBitmap((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1))
@@ -154,6 +154,7 @@ object Widgets {
     // (Seite neu aufgebaut, endloses Blättern) ließ die sichtbare bis zum Neustart veralten.
     private val views = HashMap<Int, HostView>()
     private val shots = HashMap<Int, android.graphics.Bitmap>()
+    private val shotAt = HashMap<Int, Long>()
 
     /** Die eine Ansicht zu [id]; hängt sie noch an einer alten Stelle, zieht sie hierher um. */
     fun view(ctx: Context, id: Int, info: AppWidgetProviderInfo): AppWidgetHostView {
@@ -171,14 +172,19 @@ object Widgets {
     fun delete(id: Int) {
         views.remove(id)
         shots.remove(id)
+        shotAt.remove(id)
         runCatching { host.deleteAppWidgetId(id) }
     }
 
     /** Bild für die Seitenübersicht und Doppel beim endlosen Blättern: frisch aus der Ansicht, sonst das zuletzt gemachte. */
-    fun shot(id: Int, max: Int = 360): android.graphics.Bitmap? {
-        views[id]?.capture(max)?.let { shots[id] = it }
+    fun shot(id: Int): android.graphics.Bitmap? {
+        views[id]?.capture()?.let { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() }
         return shots[id]
     }
+
+    /** Wie [shot], aber ein höchstens [maxAge] ms altes Bild wird wiederverwendet (viele Doppel beim Ziehen, Richtungswechsel). */
+    fun recentShot(id: Int, maxAge: Long = 2000): android.graphics.Bitmap? =
+        shots[id]?.takeIf { android.os.SystemClock.uptimeMillis() - (shotAt[id] ?: 0L) < maxAge } ?: shot(id)
 
     /** Das zuletzt gemachte Bild, ohne neu zu zeichnen (im Aufbau billig). */
     fun lastShot(id: Int): android.graphics.Bitmap? = shots[id]

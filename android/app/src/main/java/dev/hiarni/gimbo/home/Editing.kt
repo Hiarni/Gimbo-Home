@@ -645,11 +645,8 @@ private fun followHome(a: Int, b: Int) = Store.update { s ->
 }
 
 private fun removePage(p: Int, pages: Int) {
-    val before = Store.items.value
     Store.edit { Layout.removePage(it, p) }
     Widgets.cleanup(Store.items.value)
-    before.filter { b -> b.kind == Kind.SHORTCUT && Store.items.value.none { it.id == b.id } }.map { it.pkg to it.user }.distinct()
-        .forEach { (pkg, user) -> Apps.syncPins(Store.items.value, pkg, user) }
     Store.update { s ->
         val home = when { s.homePage == p -> 0; s.homePage > p -> s.homePage - 1; else -> s.homePage }
         s.copy(pages = (pages - 1).coerceAtLeast(1), homePage = home)

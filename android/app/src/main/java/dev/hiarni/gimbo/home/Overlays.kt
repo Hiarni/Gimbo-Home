@@ -287,7 +287,6 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                                 val (pg, x, y) = Layout.firstFree(list, u, u, Store.settings.value.grid, state.page)
                                 list + pinned(sc).copy(id = Layout.nextId(list), page = pg, x = x, y = y, w = u, h = u)
                             }
-                            Apps.syncPins(Store.items.value, sc.info.`package`, target!!.third)
                             Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
                         },
                     ).padding(horizontal = 16.dp, vertical = 11.dp),

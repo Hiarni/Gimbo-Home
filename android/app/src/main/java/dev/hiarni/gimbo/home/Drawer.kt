@@ -225,7 +225,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     androidx.activity.compose.BackHandler(openGroup != null) { openGroup = null }
     if (tabs.none { it.first == tab }) tab = ""
     val searching = state.query.isNotBlank()
-    val list = remember(all, s.hidden, s.names, s.drawerSort, s.drawerOrder, s.drawerNewTop, groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
+    val list = remember(all, s.hidden, s.protectHidden, s.names, s.drawerSort, s.drawerOrder, s.drawerNewTop, groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
         drawerApps(all, s, groups, if (searching) "" else tab, usage)
     }
     // Ordner der App-Übersicht: Gruppen mit mindestens einer sichtbaren App; deren Apps auf Wunsch nur im Ordner

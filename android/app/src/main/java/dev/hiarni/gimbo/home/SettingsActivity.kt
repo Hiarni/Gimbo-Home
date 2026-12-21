@@ -160,6 +160,9 @@ private suspend fun setWallpaper(ctx: android.content.Context, uri: android.net.
     Apps.toast(ctx, if (ok) t("Hintergrundbild gesetzt", "Wallpaper set") else t("Bild lässt sich nicht verwenden", "Can't use this image"))
 }
 
+/** Laden einer Sicherung überlebt den Neuaufbau der Einstellungen. */
+private val RestoreScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+
 /** Entsperren mit Fingerabdruck, Gesicht oder PIN des Geräts; ohne Bildschirmsperre gibt es nichts zu schützen. */
 object Guard {
     @Volatile var unlocked = false
@@ -988,7 +991,7 @@ private fun HiddenPage() {
     }
     Group {
         for (app in apps) Row(
-            Modifier.fillMaxWidth().clickable { set { if (app.key in it.hidden) it.copy(hidden = it.hidden - app.key) else it.hide(app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val spec = IconSpec(36.dp, (36 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt())
@@ -1512,7 +1515,6 @@ private fun BackupPage() {
                         dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
                         dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
                     Widgets.rebind(); Widgets.cleanup(Store.items.value)
-                    r.items.filter { it.kind == Kind.SHORTCUT }.map { it.pkg to it.user }.distinct().forEach { (p, u) -> Apps.syncPins(Store.items.value, p, u) }
                     list = Store.autoBackups()
                     Apps.toast(ctx, t("Übernommen", "Imported"))
                 }
@@ -1574,7 +1576,8 @@ private fun BackupPage() {
         val images = pendingImages
         confirmed = null
         pendingImages = emptyMap()
-        if (data != null) scope.launch {
+        // Eigener Rahmen: wird die Seite währenddessen neu aufgebaut (Drehen beim Entsperren), läuft das Laden trotzdem
+        if (data != null) RestoreScope.launch {
             // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen; geht das nicht, wird nichts ersetzt
             val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) Store.restoreImages(images) } }
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }

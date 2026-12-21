@@ -214,14 +214,10 @@ object Apps {
         la.getShortcuts(q, user)?.firstOrNull()
     }.getOrNull()
 
-    /** Android merkt sich angeheftete Verknüpfungen je Paket als Ganzes: immer alle melden (Startbildschirm, Gesten, Knöpfe). */
-    fun syncPins(items: List<Item>, pkg: String, serial: Long) =
-        pin(pkg, serial, pinTargets(Store.settings.value, items)[pkg to serial].orEmpty())
-
-    private fun pin(pkg: String, serial: Long, ids: Set<String>) {
-        if (!canShortcuts()) return
-        val user = user(serial) ?: return
-        runCatching { la.pinShortcuts(pkg, ids.toList(), user) }
+    // Android merkt sich angeheftete Verknüpfungen je Paket als Ganzes: immer alle melden (Startbildschirm, Gesten, Knöpfe)
+    private fun pin(pkg: String, serial: Long, ids: Set<String>): Boolean {
+        val user = user(serial) ?: return false
+        return runCatching { la.pinShortcuts(pkg, ids.toList(), user) }.isSuccess
     }
 
     private var pinned: Map<Pair<String, Long>, Set<String>>? = null
@@ -231,9 +227,13 @@ object Apps {
         // Nicht Standard: Android nimmt nichts an; erst merken, wenn es wirklich gemeldet werden konnte
         if (!canShortcuts()) { pinned = null; return }
         val old = pinned
-        pinned = targets
+        val done = targets.toMutableMap()
         for (k in if (old == null) targets.keys else old.keys + targets.keys)
-            if (old == null || old[k] != targets[k]) pin(k.first, k.second, targets[k].orEmpty())
+            if (old == null || old[k] != targets[k]) {
+                // Nicht angenommen (Arbeitsprofil pausiert …): alten Stand behalten, dann wird es beim nächsten Abgleich wiederholt
+                if (!pin(k.first, k.second, targets[k].orEmpty())) { val was = old?.get(k); if (was == null) done.remove(k) else done[k] = was }
+            }
+        pinned = done
     }
 
     fun startShortcut(ctx: Context, pkg: String, id: String, serial: Long, bounds: Rect? = null) {

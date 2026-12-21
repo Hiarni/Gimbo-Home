@@ -93,11 +93,7 @@ fun removeItem(item: Item) {
     val before = Store.items.value
     Store.edit { tidyPages(Layout.remove(it, item.id)) }
     val gone = before.filter { b -> Store.items.value.none { it.id == b.id } }
-    for (g in gone) when (g.kind) {
-        Kind.WIDGET -> if (g.widget >= 0) Widgets.delete(g.widget)
-        Kind.SHORTCUT -> Apps.syncPins(Store.items.value, g.pkg, g.user)
-        else -> Unit
-    }
+    for (g in gone) if (g.kind == Kind.WIDGET && g.widget >= 0) Widgets.delete(g.widget)
 }
 
 /** Eintrag starten (App, Verknüpfung, Aktion) oder öffnen (Ordner). */
@@ -880,8 +876,6 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
     val target = targetAt(state, p, d, s) ?: return
     val moving = if (d.fromDrawer) d.item.copy(id = Layout.nextId(Store.items.value)) else d.item
     Store.edit { tidyPages(Layout.drop(it, moving, target, s.grid, s.dockCapacity)) }
-    // Neu abgelegte Verknüpfung beim System anheften, damit sie auch nach einem App-Update gültig bleibt
-    if (moving.kind == Kind.SHORTCUT && d.fromDrawer) Apps.syncPins(Store.items.value, moving.pkg, moving.user)
     if (fromFolder) state.folder = null
     // Nach dem Aufräumen der Seiten dorthin blättern, wo der Eintrag jetzt liegt
     val placed = Store.items.value.firstOrNull { it.id == moving.id }

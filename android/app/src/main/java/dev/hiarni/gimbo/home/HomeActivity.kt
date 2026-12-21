@@ -72,6 +72,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        lastConfig = Configuration(resources.configuration)
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         state.addWidget = { info, page ->
             val on = state.stackOn ?: -1L
@@ -134,8 +135,9 @@ class HomeActivity : ComponentActivity() {
             LaunchedEffect(s.rotate) { orientation(s.rotate) }
             // Verknüpfungen aus Gesten, Knöpfen und vom Startbildschirm angeheftet halten (nur bei Änderung, im Hintergrund)
             LaunchedEffect(Unit) {
-                androidx.compose.runtime.snapshotFlow { pinTargets(Store.settings.value, Store.items.value) }
-                    .distinctUntilChanged().collect { t -> withContext(Dispatchers.IO) { Apps.syncAllPins(t) } }
+                // Auch bei jeder Rückkehr: vielleicht gerade als Standard gewählt oder Arbeitsprofil wieder an; gemeldet wird nur, was fehlt
+                androidx.compose.runtime.snapshotFlow { pinTargets(Store.settings.value, Store.items.value) to state.resumed }
+                    .distinctUntilChanged().collect { (t, _) -> withContext(Dispatchers.IO) { Apps.syncAllPins(t) } }
             }
             HomeTheme(dark) { HomeScreen(state) }
         }
@@ -210,11 +212,10 @@ class HomeActivity : ComponentActivity() {
         super.onConfigurationChanged(newConfig)
         orientation(Store.settings.value.rotate)
         // Widgets haben eigene Ressourcen je Hell/Dunkel, Sprache, Dichte und Lage: die bleiben sonst beim alten Stand
-        val old = lastConfig ?: resources.configuration
-        val diff = old.diff(newConfig)
+        val diff = lastConfig?.diff(newConfig) ?: 0
         val mask = android.content.pm.ActivityInfo.CONFIG_UI_MODE or android.content.pm.ActivityInfo.CONFIG_LOCALE or
             android.content.pm.ActivityInfo.CONFIG_DENSITY or android.content.pm.ActivityInfo.CONFIG_ORIENTATION
-        if (lastConfig != null && diff and mask != 0) Widgets.reinflate()
+        if (diff and mask != 0) Widgets.reinflate()
         lastConfig = Configuration(newConfig)
     }
 
