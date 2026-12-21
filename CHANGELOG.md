@@ -12,6 +12,26 @@
 
 </div>
 
+## 1.4.0
+
+- Mehr Optik: sechs neue Symbolformen, die Ordnersymbole Fächer, Groß und klein und Paar, Flächen Hell und Schwarz, Rand zum Zuschalten
+- Ordner gehen an wählbarer Stelle auf (Mitte, beim Symbol, oben, über dem Dock oder frei), die Gruppen der App-Übersicht ebenso
+- Benachrichtigungsmarken mit vier Füllungen, drei Formen, Lage am Rand und zwölf Farben
+- Suchleiste mit Deckkraft, Höhe, Datum und Schriftfarbe, Text und Lupe abschaltbar, drei neue Stile
+- Ausgeblendete Apps sortierbar, automatische Sicherungen einzeln oder alle löschbar
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Die Seitenübersicht zeigt Widgets mit ihrem Inhalt statt einer leeren Fläche |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Gruppen-Ordner der App-Übersicht übernehmen Hintergrund und Deckkraft des geöffneten Ordners |
+
+</details>
+
 ## 1.3.3
 
 - Umzug aus einem anderen Launcher: liest jetzt auch dessen Layout-Export (JSON), nicht nur die Sicherung

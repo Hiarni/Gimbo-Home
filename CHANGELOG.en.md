@@ -12,6 +12,26 @@
 
 </div>
 
+## 1.4.0
+
+- More looks: six new icon shapes, the folder icons Fan, Big and small and Pair, Light and Black backgrounds, optional border
+- Folders open where you choose (centre, at the icon, top, above the dock or custom), app drawer groups too
+- Notification dots with four fills, three shapes, edge position and twelve colours
+- Search bar with opacity, height, date and text colour, text and magnifier can be turned off, three new styles
+- Hidden apps can be sorted, automatic backups can be deleted one by one or all at once
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The page overview shows widgets with their content instead of an empty box |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | App drawer group folders use the open-folder background and opacity |
+
+</details>
+
 ## 1.3.3
 
 - Import from another launcher now also reads its layout export (JSON), not just the backup
