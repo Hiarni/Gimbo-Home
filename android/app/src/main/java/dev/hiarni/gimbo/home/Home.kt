@@ -918,15 +918,7 @@ private fun DropHighlight(state: HomeState, s: Settings) {
             val (w, h) = dropSpan(d.item, s)
             Rect(g.grid.left + t.x * g.cellW, g.grid.top + t.y * g.cellH, g.grid.left + (t.x + w) * g.cellW, g.grid.top + (t.y + h) * g.cellH)
         }
-        is Target.Dock -> {
-            val c = t.slot % s.dockSlots
-            val r = (t.slot % s.dockPerPage) / s.dockSlots
-            // An der Seite sind die Achsen getauscht: Plätze untereinander, Reihen nebeneinander
-            val (x, y) = if (g.dockSide) r to c else c to r
-            val sw = g.dock.width / if (g.dockSide) s.dockRows else s.dockSlots
-            val sh = g.dock.height / if (g.dockSide) s.dockSlots else s.dockRows
-            Rect(g.dock.left + x * sw, g.dock.top + y * sh, g.dock.left + (x + 1) * sw, g.dock.top + (y + 1) * sh)
-        }
+        is Target.Dock -> dockSlotRect(g, s, t.slot)
         null -> return
     }
     with(density) {
@@ -969,6 +961,23 @@ internal fun edgeDir(g: Geometry, p: Offset, bar: Boolean): Int = when {
     p.x < g.grid.left + g.width * 0.06f -> -1
     p.x > g.grid.right - g.width * 0.06f -> 1
     else -> 0
+}
+
+/** Fläche eines Dock-Platzes (Fensterkoordinaten); an der Seite sind die Achsen getauscht: Plätze untereinander, Reihen nebeneinander. */
+internal fun dockSlotRect(g: Geometry, s: Settings, slot: Int): Rect {
+    val c = slot % s.dockSlots
+    val r = (slot % s.dockPerPage) / s.dockSlots
+    val (x, y) = if (g.dockSide) r to c else c to r
+    val sw = g.dock.width / if (g.dockSide) s.dockRows else s.dockSlots
+    val sh = g.dock.height / if (g.dockSide) s.dockSlots else s.dockRows
+    return Rect(g.dock.left + x * sw, g.dock.top + y * sh, g.dock.left + (x + 1) * sw, g.dock.top + (y + 1) * sh)
+}
+
+/** Wo [item] gerade liegt (Rasterzellen der aktuellen Seite oder Dock-Platz); null = nicht sichtbar. */
+internal fun itemRect(g: Geometry, s: Settings, item: Item): Rect? = when {
+    item.inDock -> if (s.dock && g.dock.width > 0) dockSlotRect(g, s, item.x) else null
+    item.onDesktop -> Rect(g.grid.left + item.x * g.cellW, g.grid.top + item.y * g.cellH, g.grid.left + (item.x + item.w) * g.cellW, g.grid.top + (item.y + item.h) * g.cellH)
+    else -> null
 }
 
 /** Dock-Platz unter [p] als (Platz in der Reihe, Reihe); beim Dock an der Seite sind die Achsen getauscht. */
@@ -1057,7 +1066,8 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
                 Action.FIRST -> ownItem?.let { f -> Layout.children(Store.items.value, f.id).firstOrNull() }?.let { k ->
                     openItem(ctx, state, k, Rect(down.position.x, down.position.y, down.position.x + 1f, down.position.y + 1f), scope)
                 }
-                OPEN_FOLDER -> { state.folderAt = null; state.folder = ownItem?.id }
+                // Wie beim Antippen: das Fenster kennt die Lage des Symbols (für „beim Ordnersymbol“)
+                OPEN_FOLDER -> { state.folderAt = ownItem?.let { itemRect(state.geo, s, it) }; state.folder = ownItem?.id }
                 else -> Actions.run(ctx, own, state.ui(scope))
             }
         } else if (up && s.swipeUp == Action.DRAWER) {

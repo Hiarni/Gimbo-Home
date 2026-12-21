@@ -502,4 +502,15 @@ class AusbauTest {
         // Mehr als sieben Tage: der älteste Tag geht
         assertEquals(listOf("auto-2026-11-30.json"), Store.surplus((days + "auto-2026-11-30.json").sortedDescending()))
     }
+
+    @Test fun ordnerLageBeimWischen() {
+        val g = Geometry().apply { width = 1080f; height = 2400f; cellW = 200f; cellH = 300f; grid = androidx.compose.ui.geometry.Rect(40f, 100f, 1040f, 2000f); dock = androidx.compose.ui.geometry.Rect(0f, 2050f, 1000f, 2250f) }
+        val s = Settings(dockSlots = 5, dockRows = 1)
+        val desk = Item(1, Kind.FOLDER, DESKTOP, 0, 2, 3, 1, 1)
+        assertEquals(androidx.compose.ui.geometry.Rect(440f, 1000f, 640f, 1300f), itemRect(g, s, desk))
+        val dock = Item(2, Kind.FOLDER, DOCK, x = 3)
+        assertEquals(androidx.compose.ui.geometry.Rect(600f, 2050f, 800f, 2250f), itemRect(g, s, dock))
+        assertNull(itemRect(g, s.copy(dock = false), dock))
+        assertNull(itemRect(g, s, Item(3, Kind.APP, 1L)))
+    }
 }
