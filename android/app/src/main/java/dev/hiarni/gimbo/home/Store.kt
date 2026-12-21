@@ -245,8 +245,31 @@ object Store {
         var n = 1
         while (f.exists()) f = File(backups, "auto-$stamp-${n++}-$kind.json")
         val ok = runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }.getOrDefault(false)
+        if (ok) hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })
         pruneBackups()
         return ok
+    }
+
+    private fun prefs() = app.getSharedPreferences("home", Context.MODE_PRIVATE)
+
+    /** Widgets der Stände vor Umzug/Laden bleiben bei Android verbunden, solange der Stand da ist: Zurücknehmen bringt sie samt Einrichtung zurück. */
+    @Synchronized fun heldWidgets(): Set<Int> {
+        val o = runCatching { JSONObject(prefs().getString("heldWidgets", null) ?: "{}") }.getOrDefault(JSONObject())
+        val out = HashSet<Int>()
+        var changed = false
+        for (k in o.keys().asSequence().toList()) {
+            if (!File(backups, k).exists()) { o.remove(k); changed = true; continue }
+            val a = o.optJSONArray(k) ?: continue
+            for (i in 0 until a.length()) a.optInt(i, -1).takeIf { it >= 0 }?.let(out::add)
+        }
+        if (changed) prefs().edit().putString("heldWidgets", o.toString()).apply()
+        return out
+    }
+
+    @Synchronized private fun hold(name: String, ids: List<Int>) {
+        if (ids.isEmpty()) return
+        val o = runCatching { JSONObject(prefs().getString("heldWidgets", null) ?: "{}") }.getOrDefault(JSONObject())
+        prefs().edit().putString("heldWidgets", o.put(name, org.json.JSONArray(ids)).toString()).apply()
     }
 
     private fun pruneBackups() = surplus(autoBackups().map { it.name }).forEach { File(backups, it).delete() }
@@ -272,12 +295,12 @@ object Store {
     /** Neueste zuerst. */
     fun autoBackups(): List<File> = backups.listFiles { f -> f.name.startsWith("auto-") && f.name.endsWith(".json") }?.sortedByDescending { it.name } ?: emptyList()
 
-    /** null, wenn keine Gimbo-Home-Sicherung; [local] = Sicherung von diesem Gerät, Widget-IDs bleiben. */
-    fun parseBackup(text: String, local: Boolean = false): Pair<Settings, List<Item>>? = runCatching {
+    /** null, wenn keine Gimbo-Home-Sicherung. */
+    fun parseBackup(text: String): Pair<Settings, List<Item>>? = runCatching {
         if (text.length > MAX_FILE) return null
         val o = JSONObject(text)
         if (o.optString("app") != "Gimbo Home" || o.optInt("format") !in 1..FORMAT) return null
-        Settings.fromJson(o.optJSONObject("settings")) to Layout.fromJson(o.getJSONArray("items"), keepWidgetIds = local)
+        Settings.fromJson(o.optJSONObject("settings")) to Layout.fromJson(o.getJSONArray("items"))
     }.getOrNull()
 
     fun readBackup(f: File): String? = read(f)

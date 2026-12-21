@@ -269,7 +269,7 @@ object Widgets {
     }
 
     /** IDs, die der Host kennt, aber kein Eintrag mehr nutzt (z. B. nach Abbruch beim Einrichten): freigeben. */
-    fun cleanup(items: List<Item>, keep: Set<Int> = setOf(pendingId(), pinId())) {
+    fun cleanup(items: List<Item>, keep: Set<Int> = setOf(pendingId(), pinId()) + Store.heldWidgets()) {
         val used = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + keep
         shots.keys.retainAll(used)
         views.keys.retainAll(used)

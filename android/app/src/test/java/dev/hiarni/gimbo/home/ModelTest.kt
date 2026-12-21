@@ -112,8 +112,9 @@ class ModelTest {
             Item(3, Kind.SHORTCUT, DOCK, 0, 0, 0, pkg = "a.b", shortcut = "s1", label = "Neu", user = 10),
             Item(4, Kind.WIDGET, DESKTOP, 0, 0, 0, 2, 2, pkg = "w.x", cls = "w.x.P", widget = 42))
         assertEquals(items, Layout.fromJson(JSONArray(Layout.toJson(items).toString())))
-        // Aus einer Sicherung: Widget-IDs gelten nicht mehr
-        assertEquals(-1, Layout.fromJson(Layout.toJson(items), keepWidgetIds = false).first { it.id == 4L }.widget)
+        // Widget-IDs bleiben (auch aus einer Datei: rebind prüft den Anbieter), doppelte gelten als keine
+        val twice = items + Item(5, Kind.WIDGET, DESKTOP, 1, 0, 2, 2, 2, pkg = "w.x", cls = "w.x.P", widget = 42)
+        assertEquals(listOf(42, -1), Layout.fromJson(Layout.toJson(twice)).filter { it.kind == Kind.WIDGET }.sortedBy { it.id }.map { it.widget })
     }
 
     @Test fun jsonVonAußenWirdGeprüft() {

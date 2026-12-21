@@ -358,10 +358,12 @@ object Layout {
         })
     }
 
-    /** Vertrauensgrenze (Sicherung, Datei): Ungültiges und Einträge in fehlenden Ordnern fallen weg. [keepWidgetIds] = false bei fremden Sicherungen. */
-    fun fromJson(arr: JSONArray, keepWidgetIds: Boolean = true): List<Item> {
+    /** Vertrauensgrenze (Sicherung, Datei): Ungültiges und Einträge in fehlenden Ordnern fallen weg.
+     *  Widget-IDs bleiben (gehört eine nicht mehr zu diesem Anbieter, verbindet [Widgets.rebind] neu), doppelte gelten als keine. */
+    fun fromJson(arr: JSONArray): List<Item> {
         val raw = mutableListOf<Item>()
         val ids = HashSet<Long>()
+        val wids = HashSet<Int>()
         for (i in 0 until minOf(arr.length(), MAX_ITEMS)) {
             val o = arr.optJSONObject(i) ?: continue
             val kind = runCatching { Kind.valueOf(o.optString("kind")) }.getOrNull() ?: continue
@@ -376,7 +378,7 @@ object Layout {
                 pkg = o.optString("pkg").take(256), cls = o.optString("cls").take(512), user = o.optLong("u", 0),
                 label = if (o.has("label")) o.optString("label").take(100) else null,
                 shortcut = if (o.has("sc")) o.optString("sc").take(512) else null,
-                widget = if (keepWidgetIds) o.optInt("wid", -1) else -1,
+                widget = o.optInt("wid", -1).takeIf { w -> w >= 0 && wids.add(w) } ?: -1,
                 icon = o.optString("icon").takeIf { v -> (kind == Kind.FOLDER && COLOR.matches(v)) || CustomIcon.valid(v) },
                 swipe = o.optString("swipe").takeIf { v -> validSwipe(v, kind) },
                 swipeDown = o.optString("swipeDown").takeIf { v -> validSwipe(v, kind) },

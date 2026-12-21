@@ -752,4 +752,11 @@ class AusbauTest {
         val pending = src.substringAfter("STATUS_PENDING_USER_ACTION ->").substringBefore("STATUS_SUCCESS")
         assertTrue(pending.contains("state = "))
     }
+
+    /** Widgets gesicherter Stände vor Umzug/Laden werden nicht freigegeben, solange der Stand da ist. */
+    @Test fun widgetsInStaendenGehalten() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Widgets.kt").contains("pinId()) + Store.heldWidgets()"))
+        assertTrue(src("Store.kt").substringAfter("fun snapshot(kind: String)").substringBefore("\n    }\n").contains("hold(f.name"))
+    }
 }

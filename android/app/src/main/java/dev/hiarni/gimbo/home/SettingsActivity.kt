@@ -1590,7 +1590,7 @@ private fun BackupPage() {
                     else if (f.name.endsWith("-load.json")) t("Stand vor dem Laden einer Sicherung", "State before loading a backup")
                     else t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
                     pendingImages = emptyMap()
-                    pending = Store.readBackup(f)?.let { Store.parseBackup(it, local = true) }
+                    pending = Store.readBackup(f)?.let { Store.parseBackup(it) }
                 }
             }
             IconButton(onClick = { remove = listOf(f) }, modifier = Modifier.padding(end = 6.dp)) {

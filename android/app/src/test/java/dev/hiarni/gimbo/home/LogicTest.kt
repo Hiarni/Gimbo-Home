@@ -30,7 +30,8 @@ class LogicTest {
         val json = JSONObject().put("app", "Gimbo Home").put("format", 1).put("settings", s.toJson().apply { remove("backupFolder"); remove("onboarded") }).put("items", Layout.toJson(items))
         val (s2, i2) = Store.parseBackup(json.toString())!!
         assertEquals(s.copy(backupFolder = "", onboarded = false), s2)
-        assertEquals(listOf(-1, -1), i2.map { it.widget })
+        // Widget-ID bleibt: gehört sie hier noch zum selben Anbieter, bleibt das eingerichtete Widget erhalten
+        assertEquals(listOf(-1, 9), i2.map { it.widget })
         assertNull(Store.parseBackup("{\"app\":\"Gimbo Air\",\"format\":1,\"items\":[]}"))
         assertNull(Store.parseBackup("{\"app\":\"Gimbo Home\",\"format\":99,\"items\":[]}"))
         assertNull(Store.parseBackup("kein json"))
