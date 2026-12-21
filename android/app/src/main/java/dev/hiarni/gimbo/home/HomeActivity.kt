@@ -154,8 +154,9 @@ class HomeActivity : ComponentActivity() {
 
     /** Aus den eigenen Einstellungen: Übersicht im Modus „Reihenfolge ändern“ öffnen. */
     private fun openOrder(intent: Intent?): Boolean {
-        if (intent?.getBooleanExtra(EXTRA_DRAWER_ORDER, false) != true) return false
-        intent.removeExtra(EXTRA_DRAWER_ORDER)
+        // Der Startbildschirm ist für alle Apps erreichbar: unlesbare Extras (fremde Klassen) nicht abstürzen lassen
+        if (runCatching { intent?.getBooleanExtra(EXTRA_DRAWER_ORDER, false) }.getOrNull() != true) return false
+        runCatching { intent?.removeExtra(EXTRA_DRAWER_ORDER) }
         state.openDrawer(uiScope); state.focusHandled = state.focusSearch; state.drawerEdit = true
         return true
     }
@@ -169,6 +170,9 @@ class HomeActivity : ComponentActivity() {
         if (alreadyHome) state.homePresses++
         else {
             state.closeOverlays()
+            // Auch die Fenster, die nicht am Startbildschirm hängen
+            Chooser.ask.value = null
+            Actions.needAccessibility.value = false
             state.drawer = 0f
             state.query = ""
             state.searchScope = ""

@@ -174,6 +174,9 @@ class HomeState {
         overview = false
         menuDragging = false
         drawerEdit = false
+        pickFolder = null
+        pickGroup = null
+        widgetPad = null
     }
 
     /** Was eine Aktion auf dem Startbildschirm selbst öffnet (alles andere erledigt [Actions.run]). */

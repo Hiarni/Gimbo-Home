@@ -683,4 +683,15 @@ class AusbauTest {
         assertFalse("decodeStream mit inJustDecodeBounds als Fehler gewertet", Regex("""decodeStream\(it, null, bounds\) \}\s*\?:""").containsMatchIn(f))
         assertTrue(f.contains("inJustDecodeBounds = true"))
     }
+
+    /** Home-Taste schließt jedes Fenster; fremde Extras lassen den Startbildschirm nicht abstürzen. */
+    @Test fun homeTasteUndFremdeExtras() {
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeState.kt").readText()
+        val close = st.substringAfter("fun closeOverlays()").substringBefore("\n    }\n")
+        for (f in listOf("pickFolder", "pickGroup", "widgetPad")) assertTrue("$f bleibt offen", close.contains("$f = null"))
+        val act = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText()
+        assertTrue(act.contains("runCatching { intent?.getBooleanExtra(EXTRA_DRAWER_ORDER"))
+        val home = act.substringAfter("override fun onNewIntent(").substringBefore("\n    }\n")
+        assertTrue(home.contains("Chooser.ask.value = null") && home.contains("needAccessibility.value = false"))
+    }
 }
