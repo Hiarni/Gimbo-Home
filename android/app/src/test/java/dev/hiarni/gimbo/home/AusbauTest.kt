@@ -768,4 +768,11 @@ class AusbauTest {
         assertTrue(src("Store.kt").contains("if (new.backupFolder != old.backupFolder) folderError.value = null"))
         assertFalse(src("SettingsActivity.kt").contains("pending = Store.readBackup(f)"))
     }
+
+    /** App-Wahl ohne geschützte ausgeblendete Apps; gespeicherter Name wird im Hintergrund geholt. */
+    @Test fun appWahl() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Sheets.kt").substringAfter("fun options(").substringBefore("\n    }\n").contains("hiddenLocked()"))
+        assertFalse(src("SettingsActivity.kt").contains("remember(s.defaults) { Chooser.savedLabel"))
+    }
 }

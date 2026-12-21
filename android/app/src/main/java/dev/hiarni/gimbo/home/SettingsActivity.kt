@@ -982,7 +982,7 @@ private fun WallpaperPage() {
             Chooser.open(ctx, Chooser.WALLPAPER, t("Hintergrundbild", "Wallpaper"), Intent(Intent.ACTION_SET_WALLPAPER))
         }
         // Deinstalliert: Zeile weg, beim nächsten Öffnen fragt die Auswahl wieder
-        remember(s.defaults) { Chooser.savedLabel(ctx, Chooser.WALLPAPER, Intent(Intent.ACTION_SET_WALLPAPER)) }?.let { name ->
+        androidx.compose.runtime.produceState<String?>(null, s.defaults) { value = withContext(Dispatchers.IO) { Chooser.savedLabel(ctx, Chooser.WALLPAPER, Intent(Intent.ACTION_SET_WALLPAPER)) } }.value?.let { name ->
             Nav(Ic.Refresh, t("Immer mit $name", "Always with $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.WALLPAPER, null) }
         }
     }
@@ -1088,7 +1088,7 @@ private fun IconsPage() {
         if (list?.isEmpty() == true) Note(t("Noch keine Icon-Pakete installiert. Die üblichen Pakete für andere Launcher funktionieren hier, samt Kalendersymbol mit dem heutigen Datum.",
             "No icon packs installed yet. The usual packs made for other launchers work here, including a calendar icon with today's date."))
         Nav(Ic.Download, t("Icon-Pakete holen", "Get icon packs"), t("Im App-Markt suchen", "Search the app store")) { openPackStore(ctx) }
-        remember(s.defaults) { Chooser.savedLabel(ctx, Chooser.MARKET, packStoreIntent()) }?.let { name ->
+        androidx.compose.runtime.produceState<String?>(null, s.defaults) { value = withContext(Dispatchers.IO) { Chooser.savedLabel(ctx, Chooser.MARKET, packStoreIntent()) } }.value?.let { name ->
             Nav(Ic.Refresh, t("App-Markt: immer $name", "App store: always $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.MARKET, null) }
         }
     }

@@ -252,8 +252,13 @@ object Chooser {
     fun options(ctx: Context, intent: Intent, icons: Boolean = false): List<Option> {
         val pm = ctx.packageManager
         val px = (40 * ctx.resources.displayMetrics.density).toInt()
+        // Geschützte ausgeblendete Apps erscheinen auch hier nicht (etwa ein zweiter App-Store)
+        val hidden = if (!hiddenLocked()) emptySet() else runCatching {
+            val me = Apps.serial(Apps.myUser)
+            hiddenPackages(Apps.list.value.map { it.key }, Store.settings.value.hidden).filter { it.endsWith("#$me") }.map { it.substringBefore('#') }.toSet()
+        }.getOrDefault(emptySet())
         return runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList())
-            .filter { it.activityInfo.packageName != ctx.packageName }
+            .filter { it.activityInfo.packageName != ctx.packageName && it.activityInfo.packageName !in hidden }
             .distinctBy { it.activityInfo.packageName }
             .map { r ->
                 val icon = if (!icons) null else runCatching { Icons.shaped(r.loadIcon(pm), px, Store.settings.value.shape).asImageBitmap() }.getOrNull()
@@ -262,7 +267,7 @@ object Chooser {
             .sortedBy { it.label.lowercase() }
     }
 
-    /** Name der gespeicherten App, null wenn keine gespeichert oder sie nicht mehr da ist. */
+    /** Name der gespeicherten App, null wenn keine gespeichert oder sie nicht mehr da ist (Systemabfrage: im Hintergrund aufrufen). */
     fun savedLabel(ctx: Context, key: String, intent: Intent): String? {
         val pkg = Store.settings.value.defaults[key] ?: return null
         return options(ctx, intent).firstOrNull { it.pkg == pkg }?.label
