@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.6.1
+
+- Filter button selectable for the home screen search bar too: opens search with the choice of what to search right away
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | No more crash when closing the app drawer or search with Back; same for the Home button and dropping widgets |
+
+</details>
+
 ## 1.6.0
 
 - Search finds everything: apps, folders, app shortcuts, contacts with photo, files with preview, own and Android settings, app store; hidden apps only when the list isn't protected

@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.6.1
+
+- Filter-Knopf auch in der Suchleiste des Startbildschirms wählbar: öffnet die Suche gleich mit der Auswahl, worin gesucht wird
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Kein Absturz mehr, wenn man die App-Übersicht oder Suche mit Zurück schließt; ebenso bei der Home-Taste und beim Ablegen von Widgets |
+
+</details>
+
 ## 1.6.0
 
 - Suche findet alles: Apps, Ordner, App-Verknüpfungen, Kontakte mit Foto, Dateien mit Vorschau, eigene und Android-Einstellungen, App-Store; ausgeblendete Apps nur, wenn die Liste nicht geschützt ist

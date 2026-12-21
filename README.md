@@ -46,7 +46,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste (auch über dem Dock, Breite wählbar) mit bis zu vier Knöpfen samt eigenem Zeichen, Deckkraft, Höhe und Datum, Layout sperren |
+| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste (auch über dem Dock, Breite wählbar) mit bis zu vier Knöpfen samt eigenem Zeichen (auch Filter für die Suche), Deckkraft, Höhe und Datum, Layout sperren |
 | **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Apps per langem Druck auswählen (auch ausgeblendete), Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
