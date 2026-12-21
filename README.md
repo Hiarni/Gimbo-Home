@@ -46,17 +46,17 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste mit eigenen Knöpfen, Deckkraft, Höhe und Datum, Layout sperren |
-| **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Stelle frei wählbar, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
+| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste (auch über dem Dock, Breite wählbar) mit bis zu vier Knöpfen samt eigenem Zeichen, Deckkraft, Höhe und Datum, Layout sperren |
+| **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
 | **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt |
-| **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche |
+| **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche; Suchfeld der App-Übersicht mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
 | **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete anderer Launcher samt Kalendersymbol, umbenennen, eigenes Bild, elf Formen |
 | **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen oder eine App |
 | **Marken** | Punkt oder Zahl, vier Füllungen, drei Formen, zwölf Farben, Ecke, Lage am Rand und Größe einstellbar, letzte Meldungen im Menü des Symbols |
 | **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste und Dock |
-| **Sicherung** | Täglich (7 Tage, löschbar), eigener Ordner, Datei samt eigener Bilder, Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
+| **Sicherung** | Täglich (7 Tage, löschbar), Stand vor jedem Laden oder Umzug, eigener Ordner, Datei samt eigener Bilder, Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
 | **Updates** | Von GitHub, mit einem Tipp, Changelog in der App |
 
 ## Was geht, was nicht

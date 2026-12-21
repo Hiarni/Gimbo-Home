@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.5.0
+
+- Search bar also above the dock and in a chosen width, up to four buttons with their own symbol and order
+- App drawer search field with the same buttons, plus opacity, height, text colour, text and magnifier can be turned off, Accent and No background styles
+- Open folders can be placed freely: vertically down to just above the dock or the very bottom, horizontally left, right, at the icon or custom, with width and edge margin
+- Folder window with border, corners, title style, dimming, icon spacing and the Black and Accent backgrounds, position preview in settings
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | App drawer group folders also follow the folder window's columns, labels, spacing and icon size |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Loading a backup keeps the current state first so it can be brought back |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | States saved before an import or a load no longer push out daily backups |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Cover folders opened by swiping also open at the icon's position |
+
+</details>
+
 ## 1.4.0
 
 - More looks: six new icon shapes, the folder icons Fan, Big and small and Pair, Light and Black backgrounds, optional border

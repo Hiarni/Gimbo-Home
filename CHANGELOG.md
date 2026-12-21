@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.5.0
+
+- Suchleiste auch über dem Dock und in wählbarer Breite, bis zu vier Knöpfe mit eigenem Zeichen und eigener Reihenfolge
+- Suchfeld der App-Übersicht mit denselben Knöpfen, dazu Deckkraft, Höhe, Schriftfarbe, Text und Lupe abschaltbar, Stile Akzent und Ohne Fläche
+- Geöffnete Ordner frei platzierbar: senkrecht bis knapp über dem Dock oder ganz unten, waagrecht links, rechts, beim Symbol oder frei, mit Breite und Randabstand
+- Ordnerfenster mit Rahmen, Ecken, Titel-Stil, Abdunkeln, Symbolabstand und den Flächen Schwarz und Akzent, Lage-Vorschau in den Einstellungen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Gruppen-Ordner der App-Übersicht übernehmen auch Spalten, Namen, Abstand und Symbolgröße des Ordnerfensters |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Vor dem Laden einer Sicherung wird der jetzige Stand aufgehoben und lässt sich zurückholen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Stände vor einem Umzug oder Laden verdrängen keine Tagessicherungen mehr |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ordner mit Deckblatt gehen auch per Wischen an der Stelle des Symbols auf |
+
+</details>
+
 ## 1.4.0
 
 - Mehr Optik: sechs neue Symbolformen, die Ordnersymbole Fächer, Groß und klein und Paar, Flächen Hell und Schwarz, Rand zum Zuschalten

@@ -46,17 +46,17 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 | Area | What it does |
 |---|---|
-| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, freely placed search bar with your own buttons, opacity, height and date, lock layout |
-| **Folders** | Seven styles, three ways to open, position of your choice, own color or own icon, reorder by dragging, also in the dock |
+| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, freely placed search bar (also above the dock, adjustable width) with up to four buttons and their own symbols, opacity, height and date, lock layout |
+| **Folders** | Seven styles, three ways to open, window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming, own color or own icon, reorder by dragging, also in the dock |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
 | **Widgets** | Free resizing, margin per widget, stacks to cycle through |
 | **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint |
-| **Search** | Apps also by initials, contacts, Android settings, calculator, percent and units, web search |
+| **Search** | Apps also by initials, contacts, Android settings, calculator, percent and units, web search; app drawer search field with own buttons, style, opacity and height |
 | **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, eleven shapes |
 | **Gestures** | One and two fingers, swipe per icon, 16 actions or an app |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors, corner, edge position and size adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar and dock |
-| **Backup** | Daily (7 days, deletable), own folder, file including own pictures, import from other launchers (backup, layout export, database) |
+| **Backup** | Daily (7 days, deletable), state kept before every load or import, own folder, file including own pictures, import from other launchers (backup, layout export, database) |
 | **Updates** | From GitHub, one tap, changelog in the app |
 
 ## What works, what doesn't
