@@ -556,7 +556,7 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
         if (dockPages > 1) LaunchedEffect(dragging) {
             if (!dragging) return@LaunchedEffect
             var since = 0L
-            while (true) {
+            try { while (true) {
                 delay(80)
                 val p = state.pointer.value
                 val g = state.geo.dock
@@ -576,6 +576,9 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
                     if (to in 0 until dockPages) pager.animateScrollToPage(to)
                     since = 0
                 }
+            } } finally {
+                // Wie beim Startbildschirm: losgelassen mitten im Umblättern, nicht zwischen zwei Seiten stehen bleiben
+                if (pager.currentPageOffsetFraction != 0f) scope.launch { pager.animateScrollToPage(pager.currentPage) }
             }
         }
         if (side) Row(verticalAlignment = Alignment.CenterVertically) {

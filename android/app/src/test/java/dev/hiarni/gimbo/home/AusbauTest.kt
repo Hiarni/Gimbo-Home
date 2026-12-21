@@ -654,4 +654,15 @@ class AusbauTest {
         assertTrue("Umzug am Seitenrahmen", confirm.contains("RestoreScope.launch") && !confirm.contains("scope.launch"))
         assertFalse(Regex("""var (pending|foreign) by remember""").containsMatchIn(src))
     }
+
+    /** Dock rastet nach abgebrochenem Rand-Blättern ein; versteckte Widgets nicht in der Liste; Filter-Menü gibt die Tastatur zurück. */
+    @Test fun dockWidgetsFilter() {
+        val home = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
+        val dock = home.substringAfter("fun DockBody(").substringBefore("\n}\n")
+        assertTrue("Dock bleibt zwischen Seiten stehen", dock.contains("} } finally {") && dock.contains("animateScrollToPage(pager.currentPage)"))
+        val over = java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText()
+        assertTrue(over.contains("WIDGET_FEATURE_HIDE_FROM_PICKER"))
+        val drawer = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
+        assertTrue(drawer.substringAfter("fun ScopeButton(").substringBefore("\n}\n").contains("keyboard?.show()"))
+    }
 }

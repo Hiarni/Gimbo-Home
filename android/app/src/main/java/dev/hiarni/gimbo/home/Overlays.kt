@@ -582,7 +582,9 @@ fun WidgetPicker(state: HomeState) {
     val groups by produceState<List<Group>?>(null) {
         value = withContext(Dispatchers.IO) {
             val pm = ctx.packageManager
-            Widgets.providers().groupBy { it.provider.packageName }.map { (pkg, list) ->
+            // Widgets, die ihr Anbieter nur zum Anheften aus der eigenen App gedacht hat, gehören nicht in die Liste
+            Widgets.providers().filter { Build.VERSION.SDK_INT < 28 || it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER == 0 }
+                .groupBy { it.provider.packageName }.map { (pkg, list) ->
                 val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
                 Group(label, pkg, list.sortedBy { it.loadLabel(pm).lowercase() })
             }.sortedBy { it.label.lowercase() }

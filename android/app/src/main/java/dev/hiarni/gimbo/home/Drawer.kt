@@ -545,6 +545,9 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
+    // Das Menü nimmt dem Feld die Tastatur: beim Schließen zurückholen, auch ohne Auswahl
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val close = { open = false; refocus(); keyboard?.show() }
     // Vom Filter-Knopf der Suchleiste: Auswahl gleich aufklappen, wenn die App-Übersicht steht
     LaunchedEffect(state.scopeAsk) {
         if (state.scopeAsk > state.scopeShown) { state.scopeShown = state.scopeAsk; kotlinx.coroutines.delay(320); open = true }
@@ -558,7 +561,7 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
             Icon(glyph, t("Suche eingrenzen", "Narrow search"), tint = tint, modifier = Modifier.size(h * 0.42f))
         }
         androidx.compose.material3.DropdownMenu(
-            open, { open = false }, shape = RoundedCornerShape(18.dp), containerColor = c.surface,
+            open, { close() }, shape = RoundedCornerShape(18.dp), containerColor = c.surface,
             border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant),
         ) {
             for (k in SearchScope.available(s)) {
@@ -566,7 +569,7 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(SearchScope.label(k), color = if (on) Accent else c.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
                     leadingIcon = { Icon(SearchScope.icon(k), null, tint = if (on) Accent else c.onSurfaceVariant, modifier = Modifier.size(20.dp)) },
-                    onClick = { state.searchScope = k; open = false; refocus() },
+                    onClick = { state.searchScope = k; close() },
                 )
             }
         }
