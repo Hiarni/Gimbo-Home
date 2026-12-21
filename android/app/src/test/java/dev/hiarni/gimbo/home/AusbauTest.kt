@@ -644,4 +644,14 @@ class AusbauTest {
         assertFalse("Schon gewählte geschützte Apps sichtbar", select.contains("it.key in sel }"))
         assertTrue(select.contains("hiddenLocked()"))
     }
+
+    /** Einstellungen: Unterseite übersteht Drehen, Umzug läuft unabhängig von der Seite, fremde Extras stürzen nicht ab. */
+    @Test fun einstellungenNeuaufbau() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(Regex("""var stack by [\w.]*rememberSaveable""").containsMatchIn(src))
+        assertTrue(src.contains("runCatching { intent.getStringExtra(\"page\") }"))
+        val confirm = src.substringAfter("t(\"Übernehmen\", \"Import\")").substringBefore("dismissButton")
+        assertTrue("Umzug am Seitenrahmen", confirm.contains("RestoreScope.launch") && !confirm.contains("scope.launch"))
+        assertFalse(Regex("""var (pending|foreign) by remember""").containsMatchIn(src))
+    }
 }

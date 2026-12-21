@@ -99,7 +99,8 @@ class SettingsActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Die geschützte Liste nie direkt von außen öffnen
-        val start = (intent.getStringExtra("page") ?: "main").let { if (it == "hidden" && Store.settings.value.protectHidden) "main" else it }
+        // Fremde Apps können die Einstellungen öffnen: unlesbare Extras (fremde Klassen) nicht abstürzen lassen
+        val start = (runCatching { intent.getStringExtra("page") }.getOrNull() ?: "main").let { if (it == "hidden" && Store.settings.value.protectHidden) "main" else it }
         setContent {
             val dark = isDark()
             androidx.compose.runtime.SideEffect { Icons.setDark(dark) }
@@ -112,6 +113,11 @@ class SettingsActivity : ComponentActivity() {
         /** Eine bestimmte Seite öffnen: die Einstellungen laufen in eigener Aufgabe, ohne CLEAR_TASK käme nur die zuletzt offene Seite nach vorn. */
         fun page(ctx: android.content.Context, page: String): Intent = Intent(ctx, SettingsActivity::class.java).putExtra("page", page)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing && !isChangingConfigurations) BackupHold.clear()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -162,6 +168,14 @@ private suspend fun setWallpaper(ctx: android.content.Context, uri: android.net.
 
 /** Laden einer Sicherung überlebt den Neuaufbau der Einstellungen (Drehen beim Entsperren, auch mit PIN-Fenster). */
 private val RestoreScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+
+/** Offene Rückfragen der Seite Sicherung: überstehen den Neuaufbau (Drehen), gehen beim Schließen der Einstellungen. */
+private object BackupHold {
+    val pending = mutableStateOf<Pair<Settings, List<Item>>?>(null)
+    val pendingImages = mutableStateOf<Map<String, ByteArray>>(emptyMap())
+    val foreign = mutableStateOf<LauncherImport.Result?>(null)
+    fun clear() { pending.value = null; pendingImages.value = emptyMap(); foreign.value = null }
+}
 
 private object RestoreHold {
     var data: Pair<Settings, List<Item>>? = null
@@ -218,7 +232,8 @@ private fun set(f: (Settings) -> Settings) = Store.update(f)
 /** [isHome] nur für die README-Bilder (dort gibt es keine Rollen). */
 @Composable
 internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClose: () -> Unit) {
-    var stack by remember { mutableStateOf(listOf(start)) }
+    // Übersteht Drehen und Hell/Dunkel-Wechsel, sonst ginge die Unterseite samt offener Dateiwahl verloren
+    var stack by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf(start)) }
     val page = stack.last()
     val go = { p: String -> stack = stack + p }
     val back = { if (stack.size > 1) stack = stack.dropLast(1) else onClose() }
@@ -1426,9 +1441,9 @@ private fun Status(title: String, sub: String, ok: Boolean, onClick: () -> Unit)
 private fun BackupPage() {
     val ctx = LocalContext.current
     val s = Store.settings.value
-    var pending by remember { mutableStateOf<Pair<Settings, List<Item>>?>(null) }
+    var pending by BackupHold.pending
     // Bilder aus der geladenen Datei (schon geprüft), werden erst beim Übernehmen geschrieben
-    var pendingImages by remember { mutableStateOf<Map<String, ByteArray>>(emptyMap()) }
+    var pendingImages by BackupHold.pendingImages
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var list by remember { mutableStateOf(Store.autoBackups()) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -1463,7 +1478,7 @@ private fun BackupPage() {
         }
     }
     // Umzug aus einem anderen Launcher: gelesen im Hintergrund, übernommen erst nach Rückfrage
-    var foreign by remember { mutableStateOf<LauncherImport.Result?>(null) }
+    var foreign by BackupHold.foreign
     var reading by remember { mutableStateOf(false) }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -1516,7 +1531,8 @@ private fun BackupPage() {
             )) },
             confirmButton = { DialogButton(t("Übernehmen", "Import"), onClick = {
                 foreign = null
-                scope.launch {
+                // Wie beim Laden: wird die Seite währenddessen neu aufgebaut, läuft der Umzug trotzdem zu Ende
+                RestoreScope.launch {
                     if (!withContext(Dispatchers.IO) { Store.snapshot("import") }) {
                         Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing imported"))
                         return@launch
