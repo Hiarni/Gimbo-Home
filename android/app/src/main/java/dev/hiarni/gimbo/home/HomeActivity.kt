@@ -142,7 +142,10 @@ class HomeActivity : ComponentActivity() {
                 androidx.compose.runtime.snapshotFlow { pinTargets(Store.settings.value, Store.items.value) to state.resumed }
                     .distinctUntilChanged().collect { (t, _) -> withContext(Dispatchers.IO) { Apps.syncAllPins(t) } }
             }
-            HomeTheme(dark) { HomeScreen(state) }
+            // Raster, Ziehen und Griffe rechnen vom linken Rand: bei Sprachen mit Rechts-nach-links-Schrift nicht spiegeln
+            HomeTheme(dark) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) { HomeScreen(state) }
+            }
         }
     }
 

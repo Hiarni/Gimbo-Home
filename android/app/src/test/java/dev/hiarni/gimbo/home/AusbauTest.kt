@@ -775,4 +775,12 @@ class AusbauTest {
         assertTrue(src("Sheets.kt").substringAfter("fun options(").substringBefore("\n    }\n").contains("hiddenLocked()"))
         assertFalse(src("SettingsActivity.kt").contains("remember(s.defaults) { Chooser.savedLabel"))
     }
+
+    /** Datum folgt Systemmeldungen, Startbildschirm fest links-nach-rechts, Größe-Ändern mit aktueller Zellgröße. */
+    @Test fun datumRichtungGriffe() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Home.kt").substringAfter("private fun todayText()").substringBefore("\n}\n").contains("ACTION_DATE_CHANGED"))
+        assertTrue(src("HomeActivity.kt").contains("LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr"))
+        assertTrue(src("Overlays.kt").contains("horizontal, vertical, cw, ch)"))
+    }
 }

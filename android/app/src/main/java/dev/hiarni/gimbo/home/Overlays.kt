@@ -697,7 +697,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
         var acc by remember(h) { mutableStateOf(0f) }
         Box(
             Modifier.offset(hx - 14.dp, hy - 14.dp).size(28.dp).clip(CircleShape).background(Color.White).padding(6.dp).clip(CircleShape).background(Accent)
-                .pointerInput(h, minW, minH, s.grid, horizontal, vertical) {
+                .pointerInput(h, minW, minH, s.grid, horizontal, vertical, cw, ch) {
                     detectDragGestures(onDragStart = { acc = 0f }) { change, d ->
                         change.consume()
                         acc += if (h == "l" || h == "r") d.x else d.y
