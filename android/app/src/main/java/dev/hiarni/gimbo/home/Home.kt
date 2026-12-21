@@ -212,6 +212,8 @@ fun seedLayout(seed: Seed, items: List<Item>, s: Settings): List<Item> {
 
 @Composable
 fun HomeScreen(state: HomeState) {
+    // Hier statt im Dock: beim Drehen wechselt das Dock seinen Platz (unten/Seite) und behielte sonst seine Seite nicht
+    val dockPager = rememberPagerState { Store.settings.value.dockPages }
     val s = Store.settings.value
     val items = Store.items.value
     val ctx = LocalContext.current
@@ -355,10 +357,10 @@ fun HomeScreen(state: HomeState) {
                 ResizeFrame(state, cellW, cellH)
             }
             if (pages > 1) PageIndicator(s.indicator, pages, pager, loop)
-            if (s.dock && !side) Dock(state, items, scope, side = false)
+            if (s.dock && !side) Dock(state, items, scope, dockPager, side = false)
             if (s.searchBar == "bottom") SearchBar(state, scope, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
         }
-        if (side) Dock(state, items, scope, side = true)
+        if (side) Dock(state, items, scope, dockPager, side = true)
         }
 
         DropBar(state)
@@ -477,11 +479,11 @@ private fun Cell(
 
 /** Dock: eine Reihe fester Plätze in einem der Designs (Glas, Fläche, schwebend, Leiste, Linie, ohne). */
 @Composable
-private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope, side: Boolean) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.dockIcons) { DockBody(state, items, scope, side) }
+private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope, pager: androidx.compose.foundation.pager.PagerState, side: Boolean) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.dockIcons) { DockBody(state, items, scope, pager, side) }
 
 @Composable
-private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope, side: Boolean) {
+private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope, pager: androidx.compose.foundation.pager.PagerState, side: Boolean) {
     val s = Store.settings.value
     val density = LocalDensity.current
     val style = s.dockStyle
@@ -524,7 +526,6 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
             else -> Modifier
         }
         val dockPages = s.dockPages
-        val pager = rememberPagerState { dockPages }
         LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { state.dockPage = it } }
         LaunchedEffect(dockPages) { if (pager.currentPage >= dockPages) pager.scrollToPage(0) }
         // Beim Ziehen eines Symbols am Rand des Docks verweilen: Dock-Seite wechseln
