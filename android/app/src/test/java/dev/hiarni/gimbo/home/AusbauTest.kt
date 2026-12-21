@@ -424,4 +424,18 @@ class AusbauTest {
         assertEquals(d.searchDate, bad.searchDate)
         assertEquals(d.folderStyle, bad.folderStyle)
     }
+
+    @Test fun ordnerFensterStelle() {
+        // Bildschirm 2000 px, Fenster 600 px, Leisten oben 100 und unten 150
+        fun top(pos: String, percent: Int = 50, icon: Float? = null, bottom: Float = 0f, ph: Int = 600) = folderTop(pos, percent, icon, bottom, 2000, ph, 100, 150)
+        assertEquals(700, top("center"))
+        assertEquals(100, top("top"))
+        assertEquals(1100, top("bottom", bottom = 1700f)) // bündig über dem Dock
+        assertEquals(1250, top("bottom")) // ohne Dock (Gruppen der App-Übersicht): über der Navigationsleiste
+        assertEquals(1100, top("custom", 70))
+        assertEquals(100, top("custom", 10)) // nicht unter die Statusleiste
+        assertEquals(1250, top("icon", icon = 1950f)) // Symbol ganz unten: nicht unter die Navigationsleiste
+        assertEquals(700, top("icon")) // Lage unbekannt: Mitte
+        assertEquals(0, top("center", ph = 2400)) // höher als der Bildschirm: oben bündig
+    }
 }

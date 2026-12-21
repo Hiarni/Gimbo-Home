@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -372,15 +374,17 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
             }
             tiles.firstOrNull { it.first == openGroup }?.let { (name, apps) ->
                 val sorted = remember(apps, s.names) { java.text.Collator.getInstance().let { c -> apps.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } } }
+                // Wie ein Ordner des Startbildschirms: Hintergrund, Deckkraft und Stelle aus „Geöffneter Ordner“ (ohne Dock: „unten“ = über der Navigationsleiste)
+                val (panel, ink) = folderColors(s)
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { openGroup = null } }
-                    .windowInsetsPadding(WindowInsets.safeBars), contentAlignment = Alignment.Center) {
+                    .windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Horizontal))) {
                     Column(
-                        Modifier.padding(24.dp).widthIn(max = 400.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface)
+                        Modifier.folderPlace(s, null, 0f).padding(24.dp).widthIn(max = 400.dp).clip(RoundedCornerShape(28.dp)).background(panel)
                             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
                     ) {
-                        Text(name, color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+                        Text(name, color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
                         LazyVerticalGrid(GridCells.Fixed(minOf(4, s.drawerCols)), Modifier.heightIn(max = 440.dp)) {
-                            items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, spec, true, MaterialTheme.colorScheme.onSurface, state, scope, haptic, false, gap) }
+                            items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, spec, true, ink, state, scope, haptic, false, gap) }
                         }
                     }
                 }
