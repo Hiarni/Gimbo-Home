@@ -53,6 +53,8 @@ object Widgets {
     /** Nach einer solchen Änderung: Ansichten verwerfen, damit Android sie mit den passenden Ressourcen neu aufbaut. */
     fun reinflate() {
         views.clear()
+        shots.clear()
+        shotAt.clear()
         generation.intValue++
     }
 
@@ -120,7 +122,8 @@ object Widgets {
             val y = ev.rawY - rootY()
             when (ev.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
-                    if (!dragging && hypot(ev.rawX - downX, ev.rawY - downY) > slop && !Store.settings.value.lockLayout) {
+                    // Liegt (oder lag) ein zweiter Finger auf, beginnt kein Ziehen
+                    if (!dragging && hypot(ev.rawX - downX, ev.rawY - downY) > slop && !Store.settings.value.lockLayout && Touch.multiAt < ev.downTime) {
                         dragging = true
                         touch?.dragStart(itemId, x, y)
                     }
@@ -137,10 +140,10 @@ object Widgets {
             super.onDetachedFromWindow()
         }
 
-        /** Verkleinertes Bild (längste Seite höchstens 360 px); null, wenn noch nicht gezeichnet oder nicht malbar. */
-        fun capture(): android.graphics.Bitmap? {
+        /** Verkleinertes Bild (längste Seite höchstens [max] px); null, wenn noch nicht gezeichnet oder nicht malbar. */
+        fun capture(max: Int = 360): android.graphics.Bitmap? {
             if (width <= 0 || height <= 0) return null
-            val k = minOf(1f, 360f / maxOf(width, height))
+            val k = minOf(1f, max.toFloat() / maxOf(width, height))
             // Widgets mit Hardware-Bildern lassen sich nicht in eine Software-Leinwand zeichnen: dann bleibt das alte Bild
             return runCatching {
                 androidx.core.graphics.createBitmap((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1))
@@ -182,9 +185,14 @@ object Widgets {
         return shots[id]
     }
 
-    /** Wie [shot], aber ein höchstens [maxAge] ms altes Bild wird wiederverwendet (viele Doppel beim Ziehen, Richtungswechsel). */
-    fun recentShot(id: Int, maxAge: Long = 2000): android.graphics.Bitmap? =
-        shots[id]?.takeIf { android.os.SystemClock.uptimeMillis() - (shotAt[id] ?: 0L) < maxAge } ?: shot(id)
+    /** Bild für ein Doppel in voller Schärfe ([max] px); ein höchstens [maxAge] ms altes, gleich großes wird wiederverwendet
+     *  (viele Doppel beim Ziehen, Richtungswechsel). Ohne Ansicht null, damit der Aufrufer auf sie wartet. */
+    fun recentShot(id: Int, max: Int = 720, maxAge: Long = 2000): android.graphics.Bitmap? {
+        val old = shots[id]
+        if (old != null && maxOf(old.width, old.height) >= minOf(max, views[id]?.let { maxOf(it.width, it.height) } ?: max) &&
+            android.os.SystemClock.uptimeMillis() - (shotAt[id] ?: 0L) < maxAge) return old
+        return views[id]?.capture(max)?.also { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() }
+    }
 
     /** Das zuletzt gemachte Bild, ohne neu zu zeichnen (im Aufbau billig). */
     fun lastShot(id: Int): android.graphics.Bitmap? = shots[id]

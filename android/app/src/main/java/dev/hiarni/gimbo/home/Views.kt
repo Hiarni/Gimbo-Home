@@ -431,9 +431,10 @@ fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Uni
     // Neue Widget-ID (nach Wiederherstellen oder Neuverbinden) braucht eine neue Ansicht, nicht die alte weiterbenutzen
     // Beim endlosen Blättern steht eine Seite zweimal im Bild; die Ansicht gehört dem Original, das Doppel zeigt ihr Bild
     if (!LocalWidgetLive.current) {
-        var shot by remember(item.widget) { mutableStateOf(Widgets.lastShot(item.widget)?.asImageBitmap()) }
+        val gen = Widgets.generation.intValue
+        var shot by remember(item.widget, gen) { mutableStateOf(Widgets.lastShot(item.widget)?.asImageBitmap()) }
         // Frisch nach dem nächsten Bild (nicht im Aufbau); ist das Original noch nicht vermessen, ein paar Bilder später
-        LaunchedEffect(item.widget) {
+        LaunchedEffect(item.widget, gen) {
             repeat(5) { androidx.compose.runtime.withFrameNanos { }; Widgets.recentShot(item.widget)?.let { shot = it.asImageBitmap(); return@LaunchedEffect } }
         }
         shot?.let { shot -> androidx.compose.foundation.Image(shot, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds) }

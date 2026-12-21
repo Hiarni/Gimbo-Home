@@ -216,7 +216,7 @@ object Apps {
 
     // Android merkt sich angeheftete Verknüpfungen je Paket als Ganzes: immer alle melden (Startbildschirm, Gesten, Knöpfe)
     private fun pin(pkg: String, serial: Long, ids: Set<String>): Boolean {
-        val user = user(serial) ?: return false
+        val user = user(serial) ?: return true // Profil gibt es nicht mehr: nichts anzuheften, nicht immer wieder versuchen
         return runCatching { la.pinShortcuts(pkg, ids.toList(), user) }.isSuccess
     }
 

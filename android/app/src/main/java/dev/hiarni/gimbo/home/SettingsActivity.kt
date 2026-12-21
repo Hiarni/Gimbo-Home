@@ -160,8 +160,20 @@ private suspend fun setWallpaper(ctx: android.content.Context, uri: android.net.
     Apps.toast(ctx, if (ok) t("Hintergrundbild gesetzt", "Wallpaper set") else t("Bild lässt sich nicht verwenden", "Can't use this image"))
 }
 
-/** Laden einer Sicherung überlebt den Neuaufbau der Einstellungen. */
+/** Laden einer Sicherung überlebt den Neuaufbau der Einstellungen (Drehen beim Entsperren, auch mit PIN-Fenster). */
 private val RestoreScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+
+private object RestoreHold {
+    var data: Pair<Settings, List<Item>>? = null
+    var images: Map<String, ByteArray> = emptyMap()
+    fun take() = (data to images).also { data = null; images = emptyMap() }
+}
+
+/** Verknüpfungen sofort anheften: der Startbildschirm läuft vielleicht gerade nicht und gleicht erst später ab. */
+private fun pinNow() {
+    val t = pinTargets(Store.settings.value, Store.items.value)
+    RestoreScope.launch(Dispatchers.IO) { Apps.syncAllPins(t) }
+}
 
 /** Entsperren mit Fingerabdruck, Gesicht oder PIN des Geräts; ohne Bildschirmsperre gibt es nichts zu schützen. */
 object Guard {
@@ -1515,6 +1527,7 @@ private fun BackupPage() {
                         dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
                         dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
                     Widgets.rebind(); Widgets.cleanup(Store.items.value)
+                    pinNow()
                     list = Store.autoBackups()
                     Apps.toast(ctx, t("Übernommen", "Imported"))
                 }
@@ -1570,18 +1583,15 @@ private fun BackupPage() {
         )
     }
     // Übernehmen ersetzt auch die ausgeblendeten Apps und ihren Schutz: bei geschützter Liste erst entsperren
-    var confirmed by remember { mutableStateOf<Pair<Settings, List<Item>>?>(null) }
     val restoreNow: () -> Unit = {
-        val data = confirmed
-        val images = pendingImages
-        confirmed = null
-        pendingImages = emptyMap()
+        val (data, images) = RestoreHold.take()
         // Eigener Rahmen: wird die Seite währenddessen neu aufgebaut (Drehen beim Entsperren), läuft das Laden trotzdem
         if (data != null) RestoreScope.launch {
             // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen; geht das nicht, wird nichts ersetzt
             val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) Store.restoreImages(images) } }
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
             Store.restore(data); Widgets.rebind(); Widgets.cleanup(Store.items.value); Icons.clear(); Badges.refresh()
+            pinNow()
             list = Store.autoBackups()
             Apps.toast(ctx, t("Übernommen", "Restored"))
         }
@@ -1595,7 +1605,8 @@ private fun BackupPage() {
                 "Home screen and settings will be replaced (${data.second.size} items). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
             confirmButton = { DialogButton(t("Übernehmen", "Restore"), onClick = {
                 pending = null
-                confirmed = data
+                RestoreHold.data = data; RestoreHold.images = pendingImages
+                pendingImages = emptyMap()
                 if (Store.settings.value.protectHidden) unlockRestore() else restoreNow()
             }) },
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { pending = null }) },
