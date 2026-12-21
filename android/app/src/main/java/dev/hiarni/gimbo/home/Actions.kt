@@ -55,27 +55,31 @@ object Actions {
         else -> a
     }
 
-    // Nur im Hauptthread; ein Eintrag je gewählter Verknüpfung, gültig bis sich Verknüpfungen oder Apps ändern
-    private val shortcutLabels = HashMap<String, String>()
-    private var labelsFor = 0 to Any()
+    // Nur im Hauptthread. Je Verknüpfung: Stand (Verknüpfungen, Apps) und Name. Gefragt wird das System im Hintergrund,
+    // bis dahin gilt der bekannte oder der App-Name (Messenger ändern ihre Verknüpfungen bei jeder Nachricht)
+    private val shortcutLabels = androidx.compose.runtime.mutableStateMapOf<String, Pair<Long, String>>()
+    private val asking = HashSet<String>()
+    private val labelWorker by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    private fun labelStamp() = Apps.shortcutsVersion.intValue.toLong() * 31 + System.identityHashCode(Apps.list.value)
 
     /** Beim Auswählen schon bekannt: dann braucht die Anzeige keine Abfrage beim System. */
-    fun rememberShortcutLabel(a: String, label: String) { checkLabels(); shortcutLabels[a] = label }
-
-    private fun checkLabels() {
-        val now = Apps.shortcutsVersion.intValue to (Apps.list.value as Any)
-        if (now.first != labelsFor.first || now.second !== labelsFor.second) { shortcutLabels.clear(); labelsFor = now }
-    }
+    fun rememberShortcutLabel(a: String, label: String) { shortcutLabels[a] = labelStamp() to label }
 
     /** „App · Verknüpfung“; fehlt die Verknüpfung (Gimbo Home nicht Standard, App entfernt), nur der App-Name. */
     private fun shortcutLabel(a: String): String {
-        checkLabels()
-        shortcutLabels[a]?.let { return it }
+        val stamp = labelStamp()
+        val known = shortcutLabels[a]
+        if (known?.first == stamp) return known.second
         val (pkg, id, serial) = Action.parseShortcut(a) ?: return t("Verknüpfung", "Shortcut")
         val app = Apps.list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.let(Apps::label)
-        val sc = Apps.pinned(pkg, id, serial)?.shortLabel?.toString()?.takeIf { it.isNotBlank() }
-        // Auch ohne Treffer merken: sonst fragt jede Neuzeichnung wieder beim System nach
-        return listOfNotNull(app, sc).joinToString(" · ").ifEmpty { t("Verknüpfung", "Shortcut") }.also { shortcutLabels[a] = it }
+        if (asking.add(a)) labelWorker.execute {
+            val sc = Apps.pinned(pkg, id, serial)?.shortLabel?.toString()?.takeIf { it.isNotBlank() }
+            val label = listOfNotNull(app, sc).joinToString(" · ").ifEmpty { t("Verknüpfung", "Shortcut") }
+            main.post { asking.remove(a); shortcutLabels[a] = stamp to label }
+        }
+        return known?.second ?: app ?: t("Verknüpfung", "Shortcut")
     }
 
     /** Kurzer Name unter einem Aktions-Symbol (passt in eine Rasterzelle). */

@@ -64,6 +64,8 @@ object Updater {
     }
 
     private val checking = java.util.concurrent.atomic.AtomicBoolean(false)
+    // Doppeltipp oder Benachrichtigung und Knopf zugleich: nur eine Installation lädt in dieselbe Datei
+    private val installing = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** Reste früherer Updates wegräumen (abgebrochener Download, App mitten im Laden beendet). Beim Start, im Hintergrund. */
     fun cleanup(ctx: Context) {
@@ -91,6 +93,11 @@ object Updater {
 
     /** Laden, prüfen, an Androids Installer geben (blockiert; im Thread aufrufen). */
     fun install(ctx: Context) {
+        if (!installing.compareAndSet(false, true)) return
+        try { installNow(ctx) } finally { installing.set(false) }
+    }
+
+    private fun installNow(ctx: Context) {
         val info = infoOf(state) ?: return
         if (state is UpdateState.Downloading || state is UpdateState.Installing) return
         if (!info.signed) {

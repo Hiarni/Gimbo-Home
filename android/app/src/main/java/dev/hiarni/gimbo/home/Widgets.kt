@@ -1,5 +1,6 @@
 package dev.hiarni.gimbo.home
 
+import androidx.core.view.isVisible
 import android.annotation.SuppressLint
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
@@ -75,7 +76,7 @@ object Widgets {
 
         /** Liegt unter (x, y) eine Liste oder ein Stapel, der senkrecht scrollen kann? */
         private fun scrollsAt(v: android.view.View, x: Float, y: Float): Boolean {
-            if (v !== this && v.visibility == VISIBLE && (v is android.widget.StackView || v.canScrollVertically(1) || v.canScrollVertically(-1))) return true
+            if (v !== this && v.isVisible && (v is android.widget.StackView || v.canScrollVertically(1) || v.canScrollVertically(-1))) return true
             if (v is android.view.ViewGroup) for (i in v.childCount - 1 downTo 0) {
                 val c = v.getChildAt(i)
                 val cx = x + v.scrollX - c.left

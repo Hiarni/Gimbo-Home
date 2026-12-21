@@ -219,15 +219,15 @@ object ContactSearch {
 
     fun allowed(ctx: Context) = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
-    fun find(ctx: Context, query: String, max: Int = 4): List<Contact> {
+    fun find(ctx: Context, query: String, max: Int = 4, signal: android.os.CancellationSignal? = null): List<Contact> {
         val q = query.trim()
         if (q.length < 2 || !allowed(ctx)) return emptyList()
         val out = ArrayList<Contact>()
         val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(q))
         val cols = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.PHOTO_THUMBNAIL_URI)
         runCatching {
-            ctx.contentResolver.query(uri, cols, null, null, null)?.use { c ->
-                while (c.moveToNext() && out.size < max) {
+            ctx.contentResolver.query(uri, cols, null, null, null, signal)?.use { c ->
+                while (c.moveToNext() && out.size < max && signal?.isCanceled != true) {
                     val name = c.getString(2) ?: continue
                     val photo = c.getString(3)?.let { p -> thumb(ctx, p.toUri()) }
                     out += Contact(name.take(60), ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1) ?: continue), photo)
@@ -243,15 +243,18 @@ object ShortcutSearch {
     class Hit(val pkg: String, val id: String, val serial: Long, val label: String, val app: String)
 
     @Volatile private var cache: Pair<Long, List<Hit>>? = null
+    @Volatile private var stampOf = 0L
 
     fun find(query: String, max: Int = 4): List<Hit> {
         if (query.trim().length < 2) return emptyList()
         val now = android.os.SystemClock.uptimeMillis()
-        val all = cache?.takeIf { now - it.first < 30_000 }?.second ?: Apps.allShortcuts(pinned = true).map { sc ->
+        // Gilt höchstens 30 s und nur, solange sich weder Verknüpfungen noch Apps geändert haben
+        val stamp = Apps.shortcutsVersion.intValue.toLong() * 31 + System.identityHashCode(Apps.list.value)
+        val all = cache?.takeIf { now - it.first < 30_000 && stampOf == stamp }?.second ?: Apps.allShortcuts(pinned = true).map { sc ->
             val serial = Apps.serial(sc.userHandle)
             val app = Apps.list.value.firstOrNull { it.pkg == sc.`package` && it.serial == serial }?.let(Apps::label) ?: sc.`package`
             Hit(sc.`package`, sc.id, serial, sc.shortLabel.toString(), app)
-        }.also { cache = now to it }
+        }.also { cache = now to it; stampOf = stamp }
         // Verknüpfungen ausgeblendeter Apps nur, wenn die Suche Ausgeblendete finden darf (nie bei geschützter Liste)
         val s = Store.settings.value
         val block = if (s.searchHidden && !s.protectHidden) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
@@ -280,7 +283,7 @@ object FileSearch {
     fun settingsIntent(ctx: Context): Intent =
         Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, ("package:" + ctx.packageName).toUri())
 
-    fun find(ctx: Context, query: String, max: Int = 5): List<Hit> {
+    fun find(ctx: Context, query: String, max: Int = 5, signal: android.os.CancellationSignal? = null): List<Hit> {
         val q = query.trim()
         if (q.length < 2 || !allowed(ctx)) return emptyList()
         val files = android.provider.MediaStore.Files.getContentUri("external")
@@ -296,15 +299,15 @@ object FileSearch {
             // Ordner haben keine Art; versteckte Dateien (Punkt am Anfang) bleiben draußen
             ctx.contentResolver.query(files, arrayOf(android.provider.BaseColumns._ID, name, mime, path),
                 "(" + forms.joinToString(" OR ") { "$name LIKE ? ESCAPE '\\'" } + ") AND $mime IS NOT NULL AND $name NOT LIKE '.%'", forms.toTypedArray(),
-                android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { c ->
-                while (c.moveToNext() && out.size < max) {
+                android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC", signal)?.use { c ->
+                while (c.moveToNext() && out.size < max && signal?.isCanceled != true) {
                     val n = c.getString(1) ?: continue
                     val p = c.getString(3).orEmpty().let { if (android.os.Build.VERSION.SDK_INT >= 29) it else it.substringBeforeLast('/').substringAfter("/0/") }
                     val uri = android.content.ContentUris.withAppendedId(files, c.getLong(0))
                     val type = c.getString(2) ?: "*/*"
                     // Vorschau für Bilder, Videos und Musik (Albumbild); das System hält sie ohnehin bereit
                     val small = if (android.os.Build.VERSION.SDK_INT >= 29 && (type.startsWith("image/") || type.startsWith("video/") || type.startsWith("audio/")))
-                        runCatching { ctx.contentResolver.loadThumbnail(uri, android.util.Size(96, 96), null).asImageBitmap() }.getOrNull() else null
+                        runCatching { ctx.contentResolver.loadThumbnail(uri, android.util.Size(96, 96), signal).asImageBitmap() }.getOrNull() else null
                     out += Hit(n.take(80), uri, type, p.trimEnd('/').take(60), small)
                 }
             }
@@ -435,6 +438,8 @@ private fun copy(ctx: Context, s: String) {
 
 /** Was außer Apps gesucht wird, auf einen Blick: Ordner, Verknüpfungen, Kontakte, Dateien. */
 private class Found(
+    val scope: String = SearchScope.ALL,
+    val store: Boolean = false,
     val folders: List<Item> = emptyList(),
     val shortcuts: List<ShortcutSearch.Hit> = emptyList(),
     val contacts: List<ContactSearch.Contact> = emptyList(),
@@ -452,20 +457,25 @@ fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.co
     val many = only != SearchScope.ALL
     val pages = remember(query, s.searchSettings, only) { if (s.searchSettings && wants(SearchScope.SETTINGS)) SettingsSearch.find(query, if (many) 8 else 3) else emptyList() }
     val own = remember(query, s.searchOwn, only) { if (s.searchOwn && wants(SearchScope.SETTINGS)) OwnSettingsSearch.find(query, if (many) 8 else 2) else emptyList() }
-    val store = remember(s.searchStore) { s.searchStore && Chooser.options(ctx, storeSearch("x")).isNotEmpty() }
     val density = androidx.compose.ui.platform.LocalDensity.current
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
     val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles) {
+        // Anderer Filter: alte Abschnitte gleich weg, nicht erst nach der neuen Suche
+        if (value.scope != only) value = Found(scope = only)
         delay(150) // erst wenn das Tippen kurz ruht
         val items = Store.items.value
         val max = if (many) 30 else 0
+        // Eine neue Suche bricht die vorige ab (Datenbank und Vorschaubilder), sonst stauen sich Abfragen beim Tippen
+        val signal = SearchWork.next()
         value = withContext(Dispatchers.IO) {
             Found(
+                scope = only,
+                store = s.searchStore && !many && storeAvailable(ctx),
                 folders = if (!s.searchFolders || !wants(SearchScope.FOLDERS) || query.trim().length < 2) emptyList()
                     else Search.filter(items.filter { it.kind == Kind.FOLDER && !it.label.isNullOrBlank() }, query) { it.label.orEmpty() }.take(maxOf(max, 3)),
                 shortcuts = if (s.searchShortcuts && wants(SearchScope.SHORTCUTS)) ShortcutSearch.find(query, maxOf(max, 4)) else emptyList(),
-                contacts = if (s.searchContacts && wants(SearchScope.CONTACTS)) ContactSearch.find(ctx, query, maxOf(max, 4)) else emptyList(),
-                files = if (s.searchFiles && wants(SearchScope.FILES)) FileSearch.find(ctx, query, maxOf(max, 5)) else emptyList(),
+                contacts = if (s.searchContacts && wants(SearchScope.CONTACTS)) ContactSearch.find(ctx, query, maxOf(max, 4), signal) else emptyList(),
+                files = if (s.searchFiles && wants(SearchScope.FILES)) FileSearch.find(ctx, query, maxOf(max, 5), signal) else emptyList(),
             )
         }
     }
@@ -513,6 +523,7 @@ fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.co
             for (k in own) ExtraRow(Ic.Tune, highlight(settingsTitle(k), query), "Gimbo Home", text) { Actions.open(ctx, SettingsActivity.page(ctx, k)) }
             for (p in pages) ExtraRow(Ic.Settings, highlight(p.label, query), t("Android", "Android"), text) { SettingsSearch.open(ctx, p) }
         }
+        val store = found.store && s.searchStore
         if (!many && (s.searchWeb || store)) Section(t("Weitersuchen", "Search elsewhere"), text) {
             if (s.searchWeb) ExtraRow(Ic.Globe, androidx.compose.ui.text.AnnotatedString(t("„$query“ im Web", "“$query” on the web")), null, text) { webSearch(ctx, query) }
             if (store) ExtraRow(Ic.Store, androidx.compose.ui.text.AnnotatedString(t("„$query“ im App-Store", "“$query” in the app store")), null, text) {
@@ -520,6 +531,24 @@ fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.co
             }
         }
     }
+}
+
+/** Die gerade laufende Suche; eine neue bricht sie ab. */
+private object SearchWork {
+    private var signal: android.os.CancellationSignal? = null
+    @Synchronized fun next(): android.os.CancellationSignal {
+        signal?.cancel()
+        return android.os.CancellationSignal().also { signal = it }
+    }
+}
+
+// Gibt es einen App-Store? Abfrage beim System nur einmal je App-Liste, im Hintergrund
+@Volatile private var storeKnown: Pair<Int, Boolean>? = null
+
+private fun storeAvailable(ctx: Context): Boolean {
+    val key = System.identityHashCode(Apps.list.value)
+    storeKnown?.takeIf { it.first == key }?.let { return it.second }
+    return Chooser.options(ctx, storeSearch("x")).isNotEmpty().also { storeKnown = key to it }
 }
 
 /** Überschrift über einer Art von Treffern; darunter eine Karte wie die Gruppen der Einstellungen. */
