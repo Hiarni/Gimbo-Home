@@ -731,7 +731,7 @@ private fun HomePage() {
             Choice(t("Datum", "Date"), s.searchDate, SEARCH_DATE_NAMES) { v -> set { it.copy(searchDate = v) } }
             Toggle(t("Text „Suchen“", "“Search” text"), value = s.searchHint) { v -> set { it.copy(searchHint = v) } }
             Toggle(t("Lupe", "Magnifier"), value = s.searchIcon) { v -> set { it.copy(searchIcon = v) } }
-            SearchButtons(s.searchButtons) { v -> set { it.copy(searchButtons = v) } }
+            SearchButtons(s.searchButtons, extra = listOf(Action.FILTER)) { v -> set { it.copy(searchButtons = v) } }
         }
     }
     Group(t("Verhalten", "Behaviour")) {

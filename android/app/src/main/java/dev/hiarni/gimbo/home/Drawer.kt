@@ -205,7 +205,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val open by remember(state) { derivedStateOf { state.drawer > 0f } }
     // Zu (auch per Wischen oder Home-Taste): beim nächsten Öffnen nicht wieder im Bearbeiten-Modus
     var wasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(open) { if (!open && wasOpen) { state.drawerEdit = false; state.searchScope = SearchScope.ALL }; wasOpen = open }
+    LaunchedEffect(open) { if (!open && wasOpen) { state.drawerEdit = false; state.searchScope = SearchScope.ALL; state.scopeFromHome = false }; wasOpen = open }
     if (!open && state.drag?.fromDrawer != true) return
     val s = Store.settings.value
     val ctx = LocalContext.current
@@ -528,7 +528,9 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
         if (state.query.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(h * 0.7f).clip(CircleShape).clickable { state.query = "" }, contentAlignment = Alignment.Center) {
             Icon(Ic.Close, t("Leeren", "Clear"), tint = ink, modifier = Modifier.size(h * 0.42f))
         }
-        for (b in s.drawerSearchButtons) {
+        // Über den Filter-Knopf der Suchleiste gekommen: Filter hier auch zeigen, sonst ließe er sich nicht ändern oder aufheben
+        val buttons = if (state.scopeFromHome && Action.FILTER !in s.drawerSearchButtons) listOf(Action.FILTER) + s.drawerSearchButtons else s.drawerSearchButtons
+        for (b in buttons) {
             if (b == Action.FILTER) ScopeButton(state, buttonGlyph(b, s.buttonIcons) ?: Ic.Filter, ink, s.drawerSearchStyle == "accent", h) { focus.requestFocus() }
             else if (state.query.isEmpty()) Box(Modifier.padding(start = 6.dp).size(h * 0.7f).clip(CircleShape).clickable { onButton(b) }, contentAlignment = Alignment.Center) {
                 SearchButtonFace(b, s.buttonIcons, ink, h * 0.42f)
@@ -543,6 +545,10 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
+    // Vom Filter-Knopf der Suchleiste: Auswahl gleich aufklappen, wenn die App-Übersicht steht
+    LaunchedEffect(state.scopeAsk) {
+        if (state.scopeAsk > state.scopeShown) { state.scopeShown = state.scopeAsk; kotlinx.coroutines.delay(320); open = true }
+    }
     // Aktiver Filter: zarter Kreis dahinter, das Zeichen in der Akzentfarbe (auf Akzent-Fläche bleibt es in der Feldfarbe)
     val current = SearchScope.effective(state.searchScope, s)
     val active = current != SearchScope.ALL

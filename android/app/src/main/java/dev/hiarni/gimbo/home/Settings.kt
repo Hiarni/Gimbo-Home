@@ -351,7 +351,7 @@ data class Settings(
             fun valid(v: String) = v in Action.ALL || (v.startsWith(Action.APP) && v.length < 600) || Action.parseShortcut(v) != null
             fun action(k: String, def: String) = o.optString(k, def).let { if (valid(it)) it else def }
             fun buttons(k: String) = o.optJSONArray(k)?.let { a -> (0 until minOf(a.length(), 20)).map { a.optString(it) } }
-                ?.filter { (valid(it) || (k == "drawerSearchButtons" && it == Action.FILTER)) && it != Action.NONE }?.distinct()?.take(MAX_BUTTONS)
+                ?.filter { (valid(it) || (k in setOf("drawerSearchButtons", "searchButtons") && it == Action.FILTER)) && it != Action.NONE }?.distinct()?.take(MAX_BUTTONS)
             val buttonIcons = o.optJSONObject("buttonIcons")?.let { n -> n.keys().asSequence().take(40).filter { valid(it) || it == Action.FILTER }.associateWith { n.optString(it) }
                 .filterValues { GLYPH_NAME.matches(it) } } ?: d.buttonIcons
             val hidden = o.optJSONArray("hidden")?.let { a -> (0 until minOf(a.length(), 2000)).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() && s.length < 600 } }.toSet() } ?: d.hidden

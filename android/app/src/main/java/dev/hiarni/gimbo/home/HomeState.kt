@@ -88,6 +88,11 @@ class HomeState {
     var query by mutableStateOf("")
     /** Worin gesucht wird: "" = alles, sonst nur eine Art (siehe [SearchScope]). */
     var searchScope by mutableStateOf("")
+    /** Steigt, wenn der Filter-Knopf der Suchleiste die Auswahl im Suchfeld der App-Übersicht öffnen soll. */
+    var scopeAsk by mutableIntStateOf(0)
+    var scopeShown = 0
+    /** Über den Filter-Knopf der Suchleiste geöffnet: das Suchfeld zeigt den Filter, auch wenn er dort nicht gewählt ist. */
+    var scopeFromHome by mutableStateOf(false)
     /** Steigt, wenn die Suche den Fokus bekommen soll. */
     var focusSearch by mutableIntStateOf(0)
     /** Steigt bei jedem Druck auf die Home-Taste, während der Startbildschirm schon vorne ist. */
@@ -138,6 +143,7 @@ class HomeState {
     fun closeDrawer(scope: CoroutineScope) {
         query = ""
         searchScope = ""
+        scopeFromHome = false
         drawerEdit = false
         settle(scope, 0f)
     }

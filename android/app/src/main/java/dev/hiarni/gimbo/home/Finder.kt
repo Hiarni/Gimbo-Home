@@ -367,7 +367,7 @@ object SearchScope {
     }
 
     /** Der Filter, der gerade gilt: nur eine eingeschaltete Art und nur, solange der Filter-Knopf da ist; sonst alles. */
-    fun effective(k: String, s: Settings) = if (k != ALL && k in available(s) && Action.FILTER in s.drawerSearchButtons) k else ALL
+    fun effective(k: String, s: Settings) = if (k != ALL && k in available(s) && (Action.FILTER in s.drawerSearchButtons || Action.FILTER in s.searchButtons)) k else ALL
 
     /** Text im leeren Suchfeld. */
     fun hint(k: String) = when (k) {

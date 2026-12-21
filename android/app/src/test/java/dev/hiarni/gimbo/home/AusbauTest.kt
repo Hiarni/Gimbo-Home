@@ -567,6 +567,10 @@ class AusbauTest {
         assertEquals(SearchScope.CONTACTS, SearchScope.effective(SearchScope.CONTACTS, Settings(searchContacts = true)))
         assertEquals(SearchScope.ALL, SearchScope.effective(SearchScope.CONTACTS, Settings(searchContacts = false)))
         assertEquals(SearchScope.ALL, SearchScope.effective(SearchScope.CONTACTS, Settings(searchContacts = true, drawerSearchButtons = listOf(Action.ASSISTANT))))
+        // Filter-Knopf auch in der Suchleiste des Startbildschirms: bleibt beim Laden erhalten und der Filter gilt
+        val home = Settings(searchContacts = true, drawerSearchButtons = listOf(Action.ASSISTANT), searchButtons = listOf(Action.FILTER, Action.ASSISTANT))
+        assertEquals(listOf(Action.FILTER, Action.ASSISTANT), Settings.fromJson(home.toJson()).searchButtons)
+        assertEquals(SearchScope.CONTACTS, SearchScope.effective(SearchScope.CONTACTS, home))
     }
 
     @Test fun ziehenHaeltAusgangsseite() {

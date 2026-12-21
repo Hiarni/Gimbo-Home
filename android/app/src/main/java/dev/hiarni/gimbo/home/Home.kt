@@ -435,7 +435,7 @@ private fun Cell(
         ) {
             // Lang gedrückt (Menü offen): der Knopf darunter löst nicht zusätzlich aus
             SearchBarFace(SearchLook.of(s), Modifier, height = minOf(bar, s.searchHeight.dp)) { a ->
-                if (state.menu == null && state.drag == null) Actions.run(ctx, a, state.ui(scope))
+                if (state.menu == null && state.drag == null) searchBarButton(ctx, a, state, scope)
             }
         }
         return
@@ -654,8 +654,16 @@ private fun SearchBar(state: HomeState, scope: CoroutineScope, modifier: Modifie
     val ctx = LocalContext.current
     val s = Store.settings.value
     SearchBarFace(SearchLook.of(s), modifier, height = s.searchHeight.dp, onClick = { state.openDrawer(scope, search = true) }) { a ->
-        Actions.run(ctx, a, state.ui(scope))
+        searchBarButton(ctx, a, state, scope)
     }
+}
+
+/** Knopf der Suchleiste: der Filter öffnet die Suche samt Auswahl, worin gesucht wird; alles andere ist eine Aktion. */
+private fun searchBarButton(ctx: Context, a: String, state: HomeState, scope: CoroutineScope) {
+    if (a != Action.FILTER) { Actions.run(ctx, a, state.ui(scope)); return }
+    state.scopeFromHome = true
+    state.openDrawer(scope, search = true)
+    state.scopeAsk++
 }
 
 /** Alles, was das Aussehen der Suchleiste bestimmt (Einstellungen oder Vorschau). */
