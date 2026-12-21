@@ -12,6 +12,31 @@
 
 </div>
 
+## 1.6.2
+
+- Thoroughly checked: backups are more robust, hidden apps stay protected everywhere, and rotating in settings no longer loses anything
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-11.svg" alt="11 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Custom icon images are kept while a backup still needs them: a restored state shows them again |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | A stalled cloud folder no longer holds up saving, and the folder backup is only replaced once the new one is fully written |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | States before loading or importing are kept for 7 days (up to 10) instead of only the last 3 |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Importing from other launchers no longer fails on large entries |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Protected hidden apps no longer show up in “Another app's icon” or in the group app picker |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | The search calculator understands thousands separators: “1,000 + 500” gives 1500 |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | The keyboard comes back after the search filter menu |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The widget list no longer shows widgets their provider hides |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | No more stutter when opening the icon pack picker, the app chooser or toggling the flashlight |
+| <picture><img src="https://img.shields.io/badge/Dock-0EA5E9?style=flat-square" alt="Dock"></picture> | The dock no longer stops between two pages when released while turning |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Rotating the phone in settings keeps the open page, prompts and the chosen file |
+
+</details>
+
 ## 1.6.1
 
 - Filter button selectable for the home screen search bar too: opens search with the choice of what to search right away

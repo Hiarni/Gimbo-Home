@@ -12,6 +12,31 @@
 
 </div>
 
+## 1.6.2
+
+- Gründlich geprüft: Sicherungen sind robuster, ausgeblendete Apps bleiben überall geschützt, und Drehen in den Einstellungen verliert nichts mehr
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-11.svg" alt="11 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Eigene Symbol-Bilder bleiben erhalten, solange eine Sicherung sie noch braucht: ein zurückgeholter Stand zeigt sie wieder |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Ein hängender Cloud-Ordner hält das Speichern nicht mehr auf, und die Ordner-Sicherung wird erst ersetzt, wenn die neue ganz geschrieben ist |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Stände vor Laden und Umzug bleiben 7 Tage (bis zu 10) statt nur die letzten 3 |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Umzug aus anderen Launchern scheitert nicht mehr an großen Einträgen |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Geschützte ausgeblendete Apps erscheinen auch in „Symbol einer anderen App“ und in der Apps-Auswahl von Gruppen nicht mehr |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Rechner in der Suche versteht Tausendertrenner: „1.000 + 1“ ergibt 1001 |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Nach dem Filter-Menü der Suche ist die Tastatur wieder da |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Widget-Liste zeigt keine Widgets mehr, die ihr Anbieter versteckt |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Kein Stocken mehr beim Öffnen der Icon-Paket-Auswahl, der App-Wahl und beim Schalten der Taschenlampe |
+| <picture><img src="https://img.shields.io/badge/Dock-0EA5E9?style=flat-square" alt="Dock"></picture> | Dock bleibt beim Loslassen während des Umblätterns nicht mehr zwischen zwei Seiten stehen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Drehen des Handys in den Einstellungen behält die offene Seite, Rückfragen und die gewählte Datei |
+
+</details>
+
 ## 1.6.1
 
 - Filter-Knopf auch in der Suchleiste des Startbildschirms wählbar: öffnet die Suche gleich mit der Auswahl, worin gesucht wird
