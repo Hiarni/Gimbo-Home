@@ -580,7 +580,7 @@ private fun MiniButton(icon: androidx.compose.ui.graphics.vector.ImageVector, en
     }
 }
 
-/** Verkleinerte Seite: Symbole an ihren Plätzen, Widgets als Flächen. */
+/** Verkleinerte Seite: Symbole an ihren Plätzen, Widgets als Bild (Fläche, solange es noch keins gibt). */
 @Composable
 private fun MiniPage(items: List<Item>, s: Settings) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
@@ -590,7 +590,12 @@ private fun MiniPage(items: List<Item>, s: Settings) {
         val px = (icon.value * LocalDensity.current.density).roundToInt().coerceAtLeast(8)
         val all = Store.items.value
         for (it in items) Box(Modifier.offset(cw * it.x, ch * it.y).size(cw * it.w, ch * it.h), contentAlignment = Alignment.Center) {
-            if (it.kind == Kind.WIDGET) Box(Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.3f)))
+            if (it.kind == Kind.WIDGET) {
+                val shot = remember(it.widget) { if (it.isSearchBar) null else Widgets.shot(it.widget)?.asImageBitmap() }
+                if (it.isSearchBar) Box(Modifier.fillMaxWidth().padding(horizontal = 3.dp).height(minOf(ch * it.h, 14.dp)).clip(CircleShape).background(Color.White.copy(alpha = 0.55f)))
+                else if (shot != null) Image(shot, null, Modifier.fillMaxSize().padding(2.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                else Box(Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.3f)))
+            }
             else ItemFace(it, all, IconSpec(icon, px), label = false, badges = false)
         }
     }

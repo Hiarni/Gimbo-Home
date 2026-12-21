@@ -104,10 +104,38 @@ object Widgets {
             return true
         }
 
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            live[appWidgetId] = java.lang.ref.WeakReference(this)
+        }
+
         override fun onDetachedFromWindow() {
             removeCallbacks(longPress)
+            capture()?.let { shots[appWidgetId] = it }
+            if (live[appWidgetId]?.get() === this) live.remove(appWidgetId)
             super.onDetachedFromWindow()
         }
+
+        /** Verkleinertes Bild (längste Seite höchstens 360 px); null, wenn noch nicht gezeichnet oder nicht malbar. */
+        fun capture(): android.graphics.Bitmap? {
+            if (width <= 0 || height <= 0) return null
+            val k = minOf(1f, 360f / maxOf(width, height))
+            // Widgets mit Hardware-Bildern lassen sich nicht in eine Software-Leinwand zeichnen: dann bleibt das alte Bild
+            return runCatching {
+                androidx.core.graphics.createBitmap((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1))
+                    .also { b -> android.graphics.Canvas(b).apply { scale(k, k) }.let(::draw) }
+            }.getOrNull()
+        }
+    }
+
+    // Nur im Hauptthread benutzt (Ansichten und Compose)
+    private val live = HashMap<Int, java.lang.ref.WeakReference<HostView>>()
+    private val shots = HashMap<Int, android.graphics.Bitmap>()
+
+    /** Bild für die Seitenübersicht: frisch, wenn das Widget gerade angezeigt wird, sonst das zuletzt gemachte. */
+    fun shot(id: Int): android.graphics.Bitmap? {
+        live[id]?.get()?.capture()?.let { shots[id] = it }
+        return shots[id]
     }
 
     /** Alle Widgets aller Profile, nach App sortiert. */
@@ -184,6 +212,7 @@ object Widgets {
     /** IDs, die der Host kennt, aber kein Eintrag mehr nutzt (z. B. nach Abbruch beim Einrichten): freigeben. */
     fun cleanup(items: List<Item>, keep: Set<Int> = setOf(pendingId(), pinId())) {
         val used = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + keep
+        shots.keys.retainAll(used)
         runCatching { host.appWidgetIds }.getOrNull()?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }
     }
 
