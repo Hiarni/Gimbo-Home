@@ -675,4 +675,12 @@ class AusbauTest {
         assertFalse(imp.contains("SELECT * FROM"))
         assertTrue(imp.contains("PRAGMA table_info(favorites)"))
     }
+
+    /** Eigenes Bild: das Lesen der Größe liefert immer null und darf nicht als Fehler gelten. */
+    @Test fun eigenesBildGroesse() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText()
+        val f = src.substringAfter("fun saveCustomImage(").substringBefore("\n}\n")
+        assertFalse("decodeStream mit inJustDecodeBounds als Fehler gewertet", Regex("""decodeStream\(it, null, bounds\) \}\s*\?:""").containsMatchIn(f))
+        assertTrue(f.contains("inJustDecodeBounds = true"))
+    }
 }

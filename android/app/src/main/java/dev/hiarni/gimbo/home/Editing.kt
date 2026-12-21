@@ -75,7 +75,8 @@ fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatchi
     // Dreimal öffnen statt puffern (große Kamerafotos): Größe, verkleinert dekodieren, Drehung
     val cr = ctx.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+    // Nur die Größe lesen: decodeStream liefert dabei immer null, abbrechen nur ohne Datenstrom
+    (cr.openInputStream(uri) ?: return null).use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
     while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 192) sample *= 2
