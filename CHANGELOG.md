@@ -12,6 +12,24 @@
 
 </div>
 
+## 1.3.2
+
+- Querformat und Notch: Startbildschirm, App-Übersicht, Ordner, Menüs und Dialoge halten Abstand zu Kamera-Aussparung und Tastenleiste
+- Auf dem Handy quer steht das Dock senkrecht am Rand, die App-Übersicht zeigt mehr Spalten, Einstellungen und Willkommen nutzen die Breite
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Beim Ziehen eines Symbols blättert auch der äußerste rechte Rand wieder zur nächsten Seite |
+| <picture><img src="https://img.shields.io/badge/Dock-0EA5E9?style=flat-square" alt="Dock"></picture> | Das Dock behält beim Drehen des Geräts seine Seite |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Seite Open-Source-Lizenzen nennt auch kotlinx.coroutines |
+
+</details>
+
 ## 1.3.1
 
 - Gimbo Home steht ab jetzt unter der GPL-3.0 statt MIT: Veränderte Fassungen dürfen nur mit offenem Quellcode weitergegeben werden

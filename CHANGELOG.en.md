@@ -12,6 +12,24 @@
 
 </div>
 
+## 1.3.2
+
+- Landscape and notch: home screen, app drawer, folders, menus and dialogs keep clear of the camera cutout and the button bar
+- On a phone in landscape the dock stands upright at the edge, the app drawer shows more columns, settings and welcome use the width
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Dragging an icon to the very right edge turns the page again |
+| <picture><img src="https://img.shields.io/badge/Dock-0EA5E9?style=flat-square" alt="Dock"></picture> | The dock keeps its page when the device is rotated |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The open-source licenses page also lists kotlinx.coroutines |
+
+</details>
+
 ## 1.3.1
 
 - Gimbo Home is now licensed under the GPL-3.0 instead of MIT: modified versions may only be shared with open source code

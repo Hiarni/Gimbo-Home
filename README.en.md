@@ -17,7 +17,7 @@ Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no a
 
 [**Download APK**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
-<sub>Android 8 or newer · phone and tablet · German and English</sub>
+<sub>Android 8 or newer · phone and tablet, portrait and landscape · German and English</sub>
 
 </div>
 
@@ -48,7 +48,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 |---|---|
 | **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, freely placed search bar with your own buttons, lock layout |
 | **Folders** | Four styles, three ways to open, own color or own icon, reorder by dragging, also in the dock |
-| **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start |
+| **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
 | **Widgets** | Free resizing, margin per widget, stacks to cycle through |
 | **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint |
 | **Search** | Apps also by initials, contacts, Android settings, calculator, percent and units, web search |

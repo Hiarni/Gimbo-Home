@@ -17,7 +17,7 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,9 MB · kos
 
 [**APK herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
-<sub>Android ab 8 · Handy und Tablet · Deutsch und Englisch</sub>
+<sub>Android ab 8 · Handy und Tablet, hochkant und quer · Deutsch und Englisch</sub>
 
 </div>
 
@@ -48,7 +48,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 |---|---|
 | **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste mit eigenen Knöpfen, Layout sperren |
 | **Ordner** | Vier Darstellungen, drei Öffnungsarten, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
-| **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt |
+| **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
 | **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt |
 | **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche |
