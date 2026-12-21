@@ -174,6 +174,7 @@ private object BackupHold {
     val pending = mutableStateOf<Pair<Settings, List<Item>>?>(null)
     val pendingImages = mutableStateOf<Map<String, ByteArray>>(emptyMap())
     val foreign = mutableStateOf<LauncherImport.Result?>(null)
+    val reading = mutableStateOf(false)
     fun clear() { pending.value = null; pendingImages.value = emptyMap(); foreign.value = null }
 }
 
@@ -1460,7 +1461,8 @@ private fun BackupPage() {
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
+        // Lesen läuft unabhängig von der Seite: Drehen währenddessen verliert die gewählte Datei nicht
+        RestoreScope.launch {
             // Höchstens 8 MB lesen (Vertrauensgrenze: fremde Datei; mit eigenen Symbol-Bildern), im Hintergrund prüfen
             val got = withContext(Dispatchers.IO) {
                 val text = runCatching {
@@ -1479,11 +1481,11 @@ private fun BackupPage() {
     }
     // Umzug aus einem anderen Launcher: gelesen im Hintergrund, übernommen erst nach Rückfrage
     var foreign by BackupHold.foreign
-    var reading by remember { mutableStateOf(false) }
+    var reading by BackupHold.reading
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         reading = true
-        scope.launch {
+        RestoreScope.launch {
             val got = withContext(Dispatchers.IO) { LauncherImport.read(ctx, uri) }
             reading = false
             foreign = got ?: run {

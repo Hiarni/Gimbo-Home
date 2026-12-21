@@ -440,7 +440,8 @@ fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(packs.firstOrNull { it.first == pack }?.second ?: t("Icon-Paket", "Icon pack")) },
         text = {
-            if (pack == null) LazyColumn(Modifier.heightIn(max = 420.dp)) {
+            if (found == null) Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            else if (pack == null) LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(packs) { (p, label) ->
                     Text(label, color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { pack = p }.padding(vertical = 12.dp))
                 }

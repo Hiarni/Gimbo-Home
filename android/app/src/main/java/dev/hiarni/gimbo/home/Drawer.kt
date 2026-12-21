@@ -547,7 +547,7 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
     var open by remember { mutableStateOf(false) }
     // Das Menü nimmt dem Feld die Tastatur: beim Schließen zurückholen, auch ohne Auswahl
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val close = { open = false; refocus(); keyboard?.show() }
+    val close = { open = false; runCatching { refocus() }; keyboard?.show() }
     // Vom Filter-Knopf der Suchleiste: Auswahl gleich aufklappen, wenn die App-Übersicht steht
     LaunchedEffect(state.scopeAsk) {
         if (state.scopeAsk > state.scopeShown) { state.scopeShown = state.scopeAsk; kotlinx.coroutines.delay(320); open = true }
