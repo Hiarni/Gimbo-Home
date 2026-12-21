@@ -12,6 +12,40 @@
 
 </div>
 
+## 1.6.3
+
+- Gründlich geprüft: eigene Bilder als Symbol gehen wieder, neue Apps kommen verlässlich auf den Startbildschirm, und Chat-Apps kosten weniger Akku
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-20.svg" alt="20 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | „Eigenes Bild“ als Symbol funktioniert wieder |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Die Home-Taste schließt auch Apps-Auswahl, Widget-Rand, App-Wahl und den Bedienungshilfe-Hinweis |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Fremde Apps können den Startbildschirm nicht mehr zum Absturz bringen |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Kurz nacheinander installierte Apps kommen alle auf den Startbildschirm |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | App-Namen und Sortierung folgen sofort einem Sprachwechsel |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Chat-Apps lassen nicht mehr bei jeder Nachricht alle Symbole neu laden |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ein entferntes Arbeitsprofil hinterlässt keine toten Symbole mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Drehen schließt die geschützte Liste ausgeblendeter Apps nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Einschalten“ für Benachrichtigungen öffnet nach dauerhafter Ablehnung die Systemeinstellung |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Liste schützen“ erkennt eine neu eingerichtete Bildschirmsperre |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Regler springen auf den Wert, der wirklich gilt |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Als Standard festlegen“ funktioniert auch auf Android 8 und 9 |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Seite „Über“ fragt GitHub nur mit eingeschalteter Update-Prüfung |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Der Bedienungshilfe-Hinweis erklärt die Freigabe „Eingeschränkte Einstellungen“ |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Das GitHub-Limit wird als solches gemeldet statt „Keine Verbindung“ |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Fehlender Kontaktzugriff wird angezeigt, der Filter „Kontakte“ erscheint nur mit Zugriff |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Einzeln gewählte Symbole aus einem Icon-Paket erneuern sich nach dessen Update |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Der Startbildschirm bleibt nach einem unterbrochenen Speichern im Raster |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Weniger Arbeit beim Ziehen und Größe-Ändern von Widgets |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Der Benachrichtigungsdienst ruht, wenn Marken aus sind |
+
+</details>
+
 ## 1.6.2
 
 - Gründlich geprüft: Sicherungen sind robuster, ausgeblendete Apps bleiben überall geschützt, und Drehen in den Einstellungen verliert nichts mehr

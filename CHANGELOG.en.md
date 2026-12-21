@@ -12,6 +12,40 @@
 
 </div>
 
+## 1.6.3
+
+- Thoroughly checked: custom images as icons work again, new apps reliably land on the home screen, and chat apps cost less battery
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-20.svg" alt="20 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | “Custom image” as icon works again |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The home button also closes app selection, widget padding, app choice and the accessibility notice |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Other apps can no longer crash the home screen |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Apps installed in quick succession all land on the home screen |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | App names and sorting follow a language change right away |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Chat apps no longer make all icons reload on every message |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | A removed work profile no longer leaves dead icons behind |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Rotating no longer closes the protected list of hidden apps |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “Turn on” for notifications opens the system setting after a permanent denial |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “Protect list” detects a newly set up screen lock |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Sliders snap to the value that actually applies |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “Set as default” also works on Android 8 and 9 |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The About page only contacts GitHub with update checks on |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The accessibility notice explains how to allow restricted settings |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The GitHub rate limit is reported as such instead of “Can't reach GitHub” |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Missing contacts access is shown, the “Contacts” filter only appears with access |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Single icons picked from an icon pack refresh after the pack updates |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The home screen stays on the grid after an interrupted save |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Less work while dragging and resizing widgets |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The notification listener rests while badges are off |
+
+</details>
+
 ## 1.6.2
 
 - Thoroughly checked: backups are more robust, hidden apps stay protected everywhere, and rotating in settings no longer loses anything
