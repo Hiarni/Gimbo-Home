@@ -30,7 +30,7 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,9 MB · kos
 - **Eine Suche für alles.** Apps, Kontakte, Seiten der Android-Einstellungen, Rechner und Einheiten („5 km in mi“), offline.
 - **Benachrichtigungsmarken, die stimmen.** Gezählt nach den Einstellungen von Android, ohne laufende Dienste, nach einem Abbruch von selbst wieder verbunden. Die letzten Meldungen stehen im Menü des Symbols.
 - **Sparsam.** Kein Hintergrunddienst, Widgets ruhen, wenn man sie nicht sieht, Symbole werden einmal gerendert und zwischengespeichert.
-- **Deine Einrichtung zieht mit um.** Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus Nova.
+- **Deine Einrichtung zieht mit um.** Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus anderen Launchern.
 
 ## Schnellstart
 
@@ -52,11 +52,11 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
 | **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt |
 | **Suche** | Apps auch nach Anfangsbuchstaben, Kontakte, Android-Einstellungen, Rechner, Prozent und Einheiten, Websuche |
-| **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete (Nova, ADW, Apex) samt Kalendersymbol, umbenennen, eigenes Bild, fünf Formen |
+| **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete anderer Launcher samt Kalendersymbol, umbenennen, eigenes Bild, fünf Formen |
 | **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen oder eine App |
 | **Marken** | Punkt oder Zahl, Farbe, Ecke, Größe und Rand einstellbar, letzte Meldungen im Menü des Symbols |
 | **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste und Dock |
-| **Sicherung** | Täglich (7 Tage), eigener Ordner, Datei samt eigener Bilder, Umzug aus Nova und Launcher3-Datenbanken |
+| **Sicherung** | Täglich (7 Tage), eigener Ordner, Datei samt eigener Bilder, Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
 | **Updates** | Von GitHub, mit einem Tipp, Changelog in der App |
 
 ## Was geht, was nicht

@@ -30,7 +30,7 @@ Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no a
 - **One search for everything.** Apps, contacts, Android settings pages, calculator and units ("5 km in mi"), offline.
 - **Notification dots that are right.** Counted by Android's own settings, without ongoing services, reconnected by itself after a drop. The latest notifications show in the icon's menu.
 - **Frugal.** No background service, widgets rest while you don't see them, icons are rendered once and cached.
-- **Your setup moves with you.** Daily backup, manual backup and restore, import from Nova.
+- **Your setup moves with you.** Daily backup, manual backup and restore, import from other launchers.
 
 ## Quick start
 
@@ -52,11 +52,11 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Widgets** | Free resizing, margin per widget, stacks to cycle through |
 | **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint |
 | **Search** | Apps also by initials, contacts, Android settings, calculator, percent and units, web search |
-| **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs (Nova, ADW, Apex) incl. calendar icon, rename, own picture, five shapes |
+| **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, five shapes |
 | **Gestures** | One and two fingers, swipe per icon, 16 actions or an app |
 | **Dots** | Dot or number, color, corner, size and ring adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar and dock |
-| **Backup** | Daily (7 days), own folder, file including own pictures, import from Nova and Launcher3 databases |
+| **Backup** | Daily (7 days), own folder, file including own pictures, import from other launchers (backup, layout export, database) |
 | **Updates** | From GitHub, one tap, changelog in the app |
 
 ## What works, what doesn't

@@ -67,5 +67,5 @@
 - Rename any icon and pick it freely: built-in, own picture or from an icon pack
 - Notification dots following Android's settings, look fully adjustable
 - One- and two-finger gestures, actions like the flashlight as icons of their own
-- Daily backup, manual backup and restore, import from Nova
+- Daily backup, manual backup and restore, import from other launchers
 - Signed updates straight from GitHub

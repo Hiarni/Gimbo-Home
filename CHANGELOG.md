@@ -67,5 +67,5 @@
 - Jedes Symbol umbenennen und frei wählen: eingebaut, eigenes Bild oder aus einem Icon-Paket
 - Benachrichtigungsmarken nach den Einstellungen von Android, Aussehen frei einstellbar
 - Gesten mit einem und zwei Fingern, Aktionen wie Taschenlampe als eigene Symbole
-- Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus Nova
+- Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus anderen Launchern
 - Signierte Updates direkt von GitHub

@@ -957,8 +957,8 @@ private fun IconsPage() {
     Group(t("Icon-Pakete", "Icon packs")) {
         val list = packs
         if (list != null) for ((p, label) in list) StyleOption(p, label, null, sample, pack = true)
-        if (list?.isEmpty() == true) Note(t("Noch keine Icon-Pakete installiert. Jedes Paket für Nova, ADW oder Apex funktioniert hier, samt Kalendersymbol mit dem heutigen Datum.",
-            "No icon packs installed yet. Any pack for Nova, ADW or Apex works here, including a calendar icon with today's date."))
+        if (list?.isEmpty() == true) Note(t("Noch keine Icon-Pakete installiert. Die üblichen Pakete für andere Launcher funktionieren hier, samt Kalendersymbol mit dem heutigen Datum.",
+            "No icon packs installed yet. The usual packs made for other launchers work here, including a calendar icon with today's date."))
         Nav(Ic.Download, t("Icon-Pakete holen", "Get icon packs"), t("Im App-Markt suchen", "Search the app store")) { openPackStore(ctx) }
         remember(s.defaults) { Chooser.savedLabel(ctx, Chooser.MARKET, packStoreIntent()) }?.let { name ->
             Nav(Ic.Refresh, t("App-Markt: immer $name", "App store: always $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.MARKET, null) }
@@ -1316,7 +1316,7 @@ private fun BackupPage() {
     Group(t("Umzug", "Move over")) {
         Nav(Ic.Home, t("Aus anderem Launcher übernehmen", "Import from another launcher"),
             if (reading) t("Wird gelesen …", "Reading …")
-            else t("Nova-Sicherung (.novabackup) oder Launcher-Datenbank (.db)", "Nova backup (.novabackup) or launcher database (.db)")) {
+            else t("Sicherung oder Layout-Export eines anderen Launchers", "Backup or layout export from another launcher")) {
             if (!reading) other.launch(arrayOf("*/*"))
         }
     }

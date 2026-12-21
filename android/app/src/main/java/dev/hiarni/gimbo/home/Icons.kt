@@ -279,7 +279,7 @@ object Icons {
         var bmp = when {
             fromPack != null -> plain(fromPack, px)
             IconStyle.builtIn(id) -> IconStyle.render(d, px, s.shape, id, dk)
-            // Fehlt die App im Paket: mit dessen Hintergrund, Maske und Rahmen angleichen (Standard von ADW/Nova)
+            // Fehlt die App im Paket: mit dessen Hintergrund, Maske und Rahmen angleichen (Standard von ADW)
             pack != null && pack.dresses -> pack.dress(shaped(d, px, s.shape), component, px)
             else -> shaped(d, px, s.shape)
         }
@@ -386,7 +386,7 @@ object Icons {
     }
 }
 
-/** Icon-Pakete im verbreiteten Format (ADW/Nova/GO): res/xml/appfilter.xml oder assets/appfilter.xml. */
+/** Icon-Pakete im verbreiteten Format (ADW/GO): res/xml/appfilter.xml oder assets/appfilter.xml. */
 object IconPacks {
     private val ACTIONS = listOf(
         "org.adw.launcher.THEMES", "com.novalauncher.THEME", "com.teslacoilsw.launcher.THEME",
