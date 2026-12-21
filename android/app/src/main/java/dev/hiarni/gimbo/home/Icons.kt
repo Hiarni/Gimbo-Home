@@ -348,6 +348,14 @@ object Icons {
             "circle" -> addCircle(s / 2, s / 2, s / 2, Path.Direction.CW)
             "rounded" -> addRoundRect(0f, 0f, s, s, s * 0.24f, s * 0.24f, Path.Direction.CW)
             "square" -> addRoundRect(0f, 0f, s, s, s * 0.08f, s * 0.08f, Path.Direction.CW)
+            // Ecken links oben, rechts oben, rechts unten, links unten (je x und y)
+            "teardrop" -> addRoundRect(0f, 0f, s, s, corners(s * 0.5f, s * 0.5f, s * 0.14f, s * 0.5f), Path.Direction.CW)
+            "leaf" -> addRoundRect(0f, 0f, s, s, corners(s * 0.5f, s * 0.1f, s * 0.5f, s * 0.1f), Path.Direction.CW)
+            "hexagon" -> polygon(this, 6, s, Math.PI / 2, 0.18f)
+            "octagon" -> polygon(this, 8, s, Math.PI / 8, 0.14f)
+            // Welle aus 8 Bögen bzw. ein unregelmäßiger Kiesel; beide auf die volle Fläche gestreckt
+            "flower" -> radial(this, s) { a -> 1.0 + 0.075 * cos(8 * a) }
+            "pebble" -> radial(this, s) { a -> 1.0 + 0.07 * sin(2 * a + 0.7) + 0.045 * cos(3 * a + 0.3) }
             else -> { // Squircle: Superellipse |x|^4 + |y|^4 = 1
                 val r = s / 2
                 for (i in 0..96) {
@@ -362,6 +370,34 @@ object Icons {
     }
 
     private fun sign(v: Double) = if (v < 0) -1.0 else 1.0
+
+    private fun corners(tl: Float, tr: Float, br: Float, bl: Float) = floatArrayOf(tl, tl, tr, tr, br, br, bl, bl)
+
+    /** Regelmäßiges Vieleck mit abgerundeten Ecken ([round] = Anteil der Kante, der in die Rundung geht). */
+    private fun polygon(p: Path, n: Int, s: Float, start: Double, round: Float) {
+        val r = s / 2
+        val pts = (0 until n).map { i -> val a = start + 2 * Math.PI * i / n; (r + r * cos(a)).toFloat() to (r + r * sin(a)).toFloat() }
+        fun lerp(a: Pair<Float, Float>, b: Pair<Float, Float>, t: Float) = (a.first + (b.first - a.first) * t) to (a.second + (b.second - a.second) * t)
+        for (i in 0 until n) {
+            val prev = pts[(i + n - 1) % n]; val cur = pts[i]; val next = pts[(i + 1) % n]
+            val from = lerp(cur, prev, round); val to = lerp(cur, next, round)
+            if (i == 0) p.moveTo(from.first, from.second) else p.lineTo(from.first, from.second)
+            p.quadTo(cur.first, cur.second, to.first, to.second)
+        }
+        p.close()
+    }
+
+    /** Form aus einem Radius je Winkel, danach auf 0..s gestreckt, damit sie die Fläche wie die übrigen Formen füllt. */
+    private fun radial(p: Path, s: Float, radius: (Double) -> Double) {
+        val pts = (0 until 144).map { i -> val a = 2 * Math.PI * i / 144; val k = radius(a); k * cos(a) to k * sin(a) }
+        val minX = pts.minOf { it.first }; val maxX = pts.maxOf { it.first }
+        val minY = pts.minOf { it.second }; val maxY = pts.maxOf { it.second }
+        pts.forEachIndexed { i, (x, y) ->
+            val px = ((x - minX) / (maxX - minX) * s).toFloat(); val py = ((y - minY) / (maxY - minY) * s).toFloat()
+            if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
+        }
+        p.close()
+    }
 
     /** Kräftigste Farbe für den Markenpunkt; zu helle ersetzt der Akzent. */
     internal fun dominant(b: Bitmap): Int {

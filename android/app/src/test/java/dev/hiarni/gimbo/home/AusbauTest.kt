@@ -405,4 +405,23 @@ class AusbauTest {
         assertEquals(4 to 1, dockCell(q, s, o(2200f, 1070f)))
         assertEquals(0 to 0, dockCell(q, s, o(2050f, 10f)))
     }
+
+    @Test fun neueOptikOptionen() {
+        val s = Settings(shape = "flower", folderShape = "hexagon", folderStyle = "fan", folderBg = "black", folderBorder = true, folderPos = "custom", folderY = 70,
+            badgeShape = "square", badgeStyle = "glow", badgeEdge = "outside", badgeColor = "teal",
+            searchStyle = "clear", searchAlpha = 55, searchHeight = 40, searchHint = false, searchIcon = false, searchDate = "end", searchTint = "accent")
+        assertEquals(s, Settings.fromJson(s.toJson()))
+        val bad = Settings.fromJson(JSONObject().put("shape", "stern").put("folderPos", "irgendwo").put("folderY", 300).put("badgeStyle", "neon")
+            .put("badgeEdge", "").put("searchAlpha", -5).put("searchHeight", 200).put("searchDate", "gestern").put("folderStyle", "wolke"))
+        val d = Settings()
+        assertEquals(d.shape, bad.shape)
+        assertEquals(d.folderPos, bad.folderPos)
+        assertEquals(d.folderY, bad.folderY)
+        assertEquals(d.badgeStyle, bad.badgeStyle)
+        assertEquals(d.badgeEdge, bad.badgeEdge)
+        assertEquals(d.searchAlpha, bad.searchAlpha)
+        assertEquals(d.searchHeight, bad.searchHeight)
+        assertEquals(d.searchDate, bad.searchDate)
+        assertEquals(d.folderStyle, bad.folderStyle)
+    }
 }

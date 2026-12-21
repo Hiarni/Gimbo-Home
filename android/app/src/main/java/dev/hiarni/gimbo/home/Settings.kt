@@ -103,6 +103,13 @@ data class Settings(
     val searchWeb: Boolean = true,
     val searchStyle: String = "light",
     val searchShape: String = "round",
+    /** Suchleiste: Deckkraft der Fläche in %, Höhe in dp, Text, Lupe, Datum (aus, links, rechts), Farbe von Text und Zeichen. */
+    val searchAlpha: Int = 100,
+    val searchHeight: Int = 48,
+    val searchHint: Boolean = true,
+    val searchIcon: Boolean = true,
+    val searchDate: String = "off",
+    val searchTint: String = "auto",
     /** Knöpfe rechts in der Suchleiste (höchstens 3): Aktionen oder Apps. */
     val searchButtons: List<String> = listOf(Action.ASSISTANT),
     val drawerSearchStyle: String = "filled",
@@ -141,11 +148,19 @@ data class Settings(
     val folderAlpha: Int = 97,
     val folderCols: Int = 0,
     val folderTitle: Boolean = true,
+    /** Wo der Ordner aufgeht (nur Fenster): Mitte, beim Symbol, oben, unten (über dem Dock) oder frei auf [folderY] % der Höhe. */
+    val folderPos: String = "center",
+    val folderY: Int = 50,
+    val folderBorder: Boolean = false,
     val badges: String = "dot",
     val badgeColor: String = "app",
     val badgePos: String = "topEnd",
     val badgeSize: Int = 100,
     val badgeRing: Boolean = true,
+    /** Marke: Form, Füllung (voll, zart, Umriss, Leuchten) und Lage zum Symbolrand (innen, auf dem Rand, außen). */
+    val badgeShape: String = "circle",
+    val badgeStyle: String = "filled",
+    val badgeEdge: String = "inside",
     val badgeDock: Boolean = true,
     val badgeDrawer: Boolean = true,
     val badgeFolders: Boolean = true,
@@ -196,14 +211,14 @@ data class Settings(
         put("drawerAlpha", drawerAlpha); put("drawerIconScale", drawerIconScale); put("drawerSpacing", drawerSpacing); put("drawerSort", drawerSort); put("drawerOrder", JSONArray(drawerOrder)); put("drawerNewTop", drawerNewTop)
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
         put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
-        put("searchWeb", searchWeb); put("searchStyle", searchStyle); put("searchShape", searchShape); put("searchButtons", JSONArray(searchButtons))
+        put("searchWeb", searchWeb); put("searchStyle", searchStyle); put("searchShape", searchShape); put("searchAlpha", searchAlpha); put("searchHeight", searchHeight); put("searchHint", searchHint); put("searchIcon", searchIcon); put("searchDate", searchDate); put("searchTint", searchTint); put("searchButtons", JSONArray(searchButtons))
         put("drawerSearchStyle", drawerSearchStyle); put("drawerSearchShape", drawerSearchShape); put("drawerSearchButtons", JSONArray(drawerSearchButtons)); put("drawerTopKind", drawerTopKind); put("drawerTopRows", drawerTopRows)
         put("drawerTopStyle", drawerTopStyle); put("drawerHeaders", drawerHeaders); put("drawerTabs", drawerTabs)
         put("protectHidden", protectHidden); put("launchAnim", launchAnim); put("dockIcons", dockIcons); put("folderIcons", folderIcons); put("monoColor", monoColor); put("bwTone", bwTone)
         put("groups", JSONArray().apply { for ((n, a) in groups) put(JSONObject().put("name", n).put("apps", JSONArray(a.sorted()))) })
         put("iconPack", iconPack); put("shape", shape); put("folderStyle", folderStyle); put("folderShape", folderShape); put("folderBg", folderBg); put("folderScale", folderScale)
-        put("folderOpen", folderOpen); put("folderPanel", folderPanel); put("folderAlpha", folderAlpha); put("folderCols", folderCols); put("folderTitle", folderTitle)
-        put("badges", badges); put("badgeColor", badgeColor); put("badgePos", badgePos); put("badgeSize", badgeSize); put("badgeRing", badgeRing)
+        put("folderOpen", folderOpen); put("folderPanel", folderPanel); put("folderAlpha", folderAlpha); put("folderCols", folderCols); put("folderTitle", folderTitle); put("folderPos", folderPos); put("folderY", folderY); put("folderBorder", folderBorder)
+        put("badges", badges); put("badgeColor", badgeColor); put("badgePos", badgePos); put("badgeSize", badgeSize); put("badgeRing", badgeRing); put("badgeShape", badgeShape); put("badgeStyle", badgeStyle); put("badgeEdge", badgeEdge)
         put("badgeDock", badgeDock); put("badgeDrawer", badgeDrawer); put("badgeFolders", badgeFolders)
         put("swipeUp", swipeUp); put("swipeDown", swipeDown); put("twoUp", twoUp); put("twoDown", twoDown); put("doubleTap", doubleTap)
         put("pinch", pinch); put("spread", spread); put("homePress", homePress)
@@ -213,16 +228,20 @@ data class Settings(
     }
 
     companion object {
-        val FOLDER_STYLES = listOf("grid", "grid9", "stack", "plain")
+        val FOLDER_STYLES = listOf("grid", "grid9", "stack", "fan", "big", "pair", "plain")
         val FONTS = listOf("default", "light", "condensed", "serif", "mono", "casual")
         val WEIGHTS = listOf("normal", "medium", "bold")
-        val FOLDER_SHAPES = listOf("icon", "circle", "squircle", "rounded", "square")
-        val FOLDER_BGS = listOf("glass", "dark", "accent", "none")
+        val FOLDER_SHAPES = listOf("icon", "circle", "squircle", "rounded", "square", "teardrop", "leaf", "pebble", "hexagon", "octagon", "flower")
+        val FOLDER_BGS = listOf("glass", "light", "dark", "black", "accent", "none")
+        val FOLDER_POS = listOf("center", "icon", "top", "bottom", "custom")
         val FOLDER_OPENS = listOf("popup", "sheet", "full")
         val FOLDER_PANELS = listOf("theme", "light", "dark", "glass")
-        val SHAPES = listOf("system", "circle", "squircle", "rounded", "square")
+        val SHAPES = listOf("system", "circle", "squircle", "rounded", "square", "teardrop", "leaf", "pebble", "hexagon", "octagon", "flower")
         val BADGES = listOf("off", "dot", "count")
-        val BADGE_COLORS = listOf("app", "red", "orange", "accent", "green", "purple", "white")
+        val BADGE_COLORS = listOf("app", "red", "orange", "yellow", "green", "teal", "accent", "blue", "purple", "pink", "white", "black")
+        val BADGE_SHAPES = listOf("circle", "rounded", "square")
+        val BADGE_STYLES = listOf("filled", "soft", "outline", "glow")
+        val BADGE_EDGES = listOf("inside", "edge", "outside")
         val BADGE_POS = listOf("topEnd", "topStart", "bottomEnd", "bottomStart")
         val THEMES = listOf("system", "light", "dark")
         val LABEL_COLORS = listOf("white", "dark")
@@ -235,7 +254,9 @@ data class Settings(
         val SPACINGS = listOf("compact", "normal", "wide")
         val SORTS = listOf("az", "new", "used", "custom")
         val TOP_BOTTOM = listOf("top", "bottom")
-        val SEARCH_STYLES = listOf("light", "dark", "glass", "outline")
+        val SEARCH_STYLES = listOf("light", "dark", "glass", "outline", "accent", "black", "clear")
+        val SEARCH_DATES = listOf("off", "start", "end")
+        val SEARCH_TINTS = listOf("auto", "white", "dark", "accent")
         val DRAWER_SEARCH_STYLES = listOf("filled", "outline", "line")
         val BAR_SHAPES = listOf("round", "rounded", "square")
         val TOP_KINDS = listOf("recent", "frequent")
@@ -300,7 +321,10 @@ data class Settings(
                 drawerNew = bool("drawerNew", d.drawerNew), drawerAutoGroups = bool("drawerAutoGroups", d.drawerAutoGroups),
                 searchContacts = bool("searchContacts", d.searchContacts), searchCalc = bool("searchCalc", d.searchCalc), searchSettings = bool("searchSettings", d.searchSettings),
                 searchWeb = bool("searchWeb", d.searchWeb), searchStyle = pick("searchStyle", d.searchStyle, SEARCH_STYLES),
-                searchShape = pick("searchShape", d.searchShape, BAR_SHAPES), searchButtons = buttons("searchButtons") ?: d.searchButtons, drawerSearchButtons = buttons("drawerSearchButtons") ?: d.drawerSearchButtons,
+                searchShape = pick("searchShape", d.searchShape, BAR_SHAPES),
+                searchAlpha = int("searchAlpha", d.searchAlpha, 0..100), searchHeight = int("searchHeight", d.searchHeight, 36..64),
+                searchHint = bool("searchHint", d.searchHint), searchIcon = bool("searchIcon", d.searchIcon),
+                searchDate = pick("searchDate", d.searchDate, SEARCH_DATES), searchTint = pick("searchTint", d.searchTint, SEARCH_TINTS), searchButtons = buttons("searchButtons") ?: d.searchButtons, drawerSearchButtons = buttons("drawerSearchButtons") ?: d.drawerSearchButtons,
                 drawerSearchStyle = pick("drawerSearchStyle", d.drawerSearchStyle, DRAWER_SEARCH_STYLES), drawerSearchShape = pick("drawerSearchShape", d.drawerSearchShape, BAR_SHAPES),
                 drawerTopKind = pick("drawerTopKind", d.drawerTopKind, TOP_KINDS), drawerTopRows = int("drawerTopRows", d.drawerTopRows, 1..3),
                 drawerTopStyle = pick("drawerTopStyle", d.drawerTopStyle, TOP_STYLES), drawerHeaders = bool("drawerHeaders", d.drawerHeaders),
@@ -315,9 +339,11 @@ data class Settings(
                 folderScale = int("folderScale", d.folderScale, 70..115), folderOpen = pick("folderOpen", d.folderOpen, FOLDER_OPENS),
                 folderPanel = pick("folderPanel", d.folderPanel, FOLDER_PANELS), folderAlpha = int("folderAlpha", d.folderAlpha, 40..100),
                 folderCols = o.optInt("folderCols", d.folderCols).let { v -> if (v == 0 || v in 2..6) v else d.folderCols }, folderTitle = bool("folderTitle", d.folderTitle),
+                folderPos = pick("folderPos", d.folderPos, FOLDER_POS), folderY = int("folderY", d.folderY, 10..90), folderBorder = bool("folderBorder", d.folderBorder),
                 badges = pick("badges", d.badges, BADGES), badgeColor = pick("badgeColor", d.badgeColor, BADGE_COLORS),
                 badgePos = pick("badgePos", d.badgePos, BADGE_POS), badgeSize = int("badgeSize", d.badgeSize, 60..160),
-                badgeRing = bool("badgeRing", d.badgeRing), badgeDock = bool("badgeDock", d.badgeDock), badgeDrawer = bool("badgeDrawer", d.badgeDrawer),
+                badgeRing = bool("badgeRing", d.badgeRing),
+                badgeShape = pick("badgeShape", d.badgeShape, BADGE_SHAPES), badgeStyle = pick("badgeStyle", d.badgeStyle, BADGE_STYLES), badgeEdge = pick("badgeEdge", d.badgeEdge, BADGE_EDGES), badgeDock = bool("badgeDock", d.badgeDock), badgeDrawer = bool("badgeDrawer", d.badgeDrawer),
                 badgeFolders = bool("badgeFolders", d.badgeFolders),
                 swipeUp = action("swipeUp", d.swipeUp), swipeDown = action("swipeDown", d.swipeDown), twoUp = action("twoUp", d.twoUp),
                 twoDown = action("twoDown", d.twoDown), doubleTap = action("doubleTap", d.doubleTap),

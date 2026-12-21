@@ -395,13 +395,31 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
             }
             val shape = if (sheet) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
+            // Fenster an eigener Stelle: Mitte senkrecht auf diese Höhe (Pixel), unten bündig über dem Dock, oder oben
+            val at = state.folderAt
+            val bars = WindowInsets.safeBars
+            val topPad = bars.getTop(density) + with(density) { 8.dp.roundToPx() }
+            val bottomPad = bars.getBottom(density) + with(density) { 8.dp.roundToPx() }
+            val place: Modifier = if (full || sheet || s.folderPos == "center") Modifier else Modifier.layout { m, c ->
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
+                layout(c.maxWidth, c.maxHeight) {
+                    val h = c.maxHeight
+                    val y = when (s.folderPos) {
+                        "top" -> topPad
+                        "bottom" -> (if (state.geo.grid.bottom > 0f) state.geo.grid.bottom.roundToInt() else h - bottomPad) - p.height
+                        "icon" -> at?.let { (it.center.y - p.height / 2f).roundToInt() } ?: (h - p.height) / 2
+                        else -> (h * s.folderY / 100f - p.height / 2f).roundToInt()
+                    }
+                    p.place((c.maxWidth - p.width) / 2, y.coerceAtMost(h - bottomPad - p.height).coerceAtLeast(topPad.coerceAtMost(maxOf(0, h - p.height))))
+                }
+            }
             val outer = when {
                 full -> Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).padding(12.dp)
                 sheet -> Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Horizontal)).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.75f).toDp() })
                 else -> Modifier.padding(24.dp).widthIn(max = if (cols > 4) 480.dp else 360.dp)
             }
             Column(
-                outer.clip(shape).background(panel.copy(alpha = panelAlpha)).pointerInput(Unit) { detectTapGestures { } }
+                place.then(outer).clip(shape).background(panel.copy(alpha = panelAlpha)).pointerInput(Unit) { detectTapGestures { } }
                     .then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(18.dp),
             ) {
                 if (s.folderTitle) Text(itemLabel(folder), color = text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
@@ -479,7 +497,7 @@ fun WidgetPicker(state: HomeState) {
                             .clickable { state.widgets = false; addSearchBar(state.page)?.let { pg -> state.goTo(scope, pg, animate = false) } }.padding(14.dp),
                     ) {
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF2A2F6B)).padding(12.dp)) {
-                            SearchBarFace(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, Modifier, height = 40.dp)
+                            SearchBarFace(SearchLook.of(s), Modifier, height = 40.dp)
                         }
                         Text(t("Suchleiste · frei setzen, verschieben und in der Breite ändern", "Search bar · place, move and resize freely"),
                             color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))

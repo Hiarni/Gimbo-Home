@@ -71,6 +71,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,7 +108,7 @@ fun openItem(ctx: Context, state: HomeState, item: Item, bounds: Rect, scope: Co
             state.menu = null
             // Antippen startet die erste App, der Ordner öffnet sich per Wischen nach oben
             val first = if (item.cover) Layout.children(Store.items.value, item.id).firstOrNull() else null
-            if (first != null) openItem(ctx, state, first, bounds, scope) else state.folder = item.id
+            if (first != null) openItem(ctx, state, first, bounds, scope) else { state.folderAt = bounds; state.folder = item.id }
         }
         Kind.ACTION -> Actions.run(ctx, item.shortcut.orEmpty(), state.ui(scope))
         Kind.WIDGET -> Unit
@@ -411,7 +413,7 @@ private fun Cell(
             contentAlignment = Alignment.Center,
         ) {
             // Lang gedrückt (Menü offen): der Knopf darunter löst nicht zusätzlich aus
-            SearchBarFace(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, Modifier, height = bar) { a ->
+            SearchBarFace(SearchLook.of(s), Modifier, height = minOf(bar, s.searchHeight.dp)) { a ->
                 if (state.menu == null && state.drag == null) Actions.run(ctx, a, state.ui(scope))
             }
         }
@@ -630,39 +632,81 @@ private fun PageIndicator(style: String, pages: Int, pager: androidx.compose.fou
 private fun SearchBar(state: HomeState, scope: CoroutineScope, modifier: Modifier) {
     val ctx = LocalContext.current
     val s = Store.settings.value
-    SearchBarFace(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, modifier, onClick = { state.openDrawer(scope, search = true) }) { a ->
+    SearchBarFace(SearchLook.of(s), modifier, height = s.searchHeight.dp, onClick = { state.openDrawer(scope, search = true) }) { a ->
         Actions.run(ctx, a, state.ui(scope))
     }
+}
+
+/** Alles, was das Aussehen der Suchleiste bestimmt (Einstellungen oder Vorschau). */
+data class SearchLook(
+    val style: String, val shape: String, val buttons: List<String>, val web: Boolean,
+    val alpha: Int = 100, val hint: Boolean = true, val icon: Boolean = true, val date: String = "off", val tint: String = "auto",
+) {
+    companion object {
+        fun of(s: Settings) = SearchLook(s.searchStyle, s.searchShape, s.searchButtons, s.searchWeb, s.searchAlpha, s.searchHint, s.searchIcon, s.searchDate, s.searchTint)
+    }
+}
+
+/** Heutiges Datum, kurz („So., 21. Dez.“); wechselt um Mitternacht von selbst. */
+@Composable
+private fun todayText(): String {
+    fun now() = java.text.SimpleDateFormat(t("EE, d. MMM", "EEE, MMM d"), java.util.Locale.getDefault()).format(java.util.Date())
+    val text by androidx.compose.runtime.produceState(now()) {
+        while (true) {
+            val c = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 1) }
+            kotlinx.coroutines.delay(c.timeInMillis - System.currentTimeMillis())
+            value = now()
+        }
+    }
+    return text
 }
 
 /** Aussehen der Suchleiste; auch für die Vorschau in den Einstellungen. */
 @Composable
 fun SearchBarFace(
-    style: String, shape: String, buttons: List<String>, web: Boolean, modifier: Modifier, height: Dp = 48.dp,
+    look: SearchLook, modifier: Modifier, height: Dp = 48.dp,
     onClick: (() -> Unit)? = null, onButton: ((String) -> Unit)? = null,
 ) {
-    val (bg, fg, icon) = when (style) {
+    val style = look.style
+    val buttons = look.buttons
+    var (bg, fg, icon) = when (style) {
         "dark" -> Triple(Color(0xFF17181B).copy(alpha = 0.88f), Color(0xFFD9DBE3), Color(0xFF9DB0F0))
         "glass" -> Triple(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.92f), Color.White)
-        "outline" -> Triple(Color.Transparent, Color.White.copy(alpha = 0.92f), Color.White)
+        "outline", "clear" -> Triple(Color.Transparent, Color.White.copy(alpha = 0.95f), Color.White)
+        "accent" -> Triple(Accent.copy(alpha = 0.92f), Color.White.copy(alpha = 0.95f), Color.White)
+        "black" -> Triple(Color.Black.copy(alpha = 0.9f), Color(0xFFE4E6EC), Color.White)
         else -> Triple(Color.White.copy(alpha = 0.92f), Color(0xFF5A6378), Color(0xFF4A68C9))
     }
-    val sh = barShape(shape)
-    val edge = when (style) { "glass" -> Color.White.copy(alpha = 0.32f); "outline" -> Color.White.copy(alpha = 0.85f); else -> Color.Transparent }
+    // Schriftfarbe gleich der Fläche wäre unsichtbar: dann bleibt die passende Farbe des Stils
+    val clash = (look.tint == "accent" && style == "accent") || (look.tint == "white" && style == "light") || (look.tint == "dark" && style in setOf("dark", "black"))
+    if (!clash) when (look.tint) {
+        "white" -> { fg = Color.White.copy(alpha = 0.95f); icon = Color.White }
+        "dark" -> { fg = Color(0xFF2A2F3A); icon = Color(0xFF2A2F3A) }
+        "accent" -> { fg = Accent; icon = Accent }
+    }
+    val k = look.alpha / 100f
+    bg = bg.copy(alpha = bg.alpha * k)
+    val sh = barShape(look.shape)
+    val edge = when (style) { "glass" -> Color.White.copy(alpha = 0.32f * k); "outline" -> Color.White.copy(alpha = 0.85f); else -> Color.Transparent }
+    // Ohne Fläche braucht die Schrift einen Schatten, sonst geht sie auf hellen Bildern unter
+    val shadow = if (style == "clear") Shadow(Color(0xAA000000), Offset(0f, 1.5f), 4f) else null
+    val textStyle = TextStyle(color = fg, fontSize = (height.value * 0.31f).sp, shadow = shadow)
     Row(
         modifier.fillMaxWidth().height(height).clip(sh).let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .background(bg).border(if (style == "outline") 1.5.dp else 1.dp, edge, sh).padding(horizontal = height / 3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Ic.Search, null, tint = icon, modifier = Modifier.size(height * 0.46f))
+        if (look.icon) Icon(Ic.Search, null, tint = icon, modifier = Modifier.padding(end = height / 4).size(height * 0.46f))
+        if (look.date == "start") Text(todayText(), style = textStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, modifier = Modifier.padding(end = height / 4))
         // Mit mehreren Knöpfen bleibt wenig Platz: kurzer Text statt eines mitten im Wort abgeschnittenen
         val hint = when {
-            buttons.size >= 2 -> t("Suchen", "Search")
-            web -> t("Apps und Web durchsuchen", "Search apps and web")
+            !look.hint -> ""
+            buttons.size >= 2 || look.date != "off" -> t("Suchen", "Search")
+            look.web -> t("Apps und Web durchsuchen", "Search apps and web")
             else -> t("Apps durchsuchen", "Search apps")
         }
-        Text(hint, color = fg, fontSize = (height.value * 0.31f).sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = height / 4))
+        Text(hint, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (look.date == "end") Text(todayText(), style = textStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, modifier = Modifier.padding(start = height / 4))
         val px = with(LocalDensity.current) { (height * 0.5f).roundToPx() }
         for (b in buttons) {
             // Ganze Höhe als Trefferfläche, das Zeichen bleibt klein
@@ -992,7 +1036,7 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
                 Action.FIRST -> ownItem?.let { f -> Layout.children(Store.items.value, f.id).firstOrNull() }?.let { k ->
                     openItem(ctx, state, k, Rect(down.position.x, down.position.y, down.position.x + 1f, down.position.y + 1f), scope)
                 }
-                OPEN_FOLDER -> state.folder = ownItem?.id
+                OPEN_FOLDER -> { state.folderAt = null; state.folder = ownItem?.id }
                 else -> Actions.run(ctx, own, state.ui(scope))
             }
         } else if (up && s.swipeUp == Action.DRAWER) {

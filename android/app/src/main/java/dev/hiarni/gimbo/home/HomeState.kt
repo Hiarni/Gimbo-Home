@@ -54,6 +54,8 @@ class HomeState {
     /** 0 = zu, 1 = offen; folgt beim Wischen dem Finger. */
     var drawer by mutableFloatStateOf(0f)
     var folder by mutableStateOf<Long?>(null)
+    /** Wo das Symbol des offenen Ordners lag (Fensterkoordinaten), für „beim Ordnersymbol“; null = unbekannt. */
+    var folderAt: androidx.compose.ui.geometry.Rect? = null
     var menu by mutableStateOf<Menu?>(null)
     var drag by mutableStateOf<Drag?>(null)
     /** Fingerposition beim Ziehen; eigener Zustand, damit nur Geist und Ziel-Markierung neu zeichnen. */

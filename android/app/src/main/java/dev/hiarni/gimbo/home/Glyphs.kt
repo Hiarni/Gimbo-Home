@@ -74,7 +74,7 @@ object Glyphs {
         val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = bg }
-        c.drawPath(Icons.shapePath(if (shape == "system") "circle" else shape, px.toFloat()), paint)
+        c.drawPath(Icons.shapePath(shape, px.toFloat()), paint)
         val g = px * 0.54f
         c.save()
         c.translate((px - g) / 2f, (px - g) / 2f)

@@ -34,6 +34,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import kotlin.math.abs
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -132,12 +136,19 @@ fun homeLabelStyle(): TextStyle {
 }
 
 /** Form der Symbole als Compose-Form (für Aktionen und Ordner, passend zur Symbolform). */
-fun iconShape(dp: Dp): androidx.compose.ui.graphics.Shape = when (Store.settings.value.shape) {
-    "square" -> RoundedCornerShape(dp * 0.08f)
-    "rounded" -> RoundedCornerShape(dp * 0.24f)
-    "squircle" -> RoundedCornerShape(dp * 0.34f)
-    else -> CircleShape
+fun iconShape(dp: Dp): androidx.compose.ui.graphics.Shape = shapeOf(Store.settings.value.shape)
+
+/** Dieselbe Form wie beim Zuschneiden der Symbole ([Icons.shapePath]), je Name nur einmal gebaut. */
+fun shapeOf(name: String): androidx.compose.ui.graphics.Shape = shapes.getOrPut(name) {
+    if (name == "circle") CircleShape
+    else androidx.compose.foundation.shape.GenericShape { size, _ ->
+        // „system“ fragt die Maske bei jedem Zeichnen neu ab: ändert der Nutzer die Symbolform im System, folgt sie sofort
+        val m = android.graphics.Matrix().apply { setScale(size.width / 100f, size.height / 100f) }
+        addPath(android.graphics.Path(Icons.shapePath(name, 100f)).apply { transform(m) }.asComposePath())
+    }
 }
+
+private val shapes = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.graphics.Shape>()
 
 @Composable
 fun IconImage(icon: Icon?, spec: IconSpec, badge: Int = 0) {
@@ -156,35 +167,62 @@ fun androidx.compose.foundation.layout.BoxScope.UpdateDot(iconDp: Dp) {
 }
 
 /** Farbe der Marke: wie eingestellt, „app“ = Hauptfarbe des Symbols. */
-fun badgeColor(app: Color?): Color = when (Store.settings.value.badgeColor) {
+fun badgeColor(app: Color?, name: String = Store.settings.value.badgeColor): Color = when (name) {
     "red" -> Color(0xFFE5484D)
     "orange" -> Color(0xFFF08A24)
+    "yellow" -> Color(0xFFF2C230)
     "accent" -> Color(0xFF4A68C9)
+    "blue" -> Color(0xFF2F8CF0)
     "green" -> Color(0xFF2FA36B)
+    "teal" -> Color(0xFF14A3A3)
     "purple" -> Color(0xFF8B5CF6)
+    "pink" -> Color(0xFFE5579A)
     "white" -> Color.White
+    "black" -> Color(0xFF1B1D22)
     else -> app ?: Color(0xFF4A68C9)
 }
 
-/** Marke als Punkt oder Zahl, wie eingestellt (Ecke, Größe, Farbe, Ring). */
+/** Marke als Punkt oder Zahl, wie eingestellt (Ecke, Lage zum Rand, Größe, Form, Füllung, Farbe, Ring). */
 @Composable
-fun androidx.compose.foundation.layout.BoxScope.Badge(count: Int, appColor: Color?, iconDp: Dp) {
-    val s = Store.settings.value
-    val color = badgeColor(appColor)
-    val text = if (s.badgeColor == "white") Color(0xFF1B2030) else Color.White
+fun androidx.compose.foundation.layout.BoxScope.Badge(count: Int, appColor: Color?, iconDp: Dp, s: Settings = Store.settings.value) {
+    val color = badgeColor(appColor, s.badgeColor)
+    val light = color.luminance() > 0.5f
     val k = s.badgeSize / 100f
+    val number = s.badges == "count"
+    val h = iconDp * (if (number) 0.36f else 0.26f) * k
     val align = when (s.badgePos) { "topStart" -> Alignment.TopStart; "bottomEnd" -> Alignment.BottomEnd; "bottomStart" -> Alignment.BottomStart; else -> Alignment.TopEnd }
-    val ring = if (s.badgeRing) Modifier.border(1.5.dp, if (s.badgeColor == "white") Color(0x33000000) else Color.White, CircleShape) else Modifier
-    if (s.badges == "count") {
+    // Lage zum Rand: innen bündig, mittig auf dem Rand oder fast ganz außerhalb
+    val shift = when (s.badgeEdge) { "edge" -> 0.4f; "outside" -> 0.7f; else -> 0f } * h.value
+    val sx = if (s.badgePos.endsWith("End")) shift else -shift
+    val sy = if (s.badgePos.startsWith("top")) -shift else shift
+    val shape = when (s.badgeShape) { "rounded" -> RoundedCornerShape(h * 0.3f); "square" -> RoundedCornerShape(h * 0.12f); else -> CircleShape }
+    val (fill, ink, edge) = when (s.badgeStyle) {
+        // Helle Farben (Weiß, Gelb) hätten auf heller Füllung keine lesbare Zahl: dann dunkle Schrift und feiner dunkler Rand
+        "soft" -> if (light) Triple(androidx.compose.ui.graphics.lerp(color, Color.White, 0.5f), Color(0xFF1B2030), Color(0x33000000))
+            else Triple(androidx.compose.ui.graphics.lerp(color, Color.White, 0.78f), androidx.compose.ui.graphics.lerp(color, Color.Black, 0.25f), color.copy(alpha = 0.5f))
+        "outline" -> if (light) Triple(Color.White, Color(0xFF1B2030), Color(0x33000000))
+            else Triple(Color.White, androidx.compose.ui.graphics.lerp(color, Color.Black, 0.1f), color)
+        else -> Triple(color, if (light) Color(0xFF1B2030) else Color.White, if (light) Color(0x33000000) else Color.White)
+    }
+    val ring = when {
+        s.badgeStyle == "outline" -> Modifier.border(2.dp, edge, shape)
+        s.badgeRing -> Modifier.border(1.5.dp, edge, shape)
+        else -> Modifier
+    }
+    val glow = if (s.badgeStyle == "glow") Modifier.shadow(6.dp, shape, ambientColor = color, spotColor = color) else Modifier
+    val base = Modifier.align(align).offset(sx.dp, sy.dp).then(glow)
+    if (number) {
         Box(
-            Modifier.align(align).sizeIn(minWidth = iconDp * 0.36f * k, minHeight = iconDp * 0.36f * k).clip(CircleShape).background(color)
-                .then(ring).padding(horizontal = 4.dp),
+            base.sizeIn(minWidth = h, minHeight = h).clip(shape).background(fill).then(ring).padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (count > 99) "99+" else count.toString(), color = text, fontSize = (iconDp.value * 0.2f * k).coerceIn(8f, 16f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(if (count > 99) "99+" else count.toString(), color = ink, fontSize = (iconDp.value * 0.2f * k).coerceIn(8f, 16f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     } else {
-        Box(Modifier.align(align).size(iconDp * 0.26f * k).clip(CircleShape).background(color).then(ring))
+        Box(base.size(h).clip(shape).background(fill).then(ring), contentAlignment = Alignment.Center) {
+            // Zart und Umriss: kleiner Kern in der Farbe, damit der Punkt nicht leer wirkt
+            if (s.badgeStyle == "soft" || s.badgeStyle == "outline") Box(Modifier.size(h * 0.42f).clip(shape).background(color))
+        }
     }
 }
 
@@ -260,27 +298,22 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
 fun folderColor(folder: Item): Color? = folder.icon?.takeIf { Layout.COLOR.matches(it) }?.let { Color(android.graphics.Color.parseColor(it)) }
 
 /** Form des Ordnersymbols: eigene Wahl oder wie die App-Symbole. */
-fun folderShape(dp: Dp): androidx.compose.ui.graphics.Shape = when (Store.settings.value.folderShape) {
-    "circle" -> CircleShape
-    "squircle" -> RoundedCornerShape(dp * 0.34f)
-    "rounded" -> RoundedCornerShape(dp * 0.24f)
-    "square" -> RoundedCornerShape(dp * 0.08f)
-    else -> iconShape(dp)
-}
+fun folderShape(dp: Dp, s: Settings = Store.settings.value): androidx.compose.ui.graphics.Shape = if (s.folderShape == "icon") shapeOf(s.shape) else shapeOf(s.folderShape)
 
 /** Ordner: Fläche in Form mit Vorschau als Raster (2 × 2 oder 3 × 3), Stapel oder nur Ordnerzeichen. */
 @Composable
-fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.folderIcons.ifEmpty { LocalIconStyle.current }) { FolderIconBody(folder, items, spec, badge) }
+fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int, s: Settings = Store.settings.value) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }) { FolderIconBody(folder, items, spec, badge, s) }
 
 @Composable
-private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badge: Int) {
-    val s = Store.settings.value
+private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badge: Int, s: Settings) {
     val kids = Layout.children(items, folder.id)
     val d = spec.dp * (s.folderScale / 100f)
-    val shape = folderShape(d)
+    val shape = folderShape(d, s)
     val bg = folderColor(folder)?.copy(alpha = 0.85f) ?: when (s.folderBg) {
         "dark" -> Color.Black.copy(alpha = 0.42f)
+        "light" -> Color.White.copy(alpha = 0.9f)
+        "black" -> Color(0xFF15161A).copy(alpha = 0.88f)
         "accent" -> Accent.copy(alpha = 0.85f)
         "none" -> Color.Transparent
         else -> Color.White.copy(alpha = 0.32f)
@@ -290,6 +323,10 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
         Kind.SHORTCUT -> customIcon(k.icon, px) ?: shortcutIcon(k.pkg, k.shortcut.orEmpty(), k.user, px)
         else -> appIcon(k.pkg, k.cls, k.user, px)
     }
+    val plate = Modifier.fillMaxSize().clip(shape).background(bg)
+        .then(if (s.folderBorder) Modifier.border(1.dp, Color.White.copy(alpha = 0.65f), shape) else Modifier)
+    // Zeichen auf heller Fläche dunkel, sonst weiß
+    val mark = if (s.folderBg == "light" && folderColor(folder) == null) Color(0xFF3A4050) else Color.White
     Box(Modifier.size(spec.dp)) {
         // requiredSize: über 100 % darf das Ordnersymbol größer als der Platz des Symbols werden
         Box(Modifier.requiredSize(d).align(Alignment.Center)) {
@@ -316,12 +353,37 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
                             .offset(x = d * (0.13f * (i - mid)), y = d * (0.07f * (mid - i))).graphicsAlpha(1f - 0.25f * i))
                     }
                 }
-                "plain" -> Box(Modifier.fillMaxSize().clip(shape).background(bg), contentAlignment = Alignment.Center) {
-                    Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.5f))
+                "plain" -> Box(plate, contentAlignment = Alignment.Center) {
+                    Icon(Ic.Folder, null, tint = mark, modifier = Modifier.size(d * 0.5f))
+                }
+                // Fächer: bis zu drei Symbole, unten gemeinsam angesetzt und gespreizt
+                "fan" -> Box(plate) {
+                    val shown = kids.take(3)
+                    val mid = (shown.size - 1) / 2f
+                    for ((i, k) in shown.withIndex().reversed()) {
+                        val ic = kidIcon(k, spec.px) ?: continue
+                        val o = i - mid
+                        Image(ic.bitmap, null, Modifier.size(d * 0.44f).align(Alignment.Center)
+                            .offset(x = d * 0.2f * o, y = d * (0.04f + 0.07f * abs(o)))
+                            .graphicsLayer { rotationZ = 16f * o })
+                    }
+                }
+                // Groß und klein: die erste App groß, drei weitere klein daneben
+                "big" -> Box(plate.padding(d * 0.12f)) {
+                    kids.firstOrNull()?.let { k -> kidIcon(k, spec.px)?.let { Image(it.bitmap, null, Modifier.size(d * 0.48f).align(Alignment.TopStart)) } }
+                    val spots = listOf(Alignment.TopEnd, Alignment.BottomEnd, Alignment.BottomStart)
+                    for ((i, k) in kids.drop(1).take(3).withIndex()) kidIcon(k, spec.px)?.let {
+                        Image(it.bitmap, null, Modifier.size(d * 0.25f).align(spots[i]))
+                    }
+                }
+                // Paar: zwei Symbole schräg übereinander, das erste vorne
+                "pair" -> Box(plate.padding(d * 0.13f)) {
+                    kids.getOrNull(1)?.let { k -> kidIcon(k, spec.px)?.let { Image(it.bitmap, null, Modifier.size(d * 0.48f).align(Alignment.BottomEnd)) } }
+                    kids.firstOrNull()?.let { k -> kidIcon(k, spec.px)?.let { Image(it.bitmap, null, Modifier.size(d * 0.48f).align(Alignment.TopStart)) } }
                 }
                 else -> {
                     val n = if (s.folderStyle == "grid9") 3 else 2
-                    Box(Modifier.fillMaxSize().clip(shape).background(bg).padding(d * (if (n == 3) 0.12f else 0.15f))) {
+                    Box(plate.padding(d * (if (n == 3) 0.12f else 0.15f))) {
                         Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
                             val rows = kids.take(n * n).chunked(n)
                             for (row in rows) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
@@ -336,7 +398,7 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
                     }
                 }
             }
-            if (badge > 0) Badge(badge, null, d)
+            if (badge > 0) Badge(badge, null, d, s)
         }
     }
 }

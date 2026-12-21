@@ -213,11 +213,14 @@ object Store {
     private fun dailyBackup() {
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
         val f = File(backups, "auto-$day.json")
-        if (f.exists()) return
+        // Schon einmal heute gesichert (auch wenn der Nutzer die Datei inzwischen gelöscht hat): ein neuer Stand wäre nicht mehr „vor den Änderungen“
+        val mark = File(dir, "daily.day")
+        if (f.exists() || runCatching { mark.readText() }.getOrNull() == day) return
         val old = read(File(dir, "layout.json")) ?: return
         val s = read(File(dir, "settings.json"))?.let { runCatching { Settings.fromJson(JSONObject(it)) }.getOrNull() } ?: return
         val list = runCatching { Layout.fromJson(JSONObject(old).getJSONArray("items")) }.getOrNull() ?: return
         atomic(f, backupJson(s, list).toString(), warn = false)
+        runCatching { mark.writeText(day) }
         autoBackups().drop(KEEP).forEach { it.delete() }
     }
 
@@ -234,6 +237,10 @@ object Store {
             autoBackups().drop(KEEP).forEach { it.delete() }
         }
     }
+
+    /** Nur eigene automatische Sicherungen in [backups]; true, wenn sie danach weg ist. */
+    fun deleteBackup(f: File): Boolean =
+        f.parentFile?.canonicalPath == backups.canonicalPath && f.name.startsWith("auto-") && f.name.endsWith(".json") && (f.delete() || !f.exists())
 
     /** Neueste zuerst. */
     fun autoBackups(): List<File> = backups.listFiles { f -> f.name.startsWith("auto-") && f.name.endsWith(".json") }?.sortedByDescending { it.name } ?: emptyList()

@@ -44,6 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -414,7 +415,8 @@ private val DRAWER_BG_NAMES get() = listOf("theme" to t("Wie Design", "Theme"), 
     "black" to t("Schwarz", "Black"), "glass" to t("Glas", "Glass"))
 private val SPACING_NAMES get() = listOf("compact" to t("Eng", "Compact"), "normal" to t("Normal", "Normal"), "wide" to t("Weit", "Wide"))
 private val SORT_NAMES get() = listOf("az" to "A–Z", "new" to t("Neueste zuerst", "Newest first"), "used" to t("Meistgenutzt", "Most used"), "custom" to t("Eigene Reihenfolge", "Own order"))
-private val SEARCH_STYLE_NAMES get() = listOf("light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"), "outline" to t("Umriss", "Outline"))
+private val SEARCH_STYLE_NAMES get() = listOf("light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"), "outline" to t("Umriss", "Outline"),
+    "accent" to t("Akzent", "Accent"), "black" to t("Schwarz", "Black"), "clear" to t("Ohne Fläche", "No background"))
 private val DRAWER_SEARCH_NAMES get() = listOf("filled" to t("Gefüllt", "Filled"), "outline" to t("Umriss", "Outline"), "line" to t("Linie", "Line"))
 private val BAR_SHAPE_NAMES get() = listOf("round" to t("Rund", "Round"), "rounded" to t("Abgerundet", "Rounded"), "square" to t("Eckig", "Square"))
 private val TOP_KIND_NAMES get() = listOf("recent" to t("Zuletzt benutzt", "Recently used"), "frequent" to t("Meistgenutzt", "Most used"))
@@ -423,17 +425,31 @@ private val TAB_STYLE_NAMES get() = listOf("chips" to t("Knöpfe", "Chips"), "te
 private val DRAWER_SEARCH_POS_NAMES get() = TOP_BOTTOM_NAMES + ("off" to t("Aus (nur per Geste)", "Off (gesture only)"))
 private val TOP_BOTTOM_NAMES get() = listOf("top" to t("Oben", "Top"), "bottom" to t("Unten", "Bottom"))
 private val BADGE_COLOR_NAMES get() = listOf("app" to t("Farbe der App", "App colour"), "red" to t("Rot", "Red"), "orange" to "Orange",
-    "accent" to t("Blau", "Blue"), "green" to t("Grün", "Green"), "purple" to t("Lila", "Purple"), "white" to t("Weiß", "White"))
+    "yellow" to t("Gelb", "Yellow"), "green" to t("Grün", "Green"), "teal" to t("Petrol", "Teal"), "accent" to t("Gimbo-Blau", "Gimbo blue"),
+    "blue" to t("Blau", "Blue"), "purple" to t("Lila", "Purple"), "pink" to "Pink", "white" to t("Weiß", "White"), "black" to t("Schwarz", "Black"))
+private val BADGE_SHAPE_NAMES get() = listOf("circle" to t("Rund", "Round"), "rounded" to t("Eckig-rund", "Rounded square"), "square" to t("Eckig", "Square"))
+private val BADGE_STYLE_NAMES get() = listOf("filled" to t("Voll", "Filled"), "soft" to t("Zart", "Soft"), "outline" to t("Umriss", "Outline"), "glow" to t("Leuchtend", "Glow"))
+private val BADGE_EDGE_NAMES get() = listOf("inside" to t("Innen", "Inside"), "edge" to t("Auf dem Rand", "On the edge"), "outside" to t("Außen", "Outside"))
+private val SHAPE_NAMES get() = listOf("system" to t("Wie das System", "System"), "circle" to t("Kreis", "Circle"), "squircle" to "Squircle",
+    "rounded" to t("Abgerundet", "Rounded"), "square" to t("Quadrat", "Square"), "teardrop" to t("Tropfen", "Teardrop"), "leaf" to t("Blatt", "Leaf"),
+    "pebble" to t("Kiesel", "Pebble"), "hexagon" to t("Sechseck", "Hexagon"), "octagon" to t("Achteck", "Octagon"), "flower" to t("Blume", "Flower"))
+private val SEARCH_DATE_NAMES get() = listOf("off" to t("Aus", "Off"), "start" to t("Links", "Left"), "end" to t("Rechts", "Right"))
+private val SEARCH_TINT_NAMES get() = listOf("auto" to t("Passend zum Stil", "Match the style"), "white" to t("Weiß", "White"), "dark" to t("Dunkel", "Dark"), "accent" to t("Akzent", "Accent"))
+private val FOLDER_POS_NAMES get() = listOf("center" to t("Mitte", "Centre"), "icon" to t("Beim Ordnersymbol", "Next to the folder"), "top" to t("Oben", "Top"),
+    "bottom" to t("Unten, über dem Dock", "Bottom, above the dock"), "custom" to t("Frei", "Custom"))
 private val BADGE_POS_NAMES get() = listOf("topEnd" to t("Oben rechts", "Top right"), "topStart" to t("Oben links", "Top left"),
     "bottomEnd" to t("Unten rechts", "Bottom right"), "bottomStart" to t("Unten links", "Bottom left"))
 private val BAR_ICON_NAMES get() = listOf("auto" to t("Automatisch (nach Hintergrundbild)", "Automatic (by wallpaper)"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
-private val FOLDER_NAMES get() = listOf("grid" to t("Raster 2 × 2", "Grid 2 × 2"), "grid9" to t("Raster 3 × 3", "Grid 3 × 3"), "stack" to t("Stapel", "Stack"), "plain" to t("Ordnerzeichen", "Folder sign"))
+private val FOLDER_NAMES get() = listOf("grid" to t("Raster 2 × 2", "Grid 2 × 2"), "grid9" to t("Raster 3 × 3", "Grid 3 × 3"), "stack" to t("Stapel", "Stack"),
+    "fan" to t("Fächer", "Fan"), "big" to t("Groß und klein", "Big and small"), "pair" to t("Paar", "Pair"), "plain" to t("Ordnerzeichen", "Folder sign"))
 private val FONT_NAMES get() = listOf("default" to t("Standard", "Default"), "light" to t("Leicht", "Light"), "condensed" to t("Schmal", "Condensed"),
     "serif" to t("Mit Serifen", "Serif"), "mono" to t("Schreibmaschine", "Monospace"), "casual" to t("Locker", "Casual"))
 private val WEIGHT_NAMES get() = listOf("normal" to t("Normal", "Regular"), "medium" to t("Mittel", "Medium"), "bold" to t("Fett", "Bold"))
 private val FOLDER_SHAPE_NAMES get() = listOf("icon" to t("Wie die Symbole", "Like the icons"), "circle" to t("Kreis", "Circle"), "squircle" to "Squircle",
-    "rounded" to t("Abgerundet", "Rounded"), "square" to t("Quadrat", "Square"))
-private val FOLDER_BG_NAMES get() = listOf("glass" to t("Glas", "Glass"), "dark" to t("Dunkel", "Dark"), "accent" to t("Akzentfarbe", "Accent colour"), "none" to t("Ohne", "None"))
+    "rounded" to t("Abgerundet", "Rounded"), "square" to t("Quadrat", "Square"), "teardrop" to t("Tropfen", "Teardrop"), "leaf" to t("Blatt", "Leaf"),
+    "pebble" to t("Kiesel", "Pebble"), "hexagon" to t("Sechseck", "Hexagon"), "octagon" to t("Achteck", "Octagon"), "flower" to t("Blume", "Flower"))
+private val FOLDER_BG_NAMES get() = listOf("glass" to t("Glas", "Glass"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "black" to t("Schwarz", "Black"),
+    "accent" to t("Akzentfarbe", "Accent colour"), "none" to t("Ohne", "None"))
 private val FOLDER_OPEN_NAMES get() = listOf("popup" to t("Fenster", "Window"), "sheet" to t("Von unten", "From below"), "full" to t("Ganzer Bildschirm", "Full screen"))
 private val FOLDER_PANEL_NAMES get() = listOf("theme" to t("Wie das Design", "Like the theme"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"), "glass" to t("Glas", "Glass"))
 
@@ -496,9 +512,9 @@ private fun DockPreview(style: String) {
 }
 
 @Composable
-private fun SearchPreview(style: String, shape: String, buttons: List<String>, web: Boolean) {
+private fun SearchPreview(look: SearchLook) {
     Box(Modifier.fillMaxSize().background(Wall).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-        SearchBarFace(style, shape, buttons.take(2), web, Modifier, height = 30.dp)
+        SearchBarFace(look.copy(buttons = look.buttons.take(2)), Modifier, height = 30.dp)
     }
 }
 
@@ -658,8 +674,14 @@ private fun HomePage() {
         }
         val placed = Store.items.value.any { it.isSearchBar }
         if (s.searchBar != "off" || placed) {
-            StylePicker(SEARCH_STYLE_NAMES, s.searchStyle, { k -> SearchPreview(k, s.searchShape, s.searchButtons, s.searchWeb) }) { v -> set { it.copy(searchStyle = v) } }
+            StylePicker(SEARCH_STYLE_NAMES, s.searchStyle, { k -> SearchPreview(SearchLook.of(s).copy(style = k)) }) { v -> set { it.copy(searchStyle = v) } }
             Choice(t("Form", "Shape"), s.searchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(searchShape = v) } }
+            Steps(t("Deckkraft", "Opacity"), s.searchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(searchAlpha = v) } }
+            Steps(t("Höhe", "Height"), s.searchHeight, 36..64, 4, { "$it dp" }) { v -> set { it.copy(searchHeight = v) } }
+            Choice(t("Schriftfarbe", "Text colour"), s.searchTint, SEARCH_TINT_NAMES) { v -> set { it.copy(searchTint = v) } }
+            Choice(t("Datum", "Date"), s.searchDate, SEARCH_DATE_NAMES) { v -> set { it.copy(searchDate = v) } }
+            Toggle(t("Text „Suchen“", "“Search” text"), value = s.searchHint) { v -> set { it.copy(searchHint = v) } }
+            Toggle(t("Lupe", "Magnifier"), value = s.searchIcon) { v -> set { it.copy(searchIcon = v) } }
             SearchButtons(s.searchButtons) { v -> set { it.copy(searchButtons = v) } }
         }
     }
@@ -897,8 +919,25 @@ private fun HiddenPage() {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
     Note(t("Ausgeblendete Apps fehlen in der App-Übersicht und in der Suche. Auf dem Startbildschirm bleiben sie, wenn sie dort liegen.", "Hidden apps are missing from the drawer and search. They stay on the home screen if placed there."))
+    // Sortierung gilt nur für diese Liste; „Ausgeblendete zuerst“ springt beim Antippen nicht um, erst beim nächsten Öffnen
+    var sort by remember { mutableStateOf("name") }
+    val hiddenAtOpen = remember(sort) { s.hidden }
+    val apps = remember(Apps.list.value, sort, hiddenAtOpen) {
+        val byName = Apps.list.value.sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) })
+        when (sort) {
+            "desc" -> byName.reversed()
+            "hidden" -> byName.sortedByDescending { it.key in hiddenAtOpen }
+            "new" -> byName.sortedByDescending { it.installed }
+            "system" -> byName.sortedBy { it.system }
+            else -> byName
+        }
+    }
     Group {
-        for (app in Apps.list.value) Row(
+        Choice(t("Sortieren", "Sort"), sort, listOf("name" to "A–Z", "desc" to "Z–A", "hidden" to t("Ausgeblendete zuerst", "Hidden first"),
+            "new" to t("Zuletzt installiert", "Recently installed"), "system" to t("Eigene vor System-Apps", "Own before system apps"))) { sort = it }
+    }
+    Group {
+        for (app in apps) Row(
             Modifier.fillMaxWidth().clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -967,11 +1006,7 @@ private fun IconsPage() {
     Note(t("Fehlt eine App im Paket, gleicht Gimbo Home ihr Symbol an, wenn das Paket dafür Hintergrund oder Maske mitbringt. Einzelne Symbole: lange drücken › Bearbeiten.",
         "If a pack lacks an app, Gimbo Home adapts its icon when the pack provides a background or mask for it. Single icons: long press › Edit."))
     Group(t("Form", "Shape")) {
-        Choice(
-            t("Symbolform", "Icon shape"), s.shape,
-            listOf("system" to t("Wie das System", "System"), "circle" to t("Kreis", "Circle"), "squircle" to "Squircle",
-                "rounded" to t("Abgerundet", "Rounded"), "square" to t("Quadrat", "Square")),
-        ) { v -> set { it.copy(shape = v) } }
+        StylePicker(SHAPE_NAMES, s.shape, { k -> ShapePreview(k) }) { v -> set { it.copy(shape = v) } }
         Note(t("Gilt für moderne (adaptive) Symbole; ältere bekommen eine weiße Fläche in derselben Form.", "Applies to modern (adaptive) icons; older ones get a white backdrop in the same shape."))
     }
     Group(t("Größe", "Size")) {
@@ -1005,11 +1040,16 @@ private fun FoldersPage() {
         StylePicker(FOLDER_NAMES, s.folderStyle, { k -> FolderStylePreview(k) }) { v -> set { it.copy(folderStyle = v) } }
         Choice(t("Form", "Shape"), s.folderShape, FOLDER_SHAPE_NAMES) { v -> set { it.copy(folderShape = v) } }
         Choice(t("Fläche", "Background"), s.folderBg, FOLDER_BG_NAMES) { v -> set { it.copy(folderBg = v) } }
+        Toggle(t("Rand", "Border"), t("Feiner heller Rand um das Ordnersymbol", "Thin light border around the folder icon"), s.folderBorder) { v -> set { it.copy(folderBorder = v) } }
         Steps(t("Größe", "Size"), s.folderScale, 70..115, 5, { "$it %" }) { v -> set { it.copy(folderScale = v) } }
         Note(t("Eigene Farbe und eigener Name je Ordner: lange drücken › Bearbeiten.", "Own colour and name per folder: long press › Edit."))
     }
     Group(t("Geöffneter Ordner", "Open folder")) {
         StylePicker(FOLDER_OPEN_NAMES, s.folderOpen, { k -> FolderOpenPreview(k, s.folderPanel) }) { v -> set { it.copy(folderOpen = v) } }
+        if (s.folderOpen == "popup") {
+            Choice(t("Wo er aufgeht", "Where it opens"), s.folderPos, FOLDER_POS_NAMES) { v -> set { it.copy(folderPos = v) } }
+            if (s.folderPos == "custom") Steps(t("Höhe auf dem Bildschirm", "Height on screen"), s.folderY, 10..90, 5, { t("$it % von oben", "$it % from top") }) { v -> set { it.copy(folderY = v) } }
+        }
         Choice(t("Hintergrund", "Background"), s.folderPanel, FOLDER_PANEL_NAMES) { v -> set { it.copy(folderPanel = v) } }
         Steps(t("Deckkraft", "Opacity"), s.folderAlpha, 40..100, 5, { "$it %" }) { v -> set { it.copy(folderAlpha = v) } }
         Choice(t("Spalten", "Columns"), s.folderCols.toString(), listOf("0" to t("Automatisch", "Automatic")) + (2..6).map { "$it" to "$it" }) { v ->
@@ -1025,30 +1065,22 @@ private val PreviewKids = listOf(0xFFE5484D, 0xFF2FA36B, 0xFFF08A24, 0xFF8B5CF6,
 
 @Composable
 private fun FolderStylePreview(style: String) {
+    val sample = remember(Apps.list.value) { (previewApps() + Apps.list.value).distinctBy { it.key }.take(9) }
+    val items = remember(sample) {
+        listOf(Item(1, Kind.FOLDER, DESKTOP)) + sample.mapIndexed { i, a -> Item(10L + i, Kind.APP, 1, 0, i, 0, pkg = a.pkg, cls = a.cls, user = a.serial) }
+    }
+    val px = (58 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt()
     Box(Modifier.fillMaxSize().background(Wall), contentAlignment = Alignment.Center) {
-        val d = 58.dp
-        val bg = Color.White.copy(alpha = 0.32f)
-        val shape = RoundedCornerShape(16.dp)
-        when (style) {
-            "stack" -> Box(Modifier.size(d)) {
-                for (i in 2 downTo 0) Box(
-                    Modifier.size(d * 0.66f).align(Alignment.Center).offset(x = d * (0.13f * i - 0.13f), y = d * (0.07f - 0.07f * i))
-                        .clip(CircleShape).background(PreviewKids[i].copy(alpha = 1f - 0.25f * i)),
-                )
-            }
-            "plain" -> Box(Modifier.size(d).clip(shape).background(bg), contentAlignment = Alignment.Center) {
-                Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.5f))
-            }
-            else -> {
-                val n = if (style == "grid9") 3 else 2
-                Column(Modifier.size(d).clip(shape).background(bg).padding(d * 0.14f), verticalArrangement = Arrangement.SpaceEvenly) {
-                    repeat(n) { r ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            repeat(n) { k -> Box(Modifier.size(d * (if (n == 3) 0.18f else 0.28f)).clip(CircleShape).background(PreviewKids[r * n + k])) }
-                        }
-                    }
-                }
-            }
+        FolderIcon(items[0], items, IconSpec(58.dp, px), 0, Store.settings.value.copy(folderStyle = style))
+    }
+}
+
+/** Form wie auf dem Startbildschirm, mit dem ersten Beispiel-Symbol. */
+@Composable
+private fun ShapePreview(shape: String) {
+    Box(Modifier.fillMaxSize().background(Wall), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(54.dp).clip(shapeOf(shape)).background(Brush.linearGradient(listOf(Color(0xFF6C86E6), Color(0xFF3F55A8)))), contentAlignment = Alignment.Center) {
+            Icon(Ic.Home, null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
     }
 }
@@ -1140,8 +1172,11 @@ private fun BadgesPage(tick: Int) {
     Group(t("Anzeige", "Display")) {
         Choice(t("Art", "Style"), s.badges, listOf("off" to t("Aus", "Off"), "dot" to t("Punkt", "Dot"), "count" to t("Zahl", "Number"))) { v -> set { it.copy(badges = v) } }
         if (s.badges != "off") {
+            Choice(t("Füllung", "Fill"), s.badgeStyle, BADGE_STYLE_NAMES) { v -> set { it.copy(badgeStyle = v) } }
+            Choice(t("Form", "Shape"), s.badgeShape, BADGE_SHAPE_NAMES) { v -> set { it.copy(badgeShape = v) } }
             Choice(t("Farbe", "Colour"), s.badgeColor, BADGE_COLOR_NAMES) { v -> set { it.copy(badgeColor = v) } }
             Choice(t("Position", "Position"), s.badgePos, BADGE_POS_NAMES) { v -> set { it.copy(badgePos = v) } }
+            Choice(t("Lage am Rand", "Edge"), s.badgeEdge, BADGE_EDGE_NAMES) { v -> set { it.copy(badgeEdge = v) } }
             Steps(t("Größe", "Size"), s.badgeSize, 60..160, 10, { "$it %" }) { v -> set { it.copy(badgeSize = v) } }
             Toggle(t("Rand", "Ring"), t("Feiner Rand um die Marke", "Thin ring around the dot"), s.badgeRing) { v -> set { it.copy(badgeRing = v) } }
         }
@@ -1361,13 +1396,38 @@ private fun BackupPage() {
             }
         }
     }
+    // Löschen: eine einzelne oder alle Sicherungen, jeweils erst nach Rückfrage
+    var remove by remember { mutableStateOf<List<File>?>(null) }
     if (list.isNotEmpty()) Group(t("Zurück zu einem Stand", "Restore a state")) {
-        for (f in list) Nav(Ic.History, day(f),
-            if (f.name.endsWith("-import.json")) t("Stand vor der Übernahme aus einem anderen Launcher", "State before importing from another launcher")
-            else t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
-            pendingImages = emptyMap()
-            pending = Store.readBackup(f)?.let { Store.parseBackup(it, local = true) }
+        for (f in list) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Nav(Ic.History, day(f),
+                    if (f.name.endsWith("-import.json")) t("Stand vor der Übernahme aus einem anderen Launcher", "State before importing from another launcher")
+                    else t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
+                    pendingImages = emptyMap()
+                    pending = Store.readBackup(f)?.let { Store.parseBackup(it, local = true) }
+                }
+            }
+            IconButton(onClick = { remove = listOf(f) }, modifier = Modifier.padding(end = 6.dp)) {
+                Icon(Ic.Trash, t("Löschen", "Delete"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        if (list.size > 1) Nav(Ic.Trash, t("Alle Stände löschen", "Delete all states"), t("${list.size} Sicherungen dieses Geräts", "${list.size} backups on this device")) { remove = list }
+    }
+    remove?.let { files ->
+        GimboDialog(
+            onDismissRequest = { remove = null },
+            title = { Text(if (files.size == 1) t("Stand löschen?", "Delete state?") else t("Alle ${files.size} Stände löschen?", "Delete all ${files.size} states?")) },
+            text = { Text(if (files.size == 1) t("„${day(files[0])}“ wird endgültig gelöscht.", "“${day(files[0])}” will be deleted for good.")
+                else t("Alle automatischen Sicherungen auf diesem Gerät werden endgültig gelöscht. Deine Startseite bleibt, wie sie ist.", "All automatic backups on this device will be deleted for good. Your home screen stays as it is.")) },
+            confirmButton = { DialogButton(t("Löschen", "Delete"), onClick = {
+                remove = null
+                val failed = files.count { !Store.deleteBackup(it) }
+                list = Store.autoBackups()
+                if (failed > 0) Apps.toast(ctx, t("Nicht alles ließ sich löschen", "Some could not be deleted"))
+            }) },
+            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { remove = null }) },
+        )
     }
     pending?.let { data ->
         GimboDialog(
