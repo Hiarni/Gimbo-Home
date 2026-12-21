@@ -111,7 +111,9 @@ object Widgets {
 
         override fun onDetachedFromWindow() {
             removeCallbacks(longPress)
-            capture()?.let { shots[appWidgetId] = it }
+            // Nur, wenn das letzte Bild älter als eine Minute ist: beim Drehen hängen alle Widgets ab, ein Bild je Widget reicht da
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - (shotAt[appWidgetId] ?: Long.MIN_VALUE / 2) > 60_000) capture()?.let { shots[appWidgetId] = it; shotAt[appWidgetId] = now }
             if (live[appWidgetId]?.get() === this) live.remove(appWidgetId)
             super.onDetachedFromWindow()
         }
@@ -131,10 +133,11 @@ object Widgets {
     // Nur im Hauptthread benutzt (Ansichten und Compose)
     private val live = HashMap<Int, java.lang.ref.WeakReference<HostView>>()
     private val shots = HashMap<Int, android.graphics.Bitmap>()
+    private val shotAt = HashMap<Int, Long>()
 
     /** Bild für die Seitenübersicht: frisch, wenn das Widget gerade angezeigt wird, sonst das zuletzt gemachte. */
     fun shot(id: Int): android.graphics.Bitmap? {
-        live[id]?.get()?.capture()?.let { shots[id] = it }
+        live[id]?.get()?.capture()?.let { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() }
         return shots[id]
     }
 
@@ -213,6 +216,7 @@ object Widgets {
     fun cleanup(items: List<Item>, keep: Set<Int> = setOf(pendingId(), pinId())) {
         val used = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + keep
         shots.keys.retainAll(used)
+        shotAt.keys.retainAll(used)
         runCatching { host.appWidgetIds }.getOrNull()?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }
     }
 
