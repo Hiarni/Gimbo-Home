@@ -61,6 +61,8 @@ object Store {
         // Die Dateinamen enthalten Stil, Form und Farbe: nur den Speicher leeren, die Dateien gelten beim Zurückwechseln wieder
         if (new.iconPack != old.iconPack || new.shape != old.shape || new.monoColor != old.monoColor || new.bwTone != old.bwTone) Icons.refresh()
         if (new.badges != old.badges) Badges.refresh()
+        // Anderer oder kein Ordner: der Fehler des alten gilt nicht mehr
+        if (new.backupFolder != old.backupFolder) folderError.value = null
         save()
     }
 
@@ -329,21 +331,28 @@ object Store {
                 if (n == name || n == tmpName) found[n] = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)) to c.getInt(2)
             }
         }
-        val old = found[name]
-        val tmp = found[tmpName]?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
+        var old = found[name]
+        var leftover = found[tmpName]
+        // Vom letzten Mal liegt nur die neue Datei (dort scheiterte das Umbenennen): erst zur Hauptdatei machen, nie leeren
+        if (old == null && leftover != null && leftover.second and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0) {
+            val l = leftover
+            runCatching { DocumentsContract.renameDocument(cr, l.first, name) }.getOrNull()?.let { old = it to l.second; leftover = null }
+        }
+        val tmp = leftover?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
         val failed = runCatching { cr.openOutputStream(tmp, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
         if (failed != null) { runCatching { DocumentsContract.deleteDocument(cr, tmp) }; throw failed }
         // Flags der neuen Datei erst jetzt abfragen (eben angelegt: nicht in der Liste)
-        val flags = found[tmpName]?.second ?: cr.query(tmp, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } ?: 0
+        val flags = leftover?.second ?: cr.query(tmp, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } ?: 0
+        val prev = old
         val canSwap = flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0 &&
-            (old == null || old.second and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0)
-        if (canSwap && (old == null || runCatching { DocumentsContract.deleteDocument(cr, old.first) }.getOrDefault(false))) {
+            (prev == null || prev.second and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0)
+        if (canSwap && (prev == null || runCatching { DocumentsContract.deleteDocument(cr, prev.first) }.getOrDefault(false))) {
             // Scheitert nur das Umbenennen, liegt die ganze Sicherung in der neuen Datei und wird beim nächsten Mal übernommen
             DocumentsContract.renameDocument(cr, tmp, name) ?: error("renameDocument")
             return
         }
         // Ohne Umbenennen: der Platz hat eben gereicht, also die alte Datei überschreiben und die neue wieder entfernen
-        val target = old?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
+        val target = prev?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
         cr.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: error("openOutputStream")
         runCatching { DocumentsContract.deleteDocument(cr, tmp) }
     }

@@ -1589,8 +1589,12 @@ private fun BackupPage() {
                     if (f.name.endsWith("-import.json")) t("Stand vor der Übernahme aus einem anderen Launcher", "State before importing from another launcher")
                     else if (f.name.endsWith("-load.json")) t("Stand vor dem Laden einer Sicherung", "State before loading a backup")
                     else t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
-                    pendingImages = emptyMap()
-                    pending = Store.readBackup(f)?.let { Store.parseBackup(it) }
+                    // Bis 8 MB: im Hintergrund lesen und prüfen
+                    RestoreScope.launch {
+                        val got = withContext(Dispatchers.IO) { Store.readBackup(f)?.let { Store.parseBackup(it) } }
+                        pendingImages = emptyMap()
+                        pending = got ?: run { Apps.toast(ctx, t("Stand ließ sich nicht lesen", "Couldn't read this state")); null }
+                    }
                 }
             }
             IconButton(onClick = { remove = listOf(f) }, modifier = Modifier.padding(end = 6.dp)) {

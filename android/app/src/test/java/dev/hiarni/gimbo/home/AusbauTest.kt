@@ -759,4 +759,13 @@ class AusbauTest {
         assertTrue(src("Widgets.kt").contains("pinId()) + Store.heldWidgets()"))
         assertTrue(src("Store.kt").substringAfter("fun snapshot(kind: String)").substringBefore("\n    }\n").contains("hold(f.name"))
     }
+
+    /** Sicherungsordner: liegengebliebene neue Datei wird zuerst Hauptdatei; Fehlerhinweis folgt dem Ordner; Stand lesen im Hintergrund. */
+    @Test fun sicherungsordnerUndStaende() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val folder = src("Store.kt").substringAfter("private fun toFolder(").substringBefore("\n    }\n")
+        assertTrue(folder.indexOf("renameDocument(cr, l.first, name)") in 0 until folder.indexOf("createDocument(cr, parent, \"application/json\", tmpName)"))
+        assertTrue(src("Store.kt").contains("if (new.backupFolder != old.backupFolder) folderError.value = null"))
+        assertFalse(src("SettingsActivity.kt").contains("pending = Store.readBackup(f)"))
+    }
 }
