@@ -94,8 +94,12 @@ object Calc {
         // dabei eine Gruppe mit führender Null oder ein ganzes Datum; „100-20-5“ und „1500-30“ rechnen weiter
         val t = e.trim()
         // Ebenso mit Schrägstrich („0711/123456“, „12/24/2025“)
+        // Auch mit Leerzeichen am Trenner („0711 / 123456“) und international („+49-711-123456“)
+        val tight = t.replace(Regex("\\s*([-/])\\s*"), "$1")
+        if (Regex("\\d+([-/]\\d+)+").matches(tight) && tight.split('-', '/').any { it.length > 1 && it[0] == '0' }) return null
+        if (Regex("\\+\\d{1,3}([-/]\\d+){2,}").matches(tight) && tight.count { it.isDigit() } >= 8) return null
         if (Regex("\\d+([-/]\\d+)+").matches(t) &&
-            (t.split('-', '/').any { it.length > 1 && it[0] == '0' } || Regex("\\d{4}-\\d{1,2}-\\d{1,2}").matches(t) || slashDate(t))) return null
+            (Regex("\\d{4}-\\d{1,2}-\\d{1,2}").matches(t) || slashDate(t))) return null
         val v = runCatching { Parser(e).run() }.getOrNull() ?: return null
         if (!v.isFinite()) return null
         return query.trim() to format(v, locale)
@@ -140,6 +144,7 @@ object Calc {
         /** „240+19%“ wie jeder Taschenrechner: 19 % von 240 dazu. */
         private fun expr(): Double {
             var v = term()
+            var big = abs(v)
             while (true) {
                 val op = peek()
                 if (op != '+' && op != '-') return v
@@ -148,7 +153,10 @@ object Calc {
                 // Nur eine Prozentzahl allein: in „100+50*10%“ gehört das Prozent zum Produkt (105, nicht 600)
                 val pct = alone && s.substring(0, i).trimEnd().endsWith('%')
                 val d = if (pct) v * r else r
+                big = maxOf(big, abs(d))
                 v = if (op == '+') v + d else v - d
+                // „20-19,9-0,1“ geht auf: der Rundungsrest von Kommazahlen (1,4e-15) ist 0
+                if (abs(v) < big * 1e-14) v = 0.0
             }
         }
         /** Ob der zuletzt gelesene Summand ohne Mal, Geteilt und Hoch dasteht (in Klammern zählt nicht). */
@@ -185,8 +193,8 @@ object Calc {
 
     private val UNITS: Map<String, Unit> = buildMap {
         fun add(dim: String, f: Double, sym: String, vararg names: String) { val u = Unit(dim, f, sym); for (n in names) put(n, u); put(sym.lowercase(Locale.ROOT), u) }
-        add("len", 0.001, "mm", "millimeter"); add("len", 0.01, "cm", "zentimeter", "centimeter"); add("len", 1.0, "m", "meter", "metre")
-        add("len", 1000.0, "km", "kilometer"); add("len", 0.0254, "in", "zoll", "inch", "inches"); add("len", 0.3048, "ft", "fuß", "fuss", "feet", "foot")
+        add("len", 0.001, "mm", "millimeter", "millimetre"); add("len", 0.01, "cm", "zentimeter", "centimeter", "centimetre"); add("len", 1.0, "m", "meter", "metre")
+        add("len", 1000.0, "km", "kilometer", "kilometre"); add("len", 0.0254, "in", "zoll", "inch", "inches"); add("len", 0.3048, "ft", "fuß", "fuss", "feet", "foot")
         add("len", 0.9144, "yd", "yard", "yards"); add("len", 1609.344, "mi", "meile", "meilen", "mile", "miles")
         add("mass", 1e-6, "mg", "milligramm"); add("mass", 0.001, "g", "gramm", "gram"); add("mass", 1.0, "kg", "kilo", "kilogramm", "kilogram")
         add("mass", 1000.0, "t", "tonne", "tonnen"); add("mass", 0.028349523125, "oz", "unze", "unzen", "ounce", "ounces")
@@ -196,12 +204,13 @@ object Calc {
         add("speed", 1 / 3.6, "km/h", "kmh"); add("speed", 1.0, "m/s"); add("speed", 0.44704, "mph"); add("speed", 0.514444, "kn", "knoten", "knots")
         add("area", 1.0, "m²", "m2", "qm"); add("area", 1e6, "km²", "km2"); add("area", 10000.0, "ha", "hektar", "hectare"); add("area", 4046.8564224, "acre", "acres")
         add("data", 1.0, "B", "byte", "bytes"); add("data", 1e3, "KB", "kilobyte"); add("data", 1e6, "MB", "megabyte"); add("data", 1e9, "GB", "gigabyte"); add("data", 1e12, "TB", "terabyte")
-        add("time", 1.0, "s", "sek", "sekunden", "sec", "seconds"); add("time", 60.0, "min", "minuten", "minutes"); add("time", 3600.0, "h", "std", "stunden", "hours")
+        add("time", 1.0, "s", "sek", "sekunde", "sekunden", "sec", "second"); add("time", 60.0, "min", "minute", "minuten"); add("time", 3600.0, "h", "std", "stunde", "stunden", "hour", "hr", "hrs")
         add("time", 86400.0, "d", "tag", "tage", "day", "days")
         add("temp", 0.0, "°C", "c", "celsius"); add("temp", 1.0, "°F", "f", "fahrenheit"); add("temp", 2.0, "K", "k", "kelvin")
     }
 
-    private fun unit(s: String): Unit? = UNITS[s]
+    /** Auch gebeugt: „Kilometern“, „Tagen“, „meters“ (nur ausgeschriebene Wörter, sonst würde aus „ms“ ein Meter). */
+    private fun unit(s: String): Unit? = UNITS[s] ?: if (s.length >= 4 && (s.endsWith('n') || s.endsWith('s'))) UNITS[s.dropLast(1)] else null
 
     private fun convert(v: Double, a: Unit, b: Unit): Double? {
         if (a.dim != b.dim) return null

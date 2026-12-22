@@ -2612,4 +2612,23 @@ class AusbauTest {
         assertTrue(src("Store.kt").contains("io.post { written = null; folderIo.post { folderFor = \"\" } }\n        flush()"))
         assertTrue(src("SettingsActivity.kt").contains("set { it.copy(backupFolder = uri.toString()) }\n        Store.folderPicked()"))
     }
+
+    /** Rechner: aufgehende Kommazahlen ergeben 0, ausgeschriebene Einheiten werden erkannt, Telefonnummern mit Leerzeichen oder „+“ nicht gerechnet. */
+    @Test fun rechnerRestEinheitenNummern() {
+        val de = java.util.Locale.GERMANY
+        for (q in listOf("20-19,9-0,1", "1,1+2,2-3,3", "0,1+0,2-0,3", "4,35*100-435", "1000000,1-1000000-0,1", "5-5"))
+            assertEquals(q, "0", Calc.eval(q, de)?.second)
+        // Kleine echte Werte bleiben
+        assertEquals("0,001", Calc.eval("1,001-1", de)?.second)
+        assertEquals("0,0000001", Calc.eval("0,0000003-0,0000002", de)?.second)
+        assertEquals("0,3", Calc.eval("0,1+0,2", de)?.second)
+        for ((q, r) in listOf("1 Stunde in Minuten" to "60 min", "1 Minute in Sekunden" to "60 s", "2 Stunden in Minuten" to "120 min", "5 Kilometern in Metern" to "5000 m",
+            "48 Stunden in Tagen" to "2 d", "1 hour in minutes" to "60 min", "120 seconds to minutes" to "2 min", "3 kilometers in meters" to "3000 m", "2 litres in ml" to "2000 ml",
+            "10 meters in cm" to "1000 cm", "3 hrs in min" to "180 min", "1 kilometre in m" to "1000 m", "5 km in m" to "5000 m"))
+            assertEquals(q, r, Calc.eval(q, de)?.second)
+        // „ms“ ist kein Meter, Unbekanntes bleibt unbekannt
+        for (q in listOf("5 ms in km", "5 tischen in m", "1 stunde in meter")) assertNull(q, Calc.eval(q, de))
+        for (q in listOf("0711 / 123456", "0711 - 123456", "0711-123456", "+49-711-123456", "+49 - 711 - 123456", "+1-555-123-4567")) assertNull(q, Calc.eval(q, de))
+        for ((q, r) in listOf("100 - 20 - 5" to "75", "2024 - 12 - 22" to "1990", "+5-3" to "2", "1500 / 30" to "50", "+10-5-3" to "2")) assertEquals(q, r, Calc.eval(q, de)?.second)
+    }
 }
