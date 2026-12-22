@@ -64,6 +64,8 @@ class PinActivity : ComponentActivity() {
         val info = req.getAppWidgetProviderInfo(this) ?: return true
         val id = Widgets.host.allocateAppWidgetId()
         widget = Triple(req, info, id)
+        // Eine liegengelassene frühere Anfrage (Home während der Einrichtung) gibt ihre ID frei; sie legt danach nichts mehr ab
+        Widgets.pinId().takeIf { it >= 0 && it != id }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) } }
         Widgets.savePin(id) // vor dem Aufräumen beim Start des Startbildschirms schützen
         // Android verbindet angefragte Widgets nicht selbst: erst verbinden (notfalls mit Rückfrage), dann annehmen
         val ok = runCatching { Widgets.awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, req.getExtras()) }.getOrDefault(false)
@@ -95,6 +97,8 @@ class PinActivity : ComponentActivity() {
     private fun place() {
         val (req, info, id) = widget ?: return finish()
         widget = null
+        // Inzwischen von einer neueren Anfrage abgelöst: deren ID ist geschützt, diese schon freigegeben
+        if (Widgets.pinId() != id) return finish()
         Widgets.clearPin()
         if (!req.isValid || !runCatching { req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }) }.getOrDefault(false)) {
             runCatching { Widgets.host.deleteAppWidgetId(id) }
@@ -112,10 +116,22 @@ class PinActivity : ComponentActivity() {
     }
 
     private fun cancel() {
-        widget?.let { runCatching { Widgets.host.deleteAppWidgetId(it.third) } }
-        widget = null
-        Widgets.clearPin()
+        release()
         finish()
+    }
+
+    /** Eigene ID freigeben; den Schutz nur aufheben, solange er noch dieser Anfrage gilt. */
+    private fun release() {
+        val id = widget?.third ?: return
+        widget = null
+        runCatching { Widgets.host.deleteAppWidgetId(id) }
+        if (Widgets.pinId() == id) Widgets.clearPin()
+    }
+
+    override fun onDestroy() {
+        // Aus den letzten Apps entfernt, während Verbinden oder Einrichten offen war: die ID nicht liegen lassen
+        if (isFinishing) release()
+        super.onDestroy()
     }
 
     @Deprecated("Widget-Abläufe laufen über IntentSender, dafür gibt es keinen Ersatz ohne Umweg")

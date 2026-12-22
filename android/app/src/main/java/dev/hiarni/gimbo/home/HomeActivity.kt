@@ -324,10 +324,20 @@ class HomeActivity : ComponentActivity() {
 
     /** Platzhalter (z. B. nach Wiederherstellen) antippen: dasselbe Widget neu verbinden. */
     private fun setup(item: Item) {
-        val info = Widgets.provider(item.pkg, item.cls, item.user)
-            ?: return Apps.toast(this, t("Die App zu diesem Widget fehlt", "The app for this widget is missing"))
-        bind(Pending(Widgets.host.allocateAppWidgetId(), info, item.page, replace = item.id))
+        // Läuft für diesen Platzhalter schon ein Ablauf (Doppeltippen), keinen zweiten starten: der gäbe die ID des ersten frei
+        if (pending?.replace == item.id || settingUp == item.id) return
+        settingUp = item.id
+        // Die Anbieterliste ist ein Systemaufruf: nicht auf dem Hauptthread
+        uiScope.launch {
+            val info = withContext(Dispatchers.IO) { Widgets.provider(item.pkg, item.cls, item.user) }
+            settingUp = -1L
+            if (info == null) return@launch Apps.toast(this@HomeActivity, t("Die App zu diesem Widget fehlt", "The app for this widget is missing"))
+            bind(Pending(Widgets.host.allocateAppWidgetId(), info, item.page, replace = item.id))
+        }
     }
+
+    /** Platzhalter, dessen Anbieter gerade gesucht wird (-1 = keiner). */
+    private var settingUp = -1L
 
     private fun reconfigure(item: Item) {
         if (Build.VERSION.SDK_INT < 28) return
@@ -338,11 +348,20 @@ class HomeActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        // Wurde der Startbildschirm in der Zwischenzeit neu gestartet, das gesicherte Vorhaben übernehmen
+        // Wurde der Startbildschirm in der Zwischenzeit neu gestartet, das gesicherte Vorhaben übernehmen (Anbieterliste im Hintergrund)
         if (pending == null && (requestCode == REQ_BIND || requestCode == REQ_CONFIG)) {
-            pending = Widgets.loadPending()?.let { (id, rest) -> Pending(id, rest.first, rest.second, rest.third, Widgets.pendingStack()) }
-            if (pending == null) { Widgets.pendingId().takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) } }; Widgets.clearPending() }
+            uiScope.launch {
+                val loaded = withContext(Dispatchers.IO) { Widgets.loadPending() }
+                if (pending == null) pending = loaded?.let { (id, rest) -> Pending(id, rest.first, rest.second, rest.third, Widgets.pendingStack()) }
+                if (pending == null) { Widgets.pendingId().takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) } }; Widgets.clearPending() }
+                result(requestCode, resultCode)
+            }
+            return
         }
+        result(requestCode, resultCode)
+    }
+
+    private fun result(requestCode: Int, resultCode: Int) {
         when (requestCode) {
             REQ_BIND -> if (resultCode == RESULT_OK) configure() else cancel()
             REQ_CONFIG -> if (resultCode == RESULT_OK) place() else cancel()

@@ -1172,4 +1172,19 @@ class AusbauTest {
         assertTrue(src("SettingsActivity.kt").contains("remember(Apps.list.value, Store.items.value, hiddenLocked()) { previewApps() }"))
         assertTrue(src("SettingsActivity.kt").contains("remember(Apps.list.value, hiddenLocked()) { (previewApps()"))
     }
+
+    /** Widget-IDs: Neuverbinden ist vor dem Aufräumen geschützt, Platzhalter starten nur einen Ablauf, abgebrochene Anfragen geben ihre ID frei. */
+    @Test fun widgetIdsSauber() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val widgets = src("Widgets.kt")
+        assertTrue(widgets.substringAfter("fun cleanup()").substringBefore("fun rebind").contains("binding.toSet()"))
+        assertTrue(widgets.substringAfter("suspend fun rebind()").contains("binding += id"))
+        val home = src("HomeActivity.kt").substringAfter("private fun setup(item: Item)").substringBefore("private fun reconfigure")
+        assertTrue(home.contains("pending?.replace == item.id || settingUp == item.id"))
+        assertTrue(home.contains("withContext(Dispatchers.IO) { Widgets.provider("))
+        assertTrue(src("HomeActivity.kt").contains("withContext(Dispatchers.IO) { Widgets.loadPending() }"))
+        val pin = src("PinActivity.kt")
+        assertTrue(pin.contains("override fun onDestroy()"))
+        assertTrue(pin.contains("if (Widgets.pinId() != id) return finish()"))
+    }
 }

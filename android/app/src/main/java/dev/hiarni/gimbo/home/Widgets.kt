@@ -277,6 +277,9 @@ object Widgets {
         }
     }
 
+    /** IDs, die [rebind] gerade verbindet und noch nicht gespeichert hat: das Aufräumen lässt sie stehen. */
+    private val binding = java.util.Collections.synchronizedSet(HashSet<Int>())
+
     /** IDs, die der Host kennt, aber kein Eintrag mehr nutzt (z. B. nach Abbruch beim Einrichten): freigeben. */
     fun cleanup() {
         // Gehaltene Stände liest es von der Platte, die IDs per Systemaufruf: nicht auf dem Hauptthread
@@ -285,7 +288,8 @@ object Widgets {
             val known = runCatching { host.appWidgetIds }.getOrNull()
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 // Erst hier entscheiden: ein inzwischen eingerichtetes oder abgelegtes Widget zählt so schon mit
-                val used = Store.items.value.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + pendingId() + pinId() + held
+                val used = Store.items.value.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + pendingId() + pinId() + held +
+                    synchronized(binding) { binding.toSet() }
                 shots.keys.retainAll(used)
                 views.keys.retainAll(used)
                 known?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }
@@ -300,6 +304,8 @@ object Widgets {
      */
     suspend fun rebind() {
         val items = Store.items.value
+        val mine = ArrayList<Int>()
+        try {
         val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             items.filter { it.kind == Kind.WIDGET && !it.isSearchBar }.mapNotNull { item ->
                 // Gültig nur, wenn die ID noch genau zu diesem Anbieter gehört (sonst neu verbinden)
@@ -311,6 +317,7 @@ object Widgets {
                 val optional = Build.VERSION.SDK_INT >= 31 && p.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
                 if (p.configure != null && !optional) return@mapNotNull item to -1
                 val id = host.allocateAppWidgetId()
+                binding += id; mine += id
                 val ok = runCatching { awm.bindAppWidgetIdIfAllowed(id, user, ComponentName(item.pkg, item.cls), null) }.getOrDefault(false)
                 if (!ok) runCatching { host.deleteAppWidgetId(id) }
                 item to (if (ok) id else -1)
@@ -319,5 +326,9 @@ object Widgets {
         // Nur, wo der Eintrag noch derselbe ist (inzwischen erneut geladen: das folgende Aufräumen gibt die ID frei)
         fun same(a: Item, b: Item) = a.widget == b.widget && a.pkg == b.pkg && a.cls == b.cls && a.user == b.user
         if (fresh.isNotEmpty()) Store.edit { list -> list.map { cur -> fresh[cur.id]?.takeIf { same(it.first, cur) }?.let { cur.copy(widget = it.second) } ?: cur } }
+        } finally {
+            // Erst jetzt stehen sie in den Einträgen (oder wurden nicht übernommen und dürfen weg)
+            binding.removeAll(mine.toSet())
+        }
     }
 }
