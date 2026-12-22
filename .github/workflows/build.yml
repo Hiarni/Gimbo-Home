@@ -152,7 +152,7 @@ jobs:
           $files = @("Gimbo-Home-$env:VERSION.apk")
           Copy-Item 'Gimbo-Home.apk' $files[0]
           $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/main"
-          $notes = @(
+          $make = { @(
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> Deutsch', ''
             $de
             ''
@@ -172,7 +172,24 @@ jobs:
             '', '<!--'
             for ($i = 0; $i -lt $de.Count; $i++) { '- ' + ($de[$i] -replace '^\* ', '') + ' · ' + ($en[$i] -replace '^\* ', '') }
             '-->'
-          ) -join "`n"
+          ) -join "`n" }
+          # GitHub nimmt höchstens 125.000 Zeichen, die Signatur kommt beim Veröffentlichen noch dazu. Zu lang: erst die Bereichs-Abzeichen
+          # als Text, dann statt der Liste ein Verweis auf den Changelog (die App liest nur die Hauptpunkte im Kommentar)
+          $max = 124000
+          $nfix = & $rows $defix
+          $notes = & $make
+          if ($notes.Length -gt $max) {
+            $plain = { param($b) foreach ($l in $b) { $l -replace '<picture><img src="https://img\.shields\.io/[^"]*" alt="([^"]*)"></picture>', '$1' } }
+            $defix = @(& $plain $defix); $enfix = @(& $plain $enfix)
+            $notes = & $make
+          }
+          if ($notes.Length -gt $max) {
+            $defix = @("[$nfix Fehlerbehebungen im Changelog]($url/CHANGELOG.md#$($ver -replace '\.', ''))")
+            $enfix = @("[$nfix bug fixes in the changelog]($url/CHANGELOG.en.md#$($ver -replace '\.', ''))")
+            $notes = & $make
+          }
+          if ($notes.Length -gt $max) { throw "Release-Notizen zu lang ($($notes.Length) Zeichen)" }
+          Write-Output "Release-Notizen: $($notes.Length) Zeichen"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
           # Nur als Entwurf: veröffentlicht wird erst nach dem Signieren, ohne Signatur nimmt die App kein Update an.
           # Erneuter Lauf: Dateien und Notizen ersetzen, zurück auf Entwurf

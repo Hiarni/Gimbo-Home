@@ -2338,4 +2338,13 @@ class AusbauTest {
         val st = src("SettingsActivity.kt")
         assertTrue(st.contains("if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return"))
     }
+
+    /** Release-Notizen bleiben unter GitHubs Grenze: erst Abzeichen als Text, dann Verweis auf den Changelog. */
+    @Test fun releaseNotizenGrenze() {
+        val wf = java.io.File("../../.github/workflows/build.yml").readText()
+        assertTrue(wf.contains("\$max = 124000"))
+        assertTrue(wf.contains("\$nfix = & \$rows \$defix"))
+        assertTrue(wf.contains("if (\$notes.Length -gt \$max) { throw"))
+        assertEquals(3, Regex("\\\$notes = & \\\$make").findAll(wf).count())
+    }
 }
