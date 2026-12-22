@@ -353,8 +353,12 @@ object LauncherImport {
                 }
             }
             if ("favorites" !in tables) return null
-            val screens: Map<Long, Int>? = if ("workspaceScreens" in tables) runCatching<Map<Long, Int>?> {
-                db.rawQuery("SELECT _id, screenRank FROM workspaceScreens", null).use { c ->
+            // Wie bei favorites: nur echte Spalten (berechnete fehlen in table_info) und begrenzt, sonst füllte eine fremde Datei den Speicher
+            val screenCols = if ("workspaceScreens" in tables) runCatching {
+                db.rawQuery("PRAGMA table_info(workspaceScreens)", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(1)) } }
+            }.getOrDefault(emptySet()) else emptySet()
+            val screens: Map<Long, Int>? = if ("_id" in screenCols && "screenRank" in screenCols) runCatching<Map<Long, Int>?> {
+                db.rawQuery("SELECT _id, screenRank FROM workspaceScreens ORDER BY screenRank LIMIT ${Layout.MAX_ITEMS}", null).use { c ->
                     val id = c.getColumnIndex("_id")
                     val rank = c.getColumnIndex("screenRank")
                     if (id < 0 || rank < 0) null else buildMap<Long, Int> { while (c.moveToNext()) put(c.getLong(id), c.getInt(rank)) }

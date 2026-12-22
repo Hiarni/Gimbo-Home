@@ -473,10 +473,10 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                         (if (full || sheet) Modifier else Modifier.folderPlace(s, groupAt, 0f)).folderOuter(s, full, sheet, inCols > 4).folderWindow(s, sh, panel, ink)
                             .pointerInput(name) {
                                 detectTapGestures(onLongPress = {
-                                    // Das Menü einer App unter dem Finger hat Vorrang
+                                    // Das Menü einer App unter dem Finger hat Vorrang, auch wenn sie inzwischen gezogen wird (das schließt ihr Menü)
                                     scope.launch {
                                         kotlinx.coroutines.delay(60)
-                                        if (state.menu == null) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickGroup = name }
+                                        if (state.menu == null && state.drag == null) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickGroup = name }
                                     }
                                 })
                             }.then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(16.dp),

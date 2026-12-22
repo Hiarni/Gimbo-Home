@@ -2060,4 +2060,12 @@ class AusbauTest {
         assertTrue(p.contains("Widgets.provider(i.provider.packageName, i.provider.className, Apps.serial(i.profile))"))
         assertFalse(p.contains("r.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)"))
     }
+
+    @Test fun gruppenordnerZiehenUndUmzugGrenze() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Drawer.kt").contains("if (state.menu == null && state.drag == null) {"))
+        val i = src("Import.kt")
+        assertTrue(i.contains("PRAGMA table_info(workspaceScreens)"))
+        assertTrue(i.contains("FROM workspaceScreens ORDER BY screenRank LIMIT \${Layout.MAX_ITEMS}"))
+    }
 }
