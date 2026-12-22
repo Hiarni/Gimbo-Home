@@ -138,6 +138,15 @@ class FolderBackupTest {
             val p = Phone(dir, owned = true)
             assertTrue("$r $d", p.save(backup(me, "neu")).isSuccess)
             assertTrue(dir.whole(backup(me, "neu")))
+            // Ohne Hauptdatei (die allererste Sicherung brach ab): geht trotzdem hinaus, unter eigenem Namen
+            val first = Fake(r, d); first.put(tmp, ByteArray(0)); first.dead += "0"
+            val q = Phone(first, owned = true)
+            assertTrue("$r $d", q.save(backup(me, "neu")).isSuccess); assertTrue(first.whole(backup(me, "neu")))
+            assertTrue("$r $d", q.save(backup(me, "neu 2")).isSuccess); assertTrue(first.whole(backup(me, "neu 2")))
+            // Leere Hauptdatei, daneben die gerade nicht lesbare einzige Sicherung des anderen Geräts: bleibt
+            val two = Fake(r, d); val only = backup(other, "einzige"); two.put(main, ByteArray(0)); two.put(tmp, only); two.dead += "1"
+            assertTrue("$r $d", Phone(two, owned = true).save(backup(me, "neu")).isSuccess)
+            assertTrue("$r $d", two.whole(only)); assertTrue(two.whole(backup(me, "neu")))
             val alone = Fake(r, d); val theirs = backup(other, "fremd"); alone.put(main, theirs); alone.dead += "0"
             assertTrue(Phone(alone, owned = true).save(backup(me, "neu")).isFailure)
             assertTrue(alone.whole(theirs))

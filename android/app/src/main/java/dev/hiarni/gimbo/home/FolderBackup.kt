@@ -55,9 +55,11 @@ internal class FolderBackup(
         val tmpName = name.removeSuffix(".json") + ".neu.json"
         val found = HashMap(dir.find(setOf(name, tmpName)))
         // Auch die neue Datei: scheiterte beim anderen Gerät nur das Umbenennen, ist sie dessen einzige Sicherung
-        // Ist sie nicht lesbar, neben einer Hauptdatei aber kein Hindernis (Platzhalter eines Cloud-Anbieters): sonst ginge nie wieder eine Sicherung hinaus
+        // Ist sie nicht lesbar (etwa der Platzhalter eines Cloud-Anbieters), hält das nicht für immer auf: neben einer heilen Hauptdatei
+        // darf sie überschrieben werden, sonst ist sie vielleicht die einzige Sicherung des anderen Geräts und wird nicht angefasst
         fun foreign(n: String): Boolean {
-            val by = runCatching { deviceOf(found[n] ?: return false) }.getOrElse { if (n == tmpName && name in found) null else throw it }
+            val doc = found[n] ?: return false
+            val by = runCatching { deviceOf(doc) }.getOrElse { if (n != tmpName) throw it; return found[name]?.let(::whole) != true }
             return by != null && by != device
         }
         if (own == null && !adopt && (foreign(name) || foreign(tmpName))) {
