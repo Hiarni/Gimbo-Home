@@ -20,6 +20,7 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toDrawable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
@@ -294,7 +295,7 @@ object Icons {
         // Eigenes Symbol: im Arbeitsprofil trotzdem mit Koffer-Abzeichen, sonst sähe es aus wie die private App
         if (custom) s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px)?.let { ic ->
             return if (user == null || user == Apps.myUser) ic
-            else Icon(plain(app.packageManager.getUserBadgedIcon(BitmapDrawable(app.resources, ic.bitmap.asAndroidBitmap()), user), px).asImageBitmap(), ic.color)
+            else Icon(plain(app.packageManager.getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources), user), px).asImageBitmap(), ic.color)
         } }
         val component = "$pkg/$cls"
         val fromPack = pack?.drawable(component)

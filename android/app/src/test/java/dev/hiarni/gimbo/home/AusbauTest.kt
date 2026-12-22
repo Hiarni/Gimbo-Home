@@ -847,7 +847,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val icons = src("Icons.kt")
         assertTrue(icons.contains("it.startsWith(\"pack:\$pkg:\") }.keys"))
-        assertTrue(icons.contains("getUserBadgedIcon(BitmapDrawable(app.resources, ic.bitmap.asAndroidBitmap())"))
+        assertTrue(icons.contains("getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources)"))
         assertTrue(icons.contains("\"system:\${mask"))
         assertTrue(icons.contains("if (s.shape == \"system\" && mask.isNotEmpty() && m != mask) refresh()"))
         assertTrue(src("Editing.kt").contains("app != null && s.icons[app.key] != null -> IconImage("))
