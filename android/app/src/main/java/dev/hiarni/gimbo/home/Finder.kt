@@ -77,10 +77,10 @@ object Calc {
         val e = q.replace('×', '*').replace('x', '*').replace('÷', '/').replace(',', '.')
         if (!Regex("\\d\\s*[+\\-*/^%]|[)%]\\s*[+\\-*/^]|\\(").containsMatchIn(e)) return null
         // Telefonnummern und Datumsangaben („0711-123456“, „2024-12-22“) sind keine Rechnung: nur Ziffern und Bindestriche,
-        // dabei eine Gruppe mit führender Null oder ein Datum; „100-20-5“ rechnet weiter
+        // dabei eine Gruppe mit führender Null oder ein ganzes Datum; „100-20-5“ und „1500-30“ rechnen weiter
         val t = e.trim()
         if (Regex("\\d+(-\\d+)+").matches(t) &&
-            (t.split('-').any { it.length > 1 && it[0] == '0' } || Regex("\\d{4}-\\d{1,2}(-\\d{1,2})?").matches(t))) return null
+            (t.split('-').any { it.length > 1 && it[0] == '0' } || Regex("\\d{4}-\\d{1,2}-\\d{1,2}").matches(t))) return null
         val v = runCatching { Parser(e).run() }.getOrNull() ?: return null
         if (!v.isFinite()) return null
         return query.trim() to format(v, locale)
