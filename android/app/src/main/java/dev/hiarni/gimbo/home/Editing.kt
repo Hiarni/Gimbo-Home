@@ -202,11 +202,12 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                     )
                 }
                 if (item != null && (swipe != item.swipe || swipeDown != item.swipeDown))
-                    Store.edit { l -> l.map { if (it.id == item.id) it.copy(swipe = swipe, swipeDown = swipeDown) else it } }
+                    Store.edit { l -> l.map { if (Layout.same(it, item)) it.copy(swipe = swipe, swipeDown = swipeDown) else it } }
             }
             item != null -> Store.edit { l ->
                 l.map {
-                    if (it.id != item.id) it
+                    // Nur dasselbe Element (inzwischen eine Sicherung geladen: die Nummer kann etwas anderes meinen)
+                    if (!Layout.same(it, item)) it
                     // Eine Verknüpfung hat keinen ermittelbaren Standardnamen: leer heißt dort „Namen behalten“ statt namenlos
                     else it.copy(label = if (it.kind == Kind.SHORTCUT && label.isEmpty()) it.label else label.takeIf { v -> v.isNotEmpty() && v != original }?.take(40), icon = icon,
                         swipe = if (it.inFolder) null else swipe, swipeDown = if (it.inFolder) null else swipeDown, cover = folder && cover)

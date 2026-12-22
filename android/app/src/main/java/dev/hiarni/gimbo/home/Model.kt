@@ -175,6 +175,12 @@ object Layout {
 
     fun nextId(items: List<Item>) = (items.maxOfOrNull { it.id } ?: 0) + 1
 
+    /** Nummer eines Platzhalters beim Ziehen (aus Übersicht oder Menü): keine gespeicherte trägt sie, [fromJson] lässt nur 0 und mehr zu. */
+    const val DRAG_ID = -1L
+
+    /** Dasselbe Element: gleiche Nummer und gleiches Ziel. Nach dem Laden einer Sicherung kann eine Nummer etwas anderes meinen. */
+    fun same(a: Item, b: Item) = a.id == b.id && a.kind == b.kind && a.pkg == b.pkg && a.cls == b.cls && a.user == b.user && a.shortcut == b.shortcut
+
     /** Nimmt [id] heraus: ein Ordner mit einem Eintrag löst sich auf, ein leerer verschwindet, ein entfernter nimmt seinen Inhalt mit. */
     fun remove(items: List<Item>, id: Long): List<Item> {
         val item = items.firstOrNull { it.id == id } ?: return items

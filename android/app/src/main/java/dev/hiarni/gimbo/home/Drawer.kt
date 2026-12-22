@@ -753,7 +753,7 @@ private fun DrawerApp(
                 val ch = g.cellH * g.unit
                 Offset(cw / 2f, ch / 2f) to androidx.compose.ui.unit.IntSize(cw.roundToInt(), ch.roundToInt())
             }
-            state.drag = Drag(Item(0, Kind.APP, pkg = app.pkg, cls = app.cls, user = app.serial), g0, s0, true)
+            state.drag = Drag(Item(Layout.DRAG_ID, Kind.APP, pkg = app.pkg, cls = app.cls, user = app.serial), g0, s0, true)
             state.drawer = 0f
         },
         onDrag = { state.pointer.value = it },

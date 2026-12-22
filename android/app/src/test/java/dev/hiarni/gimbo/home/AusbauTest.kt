@@ -1836,4 +1836,18 @@ class AusbauTest {
         assertTrue(a.contains("Store.setRestoredApps(restored - fresh.mapTo(HashSet()) { it.key })"))
         assertTrue(src("SettingsActivity.kt").contains("Apps.reconcile(pre); Apps.markRestored();"))
     }
+
+    @Test fun menueNachLadenDrehenUndNummerNull() {
+        val x = Item(7, Kind.APP, DESKTOP, 0, 0, 0, pkg = "x", cls = "X")
+        val y = Item(7, Kind.APP, DESKTOP, 0, 0, 0, pkg = "y", cls = "Y")
+        assertTrue(Layout.same(x, x.copy(label = "neu", x = 2)))
+        assertFalse(Layout.same(x, y))
+        assertTrue(Layout.DRAG_ID < 0)
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Overlays.kt").contains("Store.items.value.none { Layout.same(it, item) }"))
+        assertTrue(src("Editing.kt").contains("if (!Layout.same(it, item)) it"))
+        assertTrue(src("HomeActivity.kt").contains("if (diff and geometry != 0) { if (!state.menuDragging) state.menu = null; state.folderAt = null }"))
+        assertFalse(src("Drawer.kt").contains("Drag(Item(0,"))
+        assertFalse(src("Overlays.kt").contains("Item(0, Kind.SHORTCUT"))
+    }
 }

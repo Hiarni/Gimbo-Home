@@ -113,7 +113,8 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val app = m.app
     val close = { state.menu = null; state.menuDragging = false }
     // App oder Eintrag inzwischen weg (z. B. von außen deinstalliert): Menü zu, sonst legte es noch ein totes Symbol ab
-    val gone = (app != null && Apps.list.value.none { it.key == app.key }) || (item != null && Store.items.value.none { it.id == item.id })
+    // Nach dem Laden einer Sicherung kann dieselbe Nummer ein anderes Element sein: dann ebenfalls zu
+    val gone = (app != null && Apps.list.value.none { it.key == app.key }) || (item != null && Store.items.value.none { Layout.same(it, item) })
     androidx.compose.runtime.LaunchedEffect(gone) { if (gone && !state.menuDragging) close() }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -267,7 +268,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     .border(1.dp, c.outlineVariant, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
             ) {
                 // Antippen startet; ziehen legt die Verknüpfung dorthin, loslassen ohne Ziehen an den ersten freien Platz
-                fun pinned(sc: Shortcut) = Item(0, Kind.SHORTCUT, pkg = sc.info.`package`, user = target!!.third, shortcut = sc.info.id,
+                fun pinned(sc: Shortcut) = Item(Layout.DRAG_ID, Kind.SHORTCUT, pkg = sc.info.`package`, user = target!!.third, shortcut = sc.info.id,
                     label = (sc.info.shortLabel ?: sc.info.longLabel)?.toString())
                 for (sc in shortcuts) Row(
                     Modifier.fillMaxWidth().itemGestures(

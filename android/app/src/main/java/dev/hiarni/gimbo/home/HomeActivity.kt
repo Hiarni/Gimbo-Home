@@ -253,6 +253,10 @@ class HomeActivity : ComponentActivity() {
             android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
             (if (Build.VERSION.SDK_INT >= 31) android.content.pm.ActivityInfo.CONFIG_FONT_WEIGHT_ADJUSTMENT else 0)
         if (diff and mask != 0) Widgets.reinflate()
+        // Gedreht oder aufgeklappt: Menü und Ordnerlage hängen an alten Koordinaten (Aktion käme in eine andere Zelle)
+        val geometry = android.content.pm.ActivityInfo.CONFIG_ORIENTATION or android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE
+        if (diff and geometry != 0) { if (!state.menuDragging) state.menu = null; state.folderAt = null }
         // Namen und Sortierung der Apps hängen an der Sprache
         if (diff and android.content.pm.ActivityInfo.CONFIG_LOCALE != 0) Apps.reload()
         lastConfig = Configuration(newConfig)
