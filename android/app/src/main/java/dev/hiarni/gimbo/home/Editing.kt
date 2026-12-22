@@ -872,9 +872,11 @@ fun GroupAppsDialog(name: String, onClose: () -> Unit) {
         val known = Apps.list.value.map { it.key }.toSet()
         // Nicht gezeigte bleiben: Apps, die gerade fehlen, und gesperrte ausgeblendete
         val keys = apps.map { it.key }.toSet() + selected.filter { it !in known || (hiddenLocked() && it in s.hidden) }
-        Store.update { st ->
+        // Aus einer automatischen Gruppe wird eine eigene: höchstens 20 wie überall (mehr verlöre der nächste Start)
+        if (s.groups.none { it.first == name } && s.groups.size >= 20) Apps.toast(Apps.context, t("Höchstens 20 eigene Gruppen", "At most 20 own groups"))
+        else Store.update { st ->
             if (st.groups.any { it.first == name }) st.copy(groups = st.groups.map { if (it.first == name) name to keys else it })
-            else st.copy(groups = st.groups + (name to keys))
+            else st.copy(groups = (st.groups + (name to keys)).take(20))
         }
         onClose()
     }

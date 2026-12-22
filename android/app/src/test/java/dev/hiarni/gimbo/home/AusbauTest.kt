@@ -1389,7 +1389,7 @@ class AusbauTest {
         assertTrue(src("Drawer.kt").contains("s.groups.none { groupKey(it.first) == groupKey(a.first) }"))
         assertFalse(src("Drawer.kt").contains("UpdateDot("))
         assertTrue(src("SettingsActivity.kt").contains("items(pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) })"))
-        assertTrue(src("SettingsActivity.kt").contains("if (s.drawerStyle != \"pages\") Toggle(t(\"Überschriften\""))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.drawerStyle != \"pages\" && s.drawerRecent) Toggle(t(\"Überschriften\""))
         assertTrue(src("SettingsActivity.kt").contains("if (s.drawerStyle != \"pages\") Toggle(t(\"Apps nur im Ordner\""))
         assertTrue(src("Finder.kt").contains("\"groups\" to \"gruppen"))
         assertFalse(java.io.File("../../.github/workflows/build.yml").readText().contains("prerelease"))
@@ -1462,5 +1462,24 @@ class AusbauTest {
         val j = LauncherImport.fromHomeJson(json, 0) { _, c, _ -> c }!!
         assertFalse(j.subgrid)
         assertEquals(6, j.cols)
+    }
+
+    /** Kleinere Funde 27c530e: Bilder beim Laden, 20 Gruppen, Rechner mit „/“, Schalter ohne Wirkung, Gruppen-Ordner sortiert, Dateien-Hinweis. */
+    @Test fun kleinereFunde27c() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Store.kt").contains("fun restoreImages(images: Map<String, ByteArray>): Int"))
+        assertTrue(src("Store.kt").contains("if (!f.isFile) { left++; continue }"))
+        assertTrue(src("Editing.kt").contains("s.groups.none { it.first == name } && s.groups.size >= 20"))
+        val loc = java.util.Locale.GERMANY
+        assertNull(Calc.eval("0711/123456", loc))
+        assertNull(Calc.eval("12/24/2025", loc))
+        assertNotNull(Calc.eval("100/4", loc))
+        val set = src("SettingsActivity.kt")
+        assertTrue(set.contains("if (s.drawerStyle != \"pages\" && s.drawerRecent) Toggle(t(\"Überschriften\""))
+        assertTrue(set.contains("&& anyGroups || work) Choice(t(\"Aussehen der Tabs\""))
+        assertTrue(set.contains("\"Access missing: tap twice and allow storage\""))
+        val d = src("Drawer.kt")
+        assertTrue(d.contains("s.drawerSearchStyle == \"accent\" -> if (s.drawerSearchTint == \"accent\") auto else chosen"))
+        assertTrue(d.contains("name to it.sortedWith(cmp)"))
     }
 }

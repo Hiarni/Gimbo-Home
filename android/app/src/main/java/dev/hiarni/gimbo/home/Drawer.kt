@@ -248,10 +248,16 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         drawerApps(all, s, groups, if (searching) "" else tab, usage)
     }
     // Ordner der App-Übersicht: Gruppen mit mindestens einer sichtbaren App; deren Apps auf Wunsch nur im Ordner
-    val tiles = remember(folders, groups, all, s.hidden, s.protectHidden, tab, searching) {
+    val tiles = remember(folders, groups, all, s.hidden, s.protectHidden, tab, searching, s.drawerSort, s.drawerOrder, s.names, usage.takeIf { s.drawerSort == "used" }) {
         if (!folders || searching || tab.isNotEmpty()) emptyList()
-        // Eigens zugeordnete Apps stehen auch ausgeblendet in ihrer Gruppe (automatische Gruppen enthalten keine ausgeblendeten)
-        else groups.mapNotNull { (name, keys) -> all.filter { it.key in keys && (it.key !in s.hidden || !s.protectHidden) }.takeIf { it.isNotEmpty() }?.let { name to it } }
+        else {
+            // In der Reihenfolge der Übersicht (Sortieren), Symbol und geöffneter Ordner gleich; ausgeblendete ans Ende nach Namen
+            val order = drawerApps(all, s, groups, "", usage).withIndex().associate { it.value.key to it.index }
+            val c = java.text.Collator.getInstance()
+            val cmp = compareBy<AppInfo> { order[it.key] ?: Int.MAX_VALUE }.then { a, b -> c.compare(Apps.label(a), Apps.label(b)) }
+            // Eigens zugeordnete Apps stehen auch ausgeblendet in ihrer Gruppe (automatische Gruppen enthalten keine ausgeblendeten)
+            groups.mapNotNull { (name, keys) -> all.filter { it.key in keys && (it.key !in s.hidden || !s.protectHidden) }.takeIf { it.isNotEmpty() }?.let { name to it.sortedWith(cmp) } }
+        }
     }
     // Fällt die Kachel des offenen Ordners weg (letzte App ausgeblendet oder deinstalliert), schließt er, statt unsichtbar Zurück zu schlucken
     androidx.compose.runtime.LaunchedEffect(tiles, openGroup) { if (openGroup != null && tiles.none { it.first == openGroup }) openGroup = null }
@@ -409,7 +415,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 }
             }
             tiles.firstOrNull { it.first == openGroup }?.let { (name, apps) ->
-                val sorted = remember(apps, s.names) { java.text.Collator.getInstance().let { c -> apps.sortedWith { a, b -> c.compare(Apps.label(a), Apps.label(b)) } } }
+                val sorted = apps
                 // Wie ein Ordner des Startbildschirms: Hintergrund, Deckkraft und Stelle aus „Geöffneter Ordner“ (ohne Dock: „unten“ = über der Navigationsleiste)
                 val (panel, ink) = folderColors(s)
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.folderDim / 100f)).pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
@@ -495,7 +501,8 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
     }
     // Wie bei der Suchleiste: eine Farbe, die auf der Fläche kaum zu sehen wäre, weicht der passenden ([text] hebt sich vom Hintergrund ab)
     val ink = when {
-        s.drawerSearchStyle == "accent" -> if (s.drawerSearchTint == "white") chosen else auto
+        // Auf der Akzentfläche nur Akzent-Schrift unsichtbar, wie bei der Suchleiste des Startbildschirms
+        s.drawerSearchStyle == "accent" -> if (s.drawerSearchTint == "accent") auto else chosen
         s.drawerSearchTint == "accent" -> chosen
         kotlin.math.abs(chosen.luminance() - text.luminance()) > 0.5f -> auto
         else -> chosen

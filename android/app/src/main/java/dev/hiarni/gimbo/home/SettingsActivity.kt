@@ -865,7 +865,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         }
         if (s.drawerSort == "az" && s.drawerStyle != "pages") Toggle(t("Buchstabenleiste", "Letter index"), value = s.drawerLetters) { v -> set { it.copy(drawerLetters = v) } }
         // Im Stil „Seiten“ gibt es den oberen Bereich nicht
-        if (s.drawerStyle != "pages") Toggle(t("Überschriften", "Section titles"), t("„Zuletzt benutzt“ und „Alle Apps“ über den Bereichen", "“Recently used” and “All apps” above the sections"), s.drawerHeaders) { v -> set { it.copy(drawerHeaders = v) } }
+        // Überschriften gibt es nur mit „Apps oben“ (und nicht im Stil Seiten)
+        if (s.drawerStyle != "pages" && s.drawerRecent) Toggle(t("Überschriften", "Section titles"), t("„Zuletzt benutzt“ und „Alle Apps“ über den Bereichen", "“Recently used” and “All apps” above the sections"), s.drawerHeaders) { v -> set { it.copy(drawerHeaders = v) } }
     }
     Group(t("Apps oben", "Apps on top")) {
         Toggle(t("Anzeigen", "Show"), t("Deine wichtigsten Apps über der Liste", "Your key apps above the list"), s.drawerRecent) { v -> set { it.copy(drawerRecent = v) } }
@@ -920,7 +921,11 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             else denied(t("Zugriff auf Speicher unter App-Info › Berechtigungen erlauben", "Allow storage under App info › Permissions"))
         }
         Toggle(t("Dateien", "Files"),
-            if (s.searchFiles && !filesOk) t("Zugriff fehlt: zweimal antippen und „Zugriff auf alle Dateien“ erlauben", "Access missing: tap twice and allow “All files access”")
+            if (s.searchFiles && !filesOk) {
+                // Vor Android 11 gibt es „Zugriff auf alle Dateien“ nicht: dort fragt das Antippen nach dem Speicher
+                if (android.os.Build.VERSION.SDK_INT >= 30) t("Zugriff fehlt: zweimal antippen und „Zugriff auf alle Dateien“ erlauben", "Access missing: tap twice and allow “All files access”")
+                else t("Zugriff fehlt: zweimal antippen und den Speicher erlauben", "Access missing: tap twice and allow storage")
+            }
             else t("Sucht im Dateiindex des Geräts; liest nur Namen, nichts verlässt das Gerät", "Searches the device file index; reads names only, nothing leaves the device"),
             s.searchFiles) { v ->
             when {
@@ -947,7 +952,9 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             set { it.copy(drawerGroups = v) }
         }
         val work = remember { Apps.list.value.any { it.user != Apps.myUser } }
-        if (s.drawerGroups == "tabs" || s.drawerStyle == "pages" || work) Choice(t("Aussehen der Tabs", "Tab look"), s.drawerTabs, TAB_STYLE_NAMES) { v -> set { it.copy(drawerTabs = v) } }
+        // Tabs gibt es nur mit Gruppen (eigene oder automatische) oder Arbeitsprofil
+        val anyGroups = s.groups.isNotEmpty() || s.drawerAutoGroups
+        if ((s.drawerGroups == "tabs" || s.drawerStyle == "pages") && anyGroups || work) Choice(t("Aussehen der Tabs", "Tab look"), s.drawerTabs, TAB_STYLE_NAMES) { v -> set { it.copy(drawerTabs = v) } }
         if (s.drawerGroups == "folders") {
             if (s.drawerStyle != "pages") Toggle(t("Apps nur im Ordner", "Apps only in the folder"), t("Sonst stehen sie zusätzlich in der Liste", "Otherwise they also stay in the list"), s.drawerGroupHide) { v ->
                 set { it.copy(drawerGroupHide = v) }
@@ -956,7 +963,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         }
     }
     Group(t("Neue Apps und Kategorien", "New apps and categories")) {
-        Toggle(t("Neue Apps kennzeichnen", "Mark new apps"), t("Ein Punkt vor dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "A dot before the name until you open it from Gimbo Home (3 days at most)"), s.drawerNew) { v -> set { it.copy(drawerNew = v) } }
+        // Der Punkt steht vor dem Namen: ohne Namen gäbe es nichts zu sehen
+        if (s.drawerStyle == "list" || s.drawerLabels) Toggle(t("Neue Apps kennzeichnen", "Mark new apps"), t("Ein Punkt vor dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "A dot before the name until you open it from Gimbo Home (3 days at most)"), s.drawerNew) { v -> set { it.copy(drawerNew = v) } }
         Toggle(t("Automatische Gruppen", "Automatic groups"), t("Spiele, Fotos, Musik … nach der Angabe der App selbst", "Games, photos, music … as the app itself declares"), s.drawerAutoGroups) { v -> set { it.copy(drawerAutoGroups = v) } }
     }
     val openHidden = rememberUnlock { go("hidden") }
@@ -1741,12 +1749,14 @@ private fun BackupPage() {
         // Eigener Rahmen: wird die Seite währenddessen neu aufgebaut (Drehen beim Entsperren), läuft das Laden trotzdem
         if (data != null) RestoreScope.launch {
             // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen; geht das nicht, wird nichts ersetzt
-            val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) Store.restoreImages(images) } }
+            var lost = 0
+            val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) lost = Store.restoreImages(images) } }
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
             Store.restore(data); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
             pinNow()
             list = withContext(Dispatchers.IO) { Store.autoBackups() }
-            Apps.toast(ctx, t("Übernommen", "Restored"))
+            Apps.toast(ctx, if (lost == 0) t("Übernommen", "Restored")
+                else t("Übernommen, $lost eigene Bilder ließen sich nicht speichern (Speicher voll?)", "Restored, $lost custom images couldn't be saved (storage full?)"))
         }
     }
     val unlockRestore = rememberUnlock(restoreNow)

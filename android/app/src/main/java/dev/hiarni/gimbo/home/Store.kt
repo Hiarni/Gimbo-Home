@@ -189,7 +189,8 @@ object Store {
             var left = 0
             for (n in names.sorted()) {
                 val f = File(Icons.customDir, n)
-                if (!f.isFile) continue
+                // Fehlt die Datei (Speicher voll beim Wiederherstellen), zählt sie mit: die Hinweise zur Sicherung sagen es dann
+                if (!f.isFile) { left++; continue }
                 if (f.length() > 512 * 1024 || total + f.length() > MAX_IMAGES) { left++; continue }
                 val b = runCatching { f.readBytes() }.getOrNull() ?: run { left++; null } ?: continue
                 total += b.size
@@ -238,7 +239,9 @@ object Store {
      * Vorhandene gleichen Namens bleiben, wenn sie vollständig sind (Namen sind zufällig und eindeutig).
      * Erst in eine Zwischendatei, dann umbenennen: ein Abbruch hinterlässt kein halbes Bild, das später übersprungen würde.
      */
-    fun restoreImages(images: Map<String, ByteArray>) {
+    /** Liefert die Zahl der Bilder, die sich nicht schreiben ließen (etwa bei vollem Speicher). */
+    fun restoreImages(images: Map<String, ByteArray>): Int {
+        var failed = 0
         for ((n, b) in images) {
             val f = File(Icons.customDir, n)
             if (f.isFile && f.length() == b.size.toLong()) continue
@@ -246,8 +249,9 @@ object Store {
                 val tmp = File(Icons.customDir, "$n.part")
                 tmp.writeBytes(b)
                 if (!tmp.renameTo(f)) { tmp.delete(); error("rename") }
-            }
+            }.onFailure { failed++ }
         }
+        return failed
     }
 
     private val backups get() = File(dir, "backups").apply { mkdirs() }
