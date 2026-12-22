@@ -167,14 +167,18 @@ object Apps {
         val b = byApp(before)
         val n = byApp(now)
         var any = false
-        // Gespeicherte Verweise zählen nur, wenn die App zuvor ganz fehlte (Wechsel in zwei Meldungen, alte zuerst aus):
-        // sonst bekäme eine neue Start-Aktivität die Einstellungen einer längst entfernten
+        val at = android.os.SystemClock.elapsedRealtime()
+        for (app in b.keys - n.keys) goneAt[app] = at
+        // Gespeicherte Verweise zählen nur, wenn die App eben erst ganz fehlte (Wechsel in zwei Meldungen, alte zuerst aus):
+        // sonst bekäme eine neue Start-Aktivität die Einstellungen einer längst entfernten, nach einer Neuinstallation etwa
+        // das Ausblenden eines früheren zweiten Eintrags
         for ((app, cls) in n) {
             val was = b[app]
             if (was?.toSet() == cls.toSet()) continue
             val serial = app.second.toLongOrNull() ?: continue
             val hidden = Store.settings.value.hidden
-            any = retarget(app.first, serial, cls, was.orEmpty(), was == null) || any
+            val absent = was == null && goneAt.remove(app)?.let { at - it < 60_000L } == true
+            any = retarget(app.first, serial, cls, was.orEmpty(), absent) || any
             // Waren alle bisherigen Start-Aktivitäten ausgeblendet, gilt das auch für neue (zweites Symbol per Alias, erst an, dann alt aus):
             // sonst stünde eine geschützte App ohne Entsperren in Übersicht und Suche
             if (!was.isNullOrEmpty() && was.all { "${app.first}/$it#$serial" in hidden }) {
@@ -185,14 +189,28 @@ object Apps {
         return any
     }
 
-    /** Nach dem Wiederherstellen (Sicherung von vor einem Symbolwechsel): Verweise auf nicht mehr vorhandene Start-Aktivitäten umschlüsseln. Nur im Hauptthread. */
-    fun reconcile() {
-        val now = known ?: return
+    /** Nur im Hauptthread: wann eine App (Paket, Profil als Text) zuletzt ganz aus der Liste fiel. */
+    private val goneAt = HashMap<Pair<String, String>, Long>()
+
+    private fun installedByApp() = known.orEmpty().groupBy({ it.substringBefore('/') to it.substringAfterLast('#') }) { it.substringAfter('/').substringBeforeLast('#') }
+
+    /** Vor dem Wiederherstellen: je App die schon toten Verweise. Über sie hat der laufende Abgleich entschieden (etwa ein weggefallener zweiter Eintrag). */
+    fun staleRefs(): Map<Pair<String, String>, Set<String>> = installedByApp().mapNotNull { (app, cls) ->
+        app.second.toLongOrNull()?.let { serial -> app to (referenced(app.first, serial) - cls.toSet()) }
+    }.toMap()
+
+    /**
+     * Nach dem Wiederherstellen (Sicherung von vor einem Symbolwechsel): Verweise auf nicht mehr vorhandene Start-Aktivitäten umschlüsseln. Nur im Hauptthread.
+     * Nur, was das Wiederherstellen neu hereinbrachte ([before] von [staleRefs]), und nur, wenn die Sicherung die jetzige Start-Aktivität
+     * gar nicht kennt: kennt sie sie, war die tote ein zweiter Eintrag daneben und kein Vorgänger.
+     */
+    fun reconcile(before: Map<Pair<String, String>, Set<String>>) {
         var any = false
-        val n = now.groupBy({ it.substringBefore('/') to it.substringAfterLast('#') }) { it.substringAfter('/').substringBeforeLast('#') }
-        for ((app, cls) in n) app.second.toLongOrNull()?.let { serial ->
-            // Nur die toten Klassen als alt: ist die jetzige schon irgendwo erwähnt (Zähler), fände sich sonst kein Ziel
-            val stale = referenced(app.first, serial) - cls.toSet()
+        for ((app, cls) in installedByApp()) app.second.toLongOrNull()?.let { serial ->
+            // Ohne die Zähler: die gehören zum laufenden Gerät, nicht zur Sicherung
+            val refs = referenced(app.first, serial, usage = false)
+            if (refs.any { it in cls }) return@let
+            val stale = refs - before[app].orEmpty()
             if (stale.isNotEmpty()) any = retarget(app.first, serial, cls, stale.toList(), false) || any
         }
         if (any) Usage.flush()
@@ -231,7 +249,7 @@ object Apps {
     private val vanished = HashMap<Pair<String, Long>, Pair<Set<String>, Long>>()
 
     /** Klassen einer App, auf die Startbildschirm, Einstellungen oder Zähler noch zeigen. */
-    private fun referenced(pkg: String, serial: Long): Set<String> {
+    private fun referenced(pkg: String, serial: Long, usage: Boolean = true): Set<String> {
         val head = "$pkg/"
         val tail = "#$serial"
         fun cls(key: String?) = key?.takeIf { it.startsWith(head) && it.endsWith(tail) }?.removePrefix(head)?.removeSuffix(tail)
@@ -242,7 +260,7 @@ object Apps {
             listOf(it.swipe, it.swipeDown).forEach { a -> cls(a?.removePrefix(Action.APP))?.let(out::add) }
         }
         s.appKeys().forEach { k -> cls(k)?.let(out::add) }
-        Usage.data.value.keys.forEach { k -> cls(k)?.let(out::add) }
+        if (usage) Usage.data.value.keys.forEach { k -> cls(k)?.let(out::add) }
         if (serial == serial(myUser)) (s.icons.values + Store.items.value.mapNotNull { it.icon })
             .forEach { v -> v.removePrefix("app:").takeIf { v.startsWith("app:$pkg/") }?.removePrefix(head)?.let(out::add) }
         return out

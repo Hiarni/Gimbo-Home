@@ -1411,7 +1411,7 @@ class AusbauTest {
     @Test fun umschluesselnFolgefehler() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText().replace("\r\n", "\n")
         assertTrue(a.contains("val old = (before + recent + if (absent) referenced(pkg, serial) else emptySet()).distinct()"))
-        assertTrue(a.contains("was.orEmpty(), was == null)"))
+        assertTrue(a.contains("was.orEmpty(), absent)"))
         assertTrue(a.contains("if (!loaded) { waiting += from to to; return }"))
         val load = a.substringAfter("val nowKeys = st.keys.toSet()").substringBefore("then?.invoke")
         assertTrue(load.indexOf("retargetChanged(before, nowKeys)") < load.indexOf("Store.flush {"))
@@ -1505,8 +1505,8 @@ class AusbauTest {
         val a = src("Apps.kt")
         assertTrue(a.contains("was.all { \"\${app.first}/\$it#\$serial\" in hidden }"))
         assertTrue(a.contains("s.copy(hidden = s.hidden + add)"))
-        assertTrue(a.contains("fun reconcile()"))
-        assertEquals(2, Regex("Apps\\.reconcile\\(\\)").findAll(src("SettingsActivity.kt")).count())
+        assertTrue(a.contains("fun reconcile(before: Map<Pair<String, String>, Set<String>>)"))
+        assertEquals(2, Regex("Apps\\.reconcile\\(pre\\)").findAll(src("SettingsActivity.kt")).count())
     }
 
 
@@ -1572,5 +1572,15 @@ class AusbauTest {
         assertTrue(src("Apps.kt").contains("retarget(app.first, serial, cls, stale.toList(), false)"))
         assertTrue(src("SettingsActivity.kt").contains("if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith(\"group:\") }))"))
         assertEquals("A", Layout.retargetTo(listOf("A"), listOf("C")))
+    }
+
+    /** Audit 1632c05, 1: Wiederherstellen biegt nur neu hereingebrachte tote Einträge um und nur, wenn die Sicherung die jetzige nicht kennt; Neuinstallation erbt nichts. */
+    @Test fun umschluesselnNurNeueVerweise() {
+        val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue(a.contains("if (refs.any { it in cls }) return@let"))
+        assertTrue(a.contains("val stale = refs - before[app].orEmpty()"))
+        assertTrue(a.contains("referenced(app.first, serial, usage = false)"))
+        assertTrue(a.contains("goneAt.remove(app)?.let { at - it < 60_000L } == true"))
+        assertEquals(2, Regex("val pre = Apps\\.staleRefs\\(\\)").findAll(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()).count())
     }
 }

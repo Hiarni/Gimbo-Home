@@ -1678,10 +1678,11 @@ private fun BackupPage() {
                     }
                     val cur = Store.settings.value
                     val dockUsed = r.items.any { it.inDock }
+                    val pre = Apps.staleRefs()
                     Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
                         dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
                         dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
-                    Apps.reconcile(); Widgets.rebind(); Widgets.cleanup()
+                    Apps.reconcile(pre); Widgets.rebind(); Widgets.cleanup()
                     pinNow()
                     list = withContext(Dispatchers.IO) { Store.autoBackups() }
                     Apps.toast(ctx, t("Übernommen", "Imported"))
@@ -1761,7 +1762,8 @@ private fun BackupPage() {
             var lost = 0
             val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) lost = Store.restoreImages(images) } }
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
-            Store.restore(data); Apps.reconcile(); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
+            val pre = Apps.staleRefs()
+            Store.restore(data); Apps.reconcile(pre); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
             pinNow()
             list = withContext(Dispatchers.IO) { Store.autoBackups() }
             Apps.toast(ctx, if (lost == 0) t("Übernommen", "Restored")
