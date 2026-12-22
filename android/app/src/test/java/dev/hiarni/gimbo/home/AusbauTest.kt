@@ -1411,7 +1411,7 @@ class AusbauTest {
     @Test fun umschluesselnFolgefehler() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText().replace("\r\n", "\n")
         assertTrue(a.contains("val old = (before + recent + if (absent) referenced(pkg, serial) else emptySet()).distinct()"))
-        assertTrue(a.contains("b[app].orEmpty(), b[app] == null)"))
+        assertTrue(a.contains("was.orEmpty(), was == null)"))
         assertTrue(a.contains("if (!loaded) { waiting += from to to; return }"))
         val load = a.substringAfter("val nowKeys = st.keys.toSet()").substringBefore("then?.invoke")
         assertTrue(load.indexOf("retargetChanged(before, nowKeys)") < load.indexOf("Store.flush {"))
@@ -1496,5 +1496,16 @@ class AusbauTest {
         assertNull(Calc.eval("12/24/2025", loc))
         assertNull(Calc.eval("3/4/25", loc))
         assertNotNull(Calc.eval("60/3/10", loc))
+    }
+
+
+    /** Audit c67a003, 1+2: neue Start-Aktivität einer ganz ausgeblendeten App bleibt ausgeblendet; Wiederherstellen schlüsselt veraltete Verweise um. */
+    @Test fun schutzStartpunktUndWiederherstellen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val a = src("Apps.kt")
+        assertTrue(a.contains("was.all { \"\${app.first}/\$it#\$serial\" in hidden }"))
+        assertTrue(a.contains("s.copy(hidden = s.hidden + add)"))
+        assertTrue(a.contains("fun reconcile()"))
+        assertEquals(2, Regex("Apps\\.reconcile\\(\\)").findAll(src("SettingsActivity.kt")).count())
     }
 }

@@ -139,8 +139,31 @@ object Apps {
         var any = false
         // Gespeicherte Verweise zählen nur, wenn die App zuvor ganz fehlte (Wechsel in zwei Meldungen, alte zuerst aus):
         // sonst bekäme eine neue Start-Aktivität die Einstellungen einer längst entfernten
-        for ((app, cls) in n) if (b[app]?.toSet() != cls.toSet()) app.second.toLongOrNull()?.let { any = retarget(app.first, it, cls, b[app].orEmpty(), b[app] == null) || any }
+        for ((app, cls) in n) {
+            val was = b[app]
+            if (was?.toSet() == cls.toSet()) continue
+            val serial = app.second.toLongOrNull() ?: continue
+            val hidden = Store.settings.value.hidden
+            any = retarget(app.first, serial, cls, was.orEmpty(), was == null) || any
+            // Waren alle bisherigen Start-Aktivitäten ausgeblendet, gilt das auch für neue (zweites Symbol per Alias, erst an, dann alt aus):
+            // sonst stünde eine geschützte App ohne Entsperren in Übersicht und Suche
+            if (!was.isNullOrEmpty() && was.all { "${app.first}/$it#$serial" in hidden }) {
+                val add = (cls - was.toSet()).map { "${app.first}/$it#$serial" }
+                if (add.isNotEmpty()) Store.update { s -> s.copy(hidden = s.hidden + add) }
+            }
+        }
         return any
+    }
+
+    /** Nach dem Wiederherstellen (Sicherung von vor einem Symbolwechsel): Verweise auf nicht mehr vorhandene Start-Aktivitäten umschlüsseln. Nur im Hauptthread. */
+    fun reconcile() {
+        val now = known ?: return
+        var any = false
+        val n = now.groupBy({ it.substringBefore('/') to it.substringAfterLast('#') }) { it.substringAfter('/').substringBeforeLast('#') }
+        for ((app, cls) in n) app.second.toLongOrNull()?.let { serial ->
+            if ((referenced(app.first, serial) - cls.toSet()).isNotEmpty()) any = retarget(app.first, serial, cls, emptyList(), true) || any
+        }
+        if (any) Usage.flush()
     }
 
     /**
