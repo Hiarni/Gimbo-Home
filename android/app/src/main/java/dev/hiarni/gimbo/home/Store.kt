@@ -86,10 +86,12 @@ object Store {
     }
 
     /** Sofort schreiben (z. B. wenn die App in den Hintergrund geht); läuft im Hintergrund-Thread. */
-    fun flush() {
+    fun flush(then: (() -> Unit)? = null) {
         if (!::dir.isInitialized) return
         io.removeCallbacks(write)
         io.post(write)
+        // [then] läuft erst, wenn der Stand geschrieben ist
+        then?.let { io.post(it) }
     }
 
     /** Nur in [folderIo] benutzt. */

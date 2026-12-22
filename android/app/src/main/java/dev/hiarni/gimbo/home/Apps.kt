@@ -117,12 +117,13 @@ object Apps {
         val before = known ?: runCatching { knownFile.takeIf { it.isFile }?.readLines()?.toSet() }.getOrNull()
         val nowKeys = st.keys.toSet()
         known = nowKeys
-        if (nowKeys != before) runCatching { val tmp = java.io.File(knownFile.path + ".tmp"); tmp.writeText(nowKeys.joinToString("\n")); tmp.renameTo(knownFile) }
         main.post {
             val old = list.value
             list.value = sorted
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
-            if (before != null) retargetChanged(before, nowKeys)
+            if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
+            // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
+            if (nowKeys != before) Store.flush { runCatching { val tmp = java.io.File(knownFile.path + ".tmp"); tmp.writeText(nowKeys.joinToString("\n")); tmp.renameTo(knownFile) } }
             then?.invoke(old, sorted)
         }
     }
@@ -131,28 +132,33 @@ object Apps {
     private val knownFile by lazy { java.io.File(app.filesDir, "apps-known.txt") }
 
     /** Je Paket und Profil, deren Start-Aktivitäten sich geändert haben: Einträge und Einstellungen umschlüsseln. */
-    private fun retargetChanged(before: Set<String>, now: Set<String>) {
+    private fun retargetChanged(before: Set<String>, now: Set<String>): Boolean {
         fun byApp(keys: Set<String>) = keys.groupBy({ it.substringBefore('/') to it.substringAfterLast('#') }) { it.substringAfter('/').substringBeforeLast('#') }
         val b = byApp(before)
         val n = byApp(now)
-        for ((app, cls) in n) if (b[app]?.toSet() != cls.toSet()) app.second.toLongOrNull()?.let { retarget(app.first, it, cls, b[app].orEmpty()) }
+        var any = false
+        // Gespeicherte Verweise zählen nur, wenn die App zuvor ganz fehlte (Wechsel in zwei Meldungen, alte zuerst aus):
+        // sonst bekäme eine neue Start-Aktivität die Einstellungen einer längst entfernten
+        for ((app, cls) in n) if (b[app]?.toSet() != cls.toSet()) app.second.toLongOrNull()?.let { any = retarget(app.first, it, cls, b[app].orEmpty(), b[app] == null) || any }
+        return any
     }
 
     /**
      * Neue Start-Aktivität (Symbolwechsel per Alias, umbenannt im Update): Einträge und Einstellungen zeigen auf die neue statt leer zu bleiben.
      * Alt ist, was zuvor startbar war oder noch irgendwo gespeichert ist: so klappt es auch, wenn Android den Wechsel in zwei Meldungen schickt.
      */
-    private fun retarget(pkg: String, serial: Long, now: List<String>, before: List<String>) {
-        val old = (before + referenced(pkg, serial)).distinct()
-        val to = Layout.retargetTo(now, old) ?: return
+    private fun retarget(pkg: String, serial: Long, now: List<String>, before: List<String>, absent: Boolean): Boolean {
+        val old = if (absent) (before + referenced(pkg, serial)).distinct() else before
+        val to = Layout.retargetTo(now, old) ?: return false
         val from = (old - now.toSet()).map { "$pkg/$it#$serial" }.toSet()
-        if (from.isEmpty()) return
+        if (from.isEmpty()) return false
         // „Symbol einer anderen App“ gilt nur fürs eigene Profil
         val mine = serial == serial(myUser)
         Store.edit { Layout.retarget(it, pkg, serial, now, old, mine) }
         // Eigener Name, eigenes Symbol, Ausblenden, Reihenfolge, Gruppen, Gesten und Knöpfe hängen am Schlüssel: mitnehmen
         Store.update { it.rekeyed(from, "$pkg/$to#$serial", mine) }
         Usage.rekey(from, "$pkg/$to#$serial")
+        return true
     }
 
     /** Klassen einer App, auf die Startbildschirm, Einstellungen oder Zähler noch zeigen. */
@@ -360,6 +366,9 @@ object Usage {
         main.post {
             val now = data.value
             data.value = m + now.mapValues { (k, v) -> m[k]?.let { o -> (o.first + v.first) to maxOf(o.second, v.second) } ?: v }
+            loaded = true
+            waiting.forEach { (from, to) -> rekey(from, to) }
+            waiting.clear()
         }
     }
 
@@ -368,7 +377,12 @@ object Usage {
 
     /** App ganz deinstalliert: ihre Starts vergessen, eine Neuinstallation fängt bei null an. */
     /** Starts einer App unter neuem Schlüssel weiterführen (neue Start-Aktivität): Zähler addiert, letzte Nutzung die neuere. */
+    /** Nur im Hauptthread: Umschlüsseln vor dem Laden der Datei wartet darauf, sonst kämen die alten Zähler danach unter dem alten Schlüssel zurück. */
+    private var loaded = false
+    private val waiting = ArrayList<Pair<Set<String>, String>>()
+
     fun rekey(from: Set<String>, to: String) {
+        if (!loaded) { waiting += from to to; return }
         val old = data.value.filterKeys { it in from }
         if (old.isEmpty()) return
         val merged = (old.values + listOfNotNull(data.value[to])).reduce { a, b -> (a.first + b.first) to maxOf(a.second, b.second) }

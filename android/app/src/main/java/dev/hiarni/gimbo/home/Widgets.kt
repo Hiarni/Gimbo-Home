@@ -229,7 +229,8 @@ object Widgets {
         return prefs().getString("pinWidgets", null).orEmpty().split(',').mapNotNull { e ->
             val (i, at) = e.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
             val id = i.toIntOrNull() ?: return@mapNotNull null
-            val time = at.toLongOrNull()?.takeIf { now - it in 0..86_400_000L } ?: return@mapNotNull null
+            // Springt die Uhr zurück, bleibt der Schutz
+            val time = at.toLongOrNull()?.takeIf { now - it <= 86_400_000L } ?: return@mapNotNull null
             id to time
         }.toMap()
     }

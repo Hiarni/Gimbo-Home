@@ -1355,8 +1355,8 @@ class AusbauTest {
         assertEquals("app:p/p.A2", s.icons["q/q.M#0"])
         assertTrue(Settings(doubleTap = Action.APP + "p/p.A1#0").appKeys().contains("p/p.A1#0"))
         val apps = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
-        assertTrue(apps.contains("val old = (before + referenced(pkg, serial)).distinct()"))
-        assertTrue(apps.contains("if (before != null) retargetChanged(before, nowKeys)"))
+        assertTrue(apps.contains("val old = if (absent) (before + referenced(pkg, serial)).distinct() else before"))
+        assertTrue(apps.contains("if (before != null && retargetChanged(before, nowKeys))"))
     }
 
     /** Sicherungsordner mit zwei Geräten: Kennung gleich oben, fremde Hauptdatei bleibt, diese Installation schreibt in eine eigene; Hinweis gleich nach dem Beiseitelegen. */
@@ -1378,7 +1378,7 @@ class AusbauTest {
         assertFalse(pin.contains("Widgets.pinId()"))
         val w = java.io.File("src/main/java/dev/hiarni/gimbo/home/Widgets.kt").readText()
         assertTrue(w.contains("@Synchronized fun pinIds(): Set<Int> = pins().keys"))
-        assertTrue(w.contains("now - it in 0..86_400_000L"))
+        assertTrue(w.contains("now - it <= 86_400_000L"))
     }
 
     /** Kleinere Funde f33a6f9: Verknüpfungsname, Widget-Menü, Gruppen nach Sprachwechsel, Sortierung, Schalter im Stil Seiten, Suche, toter Code. */
@@ -1405,5 +1405,16 @@ class AusbauTest {
     @Test fun autoAddOhneAusgeblendete() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
         assertTrue(a.contains("autoAdded).filterNot { it.key in hidden }"))
+    }
+
+    /** Umschlüsseln: alte Verweise nur, wenn die App zuvor fehlte; Zähler warten aufs Laden; bekannte Liste erst nach dem Speichern. */
+    @Test fun umschluesselnFolgefehler() {
+        val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText().replace("\r\n", "\n")
+        assertTrue(a.contains("val old = if (absent) (before + referenced(pkg, serial)).distinct() else before"))
+        assertTrue(a.contains("b[app].orEmpty(), b[app] == null)"))
+        assertTrue(a.contains("if (!loaded) { waiting += from to to; return }"))
+        val load = a.substringAfter("val nowKeys = st.keys.toSet()").substringBefore("then?.invoke")
+        assertTrue(load.indexOf("retargetChanged(before, nowKeys)") < load.indexOf("Store.flush {"))
+        assertFalse(load.substringBefore("main.post").contains("writeText"))
     }
 }
