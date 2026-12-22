@@ -81,7 +81,9 @@ class HomeState {
     /** Widget, dessen Rand gerade eingestellt wird. */
     var widgetPad by mutableStateOf<Item?>(null)
     /** Ordner mit Inhalt auf „Entfernen“ gezogen: erst nachfragen. */
-    var removeFolder by mutableStateOf<Item?>(null)
+    var removeAsk by mutableStateOf<Item?>(null)
+    /** Gruppe der App-Übersicht, deren Auflösen gerade bestätigt werden soll. */
+    var removeGroup by mutableStateOf<String?>(null)
     var widgets by mutableStateOf(false)
     /** Eigene Reihenfolge der App-Übersicht wird gerade bearbeitet. */
     var drawerEdit by mutableStateOf(false)
@@ -211,7 +213,8 @@ class HomeState {
         pickFolder = null
         pickGroup = null
         widgetPad = null
-        removeFolder = null
+        removeAsk = null
+        removeGroup = null
     }
 
     /** Was eine Aktion auf dem Startbildschirm selbst öffnet (alles andere erledigt [Actions.run]). */
@@ -230,7 +233,7 @@ class HomeState {
     fun back(scope: CoroutineScope): Boolean = when {
         edit != null || addAction != null || groupApp != null -> { edit = null; addAction = null; groupApp = null; true }
         menu != null -> { menu = null; true }
-        removeFolder != null -> { removeFolder = null; true }
+        removeAsk != null || removeGroup != null -> { removeAsk = null; removeGroup = null; true }
         resize != null -> { resize = null; true }
         widgets -> { widgets = false; true }
         overview -> { overview = false; true }

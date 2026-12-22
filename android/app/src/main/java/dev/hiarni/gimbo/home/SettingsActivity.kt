@@ -1081,18 +1081,7 @@ private fun GroupsPage() {
             }) { Text(t("Anlegen", "Add")) }
         }
     }
-    removing?.let { name ->
-        GimboDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(t("Gruppe „$name“ löschen?", "Delete group “$name”?")) },
-            text = { Text(t("Die Apps bleiben, nur die Gruppe, ihre Zuordnungen und ihre Farbe gehen.", "The apps stay; only the group, its assignments and its color go.")) },
-            confirmButton = { DialogButton(t("Löschen", "Delete"), onClick = {
-                removing = null
-                set { it.copy(groups = it.groups.filter { g -> g.first != name }, icons = it.icons - groupKey(name)) }
-            }) },
-            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { removing = null }) },
-        )
-    }
+    removing?.let { name -> RemoveGroupDialog(name) { removing = null } }
     editing?.let { name -> GroupAppsDialog(name) { editing = null } }
 }
 

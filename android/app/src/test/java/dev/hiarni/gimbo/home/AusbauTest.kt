@@ -1436,7 +1436,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val home = src("Home.kt")
         assertFalse(home.contains("p.y < state.geo.barBottom"))
-        assertTrue(Regex("isNotEmpty\\(\\)\\) state\\.removeFolder = d\\.item\\s").containsMatchIn(home))
+        assertTrue(Regex("isNotEmpty\\(\\)\\) state\\.removeAsk = d\\.item\\s").containsMatchIn(home))
         assertTrue(home.contains("own = if (up) hit?.takeIf { it.kind == Kind.FOLDER && it.cover }?.let { OPEN_FOLDER } ?: hit?.swipe"))
         val ov = src("Overlays.kt")
         assertTrue(ov.contains("if (entries.isEmpty() && target == null)"))
@@ -2026,8 +2026,8 @@ class AusbauTest {
         val o = java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText()
         assertTrue(o.contains("Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label }"))
         assertTrue(o.contains("if (asked != null && found == null) close()"))
-        assertTrue(o.contains("stillThere(state.removeFolder) { state.removeFolder = null }?.let { f ->"))
-        assertFalse(o.contains("state.removeFolder?.let { id -> Store.items.value.firstOrNull { it.id == id } }"))
+        assertTrue(o.contains("stillThere(state.removeAsk) { state.removeAsk = null }?.let { f ->"))
+        assertFalse(o.contains("state.removeAsk?.let { id -> Store.items.value.firstOrNull { it.id == id } }"))
         // Nach dem Laden einer Sicherung: gleiche Nummer, aber ein Symbol, kein Ordner
         val f = Item(7, Kind.FOLDER, DESKTOP, 0, 0, 0, label = "Spiele")
         assertFalse(Layout.same(Item(7, Kind.APP, DESKTOP, 0, 0, 0, pkg = "a", cls = "a.M"), f))
@@ -2653,5 +2653,20 @@ class AusbauTest {
         assertTrue(v.contains("if (own != null && !gone) {"))
         assertTrue(v.contains("icon to (gone && icon == null)"))
         assertTrue(src("Home.kt").contains("\"Next widget, \${idx + 1} of \${stack.size}\""))
+    }
+
+    /** Löschen mit Rückfrage: Gruppe im Menü wie in den Einstellungen (ein Dialog), Stapel wie ein Ordner; Zurück schließt sie. */
+    @Test fun rueckfrageGruppeUndStapel() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        val o = src("Overlays.kt")
+        assertFalse(o.contains("groups = st.groups.filter { it.first != g }"))
+        assertTrue(o.contains("state.removeGroup?.let { g -> RemoveGroupDialog(g) { state.removeGroup = null } }"))
+        assertTrue(o.contains("if (stack.size > 1) state.removeAsk = item else removeItem(item)"))
+        assertTrue(src("SettingsActivity.kt").contains("removing?.let { name -> RemoveGroupDialog(name) { removing = null } }"))
+        // Alles Offene schließen (Sicherung geladen) nimmt auch die Rückfragen mit
+        val st = HomeState()
+        st.removeAsk = Item(1, Kind.WIDGET); st.removeGroup = "Spiele"
+        st.closeOverlays()
+        assertNull(st.removeAsk); assertNull(st.removeGroup)
     }
 }

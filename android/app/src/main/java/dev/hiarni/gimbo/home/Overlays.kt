@@ -137,7 +137,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(group = g) })
                 add(Entry(Ic.Apps, t("Apps auswählen", "Select apps")) { close(); state.pickGroup = g })
                 if (s.groups.any { it.first == g }) add(Entry(Ic.Close, t("Gruppe auflösen", "Ungroup")) {
-                    close(); Store.update { st -> st.copy(groups = st.groups.filter { it.first != g }, icons = st.icons - groupKey(g)) }
+                    close(); state.removeGroup = g
                 })
             }
             item == null && app == null -> {
@@ -199,7 +199,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == item.page && it.x == item.x && it.y == item.y }
                         ?.let { state.stackIndex.remove(it.id) }
                 })
-                if (!s.lockLayout) add(Entry(Ic.Close, if (stack.size > 1) t("Stapel entfernen", "Remove stack") else t("Entfernen", "Remove")) { close(); removeItem(item) })
+                if (!s.lockLayout) add(Entry(Ic.Close, if (stack.size > 1) t("Stapel entfernen", "Remove stack") else t("Entfernen", "Remove")) {
+                    close(); if (stack.size > 1) state.removeAsk = item else removeItem(item)
+                })
             }
             item?.kind == Kind.FOLDER -> {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
@@ -833,15 +835,18 @@ fun Dialogs(state: HomeState) {
             state.pickGroup?.let { g -> GroupAppsDialog(g) { state.pickGroup = null } }
         }
         stillThere(state.widgetPad) { state.widgetPad = null }?.let { w -> WidgetPadDialog(w.id) { state.widgetPad = null } }
-        // Ein Ordner nimmt beim Entfernen seinen ganzen Inhalt mit: wie beim Entfernen einer Seite erst fragen
-        stillThere(state.removeFolder) { state.removeFolder = null }?.let { f ->
-            val name = f.label?.takeIf { it.isNotBlank() } ?: t("Ordner", "Folder")
+        state.removeGroup?.let { g -> RemoveGroupDialog(g) { state.removeGroup = null } }
+        // Ein Ordner nimmt beim Entfernen seinen ganzen Inhalt mit, ein Stapel alle Widgets: wie beim Entfernen einer Seite erst fragen
+        stillThere(state.removeAsk) { state.removeAsk = null }?.let { f ->
+            val stack = f.kind == Kind.WIDGET
+            val name = if (stack) t("Stapel", "Stack") else f.label?.takeIf { it.isNotBlank() } ?: t("Ordner", "Folder")
             GimboDialog(
-                onDismissRequest = { state.removeFolder = null },
+                onDismissRequest = { state.removeAsk = null },
                 title = { Text(t("„$name“ entfernen?", "Remove “$name”?")) },
-                text = { Text(t("Alles im Ordner wird mit entfernt (Apps bleiben installiert).", "Everything in the folder is removed too (apps stay installed).")) },
-                confirmButton = { DialogButton(t("Entfernen", "Remove"), onClick = { state.removeFolder = null; removeItem(f) }) },
-                dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { state.removeFolder = null }) },
+                text = { Text(if (stack) t("Alle Widgets darin werden entfernt und müssten neu eingerichtet werden.", "All widgets in it are removed and would have to be set up again.")
+                    else t("Alles im Ordner wird mit entfernt (Apps bleiben installiert).", "Everything in the folder is removed too (apps stay installed).")) },
+                confirmButton = { DialogButton(t("Entfernen", "Remove"), onClick = { state.removeAsk = null; removeItem(f) }) },
+                dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { state.removeAsk = null }) },
             )
         }
         state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->

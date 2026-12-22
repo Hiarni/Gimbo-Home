@@ -988,7 +988,7 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
                     state.stackIndex.remove(d.item.id)
                     Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == d.item.page && it.x == d.item.x && it.y == d.item.y }
                         ?.let { state.stackIndex.remove(it.id) }
-                } else if (d.item.kind == Kind.FOLDER && Layout.children(Store.items.value, d.item.id).isNotEmpty()) state.removeFolder = d.item
+                } else if (d.item.kind == Kind.FOLDER && Layout.children(Store.items.value, d.item.id).isNotEmpty()) state.removeAsk = d.item
                 else removeItem(d.item)
             }
             "info" -> Apps.details(ctx, d.item.pkg, d.item.cls, d.item.user)

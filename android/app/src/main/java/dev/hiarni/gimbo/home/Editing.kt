@@ -901,6 +901,21 @@ fun FolderAppsDialog(folderId: Long, onClose: () -> Unit) {
     }
 }
 
+/** Vor dem Löschen einer Gruppe fragen, in den Einstellungen und im Menü der App-Übersicht. */
+@Composable
+fun RemoveGroupDialog(name: String, onClose: () -> Unit) {
+    GimboDialog(
+        onDismissRequest = onClose,
+        title = { Text(t("Gruppe „$name“ löschen?", "Delete group “$name”?")) },
+        text = { Text(t("Die Apps bleiben, nur die Gruppe, ihre Zuordnungen und ihre Farbe gehen.", "The apps stay; only the group, its assignments and its color go.")) },
+        confirmButton = { DialogButton(t("Löschen", "Delete"), onClick = {
+            onClose()
+            Store.update { it.copy(groups = it.groups.filter { g -> g.first != name }, icons = it.icons - groupKey(name)) }
+        }) },
+        dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = onClose) },
+    )
+}
+
 /** Apps einer Gruppe der App-Übersicht wählen; eine automatische Gruppe wird dadurch zur eigenen. */
 @Composable
 fun GroupAppsDialog(name: String, onClose: () -> Unit) {
