@@ -818,7 +818,7 @@ class AusbauTest {
     @Test fun ordnerSicherungUndGehalteneWidgets() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val store = src("Store.kt")
-        assertTrue(store.contains("if (old == null && only != null)"))
+        assertTrue(store.contains("if (only != null) {"))
         assertTrue(store.contains("if (settings.value.backupFolder == s.backupFolder) folderError.value = err"))
         assertTrue(store.contains("post { Widgets.cleanup(items.value) }"))
         assertTrue(Regex("deleteBackup\\(it\\) }\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
@@ -870,5 +870,15 @@ class AusbauTest {
         val drawer = src("Drawer.kt")
         assertTrue(drawer.contains("it.user != Apps.myUser && it.key !in s.hidden"))
         assertTrue(drawer.contains("groups.filter { (_, keys) -> all.any { it.key in keys"))
+    }
+
+    /** Ordner-Sicherung schreibt nie in eine liegengebliebene Datei; entfernte Widgets eines gehaltenen Stands bleiben verbunden. */
+    @Test fun ordnerNieInKopieUndGehalteneIds() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val store = src("Store.kt")
+        assertTrue(store.contains("if (only != null) {"))
+        assertTrue(store.contains("val tmp = DocumentsContract.createDocument(cr, parent, \"application/json\", tmpName)"))
+        assertFalse(store.contains("leftover?.first"))
+        assertTrue(src("Widgets.kt").contains("if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) }"))
     }
 }

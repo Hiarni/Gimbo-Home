@@ -176,7 +176,8 @@ object Widgets {
         views.remove(id)
         shots.remove(id)
         shotAt.remove(id)
-        runCatching { host.deleteAppWidgetId(id) }
+        // Hält ein Stand vor Umzug/Laden die ID, bleibt sie verbunden (Zurücknehmen bringt das Widget samt Einrichtung zurück); frei gibt sie dann [cleanup]
+        if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) }
     }
 
     /** Bild für die Seitenübersicht und Doppel beim endlosen Blättern: frisch aus der Ansicht, sonst das zuletzt gemachte. */

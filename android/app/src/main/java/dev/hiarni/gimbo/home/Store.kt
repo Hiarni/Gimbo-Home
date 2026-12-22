@@ -342,20 +342,21 @@ object Store {
             runCatching { DocumentsContract.renameDocument(cr, l.first, name) }.getOrNull()?.let { old = it to l.second; leftover = null }
         }
         val only = leftover
-        if (old == null && only != null) {
-            // Umbenennen ging nicht: die liegengebliebene Datei ist die einzige Sicherung, also nie hineinschreiben.
-            // Die neue Hauptdatei daneben schreiben, erst wenn sie ganz ist, die alte entfernen
-            val main = DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
+        if (only != null) {
+            // Die liegengebliebene neue Datei ist vollständig und vielleicht die einzige heile Kopie (die Hauptdatei fehlt
+            // oder ist halb überschrieben): nie hineinschreiben. Die Hauptdatei schreiben, erst wenn sie ganz ist, die andere entfernen
+            val made = old == null
+            val main = old?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
             val failed = runCatching { cr.openOutputStream(main, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
-            if (failed != null) { runCatching { DocumentsContract.deleteDocument(cr, main) }; throw failed }
+            if (failed != null) { if (made) runCatching { DocumentsContract.deleteDocument(cr, main) }; throw failed }
             runCatching { DocumentsContract.deleteDocument(cr, only.first) }
             return
         }
-        val tmp = leftover?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
+        val tmp = DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
         val failed = runCatching { cr.openOutputStream(tmp, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
         if (failed != null) { runCatching { DocumentsContract.deleteDocument(cr, tmp) }; throw failed }
         // Flags der neuen Datei erst jetzt abfragen (eben angelegt: nicht in der Liste)
-        val flags = leftover?.second ?: cr.query(tmp, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } ?: 0
+        val flags = cr.query(tmp, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } ?: 0
         val prev = old
         val canSwap = flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0 &&
             (prev == null || prev.second and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0)
