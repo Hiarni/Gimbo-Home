@@ -56,7 +56,8 @@ object IconStyle {
         val h = when (color) { "mint" -> 162f; "violet" -> 252f; "coral" -> 4f; "sand" -> 38f; "slate" -> 222f; else -> 224f }
         val sat = if (color == "slate") 0.12f else 1f
         return if (dark) Color.HSVToColor(floatArrayOf(h, 0.55f * sat, 0.31f)) to Color.HSVToColor(floatArrayOf(h, 0.25f * sat, 0.97f))
-        else Color.HSVToColor(floatArrayOf(h, 0.10f * sat, 0.97f)) to Color.HSVToColor(floatArrayOf(h, 0.62f * sat, 0.66f))
+        // Hell: Minze, Sand und Schiefer dunkler, damit das Zeichen wie bei den übrigen mindestens 4,5 : 1 Kontrast hat
+        else Color.HSVToColor(floatArrayOf(h, 0.10f * sat, 0.97f)) to Color.HSVToColor(floatArrayOf(h, 0.62f * sat, when (color) { "mint" -> 0.48f; "sand" -> 0.52f; "slate" -> 0.46f; else -> 0.66f }))
     }
 
     /** Sanfte Fläche im Farbton der App, Zeichen im selben Ton kräftiger; farblose Apps neutral. */

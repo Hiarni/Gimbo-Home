@@ -888,7 +888,7 @@ class AusbauTest {
 
     /** Geänderte Darstellung (Abzeichen bei eigenem Symbol) löst die alten Bilder auf der Platte ab. */
     @Test fun symbolBilderNeu() {
-        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText().contains("private const val RENDER = 4"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText().contains("private const val RENDER = "))
     }
 
     /** Endlos-Blättern beim Ziehen bleibt nahe der Ausgangsseite; Seitenzahl ändert sich mit dem Aufräumen; Hintergrund nur bei Änderung. */
@@ -2401,5 +2401,23 @@ class AusbauTest {
         assertTrue(src("IconStyle.kt").contains("if (!fit(m, c, px)) fit(full, c, px) else full.recycle()"))
         assertTrue(src("Icons.kt").contains("if (!disk.isDirectory) disk.mkdirs()"))
         assertTrue(src("HomeActivity.kt").contains("Updater.cleanup(this); LauncherImport.cleanup(this)"))
+    }
+
+    /** Kontrast: Gimbo-Symbole in allen Farben lesbar, „Einfarbig“ hell mit dunklerem Zeichen, alte Bilder auf der Platte abgelöst. */
+    @Test fun symbolKontrast() {
+        for (hex in Glyphs.COLORS) {
+            val c = (0xFF000000 or hex.toLong(16)).toInt()
+            for (style in listOf("fill", "tonal")) {
+                val (bg, fg) = Glyphs.colors(c, style)
+                assertTrue("$hex $style", Glyphs.contrast(bg, fg) >= 3f)
+            }
+        }
+        // Gelb bekommt ein dunkles Zeichen, Blau behält das weiße
+        assertEquals(0xFF1E2330.toInt(), Glyphs.colors(0xFFE0A32E.toInt(), "fill").second)
+        assertEquals(0xFFFFFFFF.toInt(), Glyphs.colors(0xFF4A68C9.toInt(), "fill").second)
+        assertEquals(21f, Glyphs.contrast(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), 0.01f)
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("IconStyle.kt").contains("""when (color) { "mint" -> 0.48f; "sand" -> 0.52f; "slate" -> 0.46f; else -> 0.66f }"""))
+        assertTrue(src("Icons.kt").contains("private const val RENDER = 5"))
     }
 }

@@ -110,7 +110,7 @@ object Icons {
     private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
 
     /** Bei jeder Änderung an der Darstellung erhöhen, sonst zeigt die Platte nach dem Update alte Bilder. */
-    private const val RENDER = 4 // 4: Arbeitsprofil-Abzeichen auch bei eigenem Symbol
+    private const val RENDER = 5 // 5: Kontrast von „Einfarbig“ hell und der Gimbo-Symbole
 
     private fun diskName(key: String, app: String, stamp: Long, id: String, dk: Boolean): String {
         val s = Store.settings.value

@@ -90,9 +90,28 @@ object Glyphs {
 
     /** Fläche und Zeichen eines Stils (ARGB). */
     fun colors(color: Int, style: String): Pair<Int, Int> = when (style) {
-        "tonal" -> mix(0xFFFFFFFF.toInt(), color, 0.16f) to color
-        "dark" -> 0xFF1E2330.toInt() to mix(color, 0xFFFFFFFF.toInt(), 0.25f)
-        else -> color to 0xFFFFFFFF.toInt()
+        // Helle Fläche: zu blasse Zeichen (Gelb, Orange, Türkis …) schrittweise abdunkeln, bis sie 3 : 1 erreichen
+        "tonal" -> mix(0xFFFFFFFF.toInt(), color, 0.16f).let { bg ->
+            var k = 0f; var fg = color
+            while (contrast(bg, fg) < 3f && k < 0.6f) { k += 0.05f; fg = mix(color, 0xFF000000.toInt(), k) }
+            bg to fg
+        }
+        "dark" -> DARK to mix(color, 0xFFFFFFFF.toInt(), 0.25f)
+        // Farbfläche: auf hellen Farben ist ein weißes Zeichen kaum lesbar, dann das dunkle der Gimbo-Symbole
+        else -> color to (if (contrast(color, 0xFFFFFFFF.toInt()) >= 3f) 0xFFFFFFFF.toInt() else DARK)
+    }
+
+    private const val DARK = 0xFF1E2330.toInt()
+
+    /** Kontrastverhältnis nach WCAG (1 bis 21). */
+    internal fun contrast(a: Int, b: Int): Float {
+        fun lum(c: Int): Double {
+            fun ch(s: Int) = ((c shr s) and 0xFF) / 255.0
+            fun lin(v: Double) = if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+            return 0.2126 * lin(ch(16)) + 0.7152 * lin(ch(8)) + 0.0722 * lin(ch(0))
+        }
+        val (x, y) = lum(a) to lum(b)
+        return ((maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)).toFloat()
     }
 
     private fun mix(a: Int, b: Int, t: Float): Int {
