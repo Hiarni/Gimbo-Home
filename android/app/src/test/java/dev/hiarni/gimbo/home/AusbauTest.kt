@@ -2541,4 +2541,12 @@ class AusbauTest {
         assertTrue(src("HomeActivity.kt").contains("val from = if (p.stale) 0 else p.page"))
         assertTrue(src("Widgets.kt").contains("remove(\"pendingStack\").remove(\"pendingPage\").apply()"))
     }
+
+    /** Gezogenes Symbol behält die Größe aus Dock, Ordner oder Raster, statt auf die Rastergröße zu springen. */
+    @Test fun ziehenBehaeltSymbolgroesse() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Home.kt").contains("state.drag = Drag(item, grab, size, false, spec)"))
+        assertTrue(src("Overlays.kt").contains("state.drag = Drag(k, grab, size, false, spec)"))
+        assertTrue(src("Home.kt").substringAfter("val d = state.drag ?: return").contains("val spec = d.icon ?: remember("))
+    }
 }

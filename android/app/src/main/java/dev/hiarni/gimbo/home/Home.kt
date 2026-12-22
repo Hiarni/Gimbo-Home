@@ -572,7 +572,7 @@ private fun Cell(
                 state.menu = Menu(b, item = item)
             },
             canDrag = { !Store.settings.value.lockLayout },
-            onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(item, grab, size, false) },
+            onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(item, grab, size, false, spec) },
             onDrag = { state.pointer.value = it },
             onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
             label = if (labels) null else itemLabel(item),
@@ -1087,7 +1087,8 @@ private fun Ghost(state: HomeState, items: List<Item>) {
                 Box(Modifier.fillMaxSize().padding(4.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.25f))
                     .border(1.5.dp, Color.White, RoundedCornerShape(20.dp)))
             } else {
-                val spec = remember(d.size, s.iconScale) {
+                // Behält beim Ziehen seine Größe aus Dock oder Ordner und passt sich erst beim Ablegen an
+                val spec = d.icon ?: remember(d.size, s.iconScale) {
                     val g = state.geo
                     iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, g.labels, s, density.density, g.grid.width / density.density, density.fontScale)
                 }

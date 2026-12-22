@@ -29,8 +29,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Was gerade gezogen wird: [grab] = Abstand des Fingers zur linken oberen Ecke, [size] = Größe in px. */
-data class Drag(val item: Item, val grab: Offset, val size: IntSize, val fromDrawer: Boolean)
+/** Was gerade gezogen wird: [grab] = Abstand des Fingers zur linken oberen Ecke, [size] = Größe in px,
+ *  [icon] = Symbolgröße dort, wo es herkommt (Raster, Dock, Ordner); null: wie im Raster. */
+data class Drag(val item: Item, val grab: Offset, val size: IntSize, val fromDrawer: Boolean, val icon: IconSpec? = null)
 
 /** Langes Drücken: Menü an [anchor] (Fenster-Koordinaten) für einen Eintrag, eine App aus der Schublade oder freie Fläche. */
 data class Menu(val anchor: Rect, val item: Item? = null, val app: AppInfo? = null, val page: Int = 0, val group: String? = null)

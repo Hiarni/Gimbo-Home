@@ -589,7 +589,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                                     onTap = { b -> openItem(ctx, state, k, b, scope); state.folder = null },
                                     onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, item = k) },
                                     canDrag = { !Store.settings.value.lockLayout },
-                                    onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(k, grab, size, false) },
+                                    onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(k, grab, size, false, spec) },
                                     onDrag = { state.pointer.value = it },
                                     onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
                                     label = if (s.folderLabels) null else itemLabel(k),
