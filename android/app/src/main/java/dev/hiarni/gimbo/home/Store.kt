@@ -125,7 +125,8 @@ object Store {
         folderAt = System.currentTimeMillis()
         folderFor = s.backupFolder
         val err = runCatching { toFolder(Uri.parse(s.backupFolder), backupBytes(s, list, images = true)) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
-        Handler(android.os.Looper.getMainLooper()).post { folderError.value = err }
+        // Inzwischen anderer oder kein Ordner gewählt: dessen Hinweis nicht mit einem alten Fehler überschreiben
+        Handler(android.os.Looper.getMainLooper()).post { if (settings.value.backupFolder == s.backupFolder) folderError.value = err }
     }
 
     /** Schon gemeldet, dass Speichern scheitert (bis es wieder klappt): nicht bei jeder Änderung erneut. */
@@ -236,6 +237,8 @@ object Store {
         // Merker nur nach geglückter Sicherung, sonst fehlt sie für den ganzen Tag (z. B. Speicher fast voll)
         if (atomic(f, backupJson(s, list).toString(), warn = false)) runCatching { mark.writeText(day) }
         pruneBackups()
+        // Ausgedünnte Stände geben ihre gehaltenen Widgets gleich frei (sonst erst beim nächsten Start)
+        Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup(items.value) }
     }
 
     /** Stand vor einem Umzug ([kind] "import") oder dem Laden einer Sicherung ("load"); im Hintergrund aufrufen. false: nicht gesichert. */
@@ -337,6 +340,16 @@ object Store {
         if (old == null && leftover != null && leftover.second and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0) {
             val l = leftover
             runCatching { DocumentsContract.renameDocument(cr, l.first, name) }.getOrNull()?.let { old = it to l.second; leftover = null }
+        }
+        val only = leftover
+        if (old == null && only != null) {
+            // Umbenennen ging nicht: die liegengebliebene Datei ist die einzige Sicherung, also nie hineinschreiben.
+            // Die neue Hauptdatei daneben schreiben, erst wenn sie ganz ist, die alte entfernen
+            val main = DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
+            val failed = runCatching { cr.openOutputStream(main, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
+            if (failed != null) { runCatching { DocumentsContract.deleteDocument(cr, main) }; throw failed }
+            runCatching { DocumentsContract.deleteDocument(cr, only.first) }
+            return
         }
         val tmp = leftover?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
         val failed = runCatching { cr.openOutputStream(tmp, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()

@@ -1614,6 +1614,8 @@ private fun BackupPage() {
             confirmButton = { DialogButton(t("Löschen", "Delete"), onClick = {
                 remove = null
                 val failed = files.count { !Store.deleteBackup(it) }
+                // Widgets gelöschter Stände nicht länger bei Android verbunden halten
+                Widgets.cleanup(Store.items.value)
                 list = Store.autoBackups()
                 if (failed > 0) Apps.toast(ctx, t("Nicht alles ließ sich löschen", "Some could not be deleted"))
             }) },

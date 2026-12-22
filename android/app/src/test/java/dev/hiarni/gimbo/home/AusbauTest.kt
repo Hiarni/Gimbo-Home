@@ -813,4 +813,14 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText()
         assertTrue(src.contains("Apps.myUser, it.user, \"\", false)"))
     }
+
+    /** Ordner-Sicherung schreibt nie in die einzige Kopie, alter Fehler überschreibt keinen neuen Ordner, gelöschte Stände geben Widgets frei. */
+    @Test fun ordnerSicherungUndGehalteneWidgets() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val store = src("Store.kt")
+        assertTrue(store.contains("if (old == null && only != null)"))
+        assertTrue(store.contains("if (settings.value.backupFolder == s.backupFolder) folderError.value = err"))
+        assertTrue(store.contains("post { Widgets.cleanup(items.value) }"))
+        assertTrue(Regex("deleteBackup\\(it\\) }\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
+    }
 }
