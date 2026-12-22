@@ -235,7 +235,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val tabs = buildList { if (groupTabs.isNotEmpty() || hasWork) { add("" to t("Alle", "All")); groupTabs.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")) } }
     var openGroup by remember { mutableStateOf<String?>(null) }
     // Zurück schließt zuerst einen offenen Ordner, erst dann die App-Übersicht
-    androidx.activity.compose.BackHandler(openGroup != null) { openGroup = null }
+    // Ein offenes Menü einer App darin geht vor (schließt die Activity über state.back)
+    androidx.activity.compose.BackHandler(openGroup != null && state.menu == null) { openGroup = null }
     if (tabs.none { it.first == tab }) tab = ""
     val searching = state.query.isNotBlank()
     val list = remember(all, s.hidden, s.protectHidden, s.names, s.drawerSort, s.drawerOrder, s.drawerNewTop, groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
@@ -407,6 +408,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                     val sh = folderWindowShape(s)
                     // Spalten, Namen, Abstand und Symbolgröße wie beim Ordner des Startbildschirms
                     val inCols = folderColumns(sorted.size, s)
+                    // Symbolstil wie in Ordnern des Startbildschirms
+                    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }) {
                     Column(
                         Modifier.folderPlace(s, null, 0f).folderSize(s, wide = inCols > 4).folderWindow(s, sh, panel, ink)
                             .pointerInput(name) {
@@ -428,6 +431,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                         LazyVerticalGrid(GridCells.Fixed(inCols), Modifier.heightIn(max = 440.dp)) {
                             items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, inSpec, s.folderLabels, ink, state, scope, haptic, false, inGap) }
                         }
+                    }
                     }
                 }
             }
@@ -855,7 +859,9 @@ private fun OrderEditor(state: HomeState, apps: List<AppInfo>, spec: IconSpec, t
                     .pointerInput(cols, rowPx, width) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { o ->
-                                val i = slot(o, width)
+                                // Nur, wenn unter dem Finger wirklich eine App liegt (nicht die leere Zelle hinter der letzten)
+                                val raw = (o.y / rowPx).toInt() * cols + (o.x / (width / cols)).toInt().coerceIn(0, cols - 1)
+                                val i = if (o.y >= 0f && raw in order.indices) slot(o, width) else -1
                                 if (i in order.indices) { dragKey = order[i]; pointer = o; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
                             },
                             onDrag = { ch, d ->

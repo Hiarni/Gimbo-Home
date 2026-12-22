@@ -264,7 +264,7 @@ object Chooser {
                 val icon = if (!icons) null else runCatching { Icons.shaped(r.loadIcon(pm), px, Store.settings.value.shape).asImageBitmap() }.getOrNull()
                 Option(r.activityInfo.packageName, r.activityInfo.name, r.loadLabel(pm).toString(), icon)
             }
-            .sortedBy { it.label.lowercase() }
+            .sortedWith(compareBy(java.text.Collator.getInstance()) { it.label })
     }
 
     /** Name der gespeicherten App, null wenn keine gespeichert oder sie nicht mehr da ist (Systemabfrage: im Hintergrund aufrufen). */

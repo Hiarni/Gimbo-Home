@@ -130,7 +130,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     val app: AppInfo? = e.app ?: item?.takeIf { it.kind == Kind.APP }?.let { Apps.find(it.pkg, it.cls, it.user) ?: AppInfo(it.pkg, it.cls, Apps.myUser, it.user, "", false) }
     // Gruppe der App-Übersicht: wie ein Ordner, gespeichert in den Einstellungen
     val group = e.group
-    val groupApps = remember(group) { group?.let { g -> drawerGroups(Apps.list.value, s).firstOrNull { it.first == g }?.second }?.let { keys -> Apps.list.value.filter { it.key in keys && it.key !in s.hidden } } ?: emptyList() }
+    val groupApps = remember(group) { group?.let { g -> drawerGroups(Apps.list.value, s).firstOrNull { it.first == g }?.second }?.let { keys -> Apps.list.value.filter { it.key in keys && (it.key !in s.hidden || !s.protectHidden) } } ?: emptyList() }
     // Automatische Gruppen heißen wie die Kategorie der App: nur Symbol und Farbe sind änderbar
     val renamable = group == null || s.groups.any { it.first == group }
     val folder = item?.kind == Kind.FOLDER || group != null
@@ -395,7 +395,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
     // Wie alle Auswahllisten: geschützte ausgeblendete Apps nur entsperrt
-    val apps = remember { pickableApps().filter { it.user == Apps.myUser }.sortedBy { Apps.label(it).lowercase() } }
+    val apps = remember { pickableApps().filter { it.user == Apps.myUser }.sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }) }
     var query by remember { mutableStateOf("") }
     val px = (44 * density.density).roundToInt()
     val spec = IconSpec(44.dp, px)
@@ -509,7 +509,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
         text = {
             if (mode == "shortcuts") ShortcutList(onPick)
             else LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                if (mode == "apps") items(pickableApps(), key = { it.key }) { a ->
+                if (mode == "apps") items(pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }), key = { it.key }) { a ->
                     Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(Action.APP + a.key) }.padding(vertical = 10.dp))
                 } else {
                     if (none != null) item { PickRow(Ic.Close, none) { onPick(Action.NONE) } }

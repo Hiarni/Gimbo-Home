@@ -214,7 +214,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     })
                     add(Entry(Ic.Folder, t("Gruppen", "Groups")) { close(); state.groupApp = app })
                     if (state.drawer > 0f) add(Entry(Ic.Tune, t("Reihenfolge ändern", "Change order")) { close(); state.drawerEdit = true })
-                    add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.hide(app.key) } })
+                    // Schon ausgeblendet (sichtbar in ihrer Gruppe oder in der Suche): einblenden statt still aus der Gruppe nehmen
+                    if (app.key in s.hidden) add(Entry(Ic.Show, t("Einblenden", "Unhide")) { close(); Store.update { it.copy(hidden = it.hidden - app.key) } })
+                    else add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.hide(app.key) } })
                 } else if (!s.lockLayout) {
                     add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
                     // Lang drücken im offenen Ordner: auch von hier aus die Apps des Ordners wählen
@@ -589,8 +591,8 @@ fun WidgetPicker(state: HomeState) {
                 .filter { "${it.provider.packageName}#${Apps.serial(it.profile)}" !in block }
                 .groupBy { it.provider.packageName }.map { (pkg, list) ->
                 val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-                Group(label, pkg, list.sortedBy { it.loadLabel(pm).lowercase() })
-            }.sortedBy { it.label.lowercase() }
+                Group(label, pkg, list.sortedWith(compareBy(java.text.Collator.getInstance()) { it.loadLabel(pm) }))
+            }.sortedWith(compareBy(java.text.Collator.getInstance()) { it.label })
         }
     }
     HomeTheme {

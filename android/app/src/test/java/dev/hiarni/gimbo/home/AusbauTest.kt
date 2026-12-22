@@ -1027,4 +1027,17 @@ class AusbauTest {
         assertTrue(r.none { it.onDesktop && it.page >= Settings.MAX_PAGES })
         assertEquals(DOCK, r.single { it.id == dockApp.id }.container)
     }
+
+    /** Übersicht und Bearbeiten: Einblenden statt still aus der Gruppe, Zurück schließt erst das Menü, Ordner-Symbolstil, Sortierung wie die Übersicht, Vorschau wie die Kachel, leere Zelle greift nichts. */
+    @Test fun uebersichtUndBearbeitenStimmig() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Overlays.kt").contains("if (app.key in s.hidden) add(Entry(Ic.Show"))
+        assertTrue(src("Drawer.kt").contains("BackHandler(openGroup != null && state.menu == null)"))
+        assertTrue(src("Drawer.kt").substringAfter("tiles.firstOrNull { it.first == openGroup }").substringBefore("OrderEditor(").contains("LocalIconStyle provides s.folderIcons"))
+        assertFalse(src("Editing.kt").contains("sortedBy { Apps.label(it).lowercase() }"))
+        assertFalse(src("Overlays.kt").contains("sortedBy { it.label.lowercase() }"))
+        for (f in listOf("Sheets.kt", "Icons.kt", "Editing.kt", "Overlays.kt")) assertFalse(f, Regex("sortedBy \\{[^}]*lowercase\\(\\) \\}").containsMatchIn(src(f)))
+        assertTrue(src("Editing.kt").contains("it.key in keys && (it.key !in s.hidden || !s.protectHidden)"))
+        assertTrue(src("Drawer.kt").contains("raw in order.indices) slot(o, width) else -1"))
+    }
 }

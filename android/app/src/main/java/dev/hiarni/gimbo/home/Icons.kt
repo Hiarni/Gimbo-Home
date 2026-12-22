@@ -459,7 +459,7 @@ object IconPacks {
     fun installed(ctx: Context): List<Pair<String, String>> {
         val pm = ctx.packageManager
         return ACTIONS.flatMap { a -> runCatching { pm.queryIntentActivities(Intent(a), PackageManager.GET_META_DATA) }.getOrDefault(emptyList()) }
-            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }.sortedWith(compareBy(java.text.Collator.getInstance()) { it.second })
     }
 
     /** Inhalt der appfilter.xml: Zuordnungen, Kalender und das Angleichen fremder Symbole. */
