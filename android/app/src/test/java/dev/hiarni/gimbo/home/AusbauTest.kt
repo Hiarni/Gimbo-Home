@@ -67,7 +67,7 @@ class AusbauTest {
         val apps = (0 until 6).map { Item(it + 1L, Kind.APP, DESKTOP, 0, it % 3, it / 3, pkg = "a.b$it", cls = "a.b$it.M") } +
             Item(20, Kind.WIDGET, DESKTOP, 0, 0, 3, 3, 2, pkg = "w.x", cls = "w.x.P", widget = 3)
         val fine = Grid(10, 12, 2)
-        val up = Layout.fit(Layout.rescale(apps, 1, 2), fine, 5, true)
+        val up = Layout.fit(Layout.rescale(apps, 1, 2), fine, 5)
         noOverlap(up)
         assertEquals(listOf(2, 0), up.single { it.id == 2L }.let { listOf(it.x, it.y) })
         assertTrue(up.filter { it.kind == Kind.APP }.all { it.w == 2 && it.h == 2 })
@@ -91,7 +91,7 @@ class AusbauTest {
         assertEquals(listOf(true, 2, 2), listOf(rest.onDesktop, rest.w, rest.h))
         assertTrue(solo.none { it.kind == Kind.FOLDER })
         // Zurück aufs grobe Raster: alles wieder 1 × 1, nichts überlappt, nichts geht verloren
-        val down = Layout.fit(Layout.rescale(dropped, 2, 1), Grid(5, 6), 5, true)
+        val down = Layout.fit(Layout.rescale(dropped, 2, 1), Grid(5, 6), 5)
         noOverlap(down)
         assertEquals(dropped.size, down.size)
         assertTrue(down.filter { it.kind == Kind.APP }.all { it.w == 1 && it.h == 1 })
@@ -178,7 +178,7 @@ class AusbauTest {
         // Das Ergebnis ist ein gültiges Layout, auch nach dem Speichern
         val again = Layout.fromJson(Layout.toJson(r.items))
         assertEquals(r.items.size, again.size)
-        noOverlap(Layout.fit(r.items, Grid(r.cols, r.rows), r.dockSlots, true))
+        noOverlap(Layout.fit(r.items, Grid(r.cols, r.rows), r.dockSlots))
         // Sehr breites Raster: Halbraster erkannt
         val wide = LauncherImport.convert(listOf(row(1, 0, app("com.a"), -100, 0, 11, 13)), 0) { p, c, _ -> if (p in installed) c else null }!!
         assertTrue(wide.subgrid)
@@ -320,7 +320,7 @@ class AusbauTest {
         assertTrue(back[0].isSearchBar)
         assertEquals(5 to 1, back[0].w to back[0].h)
         // Schmaleres Raster: die Leiste wird nur kürzer, nicht verworfen
-        val fit = Layout.fit(back, Grid(4, 6), 5, true)
+        val fit = Layout.fit(back, Grid(4, 6), 5)
         assertEquals(4, fit.single().w)
         assertFalse(Item(8, Kind.WIDGET, DESKTOP, pkg = "a.b", cls = "a.b.W").isSearchBar)
         val s = Settings(drawerSearch = "off", drawerSearchButtons = listOf(Action.CALENDAR))
@@ -1099,7 +1099,7 @@ class AusbauTest {
         val grid = Grid(4, 4)
         val filler = (0 until 3).map { Item(100L + it, Kind.APP, DESKTOP, 0, it, 0, pkg = "f$it", cls = "c") }
         val wide = Item(1, Kind.APP, DESKTOP, 3, 4, 0, pkg = "a", cls = "c")
-        assertEquals(3, Layout.fit(filler + wide, grid, 5, true).single { it.id == 1L }.page)
+        assertEquals(3, Layout.fit(filler + wide, grid, 5).single { it.id == 1L }.page)
         // Dock: 2 Seiten zu je 5 Plätzen, Seite 1 voll mit Aktion auf Platz 2
         val dock = (0 until 5).map { Item(200L + it, if (it == 2) Kind.ACTION else Kind.APP, DOCK, 0, it, 0, pkg = "d$it", cls = "c", shortcut = if (it == 2) Action.DRAWER else null) }
         val m = Item(9, Kind.APP, DESKTOP, 0, 0, 1, pkg = "m", cls = "c")
@@ -1158,7 +1158,7 @@ class AusbauTest {
         // Seiten 0..11: Seite 0 hat eine Lücke, alle anderen voll; ein Eintrag von Seite 11 passt nicht mehr ins Raster
         val full = (0 until Settings.MAX_PAGES).flatMap { p -> (0 until 4).filter { !(p == 0 && it == 3) }.map { c -> Item(++id, Kind.APP, DESKTOP, p, c % 2, c / 2, pkg = "p$p$c", cls = "c") } }
         val off = Item(++id, Kind.APP, DESKTOP, Settings.MAX_PAGES - 1, 3, 0, pkg = "off", cls = "c")
-        assertEquals(0, Layout.fit(full + off, grid, 5, true).single { it.id == off.id }.page)
+        assertEquals(0, Layout.fit(full + off, grid, 5).single { it.id == off.id }.page)
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Editing.kt").contains("if (mode != \"\") SecureWhileHiddenShown()"))
         assertTrue(src("SettingsActivity.kt").substringAfter("private fun ShortcutPick(").substringBefore("private fun AppPick(").contains("SecureWhileHiddenShown()"))
@@ -1650,5 +1650,14 @@ class AusbauTest {
         assertTrue(u.contains("if (p.getBoolean(\"updateFailed\", false)) RETRY else EVERY"))
         assertTrue(src("Editing.kt").contains("image.launch(\"image/*\") }.onFailure {\n                                ImagePick.done(ctx)") ||
             src("Editing.kt").replace("\r\n", "\n").contains("image.launch(\"image/*\") }.onFailure {\n                                ImagePick.done(ctx)"))
+    }
+
+    /** Audit f44f737, 1: Dock aus und wieder an behält seine Einträge. */
+    @Test fun dockAusBehaeltEintraege() {
+        val dock = (0 until 5).map { Item(it + 1L, Kind.APP, DOCK, x = it, pkg = "p$it", cls = "C") }
+        val out = Layout.fit(dock, Grid(4, 6), 5)
+        assertEquals(dock, out.filter { it.inDock })
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
+        assertFalse(st.contains("new.dock != old.dock"))
     }
 }

@@ -48,7 +48,7 @@ object Store {
         val loaded = read(File(dir, "layout.json"))?.let { runCatching { Layout.fromJson(JSONObject(it).getJSONArray("items")) }.getOrNull() } ?: emptyList()
         // Wurde nach einer Rasteränderung nur die Einstellung gespeichert, lägen Einträge sonst außerhalb
         val s = settings.value
-        items.value = Layout.fit(loaded, s.grid, s.dockCapacity, s.dock)
+        items.value = Layout.fit(loaded, s.grid, s.dockCapacity)
         // Erster Start mit dieser Regel: ein schon eingerichteter Ordner enthält die eigene Sicherung (die frühere Version schrieb dorthin)
         val p = prefs()
         if (!p.contains("folderOwned")) p.edit().putString("folderOwned", s.backupFolder).apply()
@@ -62,8 +62,8 @@ object Store {
         if (new.dockSlots != old.dockSlots || new.dockRows != old.dockRows || new.dockPages != old.dockPages)
             items.value = Layout.reflowDock(items.value, old.dockSlots, new.dockSlots, new.dockRows, old.dockRows, new.dockPages)
         if (new.unit != old.unit) items.value = Layout.rescale(items.value, old.unit, new.unit)
-        if (new.cols != old.cols || new.rows != old.rows || new.unit != old.unit || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots || new.dock != old.dock) {
-            items.value = Layout.fit(items.value, new.grid, new.dockCapacity, new.dock)
+        if (new.cols != old.cols || new.rows != old.rows || new.unit != old.unit || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots) {
+            items.value = Layout.fit(items.value, new.grid, new.dockCapacity)
         }
         // Die Dateinamen enthalten Stil, Form und Farbe: nur den Speicher leeren, die Dateien gelten beim Zurückwechseln wieder
         if (new.iconPack != old.iconPack || new.shape != old.shape || new.monoColor != old.monoColor || new.bwTone != old.bwTone) Icons.refresh()
@@ -351,7 +351,7 @@ object Store {
     fun restore(data: Pair<Settings, List<Item>>) {
         val cur = settings.value
         settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = true)
-        items.value = Layout.fit(data.second, data.first.grid, data.first.dockCapacity, data.first.dock)
+        items.value = Layout.fit(data.second, data.first.grid, data.first.dockCapacity)
         save()
     }
 

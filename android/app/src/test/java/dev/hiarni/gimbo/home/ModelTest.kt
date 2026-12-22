@@ -95,7 +95,7 @@ class ModelTest {
 
     @Test fun kleineresRasterVerteiltNeu() {
         val items = listOf(app(1, 3, 3), app(2, 0, 0), app(3, 4, 0, c = DOCK).copy(x = 4))
-        val out = Layout.fit(items, Grid(3, 3), dockSlots = 3, dockOn = true)
+        val out = Layout.fit(items, Grid(3, 3), dockSlots = 3)
         valid(out)
         assertTrue(out.filter { it.onDesktop }.all { it.x < 3 && it.y < 3 })
         assertEquals(DESKTOP, out.first { it.id == 3L }.container)
@@ -176,7 +176,7 @@ class ModelTest {
     @Test fun dockBehältReiheUndSpalte() {
         val dock = (0 until 10).map { Item(50L + it, Kind.APP, DOCK, 0, it, 0, pkg = "d$it", cls = "d$it.M") }
         // 5 × 2 → 4 × 2: die rechte Spalte fällt weg, alles andere bleibt in seiner Reihe
-        val out = Layout.fit(Layout.reflowDock(dock, 5, 4, 2), grid, 8, true)
+        val out = Layout.fit(Layout.reflowDock(dock, 5, 4, 2), grid, 8)
         valid(out)
         assertEquals(3, out.single { it.id == 53L }.x)
         assertEquals(4, out.single { it.id == 55L }.x)   // Reihe 1, Spalte 0
@@ -184,13 +184,13 @@ class ModelTest {
         assertTrue(out.single { it.id == 59L }.onDesktop)
         // 6 × 1 → 3 × 2: gleiche Zahl an Plätzen, aber die Reihe wird nicht umgebrochen
         val six = dock.take(6)
-        val folded = Layout.fit(Layout.reflowDock(six, 6, 3, 2), grid, 6, true)
+        val folded = Layout.fit(Layout.reflowDock(six, 6, 3, 2), grid, 6)
         valid(folded)
         assertEquals(listOf(0, 1, 2), folded.filter { it.inDock }.map { it.x }.sorted())
         assertEquals(3, folded.count { it.onDesktop })
         // 4 × 1 mit 2 Seiten → 1 Seite: die zweite Seite rückt auf den Startbildschirm
         val paged = (0 until 8).map { Item(70L + it, Kind.APP, DOCK, 0, it, 0, pkg = "p$it", cls = "p$it.M") }
-        val one = Layout.fit(Layout.reflowDock(paged, 4, 4, 1, oldRows = 1, newPages = 1), grid, 4, true)
+        val one = Layout.fit(Layout.reflowDock(paged, 4, 4, 1, oldRows = 1, newPages = 1), grid, 4)
         valid(one)
         assertEquals(listOf(0, 1, 2, 3), one.filter { it.inDock }.map { it.x }.sorted())
         assertEquals(4, one.count { it.onDesktop })
@@ -203,12 +203,12 @@ class ModelTest {
     @Test fun fitDockUndViele() {
         val g = Settings(cols = 5, rows = 6).grid
         val dock = listOf(Item(1, Kind.APP, DOCK, 0, 0, 0, pkg = "a.b", cls = "a.b.M"), Item(2, Kind.APP, DOCK, 0, 0, 0, pkg = "c.d", cls = "c.d.M"))
-        val d = Layout.fit(dock, g, 5, true)
+        val d = Layout.fit(dock, g, 5)
         assertEquals(1, d.count { it.inDock })
         assertTrue(d.first { it.id == 2L }.onDesktop)
         val many = (1L..2000L).map { Item(it, Kind.APP, DESKTOP, 0, 2000, 0, pkg = "a.b", cls = "a.b.M$it") }
         val t0 = System.nanoTime()
-        val out = Layout.fit(many, g, 5, true)
+        val out = Layout.fit(many, g, 5)
         val ms = (System.nanoTime() - t0) / 1_000_000
         assertTrue("fit dauerte $ms ms", ms < 3000)
         assertEquals(2000, out.map { Triple(it.page, it.x, it.y) }.toSet().size)

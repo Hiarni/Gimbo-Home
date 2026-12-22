@@ -341,7 +341,8 @@ object Layout {
     }
 
     /** Nach dem Ändern von Raster oder Dock: was nicht mehr passt, rückt an die nächste freie Stelle (notfalls neue Seite). */
-    fun fit(items: List<Item>, grid: Grid, dockSlots: Int, dockOn: Boolean): List<Item> {
+    // Ausgeschaltetes Dock: seine Einträge bleiben, wo sie sind (nur nicht sichtbar), damit es beim Wiedereinschalten unverändert zurückkommt
+    fun fit(items: List<Item>, grid: Grid, dockSlots: Int): List<Item> {
         // Alles, was im neuen Raster liegt und sich nicht überlappt, bleibt; der Rest wird neu verteilt
         val keep = mutableListOf<Item>()
         val move = mutableListOf<Item>()
@@ -351,7 +352,7 @@ object Layout {
             when {
                 it.onDesktop -> if (fitsInGrid(it, grid) && fits(keep, it.page, it.x, it.y, it.w, it.h, grid)) keep += it else move += it
                 // Ein Dock-Platz trägt nur einen Eintrag (ein zweiter wäre unsichtbar)
-                it.inDock -> if (dockOn && it.x < dockSlots && dockUsed.add(it.x)) keep += it else move += it
+                it.inDock -> if (it.x < dockSlots && dockUsed.add(it.x)) keep += it else move += it
                 else -> keep += it
             }
         }
