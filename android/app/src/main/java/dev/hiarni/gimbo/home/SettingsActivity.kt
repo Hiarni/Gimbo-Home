@@ -1193,7 +1193,9 @@ private fun IconsPage(tick: Int) {
         Toggle(t("App-Übersicht", "App drawer"), t("In der Liste stehen die Namen immer da", "The list view always shows names"), s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
     }
     Group(t("Eigene Symbole", "Custom icons")) {
-        val n = s.icons.keys.count { !it.startsWith("group:") }
+        // Nur installierte, gesperrt ohne geschützte (wie die Zahl der Ausgeblendeten)
+        val locked = hiddenLocked()
+        val n = remember(s.icons, s.hidden, locked, Apps.list.value) { Apps.list.value.count { it.key in s.icons && !(locked && it.key in s.hidden) } }
         Note(t("$n Apps mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
             "$n apps with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
         if (n > 0) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") }) }; Icons.refresh(); cleanupCustomIcons() }

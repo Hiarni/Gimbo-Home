@@ -1508,4 +1508,13 @@ class AusbauTest {
         assertTrue(a.contains("fun reconcile()"))
         assertEquals(2, Regex("Apps\\.reconcile\\(\\)").findAll(src("SettingsActivity.kt")).count())
     }
+
+
+    /** Audit c67a003, 3+8+15: Arbeitsprofil-Texte nur öffentlich, keine APK-Treffer, Symbolzahl nur installierte und sichtbare. */
+    @Test fun schutzTexteDateienZahl() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Badges.kt").contains("n.visibility == Notification.VISIBILITY_PUBLIC) n else n.publicVersion"))
+        assertTrue(src("Finder.kt").contains("AND \$mime != '\$APK'"))
+        assertTrue(src("SettingsActivity.kt").contains("Apps.list.value.count { it.key in s.icons && !(locked && it.key in s.hidden) }"))
+    }
 }

@@ -162,6 +162,11 @@ object Badges {
             val empty = title.isEmpty() && text.isEmpty()
             // Gesperrte Inhalte (Sperrbildschirm „privat“) zeigt auch Gimbo Home nicht im Menü
             val secret = n.visibility == Notification.VISIBILITY_SECRET
+            // Anderes Profil (Arbeitsprofil mit eigener PIN): Inhalte nur, wenn die App sie als öffentlich markiert, sonst die öffentliche Fassung.
+            // Gesperrt blendet Android sie selbst aus, Gimbo Home weiß nicht, ob das Profil gerade entsperrt ist
+            val pub = if (sbn.user == android.os.Process.myUserHandle() || n.visibility == Notification.VISIBILITY_PUBLIC) n else n.publicVersion
+            val pubTitle = if (pub === n) title else pub?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val pubText = if (pub === n) text else pub?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
             return Raw(
                 key = key(sbn.packageName, runCatching { Apps.serial(sbn.user) }.getOrDefault(0)),
                 visible = !empty && sbn.packageName != packageName,
@@ -169,7 +174,7 @@ object Badges {
                 summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
                 number = n.number,
                 badge = ranking?.getRanking(sbn.key, r) != true || visible(r),
-                note = if (empty || secret) null else Note(sbn.key, title.take(80), text.take(160), sbn.postTime, n.contentIntent, sbn.isClearable, n.flags and Notification.FLAG_AUTO_CANCEL != 0),
+                note = if (empty || secret || (pubTitle.isEmpty() && pubText.isEmpty())) null else Note(sbn.key, pubTitle.take(80), pubText.take(160), sbn.postTime, n.contentIntent, sbn.isClearable, n.flags and Notification.FLAG_AUTO_CANCEL != 0),
             )
         }
 

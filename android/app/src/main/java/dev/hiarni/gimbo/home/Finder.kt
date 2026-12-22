@@ -306,7 +306,6 @@ object FileSearch {
         mime.startsWith("image/") -> Ic.Image
         mime.startsWith("video/") -> Ic.Video
         mime.startsWith("audio/") -> Ic.Music
-        mime == "application/vnd.android.package-archive" -> Ic.Apps
         else -> Ic.File
     }
 
@@ -317,6 +316,9 @@ object FileSearch {
     @androidx.annotation.RequiresApi(30)
     fun settingsIntent(ctx: Context): Intent =
         Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, ("package:" + ctx.packageName).toUri())
+
+    /** Installationsdateien bleiben draußen: geöffnet ginge die Installation mit dem Installationsrecht von Gimbo Home (für eigene Updates) ohne Rückfrage zur Quelle. */
+    private const val APK = "application/vnd.android.package-archive"
 
     fun find(ctx: Context, query: String, max: Int = 5, signal: android.os.CancellationSignal? = null): List<Hit> {
         val q = query.trim()
@@ -333,7 +335,7 @@ object FileSearch {
         runCatching {
             // Ordner haben keine Art; versteckte Dateien (Punkt am Anfang) bleiben draußen
             ctx.contentResolver.query(files, arrayOf(android.provider.BaseColumns._ID, name, mime, path),
-                "(" + forms.joinToString(" OR ") { "$name LIKE ? ESCAPE '\\'" } + ") AND $mime IS NOT NULL AND $name NOT LIKE '.%'", forms.toTypedArray(),
+                "(" + forms.joinToString(" OR ") { "$name LIKE ? ESCAPE '\\'" } + ") AND $mime IS NOT NULL AND $mime != '$APK' AND $name NOT LIKE '.%'", forms.toTypedArray(),
                 android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC", signal)?.use { c ->
                 while (c.moveToNext() && out.size < max && signal?.isCanceled != true) {
                     val n = c.getString(1) ?: continue
