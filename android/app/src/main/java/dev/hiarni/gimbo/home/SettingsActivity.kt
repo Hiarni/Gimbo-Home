@@ -222,7 +222,9 @@ fun rememberUnlock(onOk: () -> Unit): () -> Unit {
                     android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL) else b.setDeviceCredentialAllowed(true)
                 runCatching {
                     b.build().authenticate(android.os.CancellationSignal(), ctx.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                        override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { Guard.unlocked = true; ok.value() }
+                        // Kann nach einem Neuaufbau (Drehen während der Abfrage) eintreffen: dann gehören die Starter der alten Oberfläche
+                        // nicht mehr dazu und würfen. Entsperrt ist trotzdem, das nächste Tippen geht ohne Abfrage durch
+                        override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { Guard.unlocked = true; runCatching { ok.value() } }
                     })
                 }.onFailure { Apps.toast(ctx, t("Entsperren nicht möglich", "Can't unlock")) }
             } else {

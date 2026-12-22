@@ -1394,4 +1394,10 @@ class AusbauTest {
         assertTrue(src("Finder.kt").contains("\"groups\" to \"gruppen"))
         assertFalse(java.io.File("../../.github/workflows/build.yml").readText().contains("prerelease"))
     }
+
+    /** Entsperren, während die Einstellungen neu aufgebaut wurden: der späte Erfolg darf nicht abstürzen. */
+    @Test fun entsperrenNachDrehen() {
+        val set = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(set.contains("AuthenticationResult?) { Guard.unlocked = true; runCatching { ok.value() } }"))
+    }
 }
