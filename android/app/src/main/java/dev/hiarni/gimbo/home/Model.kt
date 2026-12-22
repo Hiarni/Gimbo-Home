@@ -411,7 +411,6 @@ object Layout {
     fun fromJson(arr: JSONArray): List<Item> {
         val raw = mutableListOf<Item>()
         val ids = HashSet<Long>()
-        val wids = HashSet<Int>()
         for (i in 0 until minOf(arr.length(), MAX_ITEMS)) {
             val o = arr.optJSONObject(i) ?: continue
             val kind = runCatching { Kind.valueOf(o.optString("kind")) }.getOrNull() ?: continue
@@ -426,7 +425,7 @@ object Layout {
                 pkg = o.optString("pkg").take(256), cls = o.optString("cls").take(512), user = o.optLong("u", 0),
                 label = if (o.has("label")) o.optString("label").take(100) else null,
                 shortcut = if (o.has("sc")) o.optString("sc").take(Layout.MAX_SHORTCUT_ID) else null,
-                widget = o.optInt("wid", -1).takeIf { w -> w >= 0 && wids.add(w) } ?: -1,
+                widget = if (kind == Kind.WIDGET) o.optInt("wid", -1).coerceAtLeast(-1) else -1,
                 icon = o.optString("icon").takeIf { v -> (kind == Kind.FOLDER && COLOR.matches(v)) || CustomIcon.valid(v) },
                 swipe = o.optString("swipe").takeIf { v -> validSwipe(v, kind) },
                 swipeDown = o.optString("swipeDown").takeIf { v -> validSwipe(v, kind) },
@@ -445,12 +444,16 @@ object Layout {
         val folders = raw.filter { it.kind == Kind.FOLDER }.map { it.id }.toSet()
         // Stapel: nur auf ein Widget des Startbildschirms, höchstens MAX_STACK insgesamt
         val bases = raw.filter { it.kind == Kind.WIDGET && it.container == DESKTOP && !it.isSearchBar }.map { it.id }.toSet()
-        val stacked = raw.filter { it.kind == Kind.WIDGET && it.container in bases }.groupBy { it.container }
-            .flatMap { (_, l) -> l.sortedBy { it.x }.take(MAX_STACK - 1) }.map { it.id }.toSet()
+        // Die Suchleiste ist nie Teil eines Stapels; die Reihenfolge wird lückenlos (sonst landete ein neues Widget mittendrin)
+        val order = raw.filter { it.kind == Kind.WIDGET && !it.isSearchBar && it.container in bases }.groupBy { it.container }
+            .flatMap { (_, l) -> l.sortedBy { it.x }.take(MAX_STACK - 1).mapIndexed { i, m -> m.id to i } }.toMap()
+        val stacked = order.keys
         val kept = raw.filter {
             it.container == DESKTOP || it.container == DOCK || it.id in stacked ||
                 (it.container in folders && it.kind != Kind.FOLDER && it.kind != Kind.WIDGET && it.kind != Kind.ACTION)
-        }
+        }.map { m -> order[m.id]?.takeIf { it != m.x }?.let { m.copy(x = it) } ?: m }
+            // Widget-IDs erst jetzt vergeben: ein verworfener Eintrag mit derselben ID nähme sie sonst dem gültigen weg
+            .let { l -> val wids = HashSet<Int>(); l.map { if (it.widget >= 0 && !wids.add(it.widget)) it.copy(widget = -1) else it } }
         // Ordner nach dem Filtern prüfen: leere fallen weg, einer mit nur einem Eintrag löst sich auf wie sonst auch
         return kept.filter { it.kind == Kind.FOLDER }.map { it.id }.fold(kept) { acc, id -> tidyFolder(acc, id) }
     }

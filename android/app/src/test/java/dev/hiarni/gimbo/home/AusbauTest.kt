@@ -1544,4 +1544,25 @@ class AusbauTest {
         assertTrue(b.contains("if (was != null && (was.ongoing || was.summary) && (now.ongoing || now.summary)) return@post"))
         assertTrue(b.contains("if (recent.value != notes)"))
     }
+
+
+    /** Audit c67a003, 9–11+16: Layout-Grenze, Widget-IDs erst nach der Prüfung, Stapel ohne Suchleiste und lückenlos, Knopf-Zeichen. */
+    @Test fun sicherungRobustUndGrenzen() {
+        fun w(id: Long, c: Long, x: Int, wid: Int, pkg: String = "com.a", cls: String = "W") =
+            JSONObject().put("id", id).put("kind", "WIDGET").put("c", c).put("x", x).put("w", 2).put("h", 2).put("pkg", pkg).put("cls", cls).put("wid", wid)
+        // Ungültiger Eintrag (Paketname) hält die ID 7 nicht fest
+        val a = Layout.fromJson(org.json.JSONArray().put(w(1, DESKTOP, 0, 7, pkg = "x")).put(w(2, DESKTOP, 0, 7)))
+        assertEquals(7, a.single().widget)
+        // Doppelte ID: nur die erste behält sie
+        val b = Layout.fromJson(org.json.JSONArray().put(w(1, DESKTOP, 0, 7)).put(w(2, DESKTOP, 3, 7)))
+        assertEquals(listOf(7, -1), b.map { it.widget })
+        // Suchleiste nicht im Stapel, Mitglieder lückenlos 0, 1
+        val c = Layout.fromJson(org.json.JSONArray().put(w(1, DESKTOP, 0, 1)).put(w(2, 1, 0, 2)).put(w(3, 1, 5, 3))
+            .put(w(4, 1, 2, -1, pkg = "dev.hiarni.gimbo.home", cls = SEARCH_WIDGET)))
+        assertEquals(listOf(1L, 2L, 3L), c.map { it.id })
+        assertEquals(listOf(0, 1), c.filter { it.container == 1L }.map { it.x })
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Store.kt").contains("if (new.size > Layout.MAX_ITEMS && new.size > items.value.size)"))
+        assertTrue(src("SettingsActivity.kt").contains("buttonIcons = st.buttonIcons.filterKeys { it in st.searchButtons || it in st.drawerSearchButtons }"))
+    }
 }

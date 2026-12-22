@@ -76,6 +76,11 @@ object Store {
     fun edit(f: (List<Item>) -> List<Item>) {
         val new = f(items.value)
         if (new == items.value) return
+        // Mehr als beim Laden gelesen wird: die neuesten gingen beim nächsten Start verloren, also gar nicht erst übernehmen
+        if (new.size > Layout.MAX_ITEMS && new.size > items.value.size) {
+            Notice.show(app, t("Startbildschirm ist voll (höchstens ${Layout.MAX_ITEMS} Einträge)", "Home screen is full (at most ${Layout.MAX_ITEMS} entries)"))
+            return
+        }
         items.value = new
         save()
     }

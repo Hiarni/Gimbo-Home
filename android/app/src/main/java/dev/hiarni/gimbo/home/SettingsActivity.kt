@@ -622,6 +622,8 @@ private fun SearchButtons(value: List<String>, extra: List<String> = emptyList()
                 else -> list += a
             }
             onChange(list.distinct().take(Settings.MAX_BUTTONS))
+            // Zeichen entfernter Knöpfe gleich vergessen (wie beim Speichern): sonst käme es beim Wiederhinzufügen nur bis zum Neustart zurück
+            set { st -> st.copy(buttonIcons = st.buttonIcons.filterKeys { it in st.searchButtons || it in st.drawerSearchButtons }) }
         }
     }
     glyph?.let { b ->
