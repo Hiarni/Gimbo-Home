@@ -141,6 +141,8 @@ object Icons {
     }.getOrNull()
 
     private fun toDisk(name: String, icon: Icon) = runCatching {
+        // „Cache leeren“ in den App-Infos löscht den Ordner, während der Launcher weiterläuft
+        if (!disk.isDirectory) disk.mkdirs()
         val f = java.io.File(disk, name)
         val tmp = java.io.File(disk, "$name.tmp")
         tmp.outputStream().use { icon.bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }

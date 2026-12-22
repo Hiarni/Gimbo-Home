@@ -2378,4 +2378,28 @@ class AusbauTest {
         assertTrue(appIcon.contains("pkg, cls, serial, px, gen, ver, area)"))
         assertTrue(src("Icons.kt").contains("else if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) versions[pkg] = version(pkg) + 1"))
     }
+
+    /** Kleinere Funde: Umzug mit einem Dock-Symbol, Einstellungssuche, Reste und Symbole, Texte. */
+    @Test fun kleinereFundeNachV19() {
+        fun row(id: Long, container: Long, screen: Long, x: Int) =
+            LauncherImport.Row(id, null, "#Intent;component=com.a$id/.Main;end", container, screen, x, 0, 1, 1, 0, null, null, 0)
+        val all: (String, String?, Long) -> String? = { p, c, _ -> c ?: "$p.Main" }
+        // Ein einziges Dock-Symbol mit Platz in cellX und Seite in screen: bleibt in der Mitte
+        val one = LauncherImport.convert(listOf(row(1, -101, 0, 3), row(2, -100, 0, 0)), 0, resolve = all)!!
+        assertEquals(listOf(3), one.items.filter { it.inDock }.map { it.x })
+        // Launcher3: Rang in screen und cellX (oder cellX 0 beim senkrechten Dock): unverändert
+        val l3 = LauncherImport.convert(listOf(row(1, -101, 2, 2), row(2, -101, 4, 0), row(3, -100, 0, 0)), 0, resolve = all)!!
+        assertEquals(listOf(2, 4), l3.items.filter { it.inDock }.map { it.x }.sorted())
+        // Einstellungssuche: Schrift und Widgets führen zum Startbildschirm
+        assertEquals("home", OwnSettingsSearch.find("Schrift").first())
+        assertTrue("home" in OwnSettingsSearch.find("Widget"))
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val st = src("SettingsActivity.kt")
+        assertTrue(st.contains("Mit „Liste schützen“ bleiben sie nur noch auf dem Startbildschirm und in Ordnern."))
+        assertTrue(st.contains("modifier = Modifier.clip(CircleShape).clickable { removing = name }"))
+        assertFalse(st.contains("for (f in current.fixes) Text("))
+        assertTrue(src("IconStyle.kt").contains("if (!fit(m, c, px)) fit(full, c, px) else full.recycle()"))
+        assertTrue(src("Icons.kt").contains("if (!disk.isDirectory) disk.mkdirs()"))
+        assertTrue(src("HomeActivity.kt").contains("Updater.cleanup(this); LauncherImport.cleanup(this)"))
+    }
 }

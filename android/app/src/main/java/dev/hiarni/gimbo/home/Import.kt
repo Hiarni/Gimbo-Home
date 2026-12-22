@@ -87,8 +87,10 @@ object LauncherImport {
         val pageOf = desktopScreens.take(Settings.MAX_PAGES).mapIndexed { i, s -> s to i }.toMap()
         // Dock: Launcher3 führt den Platz als Rang in screen (= cellX), andere den Platz in cellX und die Dock-Seite in screen
         val allSeat = rows.filter { it.container == L_HOTSEAT }
-        // Erkennbar daran, dass sich mehrere Einträge eine Dock-Seite teilen (bei Launcher3 hat jeder Platz seinen Rang)
-        val paged = allSeat.map { it.screen }.distinct().size < allSeat.size && allSeat.any { it.screen != it.x.toLong() }
+        // Erkennbar daran, dass sich mehrere Einträge eine Dock-Seite teilen (bei Launcher3 hat jeder Platz seinen Rang), oder an einem
+        // Platz, der weder Rang noch 0 ist (Launcher3 führt cellX gleich dem Rang, beim senkrechten Dock 0): so auch bei nur einem Symbol
+        val paged = (allSeat.map { it.screen }.distinct().size < allSeat.size && allSeat.any { it.screen != it.x.toLong() }) ||
+            allSeat.any { it.x != 0 && it.screen != it.x.toLong() }
         val firstSeat = allSeat.minOfOrNull { it.screen } ?: 0L
         val hotseat = (if (paged) allSeat.filter { it.screen == firstSeat } else allSeat).sortedWith(compareBy({ it.screen }, { it.x }))
         val slotOf = HashMap<Long, Int>()
@@ -264,12 +266,16 @@ object LauncherImport {
         }
     }
 
-    /** ZIP, Datenbank oder JSON-Export; im Hintergrund aufrufen, null = nichts Brauchbares gefunden. */
-    fun read(ctx: Context, uri: Uri): Result? {
-        // Eigener Ordner je Umzug: ein noch laufender früherer (Einstellungen verlassen, neu gewählt) löscht sonst diesen.
-        // Reste abgebrochener Umzüge räumt der nächste weg, laufende sind jünger als eine Stunde
+    /** Reste abgebrochener Umzüge (bis 160 MB, etwa wenn Android die App beim Entpacken beendet); laufende sind jünger als eine Stunde. */
+    fun cleanup(ctx: Context) {
         val old = System.currentTimeMillis() - 3600_000L
         ctx.cacheDir.listFiles { f -> f.isDirectory && f.name.startsWith("import") && f.lastModified() < old }?.forEach { it.deleteRecursively() }
+    }
+
+    /** ZIP, Datenbank oder JSON-Export; im Hintergrund aufrufen, null = nichts Brauchbares gefunden. */
+    fun read(ctx: Context, uri: Uri): Result? {
+        // Eigener Ordner je Umzug: ein noch laufender früherer (Einstellungen verlassen, neu gewählt) löscht sonst diesen
+        cleanup(ctx)
         val work = File(ctx.cacheDir, "import-" + java.util.UUID.randomUUID()).apply { mkdirs() }
         try {
             val dbs = mutableListOf<Pair<String, File>>()

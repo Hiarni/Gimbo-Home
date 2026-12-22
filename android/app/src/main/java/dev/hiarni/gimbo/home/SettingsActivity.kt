@@ -1022,6 +1022,7 @@ private fun GroupsPage() {
     val c = MaterialTheme.colorScheme
     var editing by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
+    var removing by remember { mutableStateOf<String?>(null) }
     Note(t("Gruppen erscheinen als Tabs oben in der App-Übersicht oder als Ordner darin (App-Übersicht › Gruppen zeigen als). Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
         "Groups show as tabs at the top of the drawer or as folders inside it (App drawer › Show groups as). An app can be in several groups. You can also assign by long pressing an app › Groups."))
     Group {
@@ -1033,7 +1034,8 @@ private fun GroupsPage() {
                 Text(t(amount(n, "App", "Apps"), amount(n, "app", "apps")), color = c.onSurfaceVariant, fontSize = 13.sp)
             }
             Icon(Ic.Trash, t("Löschen", "Delete"), tint = c.onSurfaceVariant,
-                modifier = Modifier.clip(CircleShape).clickable { set { it.copy(groups = it.groups.filter { g -> g.first != name }, icons = it.icons - groupKey(name)) } }.padding(8.dp).size(22.dp))
+                // Der Mülleimer liegt in der Zeile, die beim Antippen die Gruppe öffnet: erst nachfragen wie beim Löschen eines Stands
+                modifier = Modifier.clip(CircleShape).clickable { removing = name }.padding(8.dp).size(22.dp))
         }
         if (s.groups.size < 20) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(newName, { newName = it.take(30) }, singleLine = true, label = { Text(t("Neue Gruppe", "New group")) }, modifier = Modifier.weight(1f))
@@ -1043,6 +1045,18 @@ private fun GroupsPage() {
                 newName = ""
             }) { Text(t("Anlegen", "Add")) }
         }
+    }
+    removing?.let { name ->
+        GimboDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(t("Gruppe „$name“ löschen?", "Delete group “$name”?")) },
+            text = { Text(t("Die Apps bleiben, nur die Gruppe, ihre Zuordnungen und ihre Farbe gehen.", "The apps stay; only the group, its assignments and its color go.")) },
+            confirmButton = { DialogButton(t("Löschen", "Delete"), onClick = {
+                removing = null
+                set { it.copy(groups = it.groups.filter { g -> g.first != name }, icons = it.icons - groupKey(name)) }
+            }) },
+            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { removing = null }) },
+        )
     }
     editing?.let { name -> GroupAppsDialog(name) { editing = null } }
 }
@@ -1100,8 +1114,8 @@ private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
     }
     val bottom = WindowInsets.safeBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 24.dp)) {
-    item { Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen.",
-        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups.")) }
+    item { Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen. Mit „Liste schützen“ bleiben sie nur noch auf dem Startbildschirm und in Ordnern.",
+        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups. With “Protect the list” they only stay on the home screen and in folders.")) }
     item { HiddenSort(sort) { sort = it } }
     item { Spacer(Modifier.height(10.dp)) }
     // Wie eine Gruppe, aber Zeile für Zeile: Rand und Ecken je nach Lage in der Liste
@@ -2006,9 +2020,9 @@ private fun WhatsNew() {
             }
             if (current.fixes.isNotEmpty()) {
                 Fold(if (current.fixes.size == 1) t("1 Fehlerbehebung", "1 bug fix") else t("${current.fixes.size} Fehlerbehebungen", "${current.fixes.size} bug fixes"), null, fixes) { fixes = !fixes }
-                if (fixes) Column(Modifier.padding(start = 32.dp, end = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (f in current.fixes) Text("•  $f", color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
-                }
+                // Ein Text für die ganze Liste: bei Hunderten Zeilen sonst Hunderte Textfelder auf einmal
+                if (fixes) Text(current.fixes.joinToString("\n") { "•  $it" }, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp,
+                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, bottom = 6.dp))
             }
             if (earlier.isNotEmpty()) {
                 HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 6.dp))
@@ -2021,7 +2035,7 @@ private fun WhatsNew() {
                         if (e.fixes.isNotEmpty()) {
                             Text(if (e.fixes.size == 1) t("1 Fehlerbehebung", "1 bug fix") else t("${e.fixes.size} Fehlerbehebungen", "${e.fixes.size} bug fixes"),
                                 color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-                            for (f in e.fixes) Text("•  $f", color = c.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp)
+                            Text(e.fixes.joinToString("\n") { "•  $it" }, color = c.onSurfaceVariant, fontSize = 12.sp, lineHeight = 19.sp)
                         }
                     }
                 }

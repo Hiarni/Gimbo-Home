@@ -462,7 +462,7 @@ fun highlight(label: String, query: String): androidx.compose.ui.text.AnnotatedS
 /** Seiten der eigenen Einstellungen, über Titel und Stichwörter. */
 object OwnSettingsSearch {
     private val WORDS = listOf(
-        "home" to "startbildschirm raster grid spalten reihen namen beschriftung labels suchleiste search bar sperren lock",
+        "home" to "startbildschirm raster grid spalten reihen namen beschriftung labels schrift font suchleiste search bar sperren lock widget widgets stapel stack",
         "pages" to "seiten pages endlos loop übergang transition",
         "wallpaper" to "hintergrund wallpaper abdunkeln dim",
         "dock" to "dock leiste bar",
@@ -472,7 +472,7 @@ object OwnSettingsSearch {
         "groups" to "gruppen groups tabs kategorien categories",
         "gestures" to "gesten gestures wischen swipe doppelt tippen double tap finger",
         "badges" to "benachrichtigungsmarken marken punkte dots badges zahl",
-        "look" to "darstellung erscheinungsbild thema theme dunkel dark hell light schrift font",
+        "look" to "darstellung erscheinungsbild thema theme dunkel dark hell light",
         "hidden" to "ausgeblendete apps verstecken hide hidden",
         "access" to "berechtigungen permissions akku battery standard default",
         "backup" to "sicherung backup wiederherstellen restore importieren import exportieren export",

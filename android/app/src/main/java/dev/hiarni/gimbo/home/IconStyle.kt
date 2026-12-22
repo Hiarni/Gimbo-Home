@@ -118,13 +118,13 @@ object IconStyle {
         }
         val full = if (d is AdaptiveIconDrawable) Icons.shaped(d, px, "circle") else Icons.plain(d, px)
         val m = contrast(full)
-        full.recycle()
-        fit(m, c, px)
+        // Einfarbige Fläche mit ausgestanztem Logo hat keinen Helligkeitsunterschied: dann ist die Form selbst das Zeichen, keine leere Kachel
+        if (!fit(m, c, px)) fit(full, c, px) else full.recycle()
         return b
     }
 
     /** Sichtbaren Teil der Maske auf gut die Hälfte der Kachel bringen, mittig (wie die einfarbigen Symbole von Android). */
-    private fun fit(m: Bitmap, c: Canvas, px: Int) {
+    private fun fit(m: Bitmap, c: Canvas, px: Int): Boolean {
         var l = m.width; var t = m.height; var r = -1; var bo = -1
         val mw = m.width
         val all = IntArray(mw * m.height)
@@ -132,7 +132,7 @@ object IconStyle {
         for (y in 0 until m.height step 2) for (x in 0 until mw step 2) if (all[y * mw + x] ushr 24 > 60) {
             if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bo) bo = y
         }
-        if (r < l || bo < t) { m.recycle(); return }
+        if (r < l || bo < t) { m.recycle(); return false }
         val w = (r - l + 2).coerceAtMost(mw - l)
         val h = (bo - t + 2).coerceAtMost(m.height - t)
         // Breite Zeichen (Schriftzüge) dürfen etwas breiter werden, damit sie optisch gleich groß wirken
@@ -143,6 +143,7 @@ object IconStyle {
         val dh = h * k
         c.drawBitmap(m, Rect(l, t, l + w, t + h), android.graphics.RectF((px - dw) / 2, (px - dh) / 2, (px + dw) / 2, (px + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
         m.recycle()
+        return true
     }
 
     /** Anteil deckender Pixel (Stichprobe). */

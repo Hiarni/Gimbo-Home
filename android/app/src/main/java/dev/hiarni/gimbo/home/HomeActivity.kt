@@ -44,7 +44,7 @@ class HomeApp : Application() {
         Apps.init(this)
         Usage.load()
         Widgets.init(this)
-        kotlin.concurrent.thread(name = "gimbo-cleanup") { Updater.cleanup(this) }
+        kotlin.concurrent.thread(name = "gimbo-cleanup") { Updater.cleanup(this); LauncherImport.cleanup(this) }
     }
 
     override fun onTrimMemory(level: Int) {
