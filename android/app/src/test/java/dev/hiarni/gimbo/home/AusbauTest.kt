@@ -182,7 +182,7 @@ class AusbauTest {
         // Sehr breites Raster: Halbraster erkannt
         val wide = LauncherImport.convert(listOf(row(1, 0, app("com.a"), -100, 0, 11, 13)), 0) { p, c, _ -> if (p in installed) c else null }!!
         assertTrue(wide.subgrid)
-        assertEquals(listOf(6, 7), listOf(wide.cols, wide.rows))
+        assertEquals(listOf(7, 8), listOf(wide.cols, wide.rows)) // das Symbol reicht bis zur halben Zelle 13 bzw. 15
         assertNull(LauncherImport.convert(emptyList(), 0) { _, _, _ -> null })
         assertNull(LauncherImport.convert(listOf(row(1, 0, app("com.fehlt"), -100, 0, 0, 0)), 0) { _, _, _ -> null })
         assertNotNull(r)
@@ -2595,5 +2595,30 @@ class AusbauTest {
         val card = src("Sheets.kt").substringAfter("fun SheetCard(").substringBefore("content = content")
         assertTrue(card.contains(".verticalScroll(rememberScrollState())"))
         assertTrue(src("Home.kt").contains("semantics { if (hint.isEmpty()) contentDescription = t(\"Suchen\", \"Search\") }"))
+    }
+
+    /** Umzug mit halben Zellen: ein Symbol zählt 2 × 2, und das Raster aus dem Export gilt auch dann; nichts rutscht nach vorn. */
+    @Test fun umzugHalbrasterVolleBreite() {
+        val all: (String, String?, Long) -> String? = { p, c, _ -> c ?: "$p.Main" }
+        fun app(p: String, col: Double, row: Double) =
+            """{"placement":{"kind":"grid","page":0,"column":$col,"row":$row},"content":{"kind":"app","app":{"component":"$p/.Main"}}}"""
+        val icons = (0..3).joinToString(",") { app("com.a$it", it + 0.5, 4.5) }
+        // Vier mittig gesetzte Symbole in der Reihe 4,5 eines 5 × 6 Rasters
+        val r = LauncherImport.fromHomeJson("""{"kind":"home","columns":5,"rows":6,"items":[$icons]}""", 0, null, all)!!
+        assertTrue(r.subgrid)
+        assertEquals(listOf(5, 6), listOf(r.cols, r.rows))
+        // Ohne Angabe im Export: groß genug für alles, nichts wird umgesetzt
+        val bare = LauncherImport.fromHomeJson("""{"kind":"home","items":[$icons]}""", 0, null, all)!!
+        assertEquals(listOf(5, 6), listOf(bare.cols, bare.rows))
+        for (x in listOf(r, bare)) {
+            val fit = Layout.fit(x.items, Settings(cols = x.cols, rows = x.rows, subgrid = true).grid, x.dockSlots)
+            assertEquals(listOf(1 to 9, 3 to 9, 5 to 9, 7 to 9), fit.sortedBy { it.x }.map { it.x to it.y })
+        }
+        // Ganze Zellen bleiben wie bisher; ein Widget zählt mit seiner echten Größe
+        val whole = LauncherImport.fromHomeJson("""{"kind":"home","items":[${app("com.a", 3.0, 4.0)}]}""", 0, null, all)!!
+        assertFalse(whole.subgrid)
+        assertEquals(listOf(4, 5), listOf(whole.cols, whole.rows))
+        val w = LauncherImport.fromHomeJson("""{"kind":"home","items":[${app("com.a", 0.5, 0.0)},{"placement":{"kind":"grid","page":0,"column":0,"row":1,"columnSpan":4,"rowSpan":2},"content":{"kind":"widget","provider":"com.w/.Uhr"}}]}""", 0, null, all)!!
+        assertEquals(listOf(4, 3), listOf(w.cols, w.rows))
     }
 }

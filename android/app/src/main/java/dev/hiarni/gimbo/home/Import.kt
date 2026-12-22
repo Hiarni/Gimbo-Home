@@ -174,8 +174,10 @@ object LauncherImport {
         val maxX = desk.maxOfOrNull { it.x + it.w } ?: 0
         val maxY = desk.maxOfOrNull { it.y + it.h } ?: 0
         val sub = half || (guess && (maxX > 8 || maxY > 10))
-        val cols = (if (sub) (maxX + 1) / 2 else maxX).coerceIn(3, 8)
-        val rowsN = (if (sub) (maxY + 1) / 2 else maxY).coerceIn(3, 10)
+        // Im Halbraster belegt ein Symbol 2 × 2 halbe Zellen; mit 1 gezählt fehlte dem Raster die letzte Spalte oder Reihe
+        fun end(at: (Item) -> Int, span: (Item) -> Int) = (desk.maxOfOrNull { at(it) + if (it.kind == Kind.WIDGET) span(it) else 2 } ?: 0).let { (it + 1) / 2 }
+        val cols = (if (sub) end({ it.x }, { it.w }) else maxX).coerceIn(3, 8)
+        val rowsN = (if (sub) end({ it.y }, { it.h }) else maxY).coerceIn(3, 10)
         val dock = out.filter { it.inDock }.maxOfOrNull { it.x + 1 } ?: 0
         return Result(out, cols, rowsN, sub, dock.coerceIn(3, 7), skipped)
     }
@@ -230,8 +232,8 @@ object LauncherImport {
         val (half, placed) = scaled(raw)
         val r = convert(rows + placed, me, null, half, widget, guess = false, resolve = resolve) ?: return null
         // Raster und Dock-Breite stehen im Export; sonst gilt, was convert aus den Plätzen schließt
-        val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols && !half } ?: r.cols
-        val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows && !half } ?: r.rows
+        val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols } ?: r.cols
+        val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows } ?: r.rows
         val dockSlots = o.optInt("dockColumns", 0).takeIf { it in 3..7 && it >= r.dockSlots } ?: r.dockSlots
         r.copy(cols = cols, rows = rowsN, dockSlots = dockSlots, skipped = r.skipped + skipped)
     }.getOrNull()
