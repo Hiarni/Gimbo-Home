@@ -312,7 +312,7 @@ object Chooser {
     }
 
     /** Pakete geschützter ausgeblendeter Apps im eigenen Profil (nur gesperrt von Belang). */
-    private fun lockedPackages(): Set<String> = runCatching {
+    internal fun lockedPackages(): Set<String> = runCatching {
         val me = Apps.serial(Apps.myUser)
         hiddenPackages(Apps.list.value.map { it.key }, Store.settings.value.hidden).filter { it.endsWith("#$me") }.map { it.substringBefore('#') }.toSet()
     }.getOrDefault(emptySet())
@@ -322,8 +322,7 @@ object Chooser {
      * dann die eigene Auswahl ohne sie. Kein Treffer: [fallback], sonst [none].
      */
     fun openGuarded(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null, none: () -> Unit) {
-        fun plain() { if (!Actions.open(ctx, intent) && (fallback == null || !Actions.open(ctx, fallback))) none() }
-        if (!hiddenLocked()) return plain()
+        if (!hiddenLocked()) { if (!Actions.open(ctx, intent) && (fallback == null || !Actions.open(ctx, fallback))) none(); return }
         val main = Handler(Looper.getMainLooper())
         kotlin.concurrent.thread(name = "gimbo-chooser") {
             val pm = ctx.packageManager
@@ -331,10 +330,18 @@ object Chooser {
             val all = runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList()).map { it.activityInfo.packageName }
             // Fest gewählte Standard-App (die Auswahl von Android selbst gehört zu keinem der Treffer)
             val def = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
-            val direct = all.none { it in blocked } || (def != null && def in all && def !in blocked)
+            val usable = all.filter { it !in blocked }
             main.post {
                 if ((ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post
-                if (direct) plain() else open(ctx, key, title, intent, fallback)
+                // Ersatz (DuckDuckGo, Sprachbefehl) ebenso geschützt öffnen, nie direkt über die Auswahl von Android
+                fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none) else none()
+                when {
+                    // Nichts Sichtbares (geschützte Apps sind immer sichtbar): wie bisher versuchen, dann der Ersatz
+                    all.isEmpty() -> if (!Actions.open(ctx, intent)) other()
+                    usable.isEmpty() -> other()
+                    usable.size == all.size || (def != null && def in usable) -> if (!Actions.open(ctx, intent)) other()
+                    else -> open(ctx, key, title, intent)
+                }
             }
         }
     }

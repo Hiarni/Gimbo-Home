@@ -1685,7 +1685,7 @@ class AusbauTest {
         assertTrue(set.contains("k.startsWith(\"group:\") || (locked && k in it.hidden)"))
         val font = set.indexOf("Choice(t(\"Schriftart\", \"Font\")")
         assertTrue(font in 0 until set.indexOf("if (s.labels || (s.dock && s.dockLabels)) {"))
-        assertTrue(set.contains("val styles = listOf(s.iconPack, if (s.dock) s.dockIcons else \"\", s.folderIcons)"))
+        assertTrue(set.contains("val styles = listOf(s.iconPack, if (dockStyled) s.dockIcons else \"\", s.folderIcons)"))
         assertTrue(set.contains("Wischen nach oben oder unten eigens belegen"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("Ein paar kurze Schritte"))
     }
@@ -1707,5 +1707,18 @@ class AusbauTest {
         val h = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
         assertFalse(h.contains("statusBarsPadding()"))
         assertTrue(h.contains("windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top)).height(64.dp)"))
+    }
+
+    /** Abschlussprüfung f44f737: Ersatz ebenso geschützt, gemerkte Wahl gesperrt ohne geschützte Namen, ein Titel, Dock-Ordner-Stil. */
+    @Test fun folgefehlerF44() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val sh = src("Sheets.kt")
+        assertTrue(sh.contains("fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none) else none()"))
+        assertTrue(sh.contains("else -> open(ctx, key, title, intent)\n") || sh.replace("\r\n", "\n").contains("else -> open(ctx, key, title, intent)\n"))
+        assertFalse(sh.contains("Actions.open(ctx, fallback))) none() }"))
+        val set = src("SettingsActivity.kt")
+        assertTrue(set.contains("d.filterValues { it !in hide }"))
+        assertTrue(set.contains("val dockStyled = s.dock || Store.items.value.any { it.kind == Kind.FOLDER && it.inDock }"))
+        assertTrue(src("Finder.kt").contains("f.mime.substringBefore('/'), f.name, i)"))
     }
 }

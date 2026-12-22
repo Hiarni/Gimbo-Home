@@ -1149,8 +1149,9 @@ private fun IconsPage(tick: Int) {
         StyleOption(IconStyle.PASTEL, styleLabel(IconStyle.PASTEL), t("Sanfte Farben, jede App in ihrem eigenen Ton", "Soft colours, each app in its own tone"), sample)
         StyleOption(IconStyle.GRAY, styleLabel(IconStyle.GRAY), t("Schwarz, Weiß oder Grau, ganz ohne Farbe", "Black, white or grey, no colour at all"), sample)
     }
-    // Der Dock-Stil zählt nur bei sichtbarem Dock
-    val styles = listOf(s.iconPack, if (s.dock) s.dockIcons else "", s.folderIcons)
+    // Der Dock-Stil zählt bei sichtbarem Dock oder wenn ein Ordner darin liegt (über die Suche weiter zu öffnen)
+    val dockStyled = s.dock || Store.items.value.any { it.kind == Kind.FOLDER && it.inDock }
+    val styles = listOf(s.iconPack, if (dockStyled) s.dockIcons else "", s.folderIcons)
     if (IconStyle.MONO in styles) Group(t("Farbe von Einfarbig", "Monochrome colour")) {
         MonoColors(s.monoColor) { v -> set { it.copy(monoColor = v) } }
     }
@@ -1390,11 +1391,16 @@ private fun GesturesPage() {
     }
     // Gemerkte Wahl der Aktionen Kalender, App-Store und Browser und der eigenen Auswahl: nur, wenn eine gemerkt ist
     val ctx = LocalContext.current
-    val saved = androidx.compose.runtime.produceState(emptyList<Pair<String, String>>(), s.defaults) {
+    val locked = hiddenLocked()
+    val saved = androidx.compose.runtime.produceState(emptyList<Pair<String, String>>(), s.defaults, locked, s.hidden, s.protectHidden) {
         value = withContext(Dispatchers.IO) {
             listOf(Chooser.CALENDAR to Intent.CATEGORY_APP_CALENDAR, Chooser.STORE to Intent.CATEGORY_APP_MARKET, Chooser.BROWSER to Intent.CATEGORY_APP_BROWSER).mapNotNull { (k, cat) ->
                 Chooser.savedLabel(ctx, k, Intent(Intent.ACTION_MAIN).addCategory(cat))?.let { k to it }
-            } + s.defaults.filterKeys { Chooser.guarded(it) }.mapNotNull { (k, pkg) ->
+            } + s.defaults.filterKeys { Chooser.guarded(it) }.let { d ->
+                // Gesperrt keine geschützte App beim Namen nennen
+                val hide = if (locked) Chooser.lockedPackages() else emptySet()
+                d.filterValues { it !in hide }
+            }.mapNotNull { (k, pkg) ->
                 // Gemerkt in der eigenen Auswahl statt der von Android (Websuche, Dateien, Kontakte, Kamera, Assistent)
                 runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull()?.let { k to it }
             }

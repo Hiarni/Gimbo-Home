@@ -354,7 +354,7 @@ object FileSearch {
 
     fun open(ctx: Context, f: Hit) {
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(f.uri, f.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        Chooser.openGuarded(ctx, "file:" + f.mime.substringBefore('/'), t("Öffnen mit", "Open with"), i) { Apps.toast(ctx, t("Keine App für diese Datei", "No app for this file")) }
+        Chooser.openGuarded(ctx, "file:" + f.mime.substringBefore('/'), f.name, i) { Apps.toast(ctx, t("Keine App für diese Datei", "No app for this file")) }
     }
 }
 
