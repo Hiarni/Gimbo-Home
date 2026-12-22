@@ -1642,7 +1642,7 @@ class AusbauTest {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val h = src("Home.kt")
         assertTrue(h.contains("if (state.homePresses == state.homeHandled) return@LaunchedEffect"))
-        assertTrue(h.contains("rememberPagerState(initialPage = state.dockPage)"))
+        assertTrue(h.contains("rememberPagerState(initialPage = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { state.dockPage })"))
         assertTrue(h.contains("val switchedOff = keepWas[0] && !cur.keepEmptyPages"))
         assertTrue(h.contains("if (switchedOff) { Store.edit { tidyPages(it) }; return@LaunchedEffect }"))
         val u = src("Updater.kt")

@@ -229,7 +229,8 @@ fun seedLayout(seed: Seed, items: List<Item>, s: Settings): List<Item> {
 fun HomeScreen(state: HomeState) {
     // Hier statt im Dock: beim Drehen wechselt das Dock seinen Platz (unten/Seite) und behielte sonst seine Seite nicht
     // Seite des Docks behalten, wenn der Startbildschirm neu entsteht (andere Systemsprache)
-    val dockPager = rememberPagerState(initialPage = state.dockPage) { Store.settings.value.dockPages }
+    // Ohne Beobachtung gelesen: sonst baute jedes Blättern im Dock den ganzen Startbildschirm neu auf
+    val dockPager = rememberPagerState(initialPage = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { state.dockPage }) { Store.settings.value.dockPages }
     val s = Store.settings.value
     val items = Store.items.value
     val ctx = LocalContext.current
