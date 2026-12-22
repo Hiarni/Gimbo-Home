@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
@@ -237,6 +239,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val groupTabs = if (folders) emptyList() else groups.filter { (_, keys) -> all.any { it.key in keys && (it.key !in s.hidden || !s.protectHidden) } }
     val tabs = buildList { if (groupTabs.isNotEmpty() || hasWork) { add("" to t("Alle", "All")); groupTabs.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")) } }
     var openGroup by remember { mutableStateOf<String?>(null) }
+    // Lage der zuletzt geöffneten Gruppen-Kachel: für „Geöffneter Ordner: beim Ordnersymbol“
+    var groupAt by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     // Zurück schließt zuerst einen offenen Ordner, erst dann die App-Übersicht
     // Ein offenes Menü einer App darin geht vor (schließt die Activity über state.back)
     androidx.activity.compose.BackHandler(openGroup != null && state.menu == null) { openGroup = null }
@@ -380,7 +384,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             }
                             if (calcWanted) item(key = "calc") { CalcRow(state.query, text) }
                             if (appsHead) item(key = "apps-head") { SearchHeader(t("Apps", "Apps"), text) }
-                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state) { openGroup = name } }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state) { b -> groupAt = b; openGroup = name } }
                             items(shown, key = { it.key }) { app(it, true) }
                             if (extrasWanted) item(key = "extras") { SearchExtras(state.query, found, text, state, scope) }
                         }
@@ -398,7 +402,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             }
                             if (calcWanted) item(key = "calc", span = { GridItemSpan(maxLineSpan) }) { CalcRow(state.query, text) }
                             if (appsHead) item(key = "apps-head", span = { GridItemSpan(maxLineSpan) }) { SearchHeader(t("Apps", "Apps"), text) }
-                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state) { openGroup = name } }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state) { b -> groupAt = b; openGroup = name } }
                             items(shown, key = { it.key }) { app(it, false) }
                             if (extrasWanted) item(key = "extras", span = { GridItemSpan(maxLineSpan) }) { SearchExtras(state.query, found, text, state, scope) }
                         }
@@ -418,14 +422,17 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 val sorted = apps
                 // Wie ein Ordner des Startbildschirms: Hintergrund, Deckkraft und Stelle aus „Geöffneter Ordner“ (ohne Dock: „unten“ = über der Navigationsleiste)
                 val (panel, ink) = folderColors(s)
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.folderDim / 100f)).pointerInput(Unit) { detectTapGestures { openGroup = null } }) {
-                    val sh = folderWindowShape(s)
+                val full = s.folderOpen == "full"
+                val sheet = s.folderOpen == "sheet"
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (s.folderDim / 100f + if (full) 0.15f else 0f).coerceAtMost(0.9f)))
+                    .pointerInput(Unit) { detectTapGestures { openGroup = null } }, contentAlignment = if (sheet) Alignment.BottomCenter else Alignment.Center) {
+                    val sh = folderWindowShape(s, sheet)
                     // Spalten, Namen, Abstand und Symbolgröße wie beim Ordner des Startbildschirms
-                    val inCols = folderColumns(sorted.size, s)
+                    val inCols = folderColumns(sorted.size, s, full)
                     // Symbolstil wie in Ordnern des Startbildschirms
                     androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }) {
                     Column(
-                        Modifier.folderPlace(s, null, 0f).folderSize(s, wide = inCols > 4).folderWindow(s, sh, panel, ink)
+                        (if (full || sheet) Modifier else Modifier.folderPlace(s, groupAt, 0f)).then(folderOuter(s, full, sheet, inCols > 4)).folderWindow(s, sh, panel, ink)
                             .pointerInput(name) {
                                 detectTapGestures(onLongPress = {
                                     // Das Menü einer App unter dem Finger hat Vorrang
@@ -434,15 +441,18 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                         if (state.menu == null) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickGroup = name }
                                     }
                                 })
-                            }.padding(16.dp),
+                            }.then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(16.dp),
                     ) {
                         if (s.folderTitle) FolderTitle(name, s, ink)
-                        val inSpec = remember(spec, s.folderIconScale) {
-                            val dp = (spec.dp.value * s.folderIconScale / 100f).coerceIn(24f, 96f)
+                        // Grundgröße wie im Ordner des Startbildschirms: das Symbol im Raster, nicht das der App-Übersicht (Liste, eigene Größe)
+                        val grid = state.gridIcon
+                        val inSpec = remember(spec, grid, s.iconScale, s.folderIconScale) {
+                            val base = if (grid > 0f) grid * 100f / s.iconScale else spec.dp.value
+                            val dp = (base * s.folderIconScale / 100f).coerceIn(28f, 96f)
                             IconSpec(dp.dp, (dp * density.density).roundToInt())
                         }
                         val inGap = when (s.folderGap) { "compact" -> 4.dp; "wide" -> 14.dp; else -> 8.dp }
-                        LazyVerticalGrid(GridCells.Fixed(inCols), Modifier.heightIn(max = 440.dp)) {
+                        LazyVerticalGrid(GridCells.Fixed(inCols), if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 440.dp)) {
                             items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, inSpec, s.folderLabels, ink, state, scope, haptic, false, inGap) }
                         }
                     }
@@ -461,13 +471,18 @@ fun groupFolder(name: String, apps: List<AppInfo>, icon: String?): Pair<Item, Li
 
 /** Ordner der App-Übersicht; lange drücken öffnet das Menü (Bearbeiten, Auflösen). */
 @Composable
-private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, state: HomeState, onOpen: () -> Unit) {
+private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, state: HomeState, onOpen: (androidx.compose.ui.geometry.Rect?) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val icon = Store.settings.value.icons[groupKey(name)]
+    val s = Store.settings.value
+    val icon = s.icons[groupKey(name)]
     val (folder, kids) = remember(name, apps, icon) { groupFolder(name, apps, icon) }
-    val face = @Composable { FolderIcon(folder, kids, spec, 0) }
+    // Summe aller Apps der Gruppe wie bei Ordnern des Startbildschirms: steht eine App nur im Ordner, sähe man ihre Meldung sonst nirgends
+    val counts = Badges.counts.value
+    val badge = if (s.badges == "off" || !s.badgeDrawer || !s.badgeFolders) 0 else apps.map { Badges.key(it.pkg, it.serial) }.distinct().sumOf { counts[it] ?: 0 }
+    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val face = @Composable { Box(Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }) { FolderIcon(folder, kids, spec, badge) } }
     val gestures = Modifier.itemGestures(
-        key = "group:$name", onTap = { onOpen() },
+        key = "group:$name", onTap = { onOpen(bounds) },
         onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, group = name) },
         canDrag = { false }, onDragStart = { _, _, _ -> }, onDrag = { }, onDragEnd = { },
     )
@@ -478,7 +493,8 @@ private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: C
             modifier = Modifier.padding(start = 16.dp))
     } else Column(Modifier.fillMaxWidth().padding(vertical = gap).clip(RoundedCornerShape(16.dp)).then(gestures), horizontalAlignment = Alignment.CenterHorizontally) {
         face()
-        Text(name, color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1,
+        // Namen wie bei den Apps nur, wenn eingeschaltet (in der Liste stehen sie immer da)
+        if (s.drawerLabels) Text(name, color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
     }
 }

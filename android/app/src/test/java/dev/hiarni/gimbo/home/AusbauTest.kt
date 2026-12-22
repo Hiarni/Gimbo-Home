@@ -1583,4 +1583,17 @@ class AusbauTest {
         assertTrue(a.contains("goneAt.remove(app)?.let { at - it < 60_000L } == true"))
         assertEquals(2, Regex("val pre = Apps\\.staleRefs\\(\\)").findAll(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()).count())
     }
+
+    /** Audit 1632c05, 2+4+5+10: Gruppen-Ordner der App-Übersicht folgen den Ordner-Einstellungen wie Ordner des Startbildschirms. */
+    @Test fun gruppenOrdnerWieOrdner() {
+        val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
+        assertTrue(d.contains("folderOuter(s, full, sheet, inCols > 4)"))
+        assertTrue(d.contains("Modifier.folderPlace(s, groupAt, 0f)"))
+        assertTrue(d.contains("val inCols = folderColumns(sorted.size, s, full)"))
+        assertTrue(d.contains("if (s.drawerLabels) Text(name, color = text, fontSize = 12.sp"))
+        assertTrue(d.contains("!s.badgeFolders) 0 else apps.map { Badges.key(it.pkg, it.serial) }"))
+        assertTrue(d.contains("val base = if (grid > 0f) grid * 100f / s.iconScale else spec.dp.value"))
+        assertFalse(d.contains("FolderIcon(folder, kids, spec, 0)"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("val outer = folderOuter(s, full, sheet, cols > 4)"))
+    }
 }
