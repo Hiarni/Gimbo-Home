@@ -471,12 +471,12 @@ internal fun folderTop(pos: String, percent: Int, iconY: Float?, bottom: Float, 
 /** Spalten im offenen Ordner (auch Gruppen-Ordner der App-Übersicht): eingestellt oder nach Anzahl. */
 /** Größe des geöffneten Ordners nach „Geöffneter Ordner“ (Fenster, Blatt, Vollbild); auch für Gruppen-Ordner der App-Übersicht. */
 @Composable
-internal fun folderOuter(s: Settings, full: Boolean, sheet: Boolean, wide: Boolean): Modifier = when {
+internal fun Modifier.folderOuter(s: Settings, full: Boolean, sheet: Boolean, wide: Boolean): Modifier = this.then(when {
     full -> Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).padding(12.dp)
     sheet -> Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Horizontal)).widthIn(max = 560.dp).fillMaxWidth()
         .heightIn(max = with(LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height * 0.75f).toDp() })
     else -> Modifier.folderSize(s, wide)
-}
+})
 
 internal fun folderColumns(count: Int, s: Settings, full: Boolean = false): Int {
     if (s.folderCols > 0) return s.folderCols
@@ -530,7 +530,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
             val shape = folderWindowShape(s, sheet)
             val dockTop = if (s.dock && !state.geo.dockSide) state.geo.dock.top else 0f
             val place = if (full || sheet) Modifier else Modifier.folderPlace(s, state.folderAt, state.geo.grid.bottom, dockTop)
-            val outer = folderOuter(s, full, sheet, cols > 4)
+            val outer = Modifier.folderOuter(s, full, sheet, cols > 4)
             Column(
                 // Lang drücken auf eine freie Stelle im Ordner: Apps auswählen
                 place.then(outer).folderWindow(s, shape, panel, text).pointerInput(id) {

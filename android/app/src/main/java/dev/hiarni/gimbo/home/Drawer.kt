@@ -432,7 +432,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                     // Symbolstil wie in Ordnern des Startbildschirms
                     androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }) {
                     Column(
-                        (if (full || sheet) Modifier else Modifier.folderPlace(s, groupAt, 0f)).then(folderOuter(s, full, sheet, inCols > 4)).folderWindow(s, sh, panel, ink)
+                        (if (full || sheet) Modifier else Modifier.folderPlace(s, groupAt, 0f)).folderOuter(s, full, sheet, inCols > 4).folderWindow(s, sh, panel, ink)
                             .pointerInput(name) {
                                 detectTapGestures(onLongPress = {
                                     // Das Menü einer App unter dem Finger hat Vorrang

@@ -1594,7 +1594,7 @@ class AusbauTest {
         assertTrue(d.contains("!s.badgeFolders) 0 else apps.map { Badges.key(it.pkg, it.serial) }"))
         assertTrue(d.contains("val base = if (grid > 0f) grid * 100f / s.iconScale else spec.dp.value"))
         assertFalse(d.contains("FolderIcon(folder, kids, spec, 0)"))
-        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("val outer = folderOuter(s, full, sheet, cols > 4)"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("val outer = Modifier.folderOuter(s, full, sheet, cols > 4)"))
     }
 
     /** Audit 1632c05, 3+9: gezogenes Symbol und Vorschau im Bearbeiten-Dialog im Stil ihres Bereichs (Dock, Ordner). */

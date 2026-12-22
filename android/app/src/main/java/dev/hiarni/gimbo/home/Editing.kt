@@ -1,5 +1,6 @@
 package dev.hiarni.gimbo.home
 
+import androidx.core.content.edit
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -900,8 +901,8 @@ fun toggleGroup(name: String, key: String) = Store.update { s ->
  */
 internal object ImagePick {
     private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
-    fun start(ctx: android.content.Context) = prefs(ctx).edit().putLong("imagePick", System.currentTimeMillis()).apply()
-    fun done(ctx: android.content.Context) = prefs(ctx).edit().remove("imagePick").apply()
+    fun start(ctx: android.content.Context) = prefs(ctx).edit { putLong("imagePick", System.currentTimeMillis()) }
+    fun done(ctx: android.content.Context) = prefs(ctx).edit { remove("imagePick") }
     /** Begonnen, aber nie beendet (höchstens eine Stunde her); setzt sich dabei zurück. */
     fun lost(ctx: android.content.Context): Boolean {
         val at = prefs(ctx).getLong("imagePick", 0L)
