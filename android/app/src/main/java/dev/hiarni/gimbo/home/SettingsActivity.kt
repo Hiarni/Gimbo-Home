@@ -1023,7 +1023,7 @@ private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
     // Geschützt: kein Vorschaubild in „Letzte Apps“ und keine Bildschirmfotos, solange die Liste offen ist
-    val window = (LocalContext.current as? android.app.Activity)?.window
+    val window = androidx.activity.compose.LocalActivity.current?.window
     androidx.compose.runtime.DisposableEffect(window, s.protectHidden) {
         if (s.protectHidden) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
