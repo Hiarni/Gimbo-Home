@@ -697,11 +697,11 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                                     contentDescription = t("Seite ${p + 1}", "Page ${p + 1}") + if (p == s.homePage.coerceIn(0, pages - 1)) t(", Startseite", ", home page") else ""
                                 },
                         ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s) }
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            MiniButton(Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
-                            MiniButton(Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
-                            MiniButton(Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
-                            MiniButton(Ic.Chevron, t("Seite nach rechts", "Move page right"), p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
+                            MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
+                            MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
+                            MiniButton(Modifier.weight(1f), Ic.Chevron, t("Seite nach rechts", "Move page right"), p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
                         }
                     }
                 }
@@ -745,15 +745,18 @@ private fun removePage(p: Int, pages: Int) {
 }
 
 @Composable
-private fun MiniButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) {
+private fun MiniButton(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) {
+    // Tippfläche: ein Viertel der Breite und 48 dp hoch (mehr Breite gibt die Spalte nicht her), sichtbar bleibt der 36-dp-Kreis
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(if (active) Color.White else Color.White.copy(alpha = 0.14f))
-            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        modifier.height(48.dp)
+            .clickable(null, androidx.compose.material3.ripple(bounded = false, radius = 18.dp), enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             // TalkBack: sonst nur „Schaltfläche“, Entfernen klänge wie Verschieben
             .semantics { contentDescription = label; if (active) selected = true },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = if (active) Color(0xFF4A68C9) else Color.White.copy(alpha = if (enabled) 0.95f else 0.3f), modifier = Modifier.size(20.dp))
+        Box(Modifier.size(36.dp).clip(CircleShape).background(if (active) Color.White else Color.White.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (active) Color(0xFF4A68C9) else Color.White.copy(alpha = if (enabled) 0.95f else 0.3f), modifier = Modifier.size(20.dp))
+        }
     }
 }
 

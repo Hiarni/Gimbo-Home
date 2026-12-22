@@ -612,20 +612,26 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
-        // Alle Knöpfe gleich groß, gleiche Farbe und gleicher Abstand; beim Tippen bleiben nur Leeren und der Filter
-        if (state.query.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(h * 0.7f).clip(CircleShape).clickable { state.query = "" }, contentAlignment = Alignment.Center) {
+        // Alle Knöpfe gleich groß, gleiche Farbe und gleicher Abstand; beim Tippen bleiben nur Leeren und der Filter.
+        // Tippfläche über die ganze Feldhöhe, Abstände und Zeichen wie bisher
+        if (state.query.isNotEmpty()) Box(Modifier.searchKey(h) { state.query = "" }, contentAlignment = Alignment.Center) {
             Icon(Ic.Close, t("Leeren", "Clear"), tint = ink, modifier = Modifier.size(h * 0.42f))
         }
         // Über den Filter-Knopf der Suchleiste gekommen: Filter hier auch zeigen, sonst ließe er sich nicht ändern oder aufheben
         val buttons = if (state.scopeFromHome && Action.FILTER !in s.drawerSearchButtons) listOf(Action.FILTER) + s.drawerSearchButtons else s.drawerSearchButtons
         for (b in buttons) {
             if (b == Action.FILTER) ScopeButton(state, buttonGlyph(b, s.buttonIcons) ?: Ic.Filter, ink, s.drawerSearchStyle == "accent", h) { focus.requestFocus() }
-            else if (state.query.isEmpty()) Box(Modifier.padding(start = 6.dp).size(h * 0.7f).clip(CircleShape).clickable { onButton(b) }, contentAlignment = Alignment.Center) {
+            else if (state.query.isEmpty()) Box(Modifier.searchKey(h) { onButton(b) }, contentAlignment = Alignment.Center) {
                 SearchButtonFace(b, s.buttonIcons, ink, h * 0.42f)
             }
         }
     }
 }
+
+/** Knopf im Suchfeld: Tippfläche so breit wie bisher (Zeichen plus Abstand), aber über die ganze Feldhöhe; der Kreis beim Tippen bleibt klein. */
+private fun Modifier.searchKey(h: androidx.compose.ui.unit.Dp, onClick: () -> Unit) =
+    width(h * 0.7f + 6.dp).fillMaxHeight()
+        .clickable(null, androidx.compose.material3.ripple(bounded = false, radius = h * 0.35f), role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
 
 /** Filter-Symbol im Suchfeld: wählt, worin gesucht wird; „Alles“ hebt den Filter auf. */
 @Composable
@@ -644,8 +650,8 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
     val current = SearchScope.effective(state.searchScope, s)
     val active = current != SearchScope.ALL
     val tint = if (active && !onAccent) Accent else ink
-    Box(Modifier.padding(start = 6.dp)) {
-        Box(Modifier.size(h * 0.7f).clip(CircleShape).background(if (active) tint.copy(alpha = 0.18f) else Color.Transparent).clickable { open = true }, contentAlignment = Alignment.Center) {
+    Box(Modifier.searchKey(h) { open = true }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(h * 0.7f).clip(CircleShape).background(if (active) tint.copy(alpha = 0.18f) else Color.Transparent), contentAlignment = Alignment.Center) {
             Icon(glyph, t("Suche eingrenzen", "Narrow search"), tint = tint, modifier = Modifier.size(h * 0.42f))
         }
         androidx.compose.material3.DropdownMenu(

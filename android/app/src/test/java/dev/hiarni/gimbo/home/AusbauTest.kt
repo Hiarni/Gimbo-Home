@@ -1916,7 +1916,7 @@ class AusbauTest {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val e = src("Editing.kt")
         assertTrue(e.contains(".semantics { contentDescription = label; if (active) selected = true }"))
-        assertTrue(e.contains("MiniButton(Ic.Trash, t(\"Seite entfernen\", \"Remove page\")"))
+        assertTrue(e.contains("MiniButton(Modifier.weight(1f), Ic.Trash, t(\"Seite entfernen\", \"Remove page\")"))
         assertTrue(e.contains("contentDescription = t(\"Seite \${p + 1}\", \"Page \${p + 1}\")"))
         val d = src("Drawer.kt")
         assertEquals(2, Regex("selectable\\(selected = on, role = androidx.compose.ui.semantics.Role.Tab\\)").findAll(d).count())
@@ -1989,5 +1989,17 @@ class AusbauTest {
         assertFalse(f.contains("if (block.isEmpty()) emptySet() else s.hidden"))
         // Arabische Vokalzeichen (Fatha) sind freiwillig: weg wie Akzente
         assertEquals("كتب", Search.fold("كَتَبَ"))
+    }
+
+    @Test fun tippflaechenSuchfeldUndSeiten() {
+        val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
+        val e = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText()
+        // Knöpfe im Suchfeld: ganze Feldhöhe, alle über denselben Helfer
+        assertTrue(d.contains("width(h * 0.7f + 6.dp).fillMaxHeight()"))
+        assertEquals(3, Regex("Modifier\\.searchKey\\(h\\)").findAll(d).count())
+        assertFalse(d.contains("size(h * 0.7f).clip(CircleShape).clickable"))
+        // Seitenübersicht: Viertel der Breite, 48 dp hoch, Kreis bleibt 36 dp
+        assertEquals(4, Regex("MiniButton\\(Modifier\\.weight\\(1f\\)").findAll(e).count())
+        assertTrue(e.contains("modifier.height(48.dp)"))
     }
 }
