@@ -104,7 +104,7 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Die geschützte Liste nie direkt von außen öffnen
         // Fremde Apps können die Einstellungen öffnen: unlesbare Extras (fremde Klassen) nicht abstürzen lassen
-        val start = (runCatching { intent.getStringExtra("page") }.getOrNull() ?: "main").let { if (it == "hidden" && Store.settings.value.protectHidden) "main" else it }
+        val start = (runCatching { intent.getStringExtra("page") }.getOrNull() ?: "main").let { if (it == "hidden" && Store.settings.value.protectHidden) "drawer" else it } // dort sitzt der Eintrag zum Entsperren
         setContent {
             val dark = isDark()
             androidx.compose.runtime.SideEffect { Icons.setDark(dark) }
@@ -984,7 +984,9 @@ private fun GroupsPage() {
         for ((name, apps) in s.groups) Row(Modifier.fillMaxWidth().clickable { editing = name }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(name, color = c.onSurface, fontSize = 16.sp)
-                Text(t("${apps.size} Apps", "${apps.size} apps"), color = c.onSurfaceVariant, fontSize = 13.sp)
+                // Nur, was die Übersicht zeigt: keine deinstallierten, keine geschützten Apps
+                val n = Apps.list.value.count { a -> a.key in apps && !(s.protectHidden && a.key in s.hidden) }
+                Text(t("$n Apps", "$n apps"), color = c.onSurfaceVariant, fontSize = 13.sp)
             }
             Icon(Ic.Trash, t("Löschen", "Delete"), tint = c.onSurfaceVariant,
                 modifier = Modifier.clip(CircleShape).clickable { set { it.copy(groups = it.groups.filter { g -> g.first != name }, icons = it.icons - groupKey(name)) } }.padding(8.dp).size(22.dp))
@@ -1587,6 +1589,7 @@ private fun BackupPage() {
             }
         }
     }
+    val pickOther = rememberUnlock { other.launch(arrayOf("*/*")) }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -1612,7 +1615,8 @@ private fun BackupPage() {
         Nav(Ic.Home, t("Aus anderem Launcher übernehmen", "Import from another launcher"),
             if (reading) t("Wird gelesen …", "Reading …")
             else t("Sicherung oder Layout-Export eines anderen Launchers", "Backup or layout export from another launcher")) {
-            if (!reading) other.launch(arrayOf("*/*"))
+            // Wie Sichern und Laden: die Rückfrage verrät, welche Apps installiert sind, und legt sie auf den Startbildschirm
+            if (!reading) { if (Store.settings.value.protectHidden) pickOther() else other.launch(arrayOf("*/*")) }
         }
     }
     foreign?.let { r ->

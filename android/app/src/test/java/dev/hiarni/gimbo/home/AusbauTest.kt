@@ -1323,4 +1323,13 @@ class AusbauTest {
         val wf = java.io.File("../../.github/workflows/build.yml").readText()
         assertTrue(wf.contains("^v([0-9]+\\.[0-9]+\\.[0-9]+)\$ ]]"))
     }
+
+    /** Schutz: Umzug nur entsperrt, Gruppenzahl ohne geschützte Apps, Suchtreffer „Ausgeblendete Apps“ führt zum Entsperr-Eintrag. */
+    @Test fun schutzBeiUmzugUndGruppen() {
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(st.contains("val pickOther = rememberUnlock { other.launch(arrayOf(\"*/*\")) }"))
+        assertTrue(st.contains("if (Store.settings.value.protectHidden) pickOther() else other.launch"))
+        assertTrue(st.contains("a.key in apps && !(s.protectHidden && a.key in s.hidden)"))
+        assertTrue(st.contains("Store.settings.value.protectHidden) \"drawer\" else it"))
+    }
 }
