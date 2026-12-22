@@ -1209,7 +1209,7 @@ class AusbauTest {
     /** Übersicht: neue Suche und Reiter beginnen oben, ein verwaister Ordner schließt, der Editor baut nur Sichtbares, die Leiste folgt der Liste. */
     @Test fun uebersichtScrollOrdnerLeiste() {
         val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
-        assertTrue(d.contains("LaunchedEffect(state.query, tab, state.searchScope) { launch { grid.scrollToItem(0) }; launch { listState.scrollToItem(0) } }"))
+        assertTrue(d.contains("LaunchedEffect(state.query, tab, state.searchScope) {") && d.contains("launch { grid.scrollToItem(0) }; launch { listState.scrollToItem(0) }"))
         assertTrue(d.contains("key(tab) { PagedApps("))
         assertTrue(d.contains("tiles.none { it.first == openGroup }) openGroup = null"))
         assertTrue(d.contains("if (i / cols in visible || k == dragKey)"))
@@ -1812,5 +1812,13 @@ class AusbauTest {
         assertTrue(a.contains("val extNow = ext + extBefore.filter { it !in present }"))
         assertTrue(src("Home.kt").contains("role = androidx.compose.ui.semantics.Role.Button; onClick { onButton(b); true }"))
         assertTrue(src("HomeState.kt").contains("if (!label.isNullOrBlank()) contentDescription = label"))
+    }
+
+    @Test fun ziehenAusSucheUndMenue() {
+        val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText().replace("\r\n", "\n")
+        val scroll = d.substringAfter("LaunchedEffect(state.query, tab, state.searchScope) {").substringBefore("launch { grid.scrollToItem(0) }")
+        assertTrue(scroll.contains("if (state.drag?.fromDrawer == true) return@LaunchedEffect"))
+        val long = d.substringAfter("private fun DrawerApp(").substringAfter("onLong = { b ->").substringBefore("canDrag")
+        assertTrue(long.contains("focusManager.clearFocus()"))
     }
 }

@@ -300,7 +300,12 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Neue Suche, anderer Filter oder Reiter: von oben, sonst hielte die Liste die vorige oberste App fest und die besten Treffer lägen darüber
     // Getrennt: der Zustand des gerade nicht gezeigten Stils wird nie gemessen und wartet darauf für immer
-    LaunchedEffect(state.query, tab, state.searchScope) { launch { grid.scrollToItem(0) }; launch { listState.scrollToItem(0) } }
+    LaunchedEffect(state.query, tab, state.searchScope) {
+        // Nicht während eine App aus der Übersicht gezogen wird: beim Zuklappen springt der Filter zurück, und hochscrollen
+        // würfe die gezogene Kachel aus der Liste (das Ziehen bräche ab)
+        if (state.drag?.fromDrawer == true) return@LaunchedEffect
+        launch { grid.scrollToItem(0) }; launch { listState.scrollToItem(0) }
+    }
     val focus = remember { FocusRequester() }
     val fromDrawerDrag = state.drag?.fromDrawer == true
 
@@ -731,7 +736,12 @@ private fun DrawerApp(
             // Erst nach dem Start zuklappen, damit die Öffnen-Animation von hier ausgeht
             scope.launch { kotlinx.coroutines.delay(350); state.drawer = 0f; state.query = "" }
         },
-        onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, app = app) },
+        onLong = { b ->
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            // Tastatur weg: sonst verschöbe Weitertippen die Treffer unter dem Menü, und Enter ließe es offen stehen
+            focusManager.clearFocus()
+            state.menu = Menu(b, app = app)
+        },
         canDrag = { !Store.settings.value.lockLayout },
         onDragStart = { p, grab, size ->
             focusManager.clearFocus() // Tastatur weg, sonst verdeckt sie Dock und Ablageziel
