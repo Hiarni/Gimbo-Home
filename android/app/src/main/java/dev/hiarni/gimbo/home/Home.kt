@@ -813,11 +813,13 @@ fun Modifier.pageTransition(pager: androidx.compose.foundation.pager.PagerState,
     if (style == "slide") this else graphicsLayer {
         val off = (pager.currentPage - page) + pager.currentPageOffsetFraction
         val a = abs(off).coerceAtMost(1f)
+        // Nur Seiten, die gerade ins Bild gleiten, an Ort und Stelle halten; weiter entfernte bleiben, wo der Pager sie hinlegt
+        val shift = pageShift(off)
         when (style) {
             "zoom" -> { scaleX = 1f - 0.18f * a; scaleY = scaleX; alpha = 1f - 0.6f * a }
-            "fade" -> { translationX = off * size.width; alpha = 1f - a }
-            "depth" -> if (off > 0f) { translationX = off * size.width; scaleX = 1f - 0.25f * a; scaleY = scaleX; alpha = 1f - a }
-            "stack" -> if (off > 0f) { translationX = off * size.width; scaleX = 1f - 0.08f * a; scaleY = scaleX; alpha = 1f - 0.5f * a }
+            "fade" -> if (shift != 0f) { translationX = shift * size.width; alpha = 1f - a }
+            "depth" -> if (shift > 0f) { translationX = shift * size.width; scaleX = 1f - 0.25f * a; scaleY = scaleX; alpha = 1f - a }
+            "stack" -> if (shift > 0f) { translationX = shift * size.width; scaleX = 1f - 0.08f * a; scaleY = scaleX; alpha = 1f - 0.5f * a }
             "cube" -> {
                 cameraDistance = 12f * density
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (off > 0f) 1f else 0f, 0.5f)
@@ -825,6 +827,9 @@ fun Modifier.pageTransition(pager: androidx.compose.foundation.pager.PagerState,
             }
         }
     }
+
+/** Versatz einer Seite beim Übergang: nur solange sie weniger als eine Seite entfernt ist, sonst lägen Nachbarn im Ruhezustand über der aktuellen. */
+internal fun pageShift(off: Float): Float = if (abs(off) < 1f) off else 0f
 
 /** Größe in Rasterzellen, die ein gezogener Eintrag auf dem Startbildschirm belegt. */
 fun dropSpan(item: Item, s: Settings): Pair<Int, Int> = if (item.kind == Kind.WIDGET) item.w to item.h else s.unit to s.unit

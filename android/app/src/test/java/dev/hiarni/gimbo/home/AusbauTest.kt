@@ -852,4 +852,13 @@ class AusbauTest {
         assertTrue(icons.contains("if (s.shape == \"system\" && mask.isNotEmpty() && m != mask) refresh()"))
         assertTrue(src("Editing.kt").contains("app != null && s.icons[app.key] != null -> IconImage("))
     }
+
+    /** Übergänge verschieben nur Seiten, die gerade hereingleiten; ruhende Nachbarn bleiben außerhalb des Bildes. */
+    @Test fun seitenuebergangNurEineSeite() {
+        assertEquals(0f, pageShift(1f), 0f)
+        assertEquals(0f, pageShift(-1f), 0f)
+        assertEquals(0f, pageShift(2f), 0f)
+        assertEquals(0.4f, pageShift(0.4f), 0f)
+        assertEquals(-0.7f, pageShift(-0.7f), 0f)
+    }
 }
