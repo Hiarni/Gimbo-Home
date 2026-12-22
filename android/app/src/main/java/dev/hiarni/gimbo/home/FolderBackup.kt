@@ -44,7 +44,7 @@ internal class FolderBackup(
     private fun deviceOf(doc: BackupDir.Doc): String? =
         Regex("\"device\"\\s*:\\s*\"([0-9a-f-]{8,64})\"").find(dir.head(doc) ?: error("read"))?.groupValues?.get(1)
 
-    private fun whole(doc: BackupDir.Doc) = dir.read(doc)?.let(Store::parseBackup) != null
+    private fun whole(doc: BackupDir.Doc) = Store.parseBackup(dir.read(doc) ?: error("read")) != null
 
     /**
      * [adopt]: erstes Schreiben in diesen Ordner; eine vorgefundene Sicherung wird beiseitegelegt. Schreibt danach eine andere Installation
@@ -55,7 +55,12 @@ internal class FolderBackup(
         val tmpName = name.removeSuffix(".json") + ".neu.json"
         val found = HashMap(dir.find(setOf(name, tmpName)))
         // Auch die neue Datei: scheiterte beim anderen Gerät nur das Umbenennen, ist sie dessen einzige Sicherung
-        if (own == null && !adopt && found.values.any { doc -> deviceOf(doc).let { it != null && it != device } }) {
+        // Ist sie nicht lesbar, neben einer Hauptdatei aber kein Hindernis (Platzhalter eines Cloud-Anbieters): sonst ginge nie wieder eine Sicherung hinaus
+        fun foreign(n: String): Boolean {
+            val by = runCatching { deviceOf(found[n] ?: return false) }.getOrElse { if (n == tmpName && name in found) null else throw it }
+            return by != null && by != device
+        }
+        if (own == null && !adopt && (foreign(name) || foreign(tmpName))) {
             val mine = "Gimbo-Home-Sicherung-" + device.take(8) + ".json"
             ownName(mine)
             return save(bytes, mine, false)
@@ -71,7 +76,9 @@ internal class FolderBackup(
             if (doc.canRename && runCatching { dir.rename(doc, aside) }.getOrNull() != null) found.remove(n)
             else {
                 val text = dir.read(doc) ?: error("read")
-                dir.write(dir.create(aside), text.toByteArray())
+                val copy = dir.create(aside)
+                // Gescheitert: keine leere Datei zurücklassen, der nächste Versuch legt wieder eine an
+                runCatching { dir.write(copy, text.toByteArray()) }.onFailure { runCatching { dir.delete(copy) }; throw it }
             }
             asides += aside
         }

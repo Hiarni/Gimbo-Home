@@ -155,8 +155,9 @@ object Calc {
                 val d = if (pct) v * r else r
                 big = maxOf(big, abs(d))
                 v = if (op == '+') v + d else v - d
-                // „20-19,9-0,1“ geht auf: der Rundungsrest von Kommazahlen (1,4e-15) ist 0
-                if (abs(v) < big * 1e-14) v = 0.0
+                // „20-19,9-0,1“ geht auf: der Rundungsrest von Kommazahlen (1,4e-15) ist 0. Ganze Ergebnisse sind keiner,
+                // auch nicht neben sehr großen Zahlen, und nach einer 0 zählen die bisherigen Summanden nicht mehr
+                if (v == 0.0 || (v % 1.0 != 0.0 && abs(v) < big * 1e-15)) { v = 0.0; big = 0.0 }
             }
         }
         /** Ob der zuletzt gelesene Summand ohne Mal, Geteilt und Hoch dasteht (in Klammern zählt nicht). */

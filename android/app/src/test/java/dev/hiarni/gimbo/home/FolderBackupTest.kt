@@ -24,7 +24,12 @@ class FolderBackupTest {
         var readFail = -1
         var readFails = 1
         private var reads = 0
-        private fun canRead() { val n = reads++; if (readFail in 0..n && n < readFail + readFails) throw IOException("read") }
+        /** Dauerhaft nicht lesbar (Platzhalter eines Cloud-Anbieters), bis jemand hineinschreibt. */
+        val dead = HashSet<String>()
+        private fun canRead(doc: BackupDir.Doc) {
+            val n = reads++
+            if (doc.id in dead || (readFail in 0..n && n < readFail + readFails)) throw IOException("read")
+        }
         private var next = 0
         private fun step(): Boolean { val n = steps++; return failAt >= 0 && (n == failAt || (stay && n > failAt)) }
         fun put(name: String, b: ByteArray) { files["${next++}"] = name to b }
@@ -52,10 +57,10 @@ class FolderBackupTest {
         override fun write(doc: BackupDir.Doc, bytes: ByteArray) {
             val n = files.getValue(doc.id).first
             if (step()) { files[doc.id] = n to bytes.copyOf(bytes.size / 2); throw IOException("write") }
-            files[doc.id] = n to bytes
+            files[doc.id] = n to bytes; dead -= doc.id
         }
-        override fun read(doc: BackupDir.Doc): String { canRead(); return files.getValue(doc.id).second.decodeToString() }
-        override fun head(doc: BackupDir.Doc): String { canRead(); return files.getValue(doc.id).second.decodeToString().take(2048) }
+        override fun read(doc: BackupDir.Doc): String { canRead(doc); return files.getValue(doc.id).second.decodeToString() }
+        override fun head(doc: BackupDir.Doc): String { canRead(doc); return files.getValue(doc.id).second.decodeToString().take(2048) }
     }
 
     /** Merkt sich wie der Store, wem der Ordner gehört und unter welchem Namen geschrieben wird. */
@@ -124,6 +129,28 @@ class FolderBackupTest {
             assertTrue(case, dir.whole(later))
             if (foreign) assertTrue(case, dir.whole(theirs))
         }
+    }
+
+    /** Eine Restdatei, die sich nie wieder lesen lässt, hält die Sicherung nicht auf; eine nicht lesbare Hauptdatei wird nie ersetzt. */
+    @Test fun unlesbareRestdateiBlockiertNicht() {
+        for ((r, d) in kinds) {
+            val dir = Fake(r, d); dir.put(main, backup(me, "alt")); dir.put(tmp, ByteArray(0)); dir.dead += "1"
+            val p = Phone(dir, owned = true)
+            assertTrue("$r $d", p.save(backup(me, "neu")).isSuccess)
+            assertTrue(dir.whole(backup(me, "neu")))
+            val alone = Fake(r, d); val theirs = backup(other, "fremd"); alone.put(main, theirs); alone.dead += "0"
+            assertTrue(Phone(alone, owned = true).save(backup(me, "neu")).isFailure)
+            assertTrue(alone.whole(theirs))
+        }
+    }
+
+    /** Beiseitelegen scheitert mehrmals beim Schreiben (Speicher voll): keine leeren Dateien sammeln, die fremde Sicherung bleibt. */
+    @Test fun beiseitelegenHinterlaesstNichts() {
+        val dir = Fake(false, true); val theirs = backup(other, "fremd"); dir.put(main, theirs)
+        val p = Phone(dir)
+        repeat(3) { dir.steps = 0; dir.failAt = 1; assertTrue(p.save(backup(me, "neu")).isFailure) }
+        assertEquals(listOf(main), dir.names())
+        assertTrue(dir.whole(theirs))
     }
 
     /** Zweites Gerät, dessen letztes Umbenennen scheiterte: seine Sicherung liegt nur als neue Datei da und bleibt; danach findet es sie wieder. */

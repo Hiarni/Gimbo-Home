@@ -2618,6 +2618,10 @@ class AusbauTest {
         val de = java.util.Locale.GERMANY
         for (q in listOf("20-19,9-0,1", "1,1+2,2-3,3", "0,1+0,2-0,3", "4,35*100-435", "1000000,1-1000000-0,1", "5-5"))
             assertEquals(q, "0", Calc.eval(q, de)?.second)
+        // Richtige Ergebnisse neben großen Zahlen sind kein Rundungsrest
+        for ((q, r) in listOf("100000000000001-100000000000000" to 1.0, "1000000000000000-999999999999995" to 5.0, "10^15-10^15+5" to 5.0,
+            "100000000000000,5-100000000000000" to 0.5, "1000000-1000000+0,0000000001" to 1e-10))
+            assertEquals(q, r, Calc.eval(q, de)!!.second.replace(',', '.').toDouble(), r * 1e-6)
         // Kleine echte Werte bleiben
         assertEquals("0,001", Calc.eval("1,001-1", de)?.second)
         assertEquals("0,0000001", Calc.eval("0,0000003-0,0000002", de)?.second)
