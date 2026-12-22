@@ -8,7 +8,7 @@
 
 **Der Startbildschirm, der einfach tut, was er soll.**
 
-Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,9 MB · kostenlos, ohne Werbung, Konto und Tracking
+Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · kostenlos, ohne Werbung, Konto und Tracking
 
 ![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Home?label=Version&color=5b6cff)
 ![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
@@ -29,8 +29,9 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 1,9 MB · kos
 - **Alles anpassbar, überall.** Drei eigene Symbolstile ohne Icon-Paket, auf Wunsch je Dock und Ordner, jedes Symbol umbenennen und frei wählen, Designs für Dock, App-Übersicht und Seitenwechsel mit Vorschau.
 - **Eine Suche für alles.** Apps, Ordner, App-Verknüpfungen, Kontakte mit Foto, Dateien mit Vorschau, Seiten der Android- und eigenen Einstellungen, Rechner und Einheiten („5 km in mi“), offline und nach Art sortiert.
 - **Benachrichtigungsmarken, die stimmen.** Gezählt nach den Einstellungen von Android, ohne laufende Dienste, nach einem Abbruch von selbst wieder verbunden. Die letzten Meldungen stehen im Menü des Symbols.
-- **Sparsam.** Kein Hintergrunddienst, Widgets ruhen, wenn man sie nicht sieht, Symbole werden einmal gerendert und zwischengespeichert.
+- **Sparsam.** Kein ständig laufender Dienst, Widgets ruhen, wenn man sie nicht sieht, Symbole werden einmal gerendert und zwischengespeichert.
 - **Deine Einrichtung zieht mit um.** Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus anderen Launchern.
+- **Für alle bedienbar.** TalkBack sagt Symbole, Seiten, Farben und Knöpfe mit Namen an, große Tippflächen, große Schrift und Querformat passen.
 
 ## Schnellstart
 
@@ -49,7 +50,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste (auch über dem Dock, Breite wählbar) mit bis zu vier Knöpfen samt eigenem Zeichen (auch Filter für die Suche), Deckkraft, Höhe und Datum, Layout sperren |
 | **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Apps per langem Druck auswählen (auch ausgeblendete), Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
-| **Widgets** | Größe frei ändern, Rand je Widget, Stapel zum Durchschalten |
+| **Widgets** | Auswahl je App, auch aus dem Arbeitsprofil, Größe frei ändern, Rand je Widget, Stapel zum Durchschalten, verbinden sich nach Updates, Auftauen oder SD-Karte selbst neu |
 | **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt |
 | **Suche** | Apps auch nach Anfangsbuchstaben, Ordner, App-Verknüpfungen, Kontakte, Dateien, Android- und eigene Einstellungen, Rechner, Prozent und Einheiten, Websuche und App-Store; Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld; Suchfeld der App-Übersicht mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
 | **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete anderer Launcher samt Kalendersymbol, umbenennen, eigenes Bild, elf Formen |
@@ -71,6 +72,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 - Änderungen werden gebündelt und atomar gespeichert, ein Absturz hinterlässt nichts halb Geschriebenes.
 - Vor dem Laden einer Sicherung oder einem Umzug wird der jetzige Stand aufgehoben.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert.
+- Geschützte ausgeblendete Apps bleiben überall verborgen: in Suche, Gesten, Widgets, Auswahl-Fenstern, Vorschauen und Bildschirmfotos.
 - Kein Konto, keine Telemetrie. Benachrichtigungen und Kontakte bleiben im Speicher des Geräts, nichts wird gespeichert oder gesendet. Verbindet sich nur mit GitHub (Updates).
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Home"></p>

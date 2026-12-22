@@ -8,7 +8,7 @@
 
 **The home screen that simply does what it should.**
 
-Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no ads, no account, no tracking
+Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads, no account, no tracking
 
 ![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Home?label=Version&color=5b6cff)
 ![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
@@ -29,8 +29,9 @@ Everything you expect from a good launcher · fast, frugal, 1.9 MB · free, no a
 - **Everything customizable, everywhere.** Three own icon styles without an icon pack, optionally per dock and folder, rename any icon and pick it freely, designs for dock, app drawer and page transition with preview.
 - **One search for everything.** Apps, folders, app shortcuts, contacts with photo, files with preview, Android and own settings pages, calculator and units ("5 km in mi"), offline and sorted by kind.
 - **Notification dots that are right.** Counted by Android's own settings, without ongoing services, reconnected by itself after a drop. The latest notifications show in the icon's menu.
-- **Frugal.** No background service, widgets rest while you don't see them, icons are rendered once and cached.
+- **Frugal.** No always-on service, widgets rest while you don't see them, icons are rendered once and cached.
 - **Your setup moves with you.** Daily backup, manual backup and restore, import from other launchers.
+- **Usable by everyone.** TalkBack announces icons, pages, colors and buttons by name, large touch targets, large fonts and landscape fit.
 
 ## Quick start
 
@@ -49,7 +50,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, freely placed search bar (also above the dock, adjustable width) with up to four buttons and their own symbols (filter for search too), opacity, height and date, lock layout |
 | **Folders** | Seven styles, three ways to open, pick apps by long-pressing (hidden ones too), window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming, own color or own icon, reorder by dragging, also in the dock |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
-| **Widgets** | Free resizing, margin per widget, stacks to cycle through |
+| **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget, stacks to cycle through, reconnect by themselves after updates, unfreezing or SD card |
 | **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint |
 | **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings, calculator, percent and units, web search and app store; results in sections with the search term highlighted, filter button in the search field; app drawer search field with own buttons, style, opacity and height |
 | **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, eleven shapes |
@@ -71,6 +72,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 - Changes are saved in batches and atomically, a crash leaves nothing half written.
 - Before loading a backup or importing, the current state is kept.
 - Updates are installed only after checking checksum and signature.
+- Protected hidden apps stay hidden everywhere: in search, gestures, widgets, pickers, previews and screenshots.
 - No account, no telemetry. Notifications and contacts stay in the device's memory, nothing is stored or sent. Connects only to GitHub (updates).
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Home"></p>
