@@ -1205,4 +1205,14 @@ class AusbauTest {
         assertTrue(src("PinActivity.kt").contains("info.id.length > Layout.MAX_SHORTCUT_ID"))
         assertTrue(src("HomeActivity.kt").contains("Store.flush()\n        Usage.flush()"))
     }
+
+    /** Übersicht: neue Suche und Reiter beginnen oben, ein verwaister Ordner schließt, der Editor baut nur Sichtbares, die Leiste folgt der Liste. */
+    @Test fun uebersichtScrollOrdnerLeiste() {
+        val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
+        assertTrue(d.contains("LaunchedEffect(state.query, tab, state.searchScope) { grid.scrollToItem(0); listState.scrollToItem(0) }"))
+        assertTrue(d.contains("key(tab) { PagedApps("))
+        assertTrue(d.contains("tiles.none { it.first == openGroup }) openGroup = null"))
+        assertTrue(d.contains("if (i / cols in visible || k == dragKey)"))
+        assertFalse(d.contains("sortedBy { if (it.first == '#') ' ' else it.first }"))
+    }
 }

@@ -250,6 +250,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         // Eigens zugeordnete Apps stehen auch ausgeblendet in ihrer Gruppe (automatische Gruppen enthalten keine ausgeblendeten)
         else groups.mapNotNull { (name, keys) -> all.filter { it.key in keys && (it.key !in s.hidden || !s.protectHidden) }.takeIf { it.isNotEmpty() }?.let { name to it } }
     }
+    // Fällt die Kachel des offenen Ordners weg (letzte App ausgeblendet oder deinstalliert), schließt er, statt unsichtbar Zurück zu schlucken
+    androidx.compose.runtime.LaunchedEffect(tiles, openGroup) { if (openGroup != null && tiles.none { it.first == openGroup }) openGroup = null }
     val inFolders = remember(tiles, s.drawerGroupHide) { if (s.drawerGroupHide) tiles.flatMap { it.second }.map { it.key }.toSet() else emptySet() }
     // Beim Suchen auf Wunsch auch die ausgeblendeten Apps; mit einem Filter auf eine andere Art gar keine
     val scope0 = SearchScope.effective(state.searchScope, s)
@@ -283,6 +285,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val lead = if (!showTop) 0 else (if (s.drawerHeaders) 2 else 1) + (if (card) 1 else topRows.size)
     val grid = rememberLazyGridState()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Neue Suche, anderer Filter oder Reiter: von oben, sonst hielte die Liste die vorige oberste App fest und die besten Treffer lägen darüber
+    LaunchedEffect(state.query, tab, state.searchScope) { grid.scrollToItem(0); listState.scrollToItem(0) }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val fromDrawerDrag = state.drag?.fromDrawer == true
@@ -374,7 +378,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             items(shown, key = { it.key }) { app(it, true) }
                             if (extrasWanted) item(key = "extras") { SearchExtras(state.query, found, text, state, scope) }
                         }
-                        s.drawerStyle == "pages" && !searching -> PagedApps(shown, s, state, scope, spec, app, gap)
+                        s.drawerStyle == "pages" && !searching -> androidx.compose.runtime.key(tab) { PagedApps(shown, s, state, scope, spec, app, gap) }
                         else -> LazyVerticalGrid(
                             GridCells.Fixed(cols), state = grid,
                             contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
@@ -744,7 +748,8 @@ private fun Letters(
     val first = remember(apps) {
         val m = LinkedHashMap<Char, Int>()
         apps.forEachIndexed { i, a -> m.putIfAbsent(Search.letter(Apps.label(a)), i) }
-        m.toList().sortedBy { if (it.first == '#') ' ' else it.first }
+        // In der Reihenfolge der Liste: „#“ steht dort, wohin es springt (Kyrillisch, Ø oder Ł sortiert die Liste anders als A–Z)
+        m.toList()
     }
     var active by remember { mutableStateOf<Char?>(null) }
     var h by remember { mutableStateOf(1f) }
@@ -882,7 +887,9 @@ private fun OrderEditor(state: HomeState, apps: List<AppInfo>, spec: IconSpec, t
                     },
             ) {
                 val cellW = with(density) { (width / cols).toDp() }
-                for ((i, k) in order.withIndex()) androidx.compose.runtime.key(k) {
+                // Nur die sichtbaren Reihen (plus eine Reihe Rand) und die gezogene App aufbauen, nicht alle Apps auf einmal
+                val visible by remember(rowPx) { androidx.compose.runtime.derivedStateOf { (scroll.value / rowPx).toInt() - 1..((scroll.value + viewH) / rowPx).toInt() + 1 } }
+                for ((i, k) in order.withIndex()) if (i / cols in visible || k == dragKey) androidx.compose.runtime.key(k) {
                     val a = byKey[k]
                     if (a != null) {
                     val drag = k == dragKey
