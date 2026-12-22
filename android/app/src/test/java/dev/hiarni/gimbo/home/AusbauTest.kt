@@ -1249,4 +1249,13 @@ class AusbauTest {
         assertFalse(pin.contains("deleteAppWidgetId(it) }; Widgets.clearPin()"))
         assertFalse(pin.contains("deleteAppWidgetId(resumed) }; Widgets.clearPin()"))
     }
+
+    /** Ordner-Sicherung: eine vorgefundene Sicherung (Neuinstallation, zweites Gerät) wird beim ersten Schreiben beiseitegelegt, nie ersetzt. */
+    @Test fun ordnerSicherungWirdNichtUeberschrieben() {
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
+        assertTrue(st.contains("val adopt = prefs().getString(\"folderOwned\", null) != s.backupFolder"))
+        val f = st.substringAfter("private fun toFolder(").substringBefore("var old = found[name]")
+        assertTrue(f.contains("if (adopt) for (n in listOf(name, tmpName))"))
+        assertTrue(f.contains("DocumentsContract.renameDocument(cr, doc, aside)"))
+    }
 }
