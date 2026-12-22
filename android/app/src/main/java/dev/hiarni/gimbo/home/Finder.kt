@@ -55,6 +55,14 @@ object Calc {
     // Kein „:“: „12:30“ ist eine Uhrzeit, keine Rechnung
     private val EXPR_CHARS = Regex("^[0-9.,+\\-*/^()%\\s×÷x]+$")
 
+    /** „12/24/2025“, „3/4/25“: Tag und Monat in beliebiger Reihenfolge; „60/3/10“ bleibt eine Rechnung. */
+    private fun slashDate(t: String): Boolean {
+        val (a, b) = Regex("(\\d{1,2})/(\\d{1,2})/(\\d{2,4})").matchEntire(t)?.destructured ?: return false
+        val x = a.toInt()
+        val y = b.toInt()
+        return x in 1..31 && y in 1..31 && minOf(x, y) <= 12
+    }
+
     /** Ergebnis als „Ausdruck = Wert“-Paar oder null, wenn es keine Rechnung ist. */
     fun eval(query: String, locale: Locale = Locale.getDefault()): Pair<String, String>? {
         if (query.length > 80 || query.none { it.isDigit() }) return null
@@ -81,7 +89,7 @@ object Calc {
         val t = e.trim()
         // Ebenso mit Schrägstrich („0711/123456“, „12/24/2025“)
         if (Regex("\\d+([-/]\\d+)+").matches(t) &&
-            (t.split('-', '/').any { it.length > 1 && it[0] == '0' } || Regex("\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}/\\d{1,2}/\\d{2,4}").matches(t))) return null
+            (t.split('-', '/').any { it.length > 1 && it[0] == '0' } || Regex("\\d{4}-\\d{1,2}-\\d{1,2}").matches(t) || slashDate(t))) return null
         val v = runCatching { Parser(e).run() }.getOrNull() ?: return null
         if (!v.isFinite()) return null
         return query.trim() to format(v, locale)

@@ -1355,7 +1355,7 @@ class AusbauTest {
         assertEquals("app:p/p.A2", s.icons["q/q.M#0"])
         assertTrue(Settings(doubleTap = Action.APP + "p/p.A1#0").appKeys().contains("p/p.A1#0"))
         val apps = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
-        assertTrue(apps.contains("val old = if (absent) (before + referenced(pkg, serial)).distinct() else before"))
+        assertTrue(apps.contains("val old = (before + recent + if (absent) referenced(pkg, serial) else emptySet()).distinct()"))
         assertTrue(apps.contains("if (before != null && retargetChanged(before, nowKeys))"))
     }
 
@@ -1378,7 +1378,7 @@ class AusbauTest {
         assertFalse(pin.contains("Widgets.pinId()"))
         val w = java.io.File("src/main/java/dev/hiarni/gimbo/home/Widgets.kt").readText()
         assertTrue(w.contains("@Synchronized fun pinIds(): Set<Int> = pins().keys"))
-        assertTrue(w.contains("now - it <= 86_400_000L"))
+        assertTrue(w.contains("kotlin.math.abs(now - it) <= 86_400_000L"))
     }
 
     /** Kleinere Funde f33a6f9: Verknüpfungsname, Widget-Menü, Gruppen nach Sprachwechsel, Sortierung, Schalter im Stil Seiten, Suche, toter Code. */
@@ -1410,7 +1410,7 @@ class AusbauTest {
     /** Umschlüsseln: alte Verweise nur, wenn die App zuvor fehlte; Zähler warten aufs Laden; bekannte Liste erst nach dem Speichern. */
     @Test fun umschluesselnFolgefehler() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText().replace("\r\n", "\n")
-        assertTrue(a.contains("val old = if (absent) (before + referenced(pkg, serial)).distinct() else before"))
+        assertTrue(a.contains("val old = (before + recent + if (absent) referenced(pkg, serial) else emptySet()).distinct()"))
         assertTrue(a.contains("b[app].orEmpty(), b[app] == null)"))
         assertTrue(a.contains("if (!loaded) { waiting += from to to; return }"))
         val load = a.substringAfter("val nowKeys = st.keys.toSet()").substringBefore("then?.invoke")
@@ -1481,5 +1481,20 @@ class AusbauTest {
         val d = src("Drawer.kt")
         assertTrue(d.contains("s.drawerSearchStyle == \"accent\" -> if (s.drawerSearchTint == \"accent\") auto else chosen"))
         assertTrue(d.contains("name to it.sortedWith(cmp)"))
+    }
+
+    /** Abschlussprüfung 27c530e: kurz gemerkte verschwundene Klassen, eigener Store-Schlüssel, Rechner mit Datum, Ablauf in beide Richtungen. */
+    @Test fun abschlussPruefung27c() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val a = src("Apps.kt")
+        assertTrue(a.contains("vanished[id]?.takeIf { at - it.second < 60_000L }"))
+        assertTrue(a.contains("// Gleich sichern: der bekannte Stand"))
+        assertTrue(src("Actions.kt").contains("Chooser.open(ctx, Chooser.STORE,"))
+        assertTrue(src("Widgets.kt").contains("kotlin.math.abs(now - it) <= 86_400_000L"))
+        assertTrue(src("Drawer.kt").contains("s.drawerOrder, s.drawerNewTop, s.names, usage.takeIf"))
+        val loc = java.util.Locale.GERMANY
+        assertNull(Calc.eval("12/24/2025", loc))
+        assertNull(Calc.eval("3/4/25", loc))
+        assertNotNull(Calc.eval("60/3/10", loc))
     }
 }

@@ -246,6 +246,8 @@ object Chooser {
     const val MARKET = "market"
     const val WALLPAPER = "wallpaper"
     const val CALENDAR = "calendar"
+    /** Startseite des Stores (Aktion); getrennt von [MARKET] (Suche im Store), nicht jeder Store kann beides. */
+    const val STORE = "store"
     const val BROWSER = "browser"
 
     val ask = mutableStateOf<Ask?>(null)

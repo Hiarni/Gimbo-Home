@@ -108,7 +108,7 @@ object Actions {
             a == Action.FLASHLIGHT -> Torch.toggle(ctx)
             // Eigene Auswahl statt der des Systems: die zeigte auch geschützte ausgeblendete Apps (etwa einen zweiten Store)
             a == Action.CALENDAR -> Chooser.open(ctx, Chooser.CALENDAR, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR))
-            a == Action.STORE -> Chooser.open(ctx, Chooser.MARKET, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET))
+            a == Action.STORE -> Chooser.open(ctx, Chooser.STORE, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET))
             a == Action.BROWSER -> Chooser.open(ctx, Chooser.BROWSER, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER))
             a == Action.CAMERA -> if (!open(ctx, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) Apps.toast(ctx, t("Keine Kamera-App gefunden", "No camera app found"))
             a == Action.ASSISTANT -> if (!open(ctx, Intent(Intent.ACTION_ASSIST)) && !open(ctx, Intent(Intent.ACTION_VOICE_COMMAND)))

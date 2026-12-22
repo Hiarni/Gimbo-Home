@@ -148,8 +148,19 @@ object Apps {
      * Alt ist, was zuvor startbar war oder noch irgendwo gespeichert ist: so klappt es auch, wenn Android den Wechsel in zwei Meldungen schickt.
      */
     private fun retarget(pkg: String, serial: Long, now: List<String>, before: List<String>, absent: Boolean): Boolean {
-        val old = if (absent) (before + referenced(pkg, serial)).distinct() else before
-        val to = Layout.retargetTo(now, old) ?: return false
+        val id = pkg to serial
+        val at = android.os.SystemClock.elapsedRealtime()
+        // Eben ohne Ersatz verschwundene Klassen (App mit mehreren Start-Aktivitäten, Wechsel in zwei Meldungen): nur kurz gültig,
+        // eine Wochen später neue Start-Aktivität soll nichts erben
+        val recent = vanished[id]?.takeIf { at - it.second < 60_000L }?.first.orEmpty()
+        val old = (before + recent + if (absent) referenced(pkg, serial) else emptySet()).distinct()
+        val to = Layout.retargetTo(now, old)
+        if (to == null) {
+            val gone = old.toSet() - now.toSet()
+            if (gone.isNotEmpty()) vanished[id] = gone to at else vanished.remove(id)
+            return false
+        }
+        vanished.remove(id)
         val from = (old - now.toSet()).map { "$pkg/$it#$serial" }.toSet()
         if (from.isEmpty()) return false
         // „Symbol einer anderen App“ gilt nur fürs eigene Profil
@@ -160,6 +171,9 @@ object Apps {
         Usage.rekey(from, "$pkg/$to#$serial")
         return true
     }
+
+    /** Nur im Hauptthread: je Paket und Profil die zuletzt ohne Ersatz verschwundenen Klassen und wann. */
+    private val vanished = HashMap<Pair<String, Long>, Pair<Set<String>, Long>>()
 
     /** Klassen einer App, auf die Startbildschirm, Einstellungen oder Zähler noch zeigen. */
     private fun referenced(pkg: String, serial: Long): Set<String> {
@@ -367,8 +381,12 @@ object Usage {
             val now = data.value
             data.value = m + now.mapValues { (k, v) -> m[k]?.let { o -> (o.first + v.first) to maxOf(o.second, v.second) } ?: v }
             loaded = true
-            waiting.forEach { (from, to) -> rekey(from, to) }
-            waiting.clear()
+            if (waiting.isNotEmpty()) {
+                waiting.forEach { (from, to) -> rekey(from, to) }
+                waiting.clear()
+                // Gleich sichern: der bekannte Stand der Apps ist schon geschrieben, ein Neustart holte es nicht nach
+                flush()
+            }
         }
     }
 

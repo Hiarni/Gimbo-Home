@@ -229,8 +229,8 @@ object Widgets {
         return prefs().getString("pinWidgets", null).orEmpty().split(',').mapNotNull { e ->
             val (i, at) = e.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
             val id = i.toIntOrNull() ?: return@mapNotNull null
-            // Springt die Uhr zurück, bleibt der Schutz
-            val time = at.toLongOrNull()?.takeIf { now - it <= 86_400_000L } ?: return@mapNotNull null
+            // In beide Richtungen ein Tag: springt die Uhr kurz zurück, bleibt der Schutz; ein Stempel aus falscher Zukunft hält nicht ewig
+            val time = at.toLongOrNull()?.takeIf { kotlin.math.abs(now - it) <= 86_400_000L } ?: return@mapNotNull null
             id to time
         }.toMap()
     }

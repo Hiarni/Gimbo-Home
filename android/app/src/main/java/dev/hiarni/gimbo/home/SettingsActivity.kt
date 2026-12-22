@@ -1372,17 +1372,21 @@ private fun GesturesPage() {
     Group(t("Tasten", "Buttons")) {
         row(t("Home-Taste auf dem Startbildschirm", "Home button on home screen"), s.homePress, home = true) { v -> set { it.copy(homePress = v) } }
     }
-    // Gemerkte Wahl der Aktionen Kalender und Browser (der App-Store steht bei den Icon-Paketen): nur, wenn eine gemerkt ist
+    // Gemerkte Wahl der Aktionen Kalender, App-Store und Browser: nur, wenn eine gemerkt ist
     val ctx = LocalContext.current
     val saved = androidx.compose.runtime.produceState(emptyList<Pair<String, String>>(), s.defaults) {
         value = withContext(Dispatchers.IO) {
-            listOf(Chooser.CALENDAR to Intent.CATEGORY_APP_CALENDAR, Chooser.BROWSER to Intent.CATEGORY_APP_BROWSER).mapNotNull { (k, cat) ->
+            listOf(Chooser.CALENDAR to Intent.CATEGORY_APP_CALENDAR, Chooser.STORE to Intent.CATEGORY_APP_MARKET, Chooser.BROWSER to Intent.CATEGORY_APP_BROWSER).mapNotNull { (k, cat) ->
                 Chooser.savedLabel(ctx, k, Intent(Intent.ACTION_MAIN).addCategory(cat))?.let { k to it }
             }
         }
     }.value
     if (saved.isNotEmpty()) Group {
-        for ((k, name) in saved) Nav(Ic.Refresh, if (k == Chooser.CALENDAR) t("Kalender: immer $name", "Calendar: always $name") else t("Browser: immer $name", "Browser: always $name"),
+        for ((k, name) in saved) Nav(Ic.Refresh, when (k) {
+            Chooser.CALENDAR -> t("Kalender: immer $name", "Calendar: always $name")
+            Chooser.STORE -> t("App-Store: immer $name", "App store: always $name")
+            else -> t("Browser: immer $name", "Browser: always $name")
+        },
             t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(k, null) }
     }
     Note(t("Auf einzelnen Symbolen lässt sich das Wischen nach oben eigens belegen: lange drücken › Bearbeiten.",

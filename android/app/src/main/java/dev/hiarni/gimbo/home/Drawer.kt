@@ -248,7 +248,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         drawerApps(all, s, groups, if (searching) "" else tab, usage)
     }
     // Ordner der App-Übersicht: Gruppen mit mindestens einer sichtbaren App; deren Apps auf Wunsch nur im Ordner
-    val tiles = remember(folders, groups, all, s.hidden, s.protectHidden, tab, searching, s.drawerSort, s.drawerOrder, s.names, usage.takeIf { s.drawerSort == "used" }) {
+    val tiles = remember(folders, groups, all, s.hidden, s.protectHidden, tab, searching, s.drawerSort, s.drawerOrder, s.drawerNewTop, s.names, usage.takeIf { s.drawerSort == "used" }) {
         if (!folders || searching || tab.isNotEmpty()) emptyList()
         else {
             // In der Reihenfolge der Übersicht (Sortieren), Symbol und geöffneter Ordner gleich; ausgeblendete ans Ende nach Namen
