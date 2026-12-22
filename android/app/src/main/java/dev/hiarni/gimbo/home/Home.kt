@@ -136,25 +136,38 @@ internal fun isLiveCopy(index: Int, center: Int, pages: Int, leftward: Boolean =
     if (leftward) d >= -(pages / 2) && d <= (pages - 1) / 2 else d >= -((pages - 1) / 2) && d <= pages / 2
 }
 
-/** Leere Seiten nur aufräumen, wenn so eingestellt (sonst bleiben angelegte Startbildschirme stehen). */
-fun tidyPages(items: List<Item>): List<Item> {
+/**
+ * Leere Seiten nur aufräumen, wenn so eingestellt (sonst bleiben angelegte Startbildschirme stehen). Aufgeräumt wird, was durch diese
+ * Änderung leer geworden ist; eine schon vorher leere Seite (eben mit „+“ angelegt) bleibt, bis etwas darauf lag. [all]: alle leeren.
+ * Läuft innerhalb von [Store.edit]: [Store.items] ist dort noch der Stand vor der Änderung.
+ */
+fun tidyPages(items: List<Item>, all: Boolean = false): List<Item> {
     val s = Store.settings.value
     if (s.keepEmptyPages) return items
-    // Die Startseite rückt mit ihren Nachbarn auf (fällt sie selbst weg, die Seite, die an ihre Stelle rückt)
-    val (home, count) = tidiedPages(items.filter { it.onDesktop }.map { it.page }, s.homePage)
-    if (home != s.homePage || count != s.pages) Store.update { it.copy(homePage = home, pages = count) }
-    return Layout.compactPages(items)
+    val before = Store.items.value
+    // Nimmt Store.edit die Liste nicht an (voll), auch die Seitenzahl nicht ändern
+    if (items.size > Layout.MAX_ITEMS && items.size > before.size) return items
+    val t = tidiedPages(before.filter { it.onDesktop }.map { it.page }, items.filter { it.onDesktop }.map { it.page }, s.pages, s.homePage, all)
+    if (t.home != s.homePage || t.count != s.pages) Store.update { it.copy(homePage = t.home, pages = t.count) }
+    return items.map { if (it.onDesktop) it.copy(page = t.map[it.page] ?: it.page) else it }
 }
 
+/** Ergebnis von [tidiedPages]: neue Startseite, Seitenzahl und neue Nummer jeder bleibenden Seite. */
+internal class Tidied(val home: Int, val count: Int, val map: Map<Int, Int>)
+
 /**
- * Startseite und Seitenzahl nach dem Entfernen leerer Seiten ([used]: Seiten der Einträge). Die Startseite rückt mit ihren Nachbarn
- * auf; fällt sie selbst weg, die Seite, die an ihre Stelle rückt. Seitenzahl im selben Schritt: sonst entstünde der Pager beim
- * Endlos-Blättern erst danach neu und spränge auf die Startseite.
+ * Welche Seiten bleiben ([before]/[after]: Seiten der Einträge vor und nach der Änderung, [pages]: bisherige Seitenzahl). Weg fällt,
+ * was eben leer geworden ist (mit [all] jede leere Seite). Die Startseite rückt mit ihren Nachbarn auf; fällt sie selbst weg, die
+ * Seite, die an ihre Stelle rückt. Seitenzahl im selben Schritt: sonst entstünde der Pager beim Endlos-Blättern erst danach neu und
+ * spränge auf die Startseite.
  */
-internal fun tidiedPages(used: List<Int>, homePage: Int): Pair<Int, Int> {
-    val pages = used.distinct().sorted()
-    val home = pages.indexOf(homePage).takeIf { it >= 0 } ?: pages.count { it < homePage }.coerceAtMost((pages.size - 1).coerceAtLeast(0))
-    return home to maxOf(1, pages.size).coerceAtMost(Settings.MAX_PAGES)
+internal fun tidiedPages(before: Collection<Int>, after: Collection<Int>, pages: Int, homePage: Int, all: Boolean = false): Tidied {
+    val used = after.toSet()
+    val was = before.toSet()
+    val top = maxOf(pages, (used.maxOrNull() ?: -1) + 1)
+    val keep = (0 until top).filter { it in used || (!all && it < pages && it !in was) }.take(Settings.MAX_PAGES)
+    val home = keep.indexOf(homePage).takeIf { it >= 0 } ?: keep.count { it < homePage }.coerceAtMost((keep.size - 1).coerceAtLeast(0))
+    return Tidied(home, maxOf(1, keep.size), keep.withIndex().associate { (i, p) -> p to i })
 }
 
 /** Menü eines Widget-Platzhalters wie bei einem echten Widget, damit man ihn entfernen kann. */
@@ -285,6 +298,7 @@ fun HomeScreen(state: HomeState) {
     }
     // Neu entstandene Seiten (Ziehen an den Rand, neue Apps) merken, damit sie auch leer bestehen bleiben
     val keepWas = remember { booleanArrayOf(s.keepEmptyPages) }
+    val started = remember { booleanArrayOf(false) }
     LaunchedEffect(used, s.keepEmptyPages) {
         val cur = Store.settings.value
         if (cur.keepEmptyPages && used > cur.pages) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }
@@ -292,9 +306,12 @@ fun HomeScreen(state: HomeState) {
         // beim ersten Verschieben. Danach ändert sich „used“ und dieser Block gleicht die Seitenzahl an.
         val switchedOff = keepWas[0] && !cur.keepEmptyPages
         keepWas[0] = cur.keepEmptyPages
-        if (switchedOff) { Store.edit { tidyPages(it) }; return@LaunchedEffect }
-        // Startseite mit begrenzen: sonst zeigte sie auf eine Seite, die es nicht mehr gibt
-        if (!cur.keepEmptyPages && cur.pages != used.coerceAtMost(Settings.MAX_PAGES))
+        if (switchedOff) { Store.edit { tidyPages(it, all = true) }; return@LaunchedEffect }
+        // Mehr Seiten belegt: Seitenzahl nachziehen. Weniger nur beim Start angleichen, danach räumt tidyPages auf: sonst verschwände
+        // eine eben angelegte leere Seite, sobald irgendwo eine Seite leer wird. Startseite mit begrenzen, sonst zeigte sie ins Leere
+        val first = !started[0]
+        started[0] = true
+        if (!cur.keepEmptyPages && (cur.pages < used || first) && cur.pages != used.coerceAtMost(Settings.MAX_PAGES))
             Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES), homePage = it.homePage.coerceIn(0, used.coerceIn(1, Settings.MAX_PAGES) - 1)) }
     }
 

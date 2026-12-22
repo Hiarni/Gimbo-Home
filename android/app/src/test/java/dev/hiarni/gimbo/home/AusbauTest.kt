@@ -896,7 +896,7 @@ class AusbauTest {
         assertEquals(2000, loopFold(1998, -1, 2000, 2))
         assertEquals(2000, loopFold(2000, 1, 2000, 2))
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
-        assertTrue(src.contains("Store.update { it.copy(homePage = home, pages = count) }"))
+        assertTrue(src.contains("Store.update { it.copy(homePage = t.home, pages = t.count) }"))
         assertTrue(src.contains("if (x == sent && steps == n) return@collect"))
     }
 
@@ -1646,7 +1646,7 @@ class AusbauTest {
         assertTrue(h.contains("if (state.homePresses == state.homeHandled) return@LaunchedEffect"))
         assertTrue(h.contains("rememberPagerState(initialPage = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { state.dockPage })"))
         assertTrue(h.contains("val switchedOff = keepWas[0] && !cur.keepEmptyPages"))
-        assertTrue(h.contains("if (switchedOff) { Store.edit { tidyPages(it) }; return@LaunchedEffect }"))
+        assertTrue(h.contains("if (switchedOff) { Store.edit { tidyPages(it, all = true) }; return@LaunchedEffect }"))
         val u = src("Updater.kt")
         assertTrue(u.contains(".putLong(\"updateChecked\", System.currentTimeMillis()).putBoolean(\"updateFailed\", info.isFailure)"))
         assertTrue(u.contains("if (p.getBoolean(\"updateFailed\", false)) RETRY else EVERY"))
@@ -1943,10 +1943,11 @@ class AusbauTest {
         val w = Drag(Item(Layout.DRAG_ID, Kind.WIDGET, w = 3, h = 2), o(0f, 0f), androidx.compose.ui.unit.IntSize(300, 320), true)
         assertEquals(Target.Cell(0, 1, 3), targetAt(st, o(390f, 880f), w, s))
         // Startseite rückt mit: Seiten 0, 1, 3 belegt, Start 3 -> 2; Start 2 (leer) -> die nachrückende 3, also 2
-        assertEquals(2 to 3, tidiedPages(listOf(0, 1, 3, 3), 3))
-        assertEquals(2 to 3, tidiedPages(listOf(0, 1, 3), 2))
-        assertEquals(0 to 1, tidiedPages(emptyList(), 4))
-        assertEquals(1 to 2, tidiedPages(listOf(0, 1), 7))
+        val tp = { used: List<Int>, home: Int -> tidiedPages(emptyList(), used, 8, home, all = true).let { it.home to it.count } }
+        assertEquals(2 to 3, tp(listOf(0, 1, 3, 3), 3))
+        assertEquals(2 to 3, tp(listOf(0, 1, 3), 2))
+        assertEquals(0 to 1, tp(emptyList(), 4))
+        assertEquals(1 to 2, tp(listOf(0, 1), 7))
         // Hintergrundbild ohne Endlos-Blättern: auf der Zusatzseite beim Ziehen am Rand, nicht zurück
         assertEquals(1f, wallX(3f, 3, loop = false), 0f)
         assertEquals(0.5f, wallX(1f, 3, loop = false), 0f)
@@ -2001,5 +2002,20 @@ class AusbauTest {
         // Seitenübersicht: Viertel der Breite, 48 dp hoch, Kreis bleibt 36 dp
         assertEquals(4, Regex("MiniButton\\(Modifier\\.weight\\(1f\\)").findAll(e).count())
         assertTrue(e.contains("modifier.height(48.dp)"))
+    }
+
+    @Test fun neueLeereSeiteBleibt() {
+        // Seiten 0 und 1 belegt, Seite 2 eben mit „+“ angelegt: ein Verschieben auf Seite 1 lässt sie stehen
+        tidiedPages(listOf(0, 1), listOf(1, 1), 3, 0).let { assertEquals(2, it.count); assertEquals(mapOf(1 to 0, 2 to 1), it.map); assertEquals(0, it.home) }
+        tidiedPages(listOf(0, 1), listOf(0, 1), 3, 0).let { assertEquals(3, it.count); assertEquals(mapOf(0 to 0, 1 to 1, 2 to 2), it.map) }
+        // Etwas auf die neue Seite gelegt und wieder weg: jetzt ist sie eben leer geworden und fällt weg
+        assertEquals(2, tidiedPages(listOf(0, 1, 2), listOf(0, 1), 3, 0).count)
+        // Ausgeschaltet: alle leeren Seiten weg
+        assertEquals(2, tidiedPages(listOf(0, 1), listOf(0, 1), 3, 2, all = true).count)
+        assertEquals(1, tidiedPages(listOf(0, 1), listOf(0, 1), 3, 2, all = true).home)
+        // Später nur beim Start kleiner machen, sonst nähme das Angleichen die neue Seite wieder
+        val h = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
+        assertTrue(h.contains("(cur.pages < used || first)"))
+        assertFalse(h.contains("Layout.compactPages(items)"))
     }
 }
