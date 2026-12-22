@@ -79,10 +79,16 @@ object Actions {
         val stamp = labelStamp(pkg)
         val known = shortcutLabels[a]
         if (known?.first == stamp) return known.second
+        // Gesperrt auch den Verknüpfungsnamen einer geschützten App nicht zeigen (ganzes Paket oder nur ihr Startsymbol)
+        val locked = hiddenLocked()
+        val hidden = Store.settings.value.hidden
+        if (locked && "$pkg#$serial" in hiddenPackages(Apps.list.value.map { it.key }, hidden)) return t("Geschützte App", "Protected app")
         val app = Apps.entryOf(pkg, serial)?.let(Apps::label)
         if (asking.add(a)) labelWorker.execute {
-            val sc = Apps.pinned(pkg, id, serial)?.shortLabel?.toString()?.takeIf { it.isNotBlank() }
-            val label = listOfNotNull(app, sc).joinToString(" · ").ifEmpty { t("Verknüpfung", "Shortcut") }
+            val info = Apps.pinned(pkg, id, serial)
+            val own = locked && info?.activity?.let { "$pkg/${it.className}#$serial" in hidden } == true
+            val sc = info?.shortLabel?.toString()?.takeIf { it.isNotBlank() }
+            val label = if (own) t("Geschützte App", "Protected app") else listOfNotNull(app, sc).joinToString(" · ").ifEmpty { t("Verknüpfung", "Shortcut") }
             main.post { asking.remove(a); shortcutLabels[a] = stamp to label }
         }
         return known?.second ?: app ?: t("Verknüpfung", "Shortcut")

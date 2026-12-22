@@ -2119,4 +2119,17 @@ class AusbauTest {
         val st = src("HomeState.kt")
         assertTrue(st.contains("var widgetPad by mutableStateOf<Item?>(null)") && st.contains("var pickFolder by mutableStateOf<Item?>(null)"))
     }
+
+    @Test fun schutzVerknuepfungsnameUndAbbruchLeert() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val a = src("Actions.kt")
+        // Gesperrt nennt eine Geste mit Verknüpfung einer geschützten App deren Namen nicht
+        assertTrue(a.contains("if (locked && \"\$pkg#\$serial\" in hiddenPackages(Apps.list.value.map { it.key }, hidden)) return t(\"Geschützte App\", \"Protected app\")"))
+        assertTrue(a.contains("val own = locked && info?.activity?.let { \"\$pkg/\${it.className}#\$serial\" in hidden } == true"))
+        // Abgebrochene Entsperrung gibt die gelesene Sicherung frei
+        val s = src("SettingsActivity.kt")
+        assertTrue(s.contains("rememberUnlock(onCancel = { RestoreHold.take() }, onOk = restoreNow)"))
+        assertTrue(s.contains("override fun onAuthenticationError(code: Int, msg: CharSequence?) { runCatching { no.value() } }"))
+        assertTrue(s.contains("{ BackupHold.clear(); RestoreHold.take() }"))
+    }
 }

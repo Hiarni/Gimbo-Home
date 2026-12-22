@@ -130,7 +130,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing && !isChangingConfigurations) BackupHold.clear()
+        if (isFinishing && !isChangingConfigurations) { BackupHold.clear(); RestoreHold.take() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -216,11 +216,12 @@ object Guard {
 
 /** Liefert eine Funktion, die [onOk] erst nach Entsperren ausführt (bis die Einstellungen verlassen werden). */
 @Composable
-fun rememberUnlock(onOk: () -> Unit): () -> Unit {
+fun rememberUnlock(onCancel: () -> Unit = {}, onOk: () -> Unit): () -> Unit {
     val ctx = LocalContext.current
     val ok = androidx.compose.runtime.rememberUpdatedState(onOk)
+    val no = androidx.compose.runtime.rememberUpdatedState(onCancel)
     val legacy = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == android.app.Activity.RESULT_OK) { Guard.unlocked = true; ok.value() }
+        if (r.resultCode == android.app.Activity.RESULT_OK) { Guard.unlocked = true; ok.value() } else no.value()
     }
     return remember(ctx) {
         {
@@ -236,8 +237,10 @@ fun rememberUnlock(onOk: () -> Unit): () -> Unit {
                         // Kann nach einem Neuaufbau (Drehen während der Abfrage) eintreffen: dann gehören die Starter der alten Oberfläche
                         // nicht mehr dazu und würfen. Entsperrt ist trotzdem, das nächste Tippen geht ohne Abfrage durch
                         override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { Guard.unlocked = true; runCatching { ok.value() } }
+                        // Abgebrochen oder gescheitert (Fehlversuche lässt die Abfrage selbst noch einmal zu)
+                        override fun onAuthenticationError(code: Int, msg: CharSequence?) { runCatching { no.value() } }
                     })
-                }.onFailure { Apps.toast(ctx, t("Entsperren nicht möglich", "Can't unlock")) }
+                }.onFailure { no.value(); Apps.toast(ctx, t("Entsperren nicht möglich", "Can't unlock")) }
             } else {
                 @Suppress("DEPRECATION")
                 val i = ctx.getSystemService(android.app.KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(t("Ausgeblendete Apps", "Hidden apps"), null)
@@ -1821,7 +1824,8 @@ private fun BackupPage() {
                 else t("Übernommen, $lost eigene Bilder ließen sich nicht speichern (Speicher voll?)", "Restored, $lost custom images couldn't be saved (storage full?)"))
         }
     }
-    val unlockRestore = rememberUnlock(restoreNow)
+    // Abgebrochen: die schon gelesene Sicherung samt Bildern nicht bis zum nächsten Mal im Speicher halten
+    val unlockRestore = rememberUnlock(onCancel = { RestoreHold.take() }, onOk = restoreNow)
     pending?.let { data ->
         GimboDialog(
             onDismissRequest = { pending = null },
