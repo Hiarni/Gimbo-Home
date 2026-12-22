@@ -1871,4 +1871,11 @@ class AusbauTest {
         assertTrue(imp.contains("File(ctx.cacheDir, \"import-\" + java.util.UUID.randomUUID())"))
         assertTrue(imp.contains("val made = allMade.take((Layout.MAX_ITEMS - out.size - 1).coerceAtLeast(0))"))
     }
+
+    @Test fun tagesstandHaeltWidgetsUndPins() {
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText().replace("\r\n", "\n")
+        val daily = st.substringAfter("private fun dailyBackup()").substringBefore("\n    }\n")
+        assertTrue(daily.contains("hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })"))
+        assertTrue(daily.contains("holdPins(f.name, pinTargets(s, list))"))
+    }
 }

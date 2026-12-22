@@ -268,7 +268,13 @@ object Store {
         val s = read(File(dir, "settings.json"))?.let { runCatching { Settings.fromJson(JSONObject(it)) }.getOrNull() } ?: return
         val list = runCatching { Layout.fromJson(JSONObject(old).getJSONArray("items")) }.getOrNull() ?: return
         // Merker nur nach geglückter Sicherung, sonst fehlt sie für den ganzen Tag (z. B. Speicher fast voll)
-        if (atomic(f, backupJson(s, list).toString(), warn = false)) runCatching { mark.writeText(day) }
+        if (atomic(f, backupJson(s, list).toString(), warn = false)) {
+            runCatching { mark.writeText(day) }
+            // Wie beim Snapshot: Widgets und angeheftete Verknüpfungen dieses Stands nicht freigeben, sonst kämen sie beim Zurückgehen
+            // als „Widget einrichten“ oder totes Symbol wieder (Android löscht freigegebene endgültig)
+            hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })
+            holdPins(f.name, pinTargets(s, list))
+        }
         pruneBackups()
         // Ausgedünnte Stände geben ihre gehaltenen Widgets gleich frei (sonst erst beim nächsten Start)
         Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup() }
