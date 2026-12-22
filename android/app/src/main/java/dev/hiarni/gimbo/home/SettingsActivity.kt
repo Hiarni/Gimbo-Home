@@ -941,7 +941,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         Toggle(t("Im App-Store suchen", "Search the app store"), value = s.searchStore) { v -> set { it.copy(searchStore = v) } }
     }
     Group(t("Gruppen und Ordner", "Groups and folders")) {
-        Nav(Ic.Folder, title("groups"), if (s.groups.isEmpty()) t("Keine", "None") else s.groups.joinToString(" · ") { it.first }) { go("groups") }
+        val groups = shownGroups(s)
+        Nav(Ic.Folder, title("groups"), if (groups.isEmpty()) t("Keine", "None") else groups.joinToString(" · ") { it.first }) { go("groups") }
         Choice(t("Gruppen zeigen als", "Show groups as"), s.drawerGroups, listOf("tabs" to t("Tabs oben", "Tabs at the top"), "folders" to t("Ordner", "Folders"))) { v ->
             set { it.copy(drawerGroups = v) }
         }
@@ -963,7 +964,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
     Group {
         // Nur installierte zählen (ein deinstallierter Eintrag bleibt gemerkt, damit eine Neuinstallation ausgeblendet bleibt)
         val hiddenCount = remember(s.hidden, Apps.list.value) { Apps.list.value.count { it.key in s.hidden } }
-        Nav(Ic.Hide, title("hidden"), t("$hiddenCount ausgeblendet", "$hiddenCount hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
+        // Gesperrt keine Zahl: sie stiege mit jeder geschützten Neuinstallation
+        Nav(Ic.Hide, title("hidden"), if (hiddenLocked()) t("Geschützt", "Protected") else t("$hiddenCount ausgeblendet", "$hiddenCount hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
         // Neu prüfen bei jeder Rückkehr: die Bildschirmsperre wird oft erst jetzt eingerichtet
         val secure = androidx.compose.runtime.produceState(Seen.secure ?: true, tick) { value = withContext(Dispatchers.IO) { Guard.secure(ctx) }.also { Seen.secure = it } }.value
         Toggle(t("Liste schützen", "Protect the list"),
@@ -984,7 +986,7 @@ private fun GroupsPage() {
     Note(t("Gruppen erscheinen als Tabs oben in der App-Übersicht oder als Ordner darin (App-Übersicht › Gruppen zeigen als). Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
         "Groups show as tabs at the top of the drawer or as folders inside it (App drawer › Show groups as). An app can be in several groups. You can also assign by long pressing an app › Groups."))
     Group {
-        for ((name, apps) in s.groups) Row(Modifier.fillMaxWidth().clickable { editing = name }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        for ((name, apps) in shownGroups(s)) Row(Modifier.fillMaxWidth().clickable { editing = name }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(name, color = c.onSurface, fontSize = 16.sp)
                 // Nur, was die Übersicht zeigt: keine deinstallierten, keine geschützten Apps
@@ -1102,7 +1104,8 @@ private fun HiddenSort(sort: String, pick: (String) -> Unit) {
 
 /** Erste fünf Apps des Docks, sonst der Liste: daran zeigt jede Option ihre Wirkung. */
 private fun previewApps(): List<AppInfo> {
-    val all = pickableApps()
+    // Geschützte nie, auch entsperrt nicht: Vorschauen haben keinen Bildschirmschutz
+    val all = Store.settings.value.let { s -> Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) } }
     val dock = Store.items.value.filter { it.kind == Kind.APP && it.inDock }.sortedBy { it.x }
         .mapNotNull { i -> all.firstOrNull { it.pkg == i.pkg && it.cls == i.cls && it.serial == i.user } }
     return (dock + all).distinctBy { it.key }.take(5)
@@ -2001,7 +2004,7 @@ private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppI
     if (pack) LaunchedEffect(id) {
         info = withContext(Dispatchers.IO) {
             val n = Icons.packSize(id)
-            val all = Apps.list.value
+            val all = Store.settings.value.let { s -> Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) } }
             val fits = if (n == null) 0 else Icons.coverage(id, all)
             if (n == null) t("Lässt sich nicht laden", "Can't be loaded")
             else t("$n Symbole · passt zu $fits von ${all.size} Apps", "$n icons · fits $fits of ${all.size} apps")

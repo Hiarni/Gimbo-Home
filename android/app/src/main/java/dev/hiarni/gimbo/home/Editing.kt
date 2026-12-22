@@ -549,6 +549,13 @@ internal fun pickableApps(): List<AppInfo> {
 /** Ausgeblendete Apps sind geschützt und gerade nicht entsperrt: dann zeigt keine Auswahlliste sie. */
 internal fun hiddenLocked() = Store.settings.value.protectHidden && !Guard.unlocked
 
+/** Gruppen zum Anzeigen: gesperrt keine, die nur geschützte (oder fehlende) Apps enthält, wie bei den Tabs der Übersicht; neue leere bleiben. */
+internal fun shownGroups(s: Settings): List<Pair<String, Set<String>>> {
+    if (!hiddenLocked()) return s.groups
+    val visible = Apps.list.value.mapNotNullTo(HashSet()) { it.key.takeIf { k -> k !in s.hidden } }
+    return s.groups.filter { (_, apps) -> apps.none { it in s.hidden } || apps.any { it in visible } }
+}
+
 /** Solange entsperrt geschützte ausgeblendete Apps zu sehen sind: kein Vorschaubild in „Letzte Apps“, keine Bildschirmfotos (Fenster und Dialog; in einem Dialog innerhalb seines Inhalts aufrufen). */
 @Composable
 internal fun SecureWhileHiddenShown(on: Boolean = Store.settings.value.let { it.protectHidden && it.hidden.isNotEmpty() } && !hiddenLocked()) {
@@ -755,7 +762,7 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
         title = { Text(Apps.label(app)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                for ((name, apps) in s.groups) Row(
+                for ((name, apps) in shownGroups(s)) Row(
                     Modifier.fillMaxWidth().clickable { toggleGroup(name, app.key) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -803,7 +803,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val set = src("SettingsActivity.kt")
         assertTrue(set.contains("items(pickableApps().sortedWith("))
-        assertTrue(set.contains("val all = pickableApps()"))
+        assertTrue(set.contains("val all = Store.settings.value.let { s -> Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) } }"))
         assertTrue(set.contains("(previewApps() + pickableApps())"))
         assertTrue(set.contains("if (Store.settings.value.protectHidden) save() else export.launch"))
         assertTrue(src("Overlays.kt").contains("!in block }"))
@@ -1426,5 +1426,14 @@ class AusbauTest {
         val sh = java.io.File("src/main/java/dev/hiarni/gimbo/home/Sheets.kt").readText()
         assertTrue(sh.contains("if (intent.action == Intent.ACTION_MAIN) 0 else PackageManager.MATCH_DEFAULT_ONLY"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().contains("Chooser.remember(k, null)"))
+    }
+
+    /** Gesperrt verraten weder Gruppennamen noch Zahlen geschützte Apps; Vorschauen zeigen sie nie. */
+    @Test fun gruppenUndZahlenGeschuetzt() {
+        val set = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(set.contains("for ((name, apps) in shownGroups(s)) Row(Modifier.fillMaxWidth().clickable { editing = name }"))
+        assertTrue(set.contains("if (hiddenLocked()) t(\"Geschützt\", \"Protected\")"))
+        assertFalse(set.substringAfter("private fun previewApps()").substringBefore("\n}").contains("pickableApps()"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText().contains("for ((name, apps) in shownGroups(s)) Row("))
     }
 }
