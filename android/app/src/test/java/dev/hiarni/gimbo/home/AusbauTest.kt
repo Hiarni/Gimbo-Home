@@ -886,4 +886,16 @@ class AusbauTest {
     @Test fun symbolBilderNeu() {
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText().contains("private const val RENDER = 4"))
     }
+
+    /** Endlos-Blättern beim Ziehen bleibt nahe der Ausgangsseite; Seitenzahl ändert sich mit dem Aufräumen; Hintergrund nur bei Änderung. */
+    @Test fun endlosZiehenUndHintergrund() {
+        // 2 Seiten, Start bei 2000: aufgebaut bleiben 1998..2002; der dritte Schritt nach rechts (2003) führte zu weit
+        assertEquals(2001, loopFold(2001, 1, 2000, 2))
+        assertEquals(2000, loopFold(2002, 1, 2000, 2))
+        assertEquals(2000, loopFold(1998, -1, 2000, 2))
+        assertEquals(2000, loopFold(2000, 1, 2000, 2))
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
+        assertTrue(src.contains("Store.update { it.copy(homePage = home, pages = count) }"))
+        assertTrue(src.contains("if (x == sent && steps == n) return@collect"))
+    }
 }

@@ -116,6 +116,10 @@ fun openItem(ctx: Context, state: HomeState, item: Item, bounds: Rect, scope: Co
 /** Interne Wischaktion: Ordner öffnen. */
 private const val OPEN_FOLDER = "\u0000open"
 
+/** Endlos beim Ziehen: Seite vor dem Umblättern um [pages] zurückfalten, wenn der Schritt [dir] sonst mehr als [pages] von [start] wegführte. */
+internal fun loopFold(current: Int, dir: Int, start: Int, pages: Int): Int =
+    if (abs(current + dir - start) > pages) current - dir * pages else current
+
 /** Faktor für endloses Blättern (so weit kommt niemand). */
 const val LOOP = 1000
 
@@ -135,7 +139,9 @@ fun tidyPages(items: List<Item>): List<Item> {
     // Die Startseite rückt mit ihren Nachbarn auf (fällt sie selbst weg, die Seite, die an ihre Stelle rückt)
     val used = items.filter { it.onDesktop }.map { it.page }.distinct().sorted()
     val home = used.indexOf(s.homePage).takeIf { it >= 0 } ?: used.count { it < s.homePage }.coerceAtMost((used.size - 1).coerceAtLeast(0))
-    if (home != s.homePage) Store.update { it.copy(homePage = home) }
+    // Seitenzahl im selben Schritt: sonst entstünde der Pager beim Endlos-Blättern erst danach neu und spränge auf die Startseite
+    val count = maxOf(1, used.size).coerceAtMost(Settings.MAX_PAGES)
+    if (home != s.homePage || count != s.pages) Store.update { it.copy(homePage = home, pages = count) }
     return Layout.compactPages(items)
 }
 
@@ -283,13 +289,17 @@ fun HomeScreen(state: HomeState) {
     LaunchedEffect(pager, pages, s.wallpaperScroll) {
         val wm = runCatching { WallpaperManager.getInstance(ctx) }.getOrNull() ?: return@LaunchedEffect
         var steps = -1
+        var sent = Float.NaN
         snapshotFlow { (if (loop) pager.currentPage % pages else pager.currentPage) + pager.currentPageOffsetFraction }.collect { pos ->
             val token = view.windowToken ?: return@collect
             val n = pages
             val x = if (!s.wallpaperScroll || n <= 1) 0.5f else (pos / (n - 1)).coerceIn(0f, 1f)
+            // Nur bei einer Änderung zum System schicken (ohne Mitbewegen bliebe es sonst bei jedem Bild derselbe Wert)
+            if (x == sent && steps == n) return@collect
             runCatching {
                 if (steps != n) { wm.setWallpaperOffsetSteps(if (n > 1) 1f / (n - 1) else 1f, 1f); steps = n }
                 wm.setWallpaperOffsets(token, x, 0.5f)
+                sent = x
             }
         }
     }
@@ -297,6 +307,8 @@ fun HomeScreen(state: HomeState) {
     // Beim Ziehen am Rand verweilen: Seite wechseln (rechts hinter der letzten entsteht eine neue)
     LaunchedEffect(dragging) {
         if (!dragging) return@LaunchedEffect
+        // Ausgangsseite des Ziehens: sie muss aufgebaut bleiben, sonst bricht das Ziehen ab
+        val start = pager.currentPage
         var since = 0L
         try { while (true) {
             delay(80)
@@ -305,7 +317,10 @@ fun HomeScreen(state: HomeState) {
             val now = System.currentTimeMillis()
             if (since == 0L) since = now
             if (now - since > 550) {
-                val to = pager.currentPage + dir
+                // Endlos: zur gleichwertigen Kopie näher an der Ausgangsseite springen (gleicher Inhalt, nichts sichtbar)
+                val from = if (loop) loopFold(pager.currentPage, dir, start, pages) else pager.currentPage
+                if (from != pager.currentPage) pager.scrollToPage(from)
+                val to = from + dir
                 if (to in 0 until pager.pageCount) pager.animateScrollToPage(to)
                 since = 0
             }
