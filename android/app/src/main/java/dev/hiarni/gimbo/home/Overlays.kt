@@ -231,6 +231,8 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
         }
     }
 
+    // Nichts anzubieten (gesperrtes Layout, Widget ohne Einstellungen): kein leeres Kästchen
+    if (entries.isEmpty() && target == null) { androidx.compose.runtime.LaunchedEffect(Unit) { close() }; return }
     if (!state.menuDragging) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } })
     HomeTheme {
         val c = MaterialTheme.colorScheme
@@ -492,7 +494,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
     val inside by remember(id, count) {
         derivedStateOf {
             val p = state.pointer.value
-            state.drag?.item?.container == id && p.y >= state.geo.barBottom && FolderDrop.inside(p, count, state.geo.width)
+            state.drag?.item?.container == id && p.y >= state.geo.barHit && FolderDrop.inside(p, count, state.geo.width)
         }
     }
     val hover by remember(id, count) { derivedStateOf { if (inside) FolderDrop.index(state.pointer.value, count) else -1 } }
@@ -638,7 +640,9 @@ fun WidgetPicker(state: HomeState) {
                     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = side - 6.dp)) {
                         items(g.list, key = { it.provider.flattenToString() + it.profile.hashCode() }) { info ->
                             val (w, h) = Widgets.span(info, state.geo.cellW / density.density, state.geo.cellH / density.density, density.density, s.grid)
-                            WidgetCard(info, g.names[info].orEmpty(), "$w × $h") {
+                            // Im Halbraster in Symbolgrößen, wie überall sonst angezeigt
+                            val u = s.grid.unit
+                            WidgetCard(info, g.names[info].orEmpty(), "${(w + u - 1) / u} × ${(h + u - 1) / u}") {
                                 state.widgets = false
                                 state.addWidget(info, state.page)
                             }
@@ -781,13 +785,26 @@ fun Dialogs(state: HomeState) {
         state.pickFolder?.let { id -> FolderAppsDialog(id) { state.pickFolder = null } }
         state.pickGroup?.let { g -> GroupAppsDialog(g) { state.pickGroup = null } }
         state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
+        // Ein Ordner nimmt beim Entfernen seinen ganzen Inhalt mit: wie beim Entfernen einer Seite erst fragen
+        state.removeFolder?.let { id -> Store.items.value.firstOrNull { it.id == id } }?.let { f ->
+            val name = f.label?.takeIf { it.isNotBlank() } ?: t("Ordner", "Folder")
+            GimboDialog(
+                onDismissRequest = { state.removeFolder = null },
+                title = { Text(t("„$name“ entfernen?", "Remove “$name”?")) },
+                text = { Text(t("Alles im Ordner wird mit entfernt (Apps bleiben installiert).", "Everything in the folder is removed too (apps stay installed).")) },
+                confirmButton = { DialogButton(t("Entfernen", "Remove"), onClick = { state.removeFolder = null; removeItem(f) }) },
+                dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { state.removeFolder = null }) },
+            )
+        }
         state.addAction?.let { at -> ActionPicker(onDismiss = { state.addAction = null }) { action ->
             state.addAction = null
             val s = Store.settings.value
             Store.edit { list ->
                 val (pg, x, y) = at
                 val u = s.unit
-                val spot = if (Layout.fits(list, pg, x, y, u, u, s.grid)) Triple(pg, x, y) else Layout.firstFree(list, u, u, s.grid, pg)
+                // Wie beim Ablegen eines Symbols: die nächste freie Stelle, erst dann irgendwo
+                val near = if (Layout.fits(list, pg, x, y, u, u, s.grid)) x to y else Layout.nearestFree(list, pg, x, y, u, u, s.grid)
+                val spot = near?.let { (nx, ny) -> Triple(pg, nx, ny) } ?: Layout.firstFree(list, u, u, s.grid, pg)
                 list + Item(Layout.nextId(list), Kind.ACTION, DESKTOP, spot.first, spot.second, spot.third, u, u, shortcut = action)
             }
         } }

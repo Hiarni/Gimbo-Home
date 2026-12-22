@@ -1436,4 +1436,21 @@ class AusbauTest {
         assertFalse(set.substringAfter("private fun previewApps()").substringBefore("\n}").contains("pickableApps()"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText().contains("for ((name, apps) in shownGroups(s)) Row("))
     }
+
+    /** Leiste nur bis zur Mitte der ersten Reihe; Ordner mit Inhalt fragt; Deckblatt öffnet per Wischen; kein leeres Menü; Halbraster. */
+    @Test fun startbildschirm27c() {
+        val g = Geometry().apply { grid = androidx.compose.ui.geometry.Rect(0f, 100f, 500f, 900f); cellH = 60f; unit = 1; barBottom = 200f }
+        assertEquals(130f, g.barHit, 0.01f)
+        g.unit = 2; g.cellH = 30f
+        assertEquals(130f, g.barHit, 0.01f)
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val home = src("Home.kt")
+        assertFalse(home.contains("p.y < state.geo.barBottom"))
+        assertTrue(home.contains("Layout.children(Store.items.value, d.item.id).isNotEmpty()) state.removeFolder = d.item.id"))
+        assertTrue(home.contains("own = if (up) hit?.takeIf { it.kind == Kind.FOLDER && it.cover }?.let { OPEN_FOLDER } ?: hit?.swipe"))
+        val ov = src("Overlays.kt")
+        assertTrue(ov.contains("if (entries.isEmpty() && target == null)"))
+        assertTrue(ov.contains("Layout.nearestFree(list, pg, x, y, u, u, s.grid)"))
+        assertTrue(ov.contains("(w + u - 1) / u} × \${(h + u - 1) / u}"))
+    }
 }

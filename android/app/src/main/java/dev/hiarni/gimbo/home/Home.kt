@@ -896,11 +896,11 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
     val p = state.pointer.value
     // Im offenen Ordner losgelassen (nicht auf der Ablage-Leiste): nur umsortieren, der Ordner bleibt offen
     val kids = if (fromFolder && state.folder == d.item.container) Layout.children(Store.items.value, d.item.container) else emptyList()
-    if (kids.isNotEmpty() && !(hasBar(d) && p.y < state.geo.barBottom) && FolderDrop.inside(p, kids.size, state.geo.width)) {
+    if (kids.isNotEmpty() && !(hasBar(d) && p.y < state.geo.barHit) && FolderDrop.inside(p, kids.size, state.geo.width)) {
         Store.edit { Layout.reorder(it, d.item.container, d.item.id, FolderDrop.index(p, kids.size)) }
         return
     }
-    if (hasBar(d) && p.y < state.geo.barBottom) {
+    if (hasBar(d) && p.y < state.geo.barHit) {
         val acts = barActions(d)
         if (acts.isEmpty()) return
         when (acts[(p.x / state.geo.width * acts.size).toInt().coerceIn(0, acts.size - 1)]) {
@@ -914,7 +914,8 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
                     state.stackIndex.remove(d.item.id)
                     Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == d.item.page && it.x == d.item.x && it.y == d.item.y }
                         ?.let { state.stackIndex.remove(it.id) }
-                } else removeItem(d.item)
+                } else if (d.item.kind == Kind.FOLDER && Layout.children(Store.items.value, d.item.id).isNotEmpty()) state.removeFolder = d.item.id
+                else removeItem(d.item)
             }
             "info" -> Apps.details(ctx, d.item.pkg, d.item.cls, d.item.user)
             "uninstall" -> Apps.uninstall(ctx, d.item.pkg, d.item.user)
@@ -941,7 +942,7 @@ private fun DropBar(state: HomeState) {
     val hover by remember(acts.size) {
         derivedStateOf {
             val p = state.pointer.value
-            if (p.y < state.geo.barBottom) (p.x / state.geo.width * acts.size).toInt().coerceIn(0, acts.size - 1) else -1
+            if (p.y < state.geo.barHit) (p.x / state.geo.width * acts.size).toInt().coerceIn(0, acts.size - 1) else -1
         }
     }
     Row(
@@ -974,7 +975,7 @@ private fun DropHighlight(state: HomeState, s: Settings) {
             // Über dem offenen Ordner wird nur umsortiert: kein Ziel auf dem Startbildschirm darunter
             val inFolder = d.item.inFolder && state.folder == d.item.container &&
                 FolderDrop.inside(p, Layout.children(Store.items.value, d.item.container).size, state.geo.width)
-            if (inFolder || (hasBar(d) && p.y < state.geo.barBottom)) null else targetAt(state, p, d, s)
+            if (inFolder || (hasBar(d) && p.y < state.geo.barHit)) null else targetAt(state, p, d, s)
         }
     }
     val g = state.geo
@@ -1023,7 +1024,7 @@ private fun Ghost(state: HomeState, items: List<Item>) {
 
 /** Blätterrichtung, wenn der Finger beim Ziehen am Rand des Rasters verweilt; 0 = nicht blättern (Leiste oben, unter dem Raster, über dem seitlichen Dock). */
 internal fun edgeDir(g: Geometry, p: Offset, bar: Boolean): Int = when {
-    (bar && p.y < g.barBottom) || p.y > g.grid.bottom || (g.dockSide && p.x > g.grid.right) -> 0
+    (bar && p.y < g.barHit) || p.y > g.grid.bottom || (g.dockSide && p.x > g.grid.right) -> 0
     p.x < g.grid.left + g.width * 0.06f -> -1
     p.x > g.grid.right - g.width * 0.06f -> 1
     else -> 0
@@ -1123,7 +1124,8 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
                     up = total.y < 0
                     // Wischen auf einem Symbol mit eigener Wischaktion: die gilt statt der Geste des Startbildschirms
                     val hit = itemAt(state, down.position)
-                    own = if (up) hit?.swipe ?: hit?.takeIf { it.kind == Kind.FOLDER && it.cover }?.let { OPEN_FOLDER } else hit?.swipeDown
+                    // Ein Deckblatt-Ordner öffnet nur so: eine eigene Wischaktion nach oben machte ihn unerreichbar
+                    own = if (up) hit?.takeIf { it.kind == Kind.FOLDER && it.cover }?.let { OPEN_FOLDER } ?: hit?.swipe else hit?.swipeDown
                     ownItem = hit
                 }
             }

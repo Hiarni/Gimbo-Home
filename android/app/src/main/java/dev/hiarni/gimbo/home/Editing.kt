@@ -261,7 +261,9 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
                         val home = t("wie Startbildschirm", "same as home screen")
                         val openFolder = t("Ordner öffnen", "open folder")
-                        Line(swipeIcon(swipe), t("Nach oben: ", "Swipe up: ") + (swipe?.let(::swipeLabel) ?: if (folder && cover) openFolder else home)) { swipePick = true }
+                        // Beim Deckblatt-Ordner ist Wischen nach oben fest „Ordner öffnen“
+                        if (folder && cover) Line(swipeIcon(null), t("Nach oben: ", "Swipe up: ") + openFolder) {}
+                        else Line(swipeIcon(swipe), t("Nach oben: ", "Swipe up: ") + (swipe?.let(::swipeLabel) ?: home)) { swipePick = true }
                         Line(swipeIcon(swipeDown), t("Nach unten: ", "Swipe down: ") + (swipeDown?.let(::swipeLabel) ?: home)) { swipeDownPick = true }
                         if (folder) Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { cover = !cover }.padding(vertical = 8.dp, horizontal = 4.dp),

@@ -43,6 +43,11 @@ class Geometry {
     /** Rasterzellen je Symbol (2 im Halbraster). */
     var unit = 1
     var barBottom = 0f
+    /**
+     * Bis hierhin gilt ein Finger als über der Leiste: höchstens bis zur Mitte der ersten Symbolreihe, sonst verdeckte die Leiste
+     * (quer, viele Reihen) die oberste Reihe und Ablegen dort entfernte oder deinstallierte.
+     */
+    val barHit get() = if (grid == Rect.Zero) barBottom else minOf(barBottom, grid.top + cellH * unit / 2f)
     var width = 1f
     var height = 1f
     /** Dock an der Seite (Handy quer): Plätze laufen von oben nach unten, Reihen werden Spalten. */
@@ -68,6 +73,8 @@ class HomeState {
     val stackIndex = androidx.compose.runtime.mutableStateMapOf<Long, Int>()
     /** Widget, dessen Rand gerade eingestellt wird. */
     var widgetPad by mutableStateOf<Long?>(null)
+    /** Ordner mit Inhalt auf „Entfernen“ gezogen: erst nachfragen. */
+    var removeFolder by mutableStateOf<Long?>(null)
     var widgets by mutableStateOf(false)
     /** Eigene Reihenfolge der App-Übersicht wird gerade bearbeitet. */
     var drawerEdit by mutableStateOf(false)
@@ -177,6 +184,7 @@ class HomeState {
         pickFolder = null
         pickGroup = null
         widgetPad = null
+        removeFolder = null
     }
 
     /** Was eine Aktion auf dem Startbildschirm selbst öffnet (alles andere erledigt [Actions.run]). */
@@ -195,6 +203,7 @@ class HomeState {
     fun back(scope: CoroutineScope): Boolean = when {
         edit != null || addAction != null || groupApp != null -> { edit = null; addAction = null; groupApp = null; true }
         menu != null -> { menu = null; true }
+        removeFolder != null -> { removeFolder = null; true }
         resize != null -> { resize = null; true }
         widgets -> { widgets = false; true }
         overview -> { overview = false; true }
