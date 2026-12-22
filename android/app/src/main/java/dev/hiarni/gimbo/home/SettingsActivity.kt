@@ -1318,7 +1318,8 @@ private fun ShapePreview(shape: String) {
 private fun FolderPlacePreview(s: Settings) {
     val w = 150; val h = 250
     // Maßstab zur echten Bildschirmbreite: quer oder auf dem Tablet gelten Prozent und 240 dp Mindestbreite anders als auf 400 dp
-    val k = w / androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.coerceAtLeast(1).toFloat()
+    val screen = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp().value }
+    val k = w / screen.coerceAtLeast(1f)
     val dockTop = if (s.dock) h - 8 - 24 else 0
     val gridBottom = if (s.dock) dockTop - 14 else h - 22
     // Wie folderSize: mindestens 240 dp breit
