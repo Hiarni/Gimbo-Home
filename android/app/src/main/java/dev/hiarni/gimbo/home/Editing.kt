@@ -62,6 +62,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -689,13 +692,16 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                             Modifier.fillMaxWidth().aspectRatio((state.geo.grid.width / state.geo.grid.height.coerceAtLeast(1f)).coerceIn(0.3f, 2f))
                                 .clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f))
                                 .border(if (p == state.page) 2.dp else 1.dp, Color.White.copy(alpha = if (p == state.page) 0.9f else 0.3f), RoundedCornerShape(16.dp))
-                                .clickable { close(); state.goTo(scope, p) },
+                                .clickable { close(); state.goTo(scope, p) }
+                                .semantics {
+                                    contentDescription = t("Seite ${p + 1}", "Page ${p + 1}") + if (p == s.homePage.coerceIn(0, pages - 1)) t(", Startseite", ", home page") else ""
+                                },
                         ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s) }
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            MiniButton(Ic.Left, p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
-                            MiniButton(Ic.Home, true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
-                            MiniButton(Ic.Trash, pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
-                            MiniButton(Ic.Chevron, p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
+                            MiniButton(Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
+                            MiniButton(Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
+                            MiniButton(Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
+                            MiniButton(Ic.Chevron, t("Seite nach rechts", "Move page right"), p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
                         }
                     }
                 }
@@ -739,10 +745,12 @@ private fun removePage(p: Int, pages: Int) {
 }
 
 @Composable
-private fun MiniButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) {
+private fun MiniButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.size(36.dp).clip(CircleShape).background(if (active) Color.White else Color.White.copy(alpha = 0.14f))
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            // TalkBack: sonst nur „Schaltfläche“, Entfernen klänge wie Verschieben
+            .semantics { contentDescription = label; if (active) selected = true },
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = if (active) Color(0xFF4A68C9) else Color.White.copy(alpha = if (enabled) 0.95f else 0.3f), modifier = Modifier.size(20.dp))

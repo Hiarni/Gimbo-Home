@@ -98,6 +98,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -626,6 +629,7 @@ private fun ScopeButton(state: HomeState, glyph: androidx.compose.ui.graphics.ve
                     text = { Text(SearchScope.label(k), color = if (on) Accent else c.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
                     leadingIcon = { Icon(SearchScope.icon(k), null, tint = if (on) Accent else c.onSurfaceVariant, modifier = Modifier.size(20.dp)) },
                     onClick = { state.searchScope = k; close() },
+                    modifier = Modifier.semantics { selected = on },
                 )
             }
         }
@@ -639,7 +643,9 @@ private fun TabRow(tabs: List<Pair<String, String>>, selected: String, text: Col
             val (k, label) = tabs[i]
             val on = k == selected
             if (style == "text") Column(
-                Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(10.dp)).clickable { onSelect(k) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                // Auswählbar mit Rolle Reiter: TalkBack sagt „ausgewählt“, nicht nur die Farbe zeigt es
+                Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(10.dp))
+                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(k) }.padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(label, color = if (on) Accent else text.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
@@ -648,7 +654,7 @@ private fun TabRow(tabs: List<Pair<String, String>>, selected: String, text: Col
                 label, color = if (on) MaterialTheme.colorScheme.onPrimary else text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(4.dp).clip(RoundedCornerShape(18.dp))
                     .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onSelect(k) }.padding(horizontal = 14.dp, vertical = 7.dp),
+                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(k) }.padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
     }

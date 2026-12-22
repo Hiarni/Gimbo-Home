@@ -1911,4 +1911,15 @@ class AusbauTest {
         val gone = 10L
         assertEquals(listOf(1L, 3L), withoutUsers(items) { s -> s == 0L || (s != gone && s in setOf(10L, 11L)) }.map { it.id })
     }
+
+    @Test fun talkBackSeitenUndReiter() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val e = src("Editing.kt")
+        assertTrue(e.contains(".semantics { contentDescription = label; if (active) selected = true }"))
+        assertTrue(e.contains("MiniButton(Ic.Trash, t(\"Seite entfernen\", \"Remove page\")"))
+        assertTrue(e.contains("contentDescription = t(\"Seite \${p + 1}\", \"Page \${p + 1}\")"))
+        val d = src("Drawer.kt")
+        assertEquals(2, Regex("selectable\\(selected = on, role = androidx.compose.ui.semantics.Role.Tab\\)").findAll(d).count())
+        assertTrue(d.contains("modifier = Modifier.semantics { selected = on }"))
+    }
 }
