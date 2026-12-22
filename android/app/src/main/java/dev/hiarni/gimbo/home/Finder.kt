@@ -294,9 +294,10 @@ object ShortcutSearch {
         }.also { cache = now to it; stampOf = stamp }
         // Verknüpfungen ausgeblendeter Apps nur, wenn die Suche Ausgeblendete finden darf (nie bei geschützter Liste)
         val s = Store.settings.value
-        val block = if (s.searchHidden && !s.protectHidden) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
+        val open = s.searchHidden && !s.protectHidden
+        val block = if (open) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
         // Auch einzeln geschützte Startsymbole eines Pakets, das noch andere hat: deren eigene Verknüpfungen bleiben weg
-        val own = if (block.isEmpty()) emptySet() else s.hidden
+        val own = if (open) emptySet() else s.hidden
         return Search.filter(all.filter { "${it.pkg}#${it.serial}" !in block && "${it.pkg}/${it.cls}#${it.serial}" !in own }, query) { it.label }.take(max)
             // Name erst jetzt: er hängt an der Sperre (gesperrt nie der eines geschützten Eintrags)
             .map { Hit(it.pkg, it.id, it.serial, it.label, it.cls, Apps.entryOf(it.pkg, it.serial, it.cls)?.let(Apps::label) ?: it.pkg) }
@@ -530,9 +531,12 @@ internal fun rememberSearchFound(query: String, state: HomeState): Found {
         // Anderer Filter: alte Abschnitte gleich weg, nicht erst nach der neuen Suche
         if (value.scope != only) value = Found(scope = only)
         // Eben ausgeblendet oder geschützt: Verknüpfungen dieser Apps sofort weg, nicht erst nach der neuen Suche
-        val block = if (s.searchHidden && !s.protectHidden) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
-        if (value.shortcuts.any { "${it.pkg}#${it.serial}" in block }) value = value.let { v ->
-            Found(v.scope, v.store, v.folders, v.shortcuts.filter { "${it.pkg}#${it.serial}" !in block }, v.contacts, v.files)
+        val open = s.searchHidden && !s.protectHidden
+        val block = if (open) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
+        val own = if (open) emptySet() else s.hidden
+        val gone = { h: ShortcutSearch.Hit -> "${h.pkg}#${h.serial}" in block || "${h.pkg}/${h.cls}#${h.serial}" in own }
+        if (value.shortcuts.any(gone)) value = value.let { v ->
+            Found(v.scope, v.store, v.folders, v.shortcuts.filterNot(gone), v.contacts, v.files)
         }
         delay(150) // erst wenn das Tippen kurz ruht
         val items = Store.items.value

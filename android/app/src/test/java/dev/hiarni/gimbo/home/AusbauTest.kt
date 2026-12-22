@@ -1981,4 +1981,13 @@ class AusbauTest {
         assertTrue(src("Badges.kt").contains("pi.send(ctx, 0, null, null, null, null, reveal?.toBundle())"))
         assertTrue(src("HomeActivity.kt").contains("{ Icons.trim(); Widgets.trim() }"))
     }
+
+    @Test fun folgefehlerSucheSchutzUndArabisch() {
+        val f = java.io.File("src/main/java/dev/hiarni/gimbo/home/Finder.kt").readText()
+        // Einzeln geschützte Startsymbole auch dann, wenn kein ganzes Paket gesperrt ist
+        assertTrue(f.contains("val own = if (open) emptySet() else s.hidden"))
+        assertFalse(f.contains("if (block.isEmpty()) emptySet() else s.hidden"))
+        // Arabische Vokalzeichen (Fatha) sind freiwillig: weg wie Akzente
+        assertEquals("كتب", Search.fold("كَتَبَ"))
+    }
 }

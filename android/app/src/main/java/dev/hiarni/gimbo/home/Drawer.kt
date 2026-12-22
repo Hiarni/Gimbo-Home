@@ -113,7 +113,8 @@ object Search {
     fun norm(s: String): String = normed.get(s) ?: fold(s).also { normed.put(s, it) }
 
     /**
-     * Klein, Akzente weg (é → e), ß → ss, ø → o … Akzente nur bei lateinischer, griechischer und kyrillischer Schrift: in Hindi,
+     * Klein, Akzente weg (é → e), ß → ss, ø → o … Zeichen über/unter den Buchstaben nur bei lateinischer, griechischer, kyrillischer
+     * Schrift und den freiwilligen Vokalzeichen in Arabisch und Hebräisch: in Hindi,
      * Thai und ähnlichen sind die Zeichen Vokale, ohne sie träfe „गु“ jeden Namen mit „ग“ und die Liste würde beim Tippen nicht kleiner.
      */
     internal fun fold(s: String): String {
@@ -126,7 +127,8 @@ object Search {
             i += Character.charCount(cp)
             if (Character.getType(cp) == Character.NON_SPACING_MARK.toInt()) { if (!strip) out.appendCodePoint(cp); continue }
             val script = Character.UnicodeScript.of(cp)
-            strip = script == Character.UnicodeScript.LATIN || script == Character.UnicodeScript.GREEK || script == Character.UnicodeScript.CYRILLIC
+            strip = script == Character.UnicodeScript.LATIN || script == Character.UnicodeScript.GREEK || script == Character.UnicodeScript.CYRILLIC ||
+                script == Character.UnicodeScript.ARABIC || script == Character.UnicodeScript.HEBREW
             when (cp) {
                 'ß'.code -> out.append("ss")
                 'ø'.code -> out.append('o')
