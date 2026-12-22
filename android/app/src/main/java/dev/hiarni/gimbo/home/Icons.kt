@@ -252,9 +252,11 @@ object Icons {
             cache.get(key) ?: runCatching {
                 val info = Apps.pinned(pkg, id, serial) ?: return@runCatching null
                 val d = Apps.la.getShortcutIconDrawable(info, app.resources.displayMetrics.densityDpi)
-                    ?: Apps.list.value.firstOrNull { it.pkg == pkg }?.let { Apps.info(it.key)?.getIcon(0) } ?: return@runCatching null
+                    ?: Apps.list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.info(it.key)?.getIcon(0) } ?: return@runCatching null
                 val s = Store.settings.value
-                val bmp = if (IconStyle.builtIn(style)) IconStyle.render(d, px, s.shape, style, dk) else shaped(d, px, s.shape)
+                var bmp = if (IconStyle.builtIn(style)) IconStyle.render(d, px, s.shape, style, dk) else shaped(d, px, s.shape)
+                // Android liefert Verknüpfungs-Symbole ohne Profil-Abzeichen: wie bei Apps den Koffer ergänzen
+                if (info.userHandle != Apps.myUser) bmp = plain(app.packageManager.getUserBadgedIcon(bmp.toDrawable(app.resources), info.userHandle), px)
                 Icon(bmp.asImageBitmap(), dominant(bmp), (info.shortLabel ?: info.longLabel)?.toString())
             }.getOrNull()?.also { if (dk == dark) keep(key, it, ep) }
         }

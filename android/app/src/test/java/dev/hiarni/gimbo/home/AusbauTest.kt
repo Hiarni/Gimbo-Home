@@ -997,4 +997,11 @@ class AusbauTest {
         assertTrue(src.contains("tidyPages(withoutUsers(items)"))
         assertTrue(src.contains("drawerOrder = s.drawerOrder.filterNot"))
     }
+
+    /** Verknüpfungen aus dem Arbeitsprofil tragen das Koffer-Abzeichen; Rückfall-Symbol nur aus dem eigenen Profil. */
+    @Test fun verknuepfungMitAbzeichen() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText()
+        assertTrue(src.contains("if (info.userHandle != Apps.myUser) bmp = plain(app.packageManager.getUserBadgedIcon("))
+        assertTrue(src.contains("firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.info(it.key)?.getIcon(0) }"))
+    }
 }
