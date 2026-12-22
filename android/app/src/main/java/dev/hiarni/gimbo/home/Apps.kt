@@ -191,7 +191,9 @@ object Apps {
         var any = false
         val n = now.groupBy({ it.substringBefore('/') to it.substringAfterLast('#') }) { it.substringAfter('/').substringBeforeLast('#') }
         for ((app, cls) in n) app.second.toLongOrNull()?.let { serial ->
-            if ((referenced(app.first, serial) - cls.toSet()).isNotEmpty()) any = retarget(app.first, serial, cls, emptyList(), true) || any
+            // Nur die toten Klassen als alt: ist die jetzige schon irgendwo erwähnt (Zähler), fände sich sonst kein Ziel
+            val stale = referenced(app.first, serial) - cls.toSet()
+            if (stale.isNotEmpty()) any = retarget(app.first, serial, cls, stale.toList(), false) || any
         }
         if (any) Usage.flush()
     }

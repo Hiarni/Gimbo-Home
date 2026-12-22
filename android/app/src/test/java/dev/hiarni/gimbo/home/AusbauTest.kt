@@ -1525,8 +1525,8 @@ class AusbauTest {
         val w = src("Widgets.kt")
         assertTrue(w.contains("it.setExecutor(inflater)"))
         assertTrue(w.contains("if (!capturing) dirty += appWidgetId"))
-        assertTrue(w.contains("if (id in dirty || shots[id] == null)"))
-        assertFalse(w.contains("maxAge"))
+        assertTrue(w.contains("if (shots[id] == null || stale(id, 30_000L))"))
+        assertTrue(w.contains("!stale(id, 2000L)"))
         assertTrue(src("Editing.kt").contains("Widgets.lastShot(it.widget)?.asImageBitmap()) }"))
     }
 
@@ -1564,5 +1564,13 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Store.kt").contains("if (new.size > Layout.MAX_ITEMS && new.size > items.value.size)"))
         assertTrue(src("SettingsActivity.kt").contains("buttonIcons = st.buttonIcons.filterKeys { it in st.searchButtons || it in st.drawerSearchButtons }"))
+    }
+
+    /** Abschlussprüfung c67a003: Umschlüsseln nach dem Wiederherstellen trotz erwähnter neuer Klasse, Zurücksetzen bleibt erreichbar. */
+    @Test fun abschlussPruefungC67() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Apps.kt").contains("retarget(app.first, serial, cls, stale.toList(), false)"))
+        assertTrue(src("SettingsActivity.kt").contains("if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith(\"group:\") }))"))
+        assertEquals("A", Layout.retargetTo(listOf("A"), listOf("C")))
     }
 }

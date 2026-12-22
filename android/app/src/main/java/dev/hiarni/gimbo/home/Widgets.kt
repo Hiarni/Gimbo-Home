@@ -61,6 +61,7 @@ object Widgets {
         views.clear()
         shots.clear()
         dirty.clear()
+        shotAt.clear()
         generation.intValue++
     }
 
@@ -181,6 +182,9 @@ object Widgets {
     private val shots = HashMap<Int, android.graphics.Bitmap>()
     /** Widgets, deren Bild seit dem letzten nicht mehr stimmt. */
     private val dirty = HashSet<Int>()
+    /** Wann je Widget das Bild entstand: Uhren und Listen ändern sich auch ohne neues Zeichnen dieser Ansicht, darum zusätzlich ein Höchstalter. */
+    private val shotAt = HashMap<Int, Long>()
+    private fun stale(id: Int, maxAge: Long) = id in dirty || android.os.SystemClock.uptimeMillis() - (shotAt[id] ?: 0L) > maxAge
 
     /** Die eine Ansicht zu [id]; hängt sie noch an einer alten Stelle, zieht sie hierher um. */
     fun view(ctx: Context, id: Int, info: AppWidgetProviderInfo): AppWidgetHostView {
@@ -199,6 +203,7 @@ object Widgets {
         views.remove(id)
         shots.remove(id)
         dirty.remove(id)
+        shotAt.remove(id)
         // Hält ein Stand vor Umzug/Laden die ID, bleibt sie verbunden (Zurücknehmen bringt das Widget samt Einrichtung zurück); frei gibt sie dann [cleanup]
         // Liest die gehaltenen Stände von der Platte: nicht auf dem Hauptthread
         kotlin.concurrent.thread(name = "gimbo-widget-delete") { if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) } }
@@ -206,7 +211,7 @@ object Widgets {
 
     /** Bild für die Seitenübersicht: neu nur, wenn sich das Widget seit dem letzten geändert hat, sonst das zuletzt gemachte. */
     fun shot(id: Int): android.graphics.Bitmap? {
-        if (id in dirty || shots[id] == null) { dirty -= id; views[id]?.capture()?.let { shots[id] = it } }
+        if (shots[id] == null || stale(id, 30_000L)) { dirty -= id; views[id]?.capture()?.let { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() } }
         return shots[id]
     }
 
@@ -214,9 +219,9 @@ object Widgets {
      *  (viele Doppel beim Ziehen, Richtungswechsel). Ohne Ansicht null, damit der Aufrufer auf sie wartet. */
     fun recentShot(id: Int, max: Int = 720): android.graphics.Bitmap? {
         val old = shots[id]
-        if (old != null && id !in dirty && maxOf(old.width, old.height) >= minOf(max, views[id]?.let { maxOf(it.width, it.height) } ?: max)) return old
+        if (old != null && !stale(id, 2000L) && maxOf(old.width, old.height) >= minOf(max, views[id]?.let { maxOf(it.width, it.height) } ?: max)) return old
         dirty -= id
-        return views[id]?.capture(max)?.also { shots[id] = it }
+        return views[id]?.capture(max)?.also { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() }
     }
 
     /** Das zuletzt gemachte Bild, ohne neu zu zeichnen (im Aufbau billig). */
