@@ -982,4 +982,19 @@ class AusbauTest {
         assertTrue(src("SettingsActivity.kt").contains("if (s.keepEmptyPages) Steps(t(\"Anzahl\""))
         assertTrue(src("SettingsActivity.kt").contains("addSearchBar(s.homePage.coerceIn(0,"))
     }
+
+    /** Profil weg: auch seine Widgets (nie die Suchleiste); Deinstallieren räumt Seiten und die eigene Reihenfolge auf. */
+    @Test fun profilUndDeinstallierenRaeumenAuf() {
+        val items = listOf(
+            Item(1, Kind.WIDGET, DESKTOP, 0, 0, 0, 2, 2, pkg = "com.w", cls = "com.w.W", user = 10, widget = 5),
+            Item(2, Kind.WIDGET, DESKTOP, 0, 0, 2, 4, 1, pkg = BuildConfig.APPLICATION_ID, cls = SEARCH_WIDGET, user = 10),
+            Item(3, Kind.WIDGET, DESKTOP, 0, 2, 0, 2, 2, pkg = "com.w", cls = "com.w.W", user = 0, widget = 6),
+        )
+        val left = withoutUsers(items) { it == 0L }
+        assertEquals(listOf(2L, 3L), left.map { it.id }.sorted())
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue(src.contains("Store.edit { items -> tidyPages(items.filter { it.pkg == pkg"))
+        assertTrue(src.contains("tidyPages(withoutUsers(items)"))
+        assertTrue(src.contains("drawerOrder = s.drawerOrder.filterNot"))
+    }
 }

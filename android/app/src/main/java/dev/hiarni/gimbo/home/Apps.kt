@@ -68,7 +68,9 @@ object Apps {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.action != Intent.ACTION_MANAGED_PROFILE_REMOVED) return reload()
                 reload { _, _ ->
-                    Store.edit { items -> withoutUsers(items) { s -> s == serial(myUser) || user(s) != null } }
+                    val before = Store.items.value
+                    Store.edit { items -> tidyPages(withoutUsers(items) { s -> s == serial(myUser) || user(s) != null }) }
+                    freeRemovedWidgets(before)
                 }
             }
         }, profiles, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -148,11 +150,13 @@ object Apps {
             // Neu installiert zählt wieder als neu
             autoAdded.removeAll { it.startsWith("$pkg/") && it.endsWith("#$serial") }
             Usage.forget(pkg, serial)
+            // Auch ihr Platz in der eigenen Reihenfolge: neu installiert landet sie sonst wieder dort statt bei den neuen
+            if (Store.settings.value.drawerOrder.any { it.startsWith("$pkg/") && it.endsWith("#$serial") })
+                Store.update { s -> s.copy(drawerOrder = s.drawerOrder.filterNot { it.startsWith("$pkg/") && it.endsWith("#$serial") }) }
             val before = Store.items.value
-            Store.edit { items -> items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) } }
-            // IDs der weggefallenen Widgets gleich freigeben
-            before.filter { b -> b.kind == Kind.WIDGET && b.widget >= 0 && Store.items.value.none { it.id == b.id } }
-                .forEach { Widgets.delete(it.widget) }
+            // Wie Entfernen über das Menü: danach leere Seiten aufräumen
+            Store.edit { items -> tidyPages(items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) }) }
+            freeRemovedWidgets(before)
         }
 
         override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, _ -> Icons.forget(pkg) }
@@ -331,6 +335,13 @@ object Usage {
 internal fun freshApps(list: List<AppInfo>, pkg: String, serial: Long, now: Long, done: Set<String>): List<AppInfo> =
     list.filter { it.pkg == pkg && it.serial == serial && it.key !in done && it.installed > 0 && now - it.installed in 0..10 * 60 * 1000L }
 
-/** Apps und Verknüpfungen aus Profilen, die es nicht mehr gibt, entfernen (Ordner räumen sich dabei selbst auf). */
+/** Apps, Verknüpfungen und Widgets aus Profilen, die es nicht mehr gibt, entfernen (Ordner und Stapel räumen sich dabei selbst auf). */
 internal fun withoutUsers(items: List<Item>, alive: (Long) -> Boolean): List<Item> =
-    items.filter { (it.kind == Kind.APP || it.kind == Kind.SHORTCUT) && !alive(it.user) }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) }
+    items.filter { (it.kind == Kind.APP || it.kind == Kind.SHORTCUT || (it.kind == Kind.WIDGET && !it.isSearchBar)) && !alive(it.user) }
+        .fold(items) { acc, it -> Layout.removeOne(acc, it.id) }
+
+/** IDs der Widgets, die seit [before] weggefallen sind, gleich beim System freigeben. */
+private fun freeRemovedWidgets(before: List<Item>) {
+    val now = Store.items.value.map { it.id }.toSet()
+    before.filter { b -> b.kind == Kind.WIDGET && b.widget >= 0 && b.id !in now }.forEach { Widgets.delete(it.widget) }
+}
