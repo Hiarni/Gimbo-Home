@@ -1529,4 +1529,19 @@ class AusbauTest {
         assertFalse(w.contains("maxAge"))
         assertTrue(src("Editing.kt").contains("Widgets.lastShot(it.widget)?.asImageBitmap()) }"))
     }
+
+
+    /** Audit c67a003, 5+12+13+14: Stempel vom letzten Lauf, gesammelte Paket-Meldungen, Marken je Symbol, ruhige Dauer-Meldungen. */
+    @Test fun startUndHintergrundSparsam() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        val a = src("Apps.kt")
+        assertTrue(a.contains("\"apps-stamps.txt\""))
+        assertTrue(a.contains("forEach(Icons::forget)\n            val old = list.value"))
+        assertTrue(a.contains("main.postDelayed(batch, 400)"))
+        assertFalse(a.contains("= reload {"))
+        assertTrue(src("Views.kt").contains("derivedStateOf { if (badges) badgeOf(item, Badges.counts.value, items) else 0 }"))
+        val b = src("Badges.kt")
+        assertTrue(b.contains("if (was != null && (was.ongoing || was.summary) && (now.ongoing || now.summary)) return@post"))
+        assertTrue(b.contains("if (recent.value != notes)"))
+    }
 }

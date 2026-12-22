@@ -55,6 +55,12 @@ object Apps {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         la = app.getSystemService(LauncherApps::class.java)
+        // Stempel vom letzten Lauf: gespeicherte Symbole sind beim Start sofort da, nicht erst nach dem vollen App-Scan (klein, privater Ordner)
+        stamps = runCatching {
+            stampFile.takeIf { it.isFile && it.length() < 1_000_000 }?.readLines()?.mapNotNull { l ->
+                l.substringBefore('\t').takeIf { it.isNotEmpty() }?.let { k -> l.substringAfter('\t').toLongOrNull()?.let { k to it } }
+            }?.toMap()
+        }.getOrNull().orEmpty()
         um = app.getSystemService(UserManager::class.java)
         la.registerCallback(callback, main)
         // Arbeitsprofil entfernt, pausiert oder fortgesetzt: LauncherApps meldet das nicht je App
@@ -86,10 +92,29 @@ object Apps {
     fun recent(a: AppInfo): Boolean = a.installed > selfInstalled && System.currentTimeMillis() - a.installed < 3L * 24 * 3600 * 1000
 
     private val selfInstalled by lazy { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime }.getOrDefault(Long.MAX_VALUE) }
-    fun find(pkg: String, cls: String, serial: Long) = list.value.firstOrNull { it.pkg == pkg && it.cls == cls && it.serial == serial }
+    @Volatile private var index: Pair<List<AppInfo>, Map<String, AppInfo>> = emptyList<AppInfo>() to emptyMap()
+
+    /** Über eine Tabelle je Liste (läuft für jedes Symbol bei jedem Neuaufbau). */
+    fun find(pkg: String, cls: String, serial: Long): AppInfo? {
+        val l = list.value
+        val i = index
+        val m = if (i.first === l) i.second else l.associateBy { it.key }.also { index = l to it }
+        return m["$pkg/$cls#$serial"]
+    }
 
     /** Liste neu aufbauen (im Hintergrund), danach [then] auf dem Hauptthread mit der alten und neuen Liste. */
     fun reload(then: ((List<AppInfo>, List<AppInfo>) -> Unit)? = null) { worker.post { load(then) } }
+
+    /** Nur im Hauptthread: gesammelte Aufgaben der Paket-Meldungen, die auf den nächsten Scan warten. */
+    private val pending = ArrayList<(List<AppInfo>, List<AppInfo>) -> Unit>()
+    private val batch = Runnable { val all = pending.toList(); pending.clear(); reload { old, new -> all.forEach { it(old, new) } } }
+
+    /** Wie [reload], aber kurz gesammelt: viele Updates hintereinander (Play Store nachts) lösen einen Scan aus statt je einen. */
+    private fun soon(then: ((List<AppInfo>, List<AppInfo>) -> Unit)? = null) {
+        then?.let(pending::add)
+        main.removeCallbacks(batch)
+        main.postDelayed(batch, 400)
+    }
 
     private fun load(then: ((List<AppInfo>, List<AppInfo>) -> Unit)?) {
         val map = HashMap<String, LauncherActivityInfo>()
@@ -111,6 +136,7 @@ object Apps {
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
         val sorted = out.sortedWith { a, b -> collator.compare(a.label, b.label) }
         infos = map
+        val prev = stamps
         stamps = st
         loaded = true
         // Zuletzt bekannte Start-Aktivitäten, auch über einen Neustart hinweg: ein Wechsel, während Gimbo Home nicht lief, wird so beim Start erkannt
@@ -118,18 +144,22 @@ object Apps {
         val nowKeys = st.keys.toSet()
         known = nowKeys
         main.post {
+            // Aktualisiert, während Gimbo Home nicht lief: das im Speicher gemerkte Symbol ist veraltet
+            st.filter { (k, v) -> prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)
             val old = list.value
             list.value = sorted
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
             if (nowKeys != before) Store.flush { runCatching { val tmp = java.io.File(knownFile.path + ".tmp"); tmp.writeText(nowKeys.joinToString("\n")); tmp.renameTo(knownFile) } }
+            if (st != prev) Store.flush { runCatching { val tmp = java.io.File(stampFile.path + ".tmp"); tmp.writeText(st.entries.joinToString("\n") { "${it.key}\t${it.value}" }); tmp.renameTo(stampFile) } }
             then?.invoke(old, sorted)
         }
     }
 
     @Volatile private var known: Set<String>? = null
     private val knownFile by lazy { java.io.File(app.filesDir, "apps-known.txt") }
+    private val stampFile by lazy { java.io.File(app.filesDir, "apps-stamps.txt") }
 
     /** Je Paket und Profil, deren Start-Aktivitäten sich geändert haben: Einträge und Einstellungen umschlüsseln. */
     private fun retargetChanged(before: Set<String>, now: Set<String>): Boolean {
@@ -217,16 +247,16 @@ object Apps {
     }
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageAdded(pkg: String, user: UserHandle) = reload { old, new ->
+        override fun onPackageAdded(pkg: String, user: UserHandle) = soon { old, new ->
             Icons.forget(pkg)
-            if (!Store.settings.value.autoAdd || user != myUser) return@reload
+            if (!Store.settings.value.autoAdd || user != myUser) return@soon
             // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
             // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
             // Ausgeblendete bleiben weg, auch nach einer Neuinstallation (der Schlüssel bleibt ausgeblendet): sonst stünde eine geschützte offen da
             val hidden = Store.settings.value.hidden
             val added = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded).filterNot { it.key in hidden }
             autoAdded += added.map { it.key }
-            if (old.isEmpty() || added.isEmpty()) return@reload
+            if (old.isEmpty() || added.isEmpty()) return@soon
             Store.edit { items ->
                 var out = items
                 for (a in added) {
@@ -240,11 +270,11 @@ object Apps {
             }
         }
 
-        override fun onPackageRemoved(pkg: String, user: UserHandle) = reload { _, new ->
+        override fun onPackageRemoved(pkg: String, user: UserHandle) = soon { _, new ->
             Icons.forget(pkg)
             val serial = serial(user)
             // Erst entfernen, wenn die App wirklich weg ist (nicht nur kurz während eines Updates)
-            if (new.any { it.pkg == pkg && it.serial == serial }) return@reload
+            if (new.any { it.pkg == pkg && it.serial == serial }) return@soon
             // Neu installiert zählt wieder als neu
             autoAdded.removeAll { it.startsWith("$pkg/") && it.endsWith("#$serial") }
             Usage.forget(pkg, serial)
@@ -257,11 +287,11 @@ object Apps {
             freeRemovedWidgets(before)
         }
 
-        override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, _ -> Icons.forget(pkg) }
-        override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload { _, _ -> pkgs.forEach(Icons::forget) }
-        override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
-        override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = reload { _, _ -> pkgs.forEach(Icons::forget) }
-        override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) = reload { _, _ -> pkgs.forEach(Icons::forget) }
+        override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg) }
+        override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon { _, _ -> pkgs.forEach(Icons::forget) }
+        override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon()
+        override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = soon { _, _ -> pkgs.forEach(Icons::forget) }
+        override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) = soon { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
             // Chat-Apps melden das bei fast jeder Nachricht: nur die Verknüpfungssymbole, das App-Symbol bleibt
             Icons.forgetShortcuts(pkg)

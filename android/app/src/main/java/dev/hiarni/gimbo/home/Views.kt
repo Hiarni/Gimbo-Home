@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -259,8 +260,8 @@ fun ActionIcon(item: Item, spec: IconSpec) {
 /** Symbol mit Beschriftung für App, Verknüpfung, Aktion oder Ordner. */
 @Composable
 fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modifier: Modifier = Modifier, style: TextStyle? = null, badges: Boolean = true) {
-    val counts = Badges.counts.value
-    val badge = if (badges) badgeOf(item, counts, items) else 0
+    // Nur dieses Symbol beobachtet seine Zahl: eine geänderte Marke baut nicht alle Symbole aller Seiten neu auf
+    val badge by remember(item, items, badges) { derivedStateOf { if (badges) badgeOf(item, Badges.counts.value, items) else 0 } }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         when (item.kind) {
             Kind.APP -> Box(Modifier.size(spec.dp)) {

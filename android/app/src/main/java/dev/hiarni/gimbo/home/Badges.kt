@@ -23,7 +23,7 @@ object Badges {
     /** Paket + Profil → neueste sichtbare Meldungen (höchstens 3), nur im Speicher; fürs Menü beim langen Drücken. */
     val recent = mutableStateOf<Map<String, List<Note>>>(emptyMap())
 
-    class Note(val key: String, val title: String, val text: String, val time: Long, val intent: android.app.PendingIntent?, val clearable: Boolean, val autoCancel: Boolean)
+    data class Note(val key: String, val title: String, val text: String, val time: Long, val intent: android.app.PendingIntent?, val clearable: Boolean, val autoCancel: Boolean)
 
     /** Meldung öffnen wie aus der Leiste; „automatisch schließen“ wertet Android nur beim eigenen Antippen aus, also hier selbst. */
     fun open(ctx: Context, n: Note): Boolean {
@@ -70,7 +70,8 @@ object Badges {
 
     internal fun publish(map: Map<String, Int>, notes: Map<String, List<Note>> = recent.value) = main.post {
         if (counts.value != map) counts.value = map
-        if (recent.value !== notes) recent.value = notes
+        // Inhaltlich vergleichen: jeder Lauf baut eine neue Liste, ein gleicher Stand soll nichts neu aufbauen
+        if (recent.value != notes) recent.value = notes
     }
 
     /** Reine Zählregel (testbar): je Paket und Profil die sichtbaren Benachrichtigungen, Gruppen ohne Zusammenfassung. */
@@ -99,6 +100,8 @@ object Badges {
         private class Raw(val key: String, val visible: Boolean, val ongoing: Boolean, val summary: Boolean, val number: Int, var badge: Boolean, val note: Note?)
 
         private val items = HashMap<String, Raw>()
+        /** Profilnummer je Nutzer (nur im Arbeitsthread): sonst je Meldung eine Systemabfrage. */
+        private val serials = HashMap<android.os.UserHandle, Long>()
 
         override fun onListenerConnected() {
             // Marken aus: nicht mitzählen, sondern gleich wieder lösen
@@ -120,7 +123,13 @@ object Badges {
         // aktualisierter Timer oder eine Navigation kostet so fast nichts (und ändert die Zahlen ohnehin nicht).
         override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
             sbn ?: return
-            worker.post { items[sbn.key] = raw(sbn, rankingMap); schedule() }
+            worker.post {
+                val now = raw(sbn, rankingMap)
+                val was = items.put(sbn.key, now)
+                // Laufende und Sammelmeldungen zählen nicht und stehen nicht im Menü: ein sekündlich neu gemeldeter Timer löst so nichts aus
+                if (was != null && (was.ongoing || was.summary) && (now.ongoing || now.summary)) return@post
+                schedule()
+            }
         }
 
         override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
@@ -168,7 +177,7 @@ object Badges {
             val pubTitle = if (pub === n) title else pub?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val pubText = if (pub === n) text else pub?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
             return Raw(
-                key = key(sbn.packageName, runCatching { Apps.serial(sbn.user) }.getOrDefault(0)),
+                key = key(sbn.packageName, serials[sbn.user] ?: runCatching { Apps.serial(sbn.user) }.getOrNull()?.also { serials[sbn.user] = it } ?: 0),
                 visible = !empty && sbn.packageName != packageName,
                 ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,
                 summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
