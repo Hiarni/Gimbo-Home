@@ -73,9 +73,13 @@ object Apps {
         androidx.core.content.ContextCompat.registerReceiver(app, object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.action != Intent.ACTION_MANAGED_PROFILE_REMOVED) return reload()
+                // Android meldet das Entfernen, bevor das Profil ganz weg ist: per Nummer wäre es da noch auffindbar und bliebe stehen.
+                // Darum das gemeldete Profil selbst als weg zählen (seine Nummer gilt, solange es noch eingetragen ist)
+                val gone = androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_USER, UserHandle::class.java)
+                    ?.let { u -> runCatching { serial(u) }.getOrNull()?.takeIf { it >= 0 } }
                 reload { _, _ ->
                     val before = Store.items.value
-                    Store.edit { items -> tidyPages(withoutUsers(items) { s -> s == serial(myUser) || user(s) != null }) }
+                    Store.edit { items -> tidyPages(withoutUsers(items) { s -> s == serial(myUser) || (s != gone && user(s) != null) }) }
                     freeRemovedWidgets(before)
                 }
             }

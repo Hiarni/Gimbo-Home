@@ -1900,4 +1900,15 @@ class AusbauTest {
         assertTrue(d.contains("val step = if (h <= 1f) 1 else maxOf(1, kotlin.math.ceil(first.size * minPx / h).toInt())"))
         assertTrue(src("Views.kt").contains("lineHeight = (size * 1.1f).sp"))
     }
+
+    @Test fun arbeitsprofilEntferntWaehrendLauf() {
+        val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue(a.contains("IntentCompat.getParcelableExtra(i, Intent.EXTRA_USER, UserHandle::class.java)"))
+        assertTrue(a.contains("withoutUsers(items) { s -> s == serial(myUser) || (s != gone && user(s) != null) }"))
+        // Das gemeldete Profil fällt weg, andere lebende bleiben
+        val items = listOf(Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "a", cls = "A", user = 0), Item(2, Kind.APP, DESKTOP, 0, 1, 0, pkg = "b", cls = "B", user = 10),
+            Item(3, Kind.APP, DESKTOP, 0, 2, 0, pkg = "c", cls = "C", user = 11))
+        val gone = 10L
+        assertEquals(listOf(1L, 3L), withoutUsers(items) { s -> s == 0L || (s != gone && s in setOf(10L, 11L)) }.map { it.id })
+    }
 }
