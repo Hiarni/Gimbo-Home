@@ -713,7 +713,7 @@ class AusbauTest {
             Item(5, Kind.APP, 2, 0, 2, 0, pkg = "b", cls = "b.M"),
         )
         val apps = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
-        assertTrue("Neuinstallation nach Deinstallation blockiert", apps.substringAfter("onPackageRemoved").substringBefore("override fun").contains("autoAdded.removeAll"))
+        assertTrue("Neuinstallation nach Deinstallation blockiert", apps.substringAfter("private fun dropPackage").substringBefore("private fun gone").contains("autoAdded.removeAll"))
         val out = withoutUsers(items) { it == 0L }
         assertEquals(listOf(2L, 4L, 5L), out.map { it.id }.sorted())
     }
@@ -1404,7 +1404,9 @@ class AusbauTest {
     /** Automatisch hinzufügen lässt ausgeblendete Apps weg, auch nach einer Neuinstallation. */
     @Test fun autoAddOhneAusgeblendete() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
-        assertTrue(a.contains("autoAdded).filterNot { it.key in hidden }"))
+        assertTrue(a.contains("autoAdded).filterNot { it.key in known }"))
+        // „known“ sind die Schlüssel der Einstellungen, ausgeblendete gehören dazu
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Settings.kt").readText().contains("addAll(hidden)"))
     }
 
     /** Umschlüsseln: alte Verweise nur, wenn die App zuvor fehlte; Zähler warten aufs Laden; bekannte Liste erst nach dem Speichern. */
@@ -1720,5 +1722,16 @@ class AusbauTest {
         assertTrue(set.contains("d.filterValues { it !in hide }"))
         assertTrue(set.contains("val dockStyled = s.dock || Store.items.value.any { it.kind == Kind.FOLDER && it.inDock }"))
         assertTrue(src("Finder.kt").contains("f.mime.substringBefore('/'), f.name, i)"))
+    }
+
+    @Test fun appAbgleichNachNeustart() {
+        val (was, now) = catchUpPackages(setOf("a/A#0", "b/B#0", "w/W#10"), setOf("a/A2#0", "c/C#0"), 0L)
+        assertEquals(setOf("a", "b"), was)
+        assertEquals(setOf("a", "c"), now)
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue(src.contains("if (first && before != null) catchUp(before, nowKeys, sorted)"))
+        assertTrue(src.contains("if (gone(pkg, user)) dropPackage(pkg, serial(user), new)"))
+        assertTrue(src.contains(".filterNot { it.key in known }"))
+        assertTrue(src.contains("filter { it != me && user(it) == null }"))
     }
 }

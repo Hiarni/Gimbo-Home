@@ -140,6 +140,7 @@ object Apps {
         stamps = st
         loaded = true
         // Zuletzt bekannte Start-Aktivitäten, auch über einen Neustart hinweg: ein Wechsel, während Gimbo Home nicht lief, wird so beim Start erkannt
+        val first = known == null
         val before = known ?: runCatching { knownFile.takeIf { it.isFile }?.readLines()?.toSet() }.getOrNull()
         val nowKeys = st.keys.toSet()
         known = nowKeys
@@ -150,6 +151,8 @@ object Apps {
             list.value = sorted
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
+            // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
+            if (first && before != null) catchUp(before, nowKeys, sorted)
             // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
             if (nowKeys != before) Store.flush { runCatching { val tmp = java.io.File(knownFile.path + ".tmp"); tmp.writeText(nowKeys.joinToString("\n")); tmp.renameTo(knownFile) } }
             if (st != prev) Store.flush { runCatching { val tmp = java.io.File(stampFile.path + ".tmp"); tmp.writeText(st.entries.joinToString("\n") { "${it.key}\t${it.value}" }); tmp.renameTo(stampFile) } }
@@ -158,6 +161,74 @@ object Apps {
     }
 
     @Volatile private var known: Set<String>? = null
+
+    /** Frisch installierte Apps des Pakets auf den Startbildschirm (wenn „Neue Apps hinzufügen“ an ist). Nur im Hauptthread. */
+    private fun addFresh(pkg: String, user: UserHandle, new: List<AppInfo>) {
+        if (!Store.settings.value.autoAdd || user != myUser) return
+        // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
+        // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
+        // Ausgeblendete bleiben weg, auch nach einer Neuinstallation (der Schlüssel bleibt ausgeblendet): sonst stünde eine geschützte offen da.
+        // Ebenso Apps, die die Einstellungen schon kennen (eigener Name, Gruppe, Reihenfolge …, etwa aus einer Sicherung):
+        // die hatten auf dem alten Handy auch keinen Platz auf dem Startbildschirm
+        val known = Store.settings.value.appKeys()
+        val added = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded).filterNot { it.key in known }
+        autoAdded += added.map { it.key }
+        if (added.isEmpty()) return
+        Store.edit { items ->
+            var out = items
+            for (a in added) {
+                if (out.any { it.kind == Kind.APP && it.pkg == a.pkg && it.cls == a.cls && it.user == a.serial }) continue
+                val s = Store.settings.value
+                val u = s.unit
+                val (p, x, y) = Layout.firstFree(out, u, u, s.grid)
+                out = out + Item(Layout.nextId(out), Kind.APP, DESKTOP, p, x, y, u, u, pkg = a.pkg, cls = a.cls, user = a.serial)
+            }
+            out
+        }
+    }
+
+    /** Paket ist weg (deinstalliert oder deaktiviert): Einträge, Reihenfolge und Zähler aufräumen. Nur im Hauptthread. */
+    private fun dropPackage(pkg: String, serial: Long, new: List<AppInfo>) {
+        // Erst entfernen, wenn die App wirklich weg ist (nicht nur kurz während eines Updates)
+        if (new.any { it.pkg == pkg && it.serial == serial }) return
+        // Neu installiert zählt wieder als neu
+        autoAdded.removeAll { it.startsWith("$pkg/") && it.endsWith("#$serial") }
+        Usage.forget(pkg, serial)
+        // Auch ihr Platz in der eigenen Reihenfolge: neu installiert landet sie sonst wieder dort statt bei den neuen
+        if (Store.settings.value.drawerOrder.any { it.startsWith("$pkg/") && it.endsWith("#$serial") })
+            Store.update { s -> s.copy(drawerOrder = s.drawerOrder.filterNot { it.startsWith("$pkg/") && it.endsWith("#$serial") }) }
+        val before = Store.items.value
+        // Wie Entfernen über das Menü: danach leere Seiten aufräumen
+        Store.edit { items -> tidyPages(items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) }) }
+        freeRemovedWidgets(before)
+    }
+
+    /**
+     * Wirklich nicht mehr da: nicht installiert oder deaktiviert. Eine App auf gerade nicht eingebundenem Speicher bleibt installiert
+     * (darum auch nicht installierte Pakete abfragen und das Kennzeichen prüfen). Im Zweifel (Fehler) gilt sie als vorhanden.
+     */
+    private fun gone(pkg: String, user: UserHandle): Boolean = try {
+        val ai = la.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES, user)
+        ai == null || ai.flags and ApplicationInfo.FLAG_INSTALLED == 0 || !ai.enabled
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) { true } catch (e: Exception) { false }
+
+    /**
+     * Nach dem ersten Scan eines neuen Prozesses: Änderungen, während Gimbo Home beendet war, nachholen (deinstalliert, deaktiviert,
+     * frisch installiert, Arbeitsprofil entfernt). Nur das eigene Profil je Paket: ein pausiertes Arbeitsprofil liefert gar nichts.
+     */
+    private fun catchUp(before: Set<String>, now: Set<String>, new: List<AppInfo>) {
+        val me = serial(myUser)
+        val (was, isNow) = catchUpPackages(before, now, me)
+        for (pkg in was - isNow) if (gone(pkg, myUser)) dropPackage(pkg, me, new)
+        for (pkg in isNow - was) addFresh(pkg, myUser, new)
+        // Nur Profile, die dieses Gerät kannte: Einträge einer fremden Sicherung (anderes Profil) bleiben wie bisher stehen
+        val dead = before.mapNotNull { it.substringAfterLast('#').toLongOrNull() }.toSet().filter { it != me && user(it) == null }.toSet()
+        if (dead.isNotEmpty()) {
+            val b = Store.items.value
+            Store.edit { items -> tidyPages(withoutUsers(items) { it !in dead }) }
+            freeRemovedWidgets(b)
+        }
+    }
     private val knownFile by lazy { java.io.File(app.filesDir, "apps-known.txt") }
     private val stampFile by lazy { java.io.File(app.filesDir, "apps-stamps.txt") }
 
@@ -269,45 +340,20 @@ object Apps {
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageAdded(pkg: String, user: UserHandle) = soon { old, new ->
             Icons.forget(pkg)
-            if (!Store.settings.value.autoAdd || user != myUser) return@soon
-            // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
-            // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
-            // Ausgeblendete bleiben weg, auch nach einer Neuinstallation (der Schlüssel bleibt ausgeblendet): sonst stünde eine geschützte offen da
-            val hidden = Store.settings.value.hidden
-            val added = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded).filterNot { it.key in hidden }
-            autoAdded += added.map { it.key }
-            if (old.isEmpty() || added.isEmpty()) return@soon
-            Store.edit { items ->
-                var out = items
-                for (a in added) {
-                    if (out.any { it.kind == Kind.APP && it.pkg == a.pkg && it.cls == a.cls && it.user == a.serial }) continue
-                    val s = Store.settings.value
-                    val u = s.unit
-                    val (p, x, y) = Layout.firstFree(out, u, u, s.grid)
-                    out = out + Item(Layout.nextId(out), Kind.APP, DESKTOP, p, x, y, u, u, pkg = a.pkg, cls = a.cls, user = a.serial)
-                }
-                out
-            }
+            // Erster Scan noch nicht da: nichts zu vergleichen
+            if (old.isNotEmpty()) addFresh(pkg, user, new)
         }
 
         override fun onPackageRemoved(pkg: String, user: UserHandle) = soon { _, new ->
             Icons.forget(pkg)
-            val serial = serial(user)
-            // Erst entfernen, wenn die App wirklich weg ist (nicht nur kurz während eines Updates)
-            if (new.any { it.pkg == pkg && it.serial == serial }) return@soon
-            // Neu installiert zählt wieder als neu
-            autoAdded.removeAll { it.startsWith("$pkg/") && it.endsWith("#$serial") }
-            Usage.forget(pkg, serial)
-            // Auch ihr Platz in der eigenen Reihenfolge: neu installiert landet sie sonst wieder dort statt bei den neuen
-            if (Store.settings.value.drawerOrder.any { it.startsWith("$pkg/") && it.endsWith("#$serial") })
-                Store.update { s -> s.copy(drawerOrder = s.drawerOrder.filterNot { it.startsWith("$pkg/") && it.endsWith("#$serial") }) }
-            val before = Store.items.value
-            // Wie Entfernen über das Menü: danach leere Seiten aufräumen
-            Store.edit { items -> tidyPages(items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) }) }
-            freeRemovedWidgets(before)
+            dropPackage(pkg, serial(user), new)
         }
 
-        override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg) }
+        // Deaktiviert (Einstellungen › Apps): fällt aus der Liste wie deinstalliert, Einträge blieben sonst als leere Kreise stehen
+        override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, new ->
+            Icons.forget(pkg)
+            if (gone(pkg, user)) dropPackage(pkg, serial(user), new)
+        }
         override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon()
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = soon { _, _ -> pkgs.forEach(Icons::forget) }
@@ -526,4 +572,10 @@ internal fun withoutUsers(items: List<Item>, alive: (Long) -> Boolean): List<Ite
 private fun freeRemovedWidgets(before: List<Item>) {
     val now = Store.items.value.map { it.id }.toSet()
     before.filter { b -> b.kind == Kind.WIDGET && b.widget >= 0 && b.id !in now }.forEach { Widgets.delete(it.widget) }
+}
+
+/** Pakete des eigenen Profils [me] vorher und jetzt (Schlüssel Paket/Klasse#Profil). */
+internal fun catchUpPackages(before: Set<String>, now: Set<String>, me: Long): Pair<Set<String>, Set<String>> {
+    fun pkgs(keys: Set<String>) = keys.filter { it.substringAfterLast('#') == me.toString() }.mapTo(HashSet()) { it.substringBefore('/') }
+    return pkgs(before) to pkgs(now)
 }
