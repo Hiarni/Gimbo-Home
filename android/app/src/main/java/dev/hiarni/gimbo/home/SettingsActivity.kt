@@ -1361,6 +1361,19 @@ private fun GesturesPage() {
     Group(t("Tasten", "Buttons")) {
         row(t("Home-Taste auf dem Startbildschirm", "Home button on home screen"), s.homePress, home = true) { v -> set { it.copy(homePress = v) } }
     }
+    // Gemerkte Wahl der Aktionen Kalender und Browser (der App-Store steht bei den Icon-Paketen): nur, wenn eine gemerkt ist
+    val ctx = LocalContext.current
+    val saved = androidx.compose.runtime.produceState(emptyList<Pair<String, String>>(), s.defaults) {
+        value = withContext(Dispatchers.IO) {
+            listOf(Chooser.CALENDAR to Intent.CATEGORY_APP_CALENDAR, Chooser.BROWSER to Intent.CATEGORY_APP_BROWSER).mapNotNull { (k, cat) ->
+                Chooser.savedLabel(ctx, k, Intent(Intent.ACTION_MAIN).addCategory(cat))?.let { k to it }
+            }
+        }
+    }.value
+    if (saved.isNotEmpty()) Group {
+        for ((k, name) in saved) Nav(Ic.Refresh, if (k == Chooser.CALENDAR) t("Kalender: immer $name", "Calendar: always $name") else t("Browser: immer $name", "Browser: always $name"),
+            t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(k, null) }
+    }
     Note(t("Auf einzelnen Symbolen lässt sich das Wischen nach oben eigens belegen: lange drücken › Bearbeiten.",
         "Swipe up can be set per icon: long press › Edit."))
     Note(t("Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü und geteilter Bildschirm brauchen die Bedienungshilfe von Gimbo Home (siehe Berechtigungen). Sie liest keine Inhalte.",

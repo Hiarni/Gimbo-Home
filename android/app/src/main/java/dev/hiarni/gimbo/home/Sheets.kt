@@ -245,6 +245,8 @@ object Chooser {
 
     const val MARKET = "market"
     const val WALLPAPER = "wallpaper"
+    const val CALENDAR = "calendar"
+    const val BROWSER = "browser"
 
     val ask = mutableStateOf<Ask?>(null)
 
@@ -257,7 +259,9 @@ object Chooser {
             val me = Apps.serial(Apps.myUser)
             hiddenPackages(Apps.list.value.map { it.key }, Store.settings.value.hidden).filter { it.endsWith("#$me") }.map { it.substringBefore('#') }.toSet()
         }.getOrDefault(emptySet())
-        return runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList())
+        // Startseiten einer Art (Kalender, Store, Browser) tragen meist keine Standard-Kategorie: dort nicht danach filtern
+        val flags = if (intent.action == Intent.ACTION_MAIN) 0 else PackageManager.MATCH_DEFAULT_ONLY
+        return runCatching { pm.queryIntentActivities(intent, flags) }.getOrDefault(emptyList())
             .filter { it.activityInfo.packageName != ctx.packageName && it.activityInfo.packageName !in hidden }
             .distinctBy { it.activityInfo.packageName }
             .map { r ->

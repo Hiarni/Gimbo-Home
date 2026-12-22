@@ -106,9 +106,10 @@ object Actions {
             a == Action.DRAWER || a == Action.SEARCH || a == Action.PAGES || a == Action.WIDGETS -> ui(a)
             a == Action.WALLPAPER -> Chooser.open(ctx, Chooser.WALLPAPER, label(a), Intent(Intent.ACTION_SET_WALLPAPER))
             a == Action.FLASHLIGHT -> Torch.toggle(ctx)
-            a == Action.CALENDAR -> category(ctx, Intent.CATEGORY_APP_CALENDAR, t("Keine Kalender-App gefunden", "No calendar app found"))
-            a == Action.STORE -> category(ctx, Intent.CATEGORY_APP_MARKET, t("Kein App-Store gefunden", "No app store found"))
-            a == Action.BROWSER -> category(ctx, Intent.CATEGORY_APP_BROWSER, t("Kein Browser gefunden", "No browser found"))
+            // Eigene Auswahl statt der des Systems: die zeigte auch geschützte ausgeblendete Apps (etwa einen zweiten Store)
+            a == Action.CALENDAR -> Chooser.open(ctx, Chooser.CALENDAR, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR))
+            a == Action.STORE -> Chooser.open(ctx, Chooser.MARKET, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET))
+            a == Action.BROWSER -> Chooser.open(ctx, Chooser.BROWSER, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER))
             a == Action.CAMERA -> if (!open(ctx, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) Apps.toast(ctx, t("Keine Kamera-App gefunden", "No camera app found"))
             a == Action.ASSISTANT -> if (!open(ctx, Intent(Intent.ACTION_ASSIST)) && !open(ctx, Intent(Intent.ACTION_VOICE_COMMAND)))
                 Apps.toast(ctx, t("Kein Assistent eingerichtet", "No assistant set up"))
@@ -159,10 +160,6 @@ object Actions {
         else -> if (a.startsWith(Action.SHORTCUT)) Ic.Link else Ic.Home
     }
 
-    /** Die Standard-App einer Art (Kalender, App-Store, Browser) öffnen; das System fragt, wenn es mehrere gibt. */
-    private fun category(ctx: Context, cat: String, missing: String) {
-        if (!open(ctx, Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, cat))) Apps.toast(ctx, missing)
-    }
 
     /** Statusleiste per Systemdienst aufklappen (Recht EXPAND_STATUS_BAR, ohne Rückfrage). Nicht öffentlich, aber seit Android 4 stabil. */
     @SuppressLint("WrongConstant")

@@ -1417,4 +1417,14 @@ class AusbauTest {
         assertTrue(load.indexOf("retargetChanged(before, nowKeys)") < load.indexOf("Store.flush {"))
         assertFalse(load.substringBefore("main.post").contains("writeText"))
     }
+
+    /** Store, Kalender, Browser über die eigene Auswahl (ohne geschützte Apps), gemerkte Wahl zurücksetzbar. */
+    @Test fun artAppsUeberEigeneAuswahl() {
+        val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Actions.kt").readText()
+        assertFalse(a.contains("makeMainSelectorActivity"))
+        assertTrue(a.contains("Chooser.open(ctx, Chooser.BROWSER"))
+        val sh = java.io.File("src/main/java/dev/hiarni/gimbo/home/Sheets.kt").readText()
+        assertTrue(sh.contains("if (intent.action == Intent.ACTION_MAIN) 0 else PackageManager.MATCH_DEFAULT_ONLY"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().contains("Chooser.remember(k, null)"))
+    }
 }
