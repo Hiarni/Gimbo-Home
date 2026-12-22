@@ -392,7 +392,10 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     val setHome = rememberSetHome()
     val s = Store.settings.value
     // Systemabfragen im Hintergrund; bis dahin kein Hinweis
-    val home = androidx.compose.runtime.produceState(isHome ?: true, tick) { value = isHome ?: withContext(Dispatchers.IO) { Actions.isDefaultHome(ctx) } }.value
+    // Zuletzt gelesener Stand als Anfang: der Hinweis schiebt die Liste dann nicht nachträglich nach unten
+    val home = androidx.compose.runtime.produceState(isHome ?: Seen.home ?: true, tick) {
+        value = isHome ?: withContext(Dispatchers.IO) { Actions.isDefaultHome(ctx) }.also { Seen.home = it }
+    }.value
     val update = Updater.state
     if (!home) Box(Modifier.padding(top = 10.dp)) {
         Hint(Ic.Home, t("Gimbo Home ist noch nicht dein Startbildschirm", "Gimbo Home isn't your home screen yet"), t("Festlegen", "Set")) {
@@ -1335,7 +1338,8 @@ private fun AppPick(onPick: (String) -> Unit) {
 private fun BadgesPage(tick: Int) {
     val ctx = LocalContext.current
     val s = Store.settings.value
-    val allowed = remember(tick) { Badges.allowed(ctx) }
+    // null = wird noch gelesen (im Hintergrund): dann weder „erlaubt“ noch der Hinweis auf eingeschränkte Einstellungen
+    val allowed = androidx.compose.runtime.produceState<Boolean?>(null, tick) { value = withContext(Dispatchers.IO) { Badges.allowed(ctx) } }.value
     // Vorschau der Marke, wie gerade eingestellt
     if (s.badges != "off") Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(110.dp).clip(RoundedCornerShape(24.dp)).background(Wall), contentAlignment = Alignment.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -1363,10 +1367,10 @@ private fun BadgesPage(tick: Int) {
         Toggle(t("An Ordnern", "On folders"), t("Summe der Apps im Ordner", "Sum of the apps inside"), s.badgeFolders) { v -> set { it.copy(badgeFolders = v) } }
     }
     if (s.badges != "off") Group(t("Zugriff", "Access")) {
-        if (allowed) Note(if (Badges.connected.value) t("Erlaubt und verbunden.", "Allowed and connected.") else t("Erlaubt, verbindet gerade …", "Allowed, connecting …"))
-        else Nav(Ic.Bell, t("Zugriff auf Benachrichtigungen erlauben", "Allow notification access"), t("Nötig für die Marken", "Needed for the dots")) { Actions.openNotificationAccess(ctx) }
+        if (allowed == true) Note(if (Badges.connected.value) t("Erlaubt und verbunden.", "Allowed and connected.") else t("Erlaubt, verbindet gerade …", "Allowed, connecting …"))
+        else if (allowed == false) Nav(Ic.Bell, t("Zugriff auf Benachrichtigungen erlauben", "Allow notification access"), t("Nötig für die Marken", "Needed for the dots")) { Actions.openNotificationAccess(ctx) }
     }
-    if (s.badges != "off" && !allowed) RestrictedHint()
+    if (s.badges != "off" && allowed == false) RestrictedHint()
     Note(t(
         "Gimbo Home zählt nur, welche Apps Meldungen haben. Inhalte werden weder gelesen noch gespeichert oder gesendet. Was eine App in den System-Einstellungen ohne „App-Symbol-Marke“ eingestellt hat, zählt nicht mit, ebenso laufende Dienste wie Musik oder Navigation.",
         "Gimbo Home only counts which apps have notifications. Content is never read, stored or sent. Channels set to hide the app icon badge in system settings don't count, nor do ongoing services like music or navigation.",
@@ -1382,16 +1386,22 @@ private fun LookPage() {
     Note(t("Gilt für die App-Übersicht, Menüs und Einstellungen. Der Startbildschirm zeigt dein Hintergrundbild.", "Applies to the drawer, menus and settings. The home screen shows your wallpaper."))
 }
 
+/** Zuletzt im Hintergrund gelesene Systemstände: Anfangswert beim nächsten Öffnen, damit nichts springt. */
+private object Seen {
+    @Volatile var home: Boolean? = null
+    @Volatile var access: BooleanArray? = null
+}
+
 @Composable
 private fun AccessPage(tick: Int) {
     val ctx = LocalContext.current
     val setHome = rememberSetHome()
     // Systemabfragen im Hintergrund; bei der Rückkehr bleibt der alte Stand sichtbar, bis der neue da ist
-    val got = androidx.compose.runtime.produceState<BooleanArray?>(null, tick) {
-        value = withContext(Dispatchers.IO) { booleanArrayOf(Actions.isDefaultHome(ctx), Badges.allowed(ctx), Actions.accessibilityOn(ctx), Actions.ignoresBattery(ctx)) }
-    }.value
-    val (home, badges, access) = got?.let { Triple(it[0], it[1], it[2]) } ?: Triple(true, true, true)
-    val battery = got?.get(3) ?: true
+    // Ohne bekannten Stand nichts zeigen statt kurz „An“; danach bleibt der letzte Stand bis zum neuen stehen
+    val got = androidx.compose.runtime.produceState(Seen.access, tick) {
+        value = withContext(Dispatchers.IO) { booleanArrayOf(Actions.isDefaultHome(ctx), Badges.allowed(ctx), Actions.accessibilityOn(ctx), Actions.ignoresBattery(ctx)) }.also { Seen.access = it }
+    }.value ?: return
+    val home = got[0]; val badges = got[1]; val access = got[2]; val battery = got[3]
     var notify by remember(tick) { mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
     val asked = remember { longArrayOf(0L) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -1682,7 +1692,8 @@ private fun AboutPage(go: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val state = Updater.state
     // Mit abgeschalteter Prüfung nicht von selbst bei GitHub fragen; „Jetzt prüfen“ bleibt
-    LaunchedEffect(Unit) { if (state == UpdateState.Idle && Store.settings.value.updates) thread { Updater.check(ctx) } }
+    // Auch gleich nach dem Einschalten der Prüfung (sonst stünde „Suche nach Updates …“, ohne dass gesucht wird)
+    LaunchedEffect(s.updates) { if (Updater.state == UpdateState.Idle && s.updates) thread { Updater.check(ctx) } }
     val info = (state as? UpdateState.Available)?.info
     val busy = state == UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
     Group {

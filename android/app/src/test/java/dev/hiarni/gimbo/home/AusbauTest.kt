@@ -725,7 +725,7 @@ class AusbauTest {
         assertTrue(src.contains("remember(value, range, step, reset)"))
         assertTrue(src.contains("ACTION_APP_NOTIFICATION_SETTINGS"))
         assertFalse(src.substringAfter("fun rememberSetHome()").substringBefore("\n}\n").contains("openHomeSettings"))
-        assertTrue(src.contains("state == UpdateState.Idle && Store.settings.value.updates"))
+        assertTrue(src.contains("Updater.state == UpdateState.Idle && s.updates"))
     }
 
     /** Hinweise: eingeschränkte Einstellungen im Bedienungshilfe-Dialog, GitHub-Limit, fehlender Kontaktzugriff. */
@@ -916,5 +916,16 @@ class AusbauTest {
         assertEquals(0, r.items.count { it.label == "WLAN" })
         assertEquals(1, r.items.count { it.label == "Meine App" })
         assertEquals(1, r.skipped)
+    }
+
+    /** Update-Prüfung startet nach dem Einschalten; Rechte-, Marken- und Willkommensseite fragen das System im Hintergrund, ohne falsche Zwischenwerte. */
+    @Test fun systemstandOhneSpringen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val set = src("SettingsActivity.kt")
+        assertTrue(set.contains("LaunchedEffect(s.updates) { if (Updater.state == UpdateState.Idle && s.updates)"))
+        assertTrue(set.contains("produceState(Seen.access, tick)"))
+        assertFalse(set.contains("Triple(true, true, true)"))
+        assertFalse(set.contains("remember(tick) { Badges.allowed(ctx) }"))
+        assertFalse(src("Overlays.kt").contains("remember(tick) { Actions.isDefaultHome(ctx) }"))
     }
 }

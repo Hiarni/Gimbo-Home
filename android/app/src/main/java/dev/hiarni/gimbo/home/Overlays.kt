@@ -795,8 +795,9 @@ fun Dialogs(state: HomeState) {
 fun Welcome(state: HomeState) {
     val ctx = LocalContext.current
     val tick = state.resumed
-    val home = remember(tick) { Actions.isDefaultHome(ctx) }
-    val badges = remember(tick) { Badges.allowed(ctx) }
+    // Systemabfragen im Hintergrund; bis zur ersten Antwort gelten beide Schritte als offen (beim ersten Start ohnehin so)
+    val checks = produceState(false to false, tick) { value = withContext(Dispatchers.IO) { Actions.isDefaultHome(ctx) to Badges.allowed(ctx) } }.value
+    val (home, badges) = checks
     var notified by remember(tick) {
         mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
     }
