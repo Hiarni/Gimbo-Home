@@ -1163,4 +1163,13 @@ class AusbauTest {
         assertTrue(src("SettingsActivity.kt").substringAfter("private fun ShortcutPick(").substringBefore("private fun AppPick(").contains("SecureWhileHiddenShown()"))
         assertTrue(src("Widgets.kt").contains("takeIf { same(it.first, cur) }"))
     }
+
+    /** Sperre der ausgeblendeten Apps ist ein beobachteter Zustand: offene Dialoge und Vorschauen bauen sich beim Sperren neu auf. */
+    @Test fun sperreIstBeobachtet() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val guard = src("SettingsActivity.kt").substringAfter("object Guard {").substringBefore("\n}")
+        assertTrue(guard.contains("var unlocked by mutableStateOf(false)"))
+        assertTrue(src("SettingsActivity.kt").contains("remember(Apps.list.value, Store.items.value, hiddenLocked()) { previewApps() }"))
+        assertTrue(src("SettingsActivity.kt").contains("remember(Apps.list.value, hiddenLocked()) { (previewApps()"))
+    }
 }

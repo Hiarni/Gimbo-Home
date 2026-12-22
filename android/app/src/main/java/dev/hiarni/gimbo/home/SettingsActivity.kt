@@ -196,7 +196,8 @@ private fun pinNow() {
 
 /** Entsperren mit Fingerabdruck, Gesicht oder PIN des Geräts; ohne Bildschirmsperre gibt es nichts zu schützen. */
 object Guard {
-    @Volatile var unlocked = false
+    // Beobachtet: offene Dialoge und Vorschauen bauen sich beim Sperren sofort ohne die geschÃ¼tzten Apps neu auf
+    var unlocked by mutableStateOf(false)
 
     fun secure(ctx: android.content.Context) = runCatching { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }.getOrDefault(false)
 }
@@ -1105,7 +1106,7 @@ private fun IconsPage(tick: Int) {
     var packs by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     // Auch bei der Rückkehr aus dem App-Markt: ein eben installiertes Paket erscheint sofort
     LaunchedEffect(tick) { packs = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
-    val sample = remember(Apps.list.value, Store.items.value) { previewApps() }
+    val sample = remember(Apps.list.value, Store.items.value, hiddenLocked()) { previewApps() }
     Group(t("Symbolstil", "Icon style")) {
         StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample)
         StyleOption(IconStyle.MONO, styleLabel(IconStyle.MONO), t("Ruhig in Gimbo-Blau, passt zu hell und dunkel", "Calm Gimbo blue, fits light and dark"), sample)
@@ -1215,7 +1216,7 @@ private val PreviewKids = listOf(0xFFE5484D, 0xFF2FA36B, 0xFFF08A24, 0xFF8B5CF6,
 
 @Composable
 private fun FolderStylePreview(style: String) {
-    val sample = remember(Apps.list.value) { (previewApps() + pickableApps()).distinctBy { it.key }.take(9) }
+    val sample = remember(Apps.list.value, hiddenLocked()) { (previewApps() + pickableApps()).distinctBy { it.key }.take(9) }
     val items = remember(sample) {
         listOf(Item(1, Kind.FOLDER, DESKTOP)) + sample.mapIndexed { i, a -> Item(10L + i, Kind.APP, 1, 0, i, 0, pkg = a.pkg, cls = a.cls, user = a.serial) }
     }
