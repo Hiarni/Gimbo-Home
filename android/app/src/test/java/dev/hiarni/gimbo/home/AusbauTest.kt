@@ -1734,4 +1734,17 @@ class AusbauTest {
         assertTrue(src.contains(".filterNot { it.key in known }"))
         assertTrue(src.contains("filter { it != me && user(it) == null }"))
     }
+
+    @Test fun zuruecknehmenBehaeltBilderUndVerknuepfungen() {
+        val a = mapOf(("c" to 0L) to setOf("x"))
+        val b = mapOf(("c" to 0L) to setOf("web"), ("d" to 10L) to setOf("y"))
+        assertEquals(mapOf(("c" to 0L) to setOf("x", "web"), ("d" to 10L) to setOf("y")), mergePins(a, b))
+        assertEquals(a, mergePins(a, emptyMap()))
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Store.kt").contains("holdPins(f.name, pinTargets(s, list))"))
+        assertTrue(src("Apps.kt").contains("val targets = mergePins(wanted, runCatching { Store.heldPins() }"))
+        val ed = src("Editing.kt")
+        assertTrue(ed.substringAfter("fun cleanupCustomIcons()").substringBefore("\n}").contains("Store.flush {"))
+        assertFalse(ed.contains("thread(name = \"gimbo-icons\")"))
+    }
 }

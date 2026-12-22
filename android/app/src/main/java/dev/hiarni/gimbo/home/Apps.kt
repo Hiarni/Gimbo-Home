@@ -445,7 +445,9 @@ object Apps {
     /** Nach jeder Änderung (Geste gewählt, Sicherung geladen …): Pakete, deren Satz sich geändert hat, neu melden; beim ersten Mal alle. */
     // Läuft vom Startbildschirm und nach Laden/Umzug aus den Einstellungen, beide im Hintergrund: nie gleichzeitig
     @Synchronized
-    fun syncAllPins(targets: Map<Pair<String, Long>, Set<String>>) {
+    fun syncAllPins(wanted: Map<Pair<String, Long>, Set<String>>) {
+        // Dazu, was ein noch vorhandener Stand vor Laden/Umzug braucht (sonst wäre er nach dem Zurücknehmen tot)
+        val targets = mergePins(wanted, runCatching { Store.heldPins() }.getOrDefault(emptyMap()))
         // Nicht Standard: Android nimmt nichts an; erst merken, wenn es wirklich gemeldet werden konnte
         if (!canShortcuts()) { pinned = null; return }
         val old = pinned
@@ -579,3 +581,7 @@ internal fun catchUpPackages(before: Set<String>, now: Set<String>, me: Long): P
     fun pkgs(keys: Set<String>) = keys.filter { it.substringAfterLast('#') == me.toString() }.mapTo(HashSet()) { it.substringBefore('/') }
     return pkgs(before) to pkgs(now)
 }
+
+/** Zwei Sätze angehefteter Verknüpfungen je Paket und Profil vereinen. */
+internal fun mergePins(a: Map<Pair<String, Long>, Set<String>>, b: Map<Pair<String, Long>, Set<String>>): Map<Pair<String, Long>, Set<String>> =
+    if (b.isEmpty()) a else (a.keys + b.keys).associateWith { a[it].orEmpty() + b[it].orEmpty() }

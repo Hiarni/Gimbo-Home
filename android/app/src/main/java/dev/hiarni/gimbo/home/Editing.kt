@@ -109,7 +109,9 @@ fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatchi
 fun cleanupCustomIcons() {
     val used = (Store.settings.value.icons.values + Store.items.value.mapNotNull { it.icon })
         .filter { it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
-    kotlin.concurrent.thread(name = "gimbo-icons") {
+    // Erst nach dem anstehenden Schreiben (im Speicher-Thread): die Tagessicherung entsteht dabei und verweist vielleicht
+    // noch auf das eben ersetzte Bild, sonst wäre es schon gelöscht, wenn sie es braucht
+    Store.flush {
         // Bilder, auf die noch eine lokale Sicherung verweist, zählen als benutzt: sonst fehlen sie beim Zurückholen eines Stands
         val inBackups = Store.autoBackups().flatMap { f -> Store.readBackup(f)?.let(::iconFilesIn) ?: emptySet() }
         val keep = used + inBackups

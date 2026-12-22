@@ -287,7 +287,11 @@ object Store {
         var n = 1
         while (f.exists()) f = File(backups, "auto-$stamp-${n++}-$kind.json")
         val ok = runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }.getOrDefault(false)
-        if (ok) hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })
+        if (ok) {
+            hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })
+            // Ebenso die angehefteten Verknüpfungen: Android löscht freigegebene endgültig (etwa eine Web-Verknüpfung), Zurücknehmen brächte sie tot zurück
+            holdPins(f.name, pinTargets(s, list))
+        }
         pruneBackups()
         return ok
     }
@@ -306,6 +310,28 @@ object Store {
         }
         if (changed) prefs().edit().putString("heldWidgets", o.toString()).apply()
         return out
+    }
+
+    /** Verknüpfungen, auf die ein noch vorhandener Stand vor Laden/Umzug verweist: bleiben angeheftet, damit Zurücknehmen sie zurückbringt. */
+    @Synchronized fun heldPins(): Map<Pair<String, Long>, Set<String>> {
+        val o = runCatching { JSONObject(prefs().getString("heldPins", null) ?: "{}") }.getOrDefault(JSONObject())
+        val out = HashMap<Pair<String, Long>, MutableSet<String>>()
+        var changed = false
+        for (k in o.keys().asSequence().toList()) {
+            if (!File(backups, k).exists()) { o.remove(k); changed = true; continue }
+            val a = o.optJSONArray(k) ?: continue
+            for (i in 0 until a.length()) a.optJSONArray(i)?.let { e -> out.getOrPut(e.optString(0) to e.optLong(1)) { HashSet() } += e.optString(2) }
+        }
+        if (changed) prefs().edit().putString("heldPins", o.toString()).apply()
+        return out
+    }
+
+    @Synchronized private fun holdPins(name: String, pins: Map<Pair<String, Long>, Set<String>>) {
+        if (pins.isEmpty()) return
+        val a = org.json.JSONArray()
+        pins.forEach { (k, ids) -> ids.forEach { a.put(org.json.JSONArray().put(k.first).put(k.second).put(it)) } }
+        val o = runCatching { JSONObject(prefs().getString("heldPins", null) ?: "{}") }.getOrDefault(JSONObject())
+        prefs().edit().putString("heldPins", o.put(name, a).toString()).apply()
     }
 
     @Synchronized private fun hold(name: String, ids: List<Int>) {
