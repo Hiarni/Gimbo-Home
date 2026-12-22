@@ -748,7 +748,7 @@ private fun HomePage() {
         if (s.searchBar != "off") Steps(t("Breite", "Width"), s.searchWidth, 50..100, 5, { "$it %" }) { v -> set { it.copy(searchWidth = v) } }
         Nav(Ic.Plus, t("Frei auf den Startbildschirm legen", "Place freely on the home screen"),
             t("Wie ein Widget: verschieben, Breite ändern, auf mehreren Seiten", "Like a widget: move, resize, on several pages")) {
-            val pg = addSearchBar(s.homePage)
+            val pg = addSearchBar(s.homePage.coerceIn(0, maxOf(s.pages, Layout.pages(Store.items.value)) - 1))
             Apps.toast(ctx, if (pg == null) t("Das Layout ist gesperrt", "The layout is locked") else t("Suchleiste liegt auf Seite ${pg + 1}", "Search bar added to page ${pg + 1}"))
         }
         val placed = Store.items.value.any { it.isSearchBar }
@@ -781,12 +781,13 @@ private fun PagesPage() {
     val used = Layout.pages(Store.items.value)
     val pages = maxOf(s.pages, used)
     Group(t("Startbildschirme", "Home screens")) {
-        Steps(t("Anzahl", "Count"), pages, 1..Settings.MAX_PAGES) { v ->
+        // Ohne „Leere Seiten behalten“ verschwänden neue leere Seiten gleich wieder
+        if (s.keepEmptyPages) Steps(t("Anzahl", "Count"), pages, 1..Settings.MAX_PAGES) { v ->
             // Weniger Seiten nur, solange die wegfallenden leer sind
             val n = maxOf(v, Layout.pages(Store.items.value))
             set { it.copy(pages = n, homePage = it.homePage.coerceAtMost(n - 1)) }
         }
-        Choice(t("Startseite", "Default page"), s.homePage.toString(), (0 until pages).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }) { v ->
+        Choice(t("Startseite", "Default page"), s.homePage.coerceIn(0, pages - 1).toString(), (0 until pages).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }) { v ->
             set { it.copy(homePage = v.toInt()) }
         }
         Toggle(t("Leere Seiten behalten", "Keep empty pages"), t("Sonst verschwindet eine Seite, sobald sie leer ist", "Otherwise a page disappears once it's empty"), s.keepEmptyPages) { v -> set { it.copy(keepEmptyPages = v) } }

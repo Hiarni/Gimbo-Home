@@ -271,7 +271,9 @@ fun HomeScreen(state: HomeState) {
     LaunchedEffect(used, s.keepEmptyPages) {
         val cur = Store.settings.value
         if (cur.keepEmptyPages && used > cur.pages) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }
-        if (!cur.keepEmptyPages && cur.pages != used.coerceAtMost(Settings.MAX_PAGES)) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }
+        // Startseite mit begrenzen: sonst zeigte sie auf eine Seite, die es nicht mehr gibt
+        if (!cur.keepEmptyPages && cur.pages != used.coerceAtMost(Settings.MAX_PAGES))
+            Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES), homePage = it.homePage.coerceIn(0, used.coerceIn(1, Settings.MAX_PAGES) - 1)) }
     }
 
     // Home-Taste, während der Startbildschirm vorne ist

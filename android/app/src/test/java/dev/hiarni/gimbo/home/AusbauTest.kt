@@ -969,4 +969,17 @@ class AusbauTest {
         assertTrue(src.substringAfter("private fun HiddenPage(").substringBefore("private fun HiddenSort").contains("itemsIndexed(apps, key"))
         assertTrue(src.contains("s.searchHidden && !s.protectHidden) { v -> if (!s.protectHidden)"))
     }
+
+    /** Startseite bleibt innerhalb der Seiten, Sicherungen laden nur erlaubte Werte, Seite löschen wie Aufräumen. */
+    @Test fun startseiteUndSeitenzahl() {
+        val s = Settings.fromJson(org.json.JSONObject("""{"pages":30,"homePage":20,"stackAuto":15}"""))
+        assertTrue(s.pages <= Settings.MAX_PAGES)
+        assertTrue(s.homePage < s.pages)
+        assertTrue(s.stackAuto in Settings.STACK_TICKS)
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Home.kt").contains("homePage = it.homePage.coerceIn(0, used.coerceIn(1, Settings.MAX_PAGES) - 1)"))
+        assertTrue(src("Editing.kt").contains("s.homePage == p -> p.coerceAtMost(pages - 2).coerceAtLeast(0)"))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.keepEmptyPages) Steps(t(\"Anzahl\""))
+        assertTrue(src("SettingsActivity.kt").contains("addSearchBar(s.homePage.coerceIn(0,"))
+    }
 }

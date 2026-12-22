@@ -668,7 +668,8 @@ private fun removePage(p: Int, pages: Int) {
     Store.edit { Layout.removePage(it, p) }
     Widgets.cleanup(Store.items.value)
     Store.update { s ->
-        val home = when { s.homePage == p -> 0; s.homePage > p -> s.homePage - 1; else -> s.homePage }
+        // Wie beim Aufräumen leerer Seiten: die nachrückende Seite wird Startseite
+        val home = when { s.homePage == p -> p.coerceAtMost(pages - 2).coerceAtLeast(0); s.homePage > p -> s.homePage - 1; else -> s.homePage }
         s.copy(pages = (pages - 1).coerceAtLeast(1), homePage = home)
     }
 }
