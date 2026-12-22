@@ -136,6 +136,13 @@ class HomeActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(s.rotate) { orientation(s.rotate) }
+            // Eigenes Bild gewählt, aber Android hat Gimbo Home währenddessen beendet: sagen, statt es still zu verlieren
+            LaunchedEffect(Unit) {
+                if (ImagePick.lost(this@HomeActivity)) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    Notice.show(this@HomeActivity, t("Bildauswahl ging verloren (zu wenig Speicher): bitte noch einmal wählen", "Image selection was lost (low memory): please pick it again"))
+                }
+            }
             // Verknüpfungen aus Gesten, Knöpfen und vom Startbildschirm angeheftet halten (nur bei Änderung, im Hintergrund)
             LaunchedEffect(Unit) {
                 // Auch bei jeder Rückkehr: vielleicht gerade als Standard gewählt oder Arbeitsprofil wieder an; gemeldet wird nur, was fehlt

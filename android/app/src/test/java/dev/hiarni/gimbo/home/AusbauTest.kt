@@ -1621,4 +1621,21 @@ class AusbauTest {
         assertTrue(h.contains("CONFIG_FONT_WEIGHT_ADJUSTMENT else 0)"))
         assertTrue(h.contains("key(androidx.compose.ui.platform.LocalConfiguration.current.locales) { HomeScreen(state) }"))
     }
+
+    /** Audit 1632c05, 7+8+12–16: leere Seiten, Dock-Namen, verlorene Bildauswahl, Update-Prüfung, alter Dialog, Uhr, verspätete Auswahl. */
+    @Test fun kleinereFunde1632() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Home.kt").contains("if (!cur.keepEmptyPages) Store.edit { tidyPages(it) }"))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.labels || (s.dock && s.dockLabels)) {"))
+        assertTrue(src("Editing.kt").contains("ImagePick.start(ctx); image.launch"))
+        assertTrue(src("HomeActivity.kt").contains("if (ImagePick.lost(this@HomeActivity))"))
+        assertTrue(src("Updater.kt").contains("if (info.isFailure) at - EVERY + 600_000L else at"))
+        val set = src("SettingsActivity.kt")
+        assertEquals(2, Regex("if \\(g != BackupHold.gen\\) return@launch").findAll(set).count())
+        assertTrue(set.contains("fun clear() { gen++;"))
+        val st = src("Store.kt")
+        assertFalse(st.contains("System.currentTimeMillis() - folderAt"))
+        assertTrue(st.contains("folderAt = android.os.SystemClock.elapsedRealtime()"))
+        assertTrue(src("Sheets.kt").contains("isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post"))
+    }
 }

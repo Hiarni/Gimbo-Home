@@ -289,6 +289,8 @@ object Chooser {
             val pick = savedPkg?.let { s -> list.firstOrNull { it.pkg == s } } ?: list.singleOrNull()
             val shown = if (pick == null && list.size > 1) options(ctx, intent, icons = true) else emptyList()
             main.post {
+                // Inzwischen verlassen: nichts mehr starten oder zeigen (die Auswahl erschiene sonst später im nächsten Fenster)
+                if ((ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post
                 when {
                     pick != null -> launch(ctx, intent, pick)
                     shown.isEmpty() -> if (fallback == null || !Actions.open(ctx, fallback)) Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found"))

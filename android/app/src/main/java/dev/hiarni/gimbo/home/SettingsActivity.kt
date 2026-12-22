@@ -180,7 +180,9 @@ private object BackupHold {
     val pendingImages = mutableStateOf<Map<String, ByteArray>>(emptyMap())
     val foreign = mutableStateOf<LauncherImport.Result?>(null)
     val reading = mutableStateOf(false)
-    fun clear() { pending.value = null; pendingImages.value = emptyMap(); foreign.value = null }
+    /** Steigt beim Schließen der Einstellungen: ein danach erst fertiges Lesen bringt keinen alten Dialog mehr (nur im Hauptthread). */
+    var gen = 0
+    fun clear() { gen++; pending.value = null; pendingImages.value = emptyMap(); foreign.value = null; reading.value = false }
 }
 
 private object RestoreHold {
@@ -745,7 +747,8 @@ private fun HomePage() {
     Group(t("Symbole und Namen", "Icons and labels")) {
         Steps(t("Symbolgröße", "Icon size"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
         Toggle(t("Namen anzeigen", "Show labels"), value = s.labels) { v -> set { it.copy(labels = v) } }
-        if (s.labels) {
+        // Gilt auch für die Namen im Dock: dort einstellbar bleiben, wenn nur sie an sind
+        if (s.labels || (s.dock && s.dockLabels)) {
             Choice(t("Schriftfarbe", "Label colour"), s.labelColor, LABEL_COLOR_NAMES) { v -> set { it.copy(labelColor = v) } }
             Steps(t("Schriftgröße", "Label size"), s.labelSize, 80..130, 5, { "$it %" }) { v -> set { it.copy(labelSize = v) } }
             Choice(t("Schriftart", "Font"), s.labelFont, FONT_NAMES) { v -> set { it.copy(labelFont = v) } }
@@ -1595,6 +1598,7 @@ private fun BackupPage() {
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         // Lesen läuft unabhängig von der Seite: Drehen währenddessen verliert die gewählte Datei nicht
+        val g = BackupHold.gen
         RestoreScope.launch {
             // Höchstens 8 MB lesen (Vertrauensgrenze: fremde Datei; mit eigenen Symbol-Bildern), im Hintergrund prüfen
             val got = withContext(Dispatchers.IO) {
@@ -1608,6 +1612,7 @@ private fun BackupPage() {
                 }.getOrNull()
                 text?.let(Store::parseBackup)?.let { it to Store.imagesFrom(text) }
             }
+            if (g != BackupHold.gen) return@launch
             pendingImages = got?.second ?: emptyMap()
             pending = got?.first ?: run { Apps.toast(ctx, t("Keine gültige Gimbo-Home-Sicherung", "Not a valid Gimbo Home backup")); null }
         }
@@ -1618,8 +1623,10 @@ private fun BackupPage() {
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         reading = true
+        val g = BackupHold.gen
         RestoreScope.launch {
             val got = withContext(Dispatchers.IO) { LauncherImport.read(ctx, uri) }
+            if (g != BackupHold.gen) return@launch
             reading = false
             foreign = got ?: run {
                 Apps.toast(ctx, t("Kein Startbildschirm in der Datei gefunden", "No home screen found in the file")); null

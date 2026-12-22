@@ -163,6 +163,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     // Im Hintergrund: Fotos aus der Cloud können dauern
     val image = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        ImagePick.done(ctx)
         if (uri != null) scope.launch {
             val saved = withContext(Dispatchers.IO) { saveCustomImage(ctx, uri) }
             // Toast statt Hinweis: der Hinweis läge unter der Abdunklung des offenen Dialogs
@@ -256,7 +257,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         Line(Ic.Star, t("Gimbo-Symbol wählen", "Pick a Gimbo icon")) { glyphPick = true }
                         if (hasPacks == true) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
                         Line(Ic.Apps, t("Symbol einer anderen App", "Another app's icon")) { appPick = true }
-                        Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) { runCatching { image.launch("image/*") } }
+                        Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) { runCatching { ImagePick.start(ctx); image.launch("image/*") } }
                         if (hasPacks == false) Line(Ic.Download, t("Icon-Paket holen (Play Store)", "Get an icon pack (Play Store)")) { openPackStore(ctx) }
                         if (icon != null && !(folder && Layout.COLOR.matches(icon!!))) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
                     }
@@ -891,4 +892,21 @@ fun GroupAppsDialog(name: String, onClose: () -> Unit) {
 
 fun toggleGroup(name: String, key: String) = Store.update { s ->
     s.copy(groups = s.groups.map { (n, a) -> if (n == name) n to (if (key in a) a - key else a + key) else n to a })
+}
+
+/**
+ * Bildauswahl für ein eigenes Symbol: beendet Android Gimbo Home währenddessen (wenig Speicher), kommt das Ergebnis nie an
+ * und der Dialog ist weg. Dann beim nächsten Start ein Hinweis statt stillem Verlust.
+ */
+internal object ImagePick {
+    private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+    fun start(ctx: android.content.Context) = prefs(ctx).edit().putLong("imagePick", System.currentTimeMillis()).apply()
+    fun done(ctx: android.content.Context) = prefs(ctx).edit().remove("imagePick").apply()
+    /** Begonnen, aber nie beendet (höchstens eine Stunde her); setzt sich dabei zurück. */
+    fun lost(ctx: android.content.Context): Boolean {
+        val at = prefs(ctx).getLong("imagePick", 0L)
+        if (at == 0L) return false
+        done(ctx)
+        return System.currentTimeMillis() - at in 0..3_600_000L
+    }
 }

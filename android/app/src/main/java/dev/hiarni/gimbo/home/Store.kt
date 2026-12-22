@@ -100,7 +100,7 @@ object Store {
     }
 
     /** Nur in [folderIo] benutzt. */
-    private var folderAt = 0L
+    private var folderAt = -3_600_000L // Gerätelaufzeit; so geht die erste Sicherung gleich hinaus
     private var folderFor = ""
 
     /** Zuletzt geschriebener Stand (nur im Schreib-Thread benutzt): Unverändertes nicht erneut schreiben. */
@@ -124,7 +124,7 @@ object Store {
     private val folderTick = Runnable {
         val s = settings.value
         if (!s.autoBackup || s.backupFolder.isEmpty()) return@Runnable
-        val wait = 3_600_000L - (System.currentTimeMillis() - folderAt)
+        val wait = 3_600_000L - (android.os.SystemClock.elapsedRealtime() - folderAt)
         if (s.backupFolder != folderFor || wait <= 0) writeFolder(s, items.value)
         else { folderIo.removeCallbacks(folderLater); folderIo.postDelayed(folderLater, wait) }
     }
@@ -136,7 +136,7 @@ object Store {
 
     private fun writeFolder(s: Settings, list: List<Item>) {
         folderIo.removeCallbacks(folderLater)
-        folderAt = System.currentTimeMillis()
+        folderAt = android.os.SystemClock.elapsedRealtime()
         folderFor = s.backupFolder
         // Erstes Schreiben in diesen Ordner (neu gewählt, Neuinstallation, zweites Gerät): was dort liegt, wird beiseitegelegt, nie überschrieben
         val adopt = prefs().getString("folderOwned", null) != s.backupFolder

@@ -83,7 +83,9 @@ object Updater {
         val before = infoOf(state)
         state = UpdateState.Checking
         val info = runCatching { latest() }
-        ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putLong("updateChecked", System.currentTimeMillis()).apply()
+        // Fehlgeschlagen (etwa gleich nach dem Aufwachen, noch ohne Netz): in 10 Minuten wieder, nicht erst in 3 Stunden
+        val at = System.currentTimeMillis()
+        ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putLong("updateChecked", if (info.isFailure) at - EVERY + 600_000L else at).apply()
         state = when {
             info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(
                 // GitHub begrenzt Anfragen je IP (oft geteilt im Mobilfunk): das ist keine fehlende Verbindung
