@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -326,7 +327,10 @@ private fun Swatch(color: String?, selected: Boolean, onClick: () -> Unit) {
     val fill = color?.let { Color(android.graphics.Color.parseColor(it)) } ?: Color.White.copy(alpha = 0.32f)
     Box(
         Modifier.size(34.dp).clip(CircleShape).background(if (color == null) c.surfaceVariant else fill)
-            .border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outlineVariant, CircleShape).clickable(onClick = onClick),
+            .border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outlineVariant, CircleShape)
+            // TalkBack: Name der Farbe und ob gewählt
+            .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = color?.let(Glyphs::colorName) ?: t("Keine Farbe", "No color") },
         contentAlignment = Alignment.Center,
     ) { if (color == null) Text("–", color = c.onSurfaceVariant) }
 }
@@ -367,7 +371,7 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                         val on = k == style
                         Box(
                             Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (on) c.primary else c.outlineVariant, RoundedCornerShape(50))
-                                .background(if (on) c.primary.copy(alpha = 0.12f) else Color.Transparent).clickable { style = k }
+                                .background(if (on) c.primary.copy(alpha = 0.12f) else Color.Transparent).selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { style = k }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) { Text(name, color = if (on) c.primary else c.onSurface, fontSize = 13.sp) }
                     }
@@ -377,7 +381,8 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                         val on = hex == color
                         Box(
                             Modifier.size(28.dp).clip(CircleShape).background(Color((0xFF000000 or hex.toLong(16)).toInt()))
-                                .border(if (on) 3.dp else 0.dp, if (on) c.onSurface else Color.Transparent, CircleShape).clickable { color = hex },
+                                .border(if (on) 3.dp else 0.dp, if (on) c.onSurface else Color.Transparent, CircleShape)
+                                .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { color = hex }.semantics { contentDescription = Glyphs.colorName(hex) },
                         )
                     }
                 }
@@ -385,7 +390,7 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                     items(Glyphs.ALL, key = { it.first }) { (name, vec) ->
                         Box(Modifier.padding(5.dp).size(42.dp).clip(shape).background(Color(bg)).clickable { onPick(Glyphs.spec(name, color, style)) },
                             contentAlignment = Alignment.Center) {
-                            Icon(vec, null, tint = Color(fg), modifier = Modifier.size(23.dp))
+                            Icon(vec, name, tint = Color(fg), modifier = Modifier.size(23.dp))
                         }
                     }
                 }

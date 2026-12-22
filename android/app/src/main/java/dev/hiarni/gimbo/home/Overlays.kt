@@ -1,5 +1,6 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.drawBehind
@@ -321,7 +322,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                             val on = s.iconPack == k
                             Text(label, color = if (on) c.onPrimaryContainer else c.onSurface, fontSize = 13.sp, maxLines = 1,
                                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primaryContainer else c.surfaceVariant)
-                                    .clickable { Store.update { it.copy(iconPack = k) } }.padding(horizontal = 10.dp, vertical = 7.dp))
+                                    .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { Store.update { it.copy(iconPack = k) } }.padding(horizontal = 10.dp, vertical = 7.dp))
                         }
                     }
                     HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))

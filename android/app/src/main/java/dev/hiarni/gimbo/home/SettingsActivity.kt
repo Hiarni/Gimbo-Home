@@ -1,6 +1,7 @@
 package dev.hiarni.gimbo.home
 
 import androidx.core.net.toUri
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.HorizontalDivider
 import android.content.Context
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -552,7 +553,8 @@ private fun StylePicker(options: List<Pair<String, String>>, value: String, prev
             Column(
                 Modifier.padding(horizontal = 4.dp).width(112.dp).clip(RoundedCornerShape(18.dp))
                     .border(if (on) 2.dp else 1.dp, if (on) c.primary else c.outlineVariant, RoundedCornerShape(18.dp))
-                    .clickable { onChange(k) }.padding(8.dp),
+                    // TalkBack sagt den gewählten Stil an
+                    .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(k) }.padding(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp))) { preview(k) }
@@ -1030,7 +1032,7 @@ private fun GroupsPage() {
                 Text(name, color = c.onSurface, fontSize = 16.sp)
                 // Nur, was die Übersicht zeigt: keine deinstallierten, keine geschützten Apps
                 val n = Apps.list.value.count { a -> a.key in apps && !(s.protectHidden && a.key in s.hidden) }
-                Text(t("$n Apps", "$n apps"), color = c.onSurfaceVariant, fontSize = 13.sp)
+                Text(t(amount(n, "App", "Apps"), amount(n, "app", "apps")), color = c.onSurfaceVariant, fontSize = 13.sp)
             }
             Icon(Ic.Trash, t("Löschen", "Delete"), tint = c.onSurfaceVariant,
                 modifier = Modifier.clip(CircleShape).clickable { set { it.copy(groups = it.groups.filter { g -> g.first != name }, icons = it.icons - groupKey(name)) } }.padding(8.dp).size(22.dp))
@@ -1202,7 +1204,7 @@ private fun IconsPage(tick: Int) {
             "No icon packs installed yet. The usual packs made for other launchers work here, including a calendar icon with today's date."))
         Nav(Ic.Download, t("Icon-Pakete holen", "Get icon packs"), t("Im App-Markt suchen", "Search the app store")) { openPackStore(ctx) }
         androidx.compose.runtime.produceState<String?>(null, s.defaults) { value = withContext(Dispatchers.IO) { Chooser.savedLabel(ctx, Chooser.MARKET, packStoreIntent()) } }.value?.let { name ->
-            Nav(Ic.Refresh, t("App-Markt: immer $name", "App store: always $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.MARKET, null) }
+            Nav(Ic.Refresh, t("App-Store-Suche: immer $name", "App store search: always $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.MARKET, null) }
         }
     }
     Note(t("Fehlt eine App im Paket, gleicht Gimbo Home ihr Symbol an, wenn das Paket dafür Hintergrund oder Maske mitbringt. Einzelne Symbole: lange drücken › Bearbeiten.",
@@ -1231,8 +1233,8 @@ private fun IconsPage(tick: Int) {
         // Nur installierte, gesperrt ohne geschützte (wie die Zahl der Ausgeblendeten)
         val locked = hiddenLocked()
         val n = remember(s.icons, s.hidden, locked, Apps.list.value) { Apps.list.value.count { it.key in s.icons && !(locked && it.key in s.hidden) } }
-        Note(t("$n Apps mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
-            "$n apps with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
+        Note(t("${amount(n, "App", "Apps")} mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
+            "${amount(n, "app", "apps")} with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
         // Entsperrt auch, wenn nur deinstallierte oder ausgeblendete Apps eins haben: sonst ließe es sich hier nie mehr zurücksetzen
         if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith("group:") })) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") || (locked && k in it.hidden) }) }; Icons.refresh(); cleanupCustomIcons() }
     }
@@ -1423,7 +1425,9 @@ private fun GesturesPage() {
         value = withContext(Dispatchers.IO) {
             listOf(Chooser.CALENDAR to Intent.CATEGORY_APP_CALENDAR, Chooser.STORE to Intent.CATEGORY_APP_MARKET, Chooser.BROWSER to Intent.CATEGORY_APP_BROWSER).mapNotNull { (k, cat) ->
                 Chooser.savedLabel(ctx, k, Intent(Intent.ACTION_MAIN).addCategory(cat))?.let { k to it }
-            } + s.defaults.filterKeys { Chooser.guarded(it) }.let { d ->
+            } +
+                // Suche im App-Store (Suchfeld, Icon-Pakete): hier, wo alle „immer“ stehen, auf die der Hinweis beim Wählen verweist
+                listOfNotNull(Chooser.savedLabel(ctx, Chooser.MARKET, packStoreIntent())?.let { Chooser.MARKET to it }) + s.defaults.filterKeys { Chooser.guarded(it) }.let { d ->
                 // Gesperrt keine geschützte App beim Namen nennen
                 val hide = if (locked) Chooser.lockedPackages() else emptySet()
                 d.filterValues { it !in hide }
@@ -1438,6 +1442,7 @@ private fun GesturesPage() {
             Chooser.CALENDAR -> t("Kalender: immer $name", "Calendar: always $name")
             Chooser.STORE -> t("App-Store: immer $name", "App store: always $name")
             Chooser.BROWSER -> t("Browser: immer $name", "Browser: always $name")
+            Chooser.MARKET -> t("App-Store-Suche: immer $name", "App store search: always $name")
             else -> Chooser.guardedLabel(k) + t(": immer $name", ": always $name")
         },
             t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(k, null) }
@@ -1561,7 +1566,7 @@ private fun AccessPage(tick: Int) {
     }
     Group(t("Für Extras", "For extras")) {
         Status(t("Benachrichtigungszugriff", "Notification access"), t("Für die Marken an den Symbolen", "For the dots on icons"), badges) { Actions.openNotificationAccess(ctx) }
-        Status(t("Bedienungshilfe", "Accessibility"), t("Nur für Gesten: Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü, geteilter Bildschirm", "Only for gestures: lock, recent apps, screenshot, power menu, split screen"), access) { Actions.openAccessibility(ctx) }
+        Status(t("Bedienungshilfe", "Accessibility"), t("Für Gesten, Knöpfe und Aktions-Symbole: Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü, geteilter Bildschirm", "For gestures, buttons and action icons: lock, recent apps, screenshot, power menu, split screen"), access) { Actions.openAccessibility(ctx) }
         if (Build.VERSION.SDK_INT >= 33) Status(t("Benachrichtigungen", "Notifications"), t("Für den Hinweis auf Updates", "For update notices"), notify) { asked[0] = System.currentTimeMillis(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
     if (!badges || !access) RestrictedHint()
@@ -1570,8 +1575,8 @@ private fun AccessPage(tick: Int) {
         Nav(Ic.Battery, t("Autostart erlauben", "Allow autostart"), t("Manche Hersteller beenden sonst den Markendienst", "Some makers otherwise stop the dot service")) { Actions.openAutostart(ctx) }
     }
     Note(t(
-        "Gimbo Home hat keinen Dienst, der im Hintergrund läuft, und keinen Internetzugang außer der Update-Prüfung bei GitHub (alle 3 Stunden beim Öffnen, abschaltbar).",
-        "Gimbo Home runs no background service and uses the internet only for the update check on GitHub (every 3 hours when opened, can be turned off).",
+        "Gimbo Home hat keinen ständig laufenden Hintergrunddienst (der Markendienst wird nur bei neuen Benachrichtigungen aktiv) und keinen Internetzugang außer der Update-Prüfung bei GitHub (alle 3 Stunden beim Öffnen, abschaltbar).",
+        "Gimbo Home runs no always-on background service (the dot service only wakes for new notifications) and uses the internet only for the update check on GitHub (every 3 hours when opened, can be turned off).",
     ))
 }
 
@@ -1636,7 +1641,7 @@ private fun BackupPage() {
             }
             Apps.toast(ctx, when {
                 !ok -> t("Speichern fehlgeschlagen", "Saving failed")
-                left > 0 -> t("Gesichert, ohne $left Symbol-Bilder (zu groß oder fehlen)", "Saved, without $left icon images (too large or missing)")
+                left > 0 -> t("Gesichert, ohne ${amount(left, "Symbol-Bild", "Symbol-Bilder")} (zu groß oder fehlen)", "Saved, without ${amount(left, "icon image", "icon images")} (too large or missing)")
                 else -> t("Gesichert", "Saved")
             })
         }
@@ -1717,10 +1722,10 @@ private fun BackupPage() {
             onDismissRequest = { foreign = null },
             title = { Text(t("Startbildschirm übernehmen?", "Import home screen?")) },
             text = { Text(t(
-                "Gefunden: ${r.apps} Apps, ${r.folders} Ordner, ${r.widgets} Widgets, ${r.shortcuts} Verknüpfungen" +
+                "Gefunden: ${amount(r.apps, "App", "Apps")}, ${r.folders} Ordner, ${amount(r.widgets, "Widget", "Widgets")}, ${amount(r.shortcuts, "Verknüpfung", "Verknüpfungen")}" +
                     (if (r.skipped > 0) ", ${r.skipped} übersprungen (App fehlt hier oder alte Verknüpfungsart)" else "") +
                     ".\n\nStartbildschirm und Dock werden ersetzt, Raster ${r.cols} × ${r.rows}${if (r.subgrid) " (fein)" else ""}. Deine übrigen Einstellungen bleiben. Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“. Vorher wird der jetzige Stand gesichert.",
-                "Found: ${r.apps} apps, ${r.folders} folders, ${r.widgets} widgets, ${r.shortcuts} shortcuts" +
+                "Found: ${amount(r.apps, "app", "apps")}, ${amount(r.folders, "folder", "folders")}, ${amount(r.widgets, "widget", "widgets")}, ${amount(r.shortcuts, "shortcut", "shortcuts")}" +
                     (if (r.skipped > 0) ", ${r.skipped} skipped (app missing here or old shortcut type)" else "") +
                     ".\n\nHome screen and dock will be replaced, grid ${r.cols} × ${r.rows}${if (r.subgrid) " (fine)" else ""}. Your other settings stay. Widgets reconnect where Android allows; otherwise they show “Set up widget”. The current state is backed up first.",
             )) },
@@ -1762,7 +1767,7 @@ private fun BackupPage() {
             }
             Store.folderError.value?.let { Note(t("Ordner nicht beschreibbar: $it", "Folder not writable: $it")) }
             Store.folderImagesLeft.intValue.takeIf { it > 0 && s.backupFolder.isNotEmpty() }?.let {
-                Note(t("Letzte Sicherung im Ordner ohne $it Symbol-Bilder (zu groß oder fehlen)", "Last folder backup without $it icon images (too large or missing)"))
+                Note(t("Letzte Sicherung im Ordner ohne ${amount(it, "Symbol-Bild", "Symbol-Bilder")} (zu groß oder fehlen)", "Last folder backup without ${amount(it, "icon image", "icon images")} (too large or missing)"))
             }
             if (s.backupFolder.isNotEmpty()) Nav(Ic.Close, t("Ordner nicht mehr benutzen", "Stop using the folder")) {
                 runCatching { ctx.contentResolver.releasePersistableUriPermission(Uri.parse(s.backupFolder), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -1798,7 +1803,7 @@ private fun BackupPage() {
             onDismissRequest = { remove = null },
             title = { Text(if (files.size == 1) t("Stand löschen?", "Delete state?") else t("Alle ${files.size} Stände löschen?", "Delete all ${files.size} states?")) },
             text = { Text(if (files.size == 1) t("„${day(files[0])}“ wird endgültig gelöscht.", "“${day(files[0])}” will be deleted for good.")
-                else t("Alle automatischen Sicherungen auf diesem Gerät werden endgültig gelöscht. Deine Startseite bleibt, wie sie ist.", "All automatic backups on this device will be deleted for good. Your home screen stays as it is.")) },
+                else t("Alle automatischen Sicherungen auf diesem Gerät werden endgültig gelöscht. Dein Startbildschirm bleibt, wie er ist.", "All automatic backups on this device will be deleted for good. Your home screen stays as it is.")) },
             confirmButton = { DialogButton(t("Löschen", "Delete"), onClick = {
                 remove = null
                 RestoreScope.launch {
@@ -1826,6 +1831,7 @@ private fun BackupPage() {
             pinNow()
             list = withContext(Dispatchers.IO) { Store.autoBackups() }
             Apps.toast(ctx, if (lost == 0) t("Übernommen", "Restored")
+                else if (lost == 1) t("Übernommen, 1 eigenes Bild ließ sich nicht speichern (Speicher voll?)", "Restored, 1 custom image couldn't be saved (storage full?)")
                 else t("Übernommen, $lost eigene Bilder ließen sich nicht speichern (Speicher voll?)", "Restored, $lost custom images couldn't be saved (storage full?)"))
         }
     }
@@ -1835,8 +1841,8 @@ private fun BackupPage() {
         GimboDialog(
             onDismissRequest = { pending = null },
             title = { Text(t("Sicherung übernehmen?", "Restore backup?")) },
-            text = { Text(t("Startbildschirm und Einstellungen werden ersetzt (${data.second.size} Einträge). Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“.",
-                "Home screen and settings will be replaced (${data.second.size} items). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
+            text = { Text(t("Startbildschirm und Einstellungen werden ersetzt (${amount(data.second.size, "Eintrag", "Einträge")}). Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“.",
+                "Home screen and settings will be replaced (${amount(data.second.size, "item", "items")}). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
             confirmButton = { DialogButton(t("Übernehmen", "Restore"), onClick = {
                 pending = null
                 RestoreHold.data = data; RestoreHold.images = pendingImages
@@ -2044,7 +2050,7 @@ private fun BwTones(value: String, onChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         for (k in Settings.BW_TONES) {
             val (bg, fg) = IconStyle.bw(k, dark)
-            Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable { onChange(k) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.clip(RoundedCornerShape(14.dp)).selectable(k == value, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(k) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(bg))
                         .border(if (k == value) 2.dp else 1.dp, if (k == value) Accent else MaterialTheme.colorScheme.outlineVariant, CircleShape),
@@ -2065,7 +2071,7 @@ private fun MonoColors(value: String, onChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         for (k in Settings.MONO_COLORS) {
             val (bg, fg) = IconStyle.mono(k, dark)
-            Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable { onChange(k) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.clip(RoundedCornerShape(14.dp)).selectable(k == value, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(k) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(bg))
                         .border(if (k == value) 2.dp else 0.dp, if (k == value) Accent else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
@@ -2088,7 +2094,7 @@ private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppI
             val all = Store.settings.value.let { s -> Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) } }
             val fits = if (n == null) 0 else Icons.coverage(id, all)
             if (n == null) t("Lässt sich nicht laden", "Can't be loaded")
-            else t("$n Symbole · passt zu $fits von ${all.size} Apps", "$n icons · fits $fits of ${all.size} apps")
+            else t("${amount(n, "Symbol", "Symbole")} · passt zu $fits von ${amount(all.size, "App", "Apps")}", "${amount(n, "icon", "icons")} · fits $fits of ${amount(all.size, "app", "apps")}")
         }
     }
     Column(

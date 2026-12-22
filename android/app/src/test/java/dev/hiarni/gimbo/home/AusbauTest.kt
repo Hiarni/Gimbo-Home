@@ -838,7 +838,7 @@ class AusbauTest {
         assertTrue(src.contains("Automatische Prüfung ist aus."))
         assertTrue(src.contains("Zugriff fehlt: zweimal antippen und „Zugriff auf alle Dateien“"))
         assertTrue(src.contains("Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen."))
-        assertTrue(src.contains("Nur für Gesten: Sperren, Letzte Apps, Screenshot"))
+        assertTrue(src.contains("Für Gesten, Knöpfe und Aktions-Symbole: Sperren, Letzte Apps, Screenshot"))
         for (slow in listOf("remember(tick) { isHome ?: Actions.isDefaultHome", "remember(tick) { Actions.isDefaultHome", "mutableStateOf(Store.autoBackups())", "remember { Changelog.load(ctx) }"))
             assertTrue(slow, !src.contains(slow))
     }
@@ -1973,7 +1973,7 @@ class AusbauTest {
         assertTrue(st.contains("Ohne Dock sind seine Einträge ausgeblendet und kommen beim Einschalten zurück."))
         assertTrue(st.contains("if (s.labels || (s.dock && s.dockLabels) || s.indicator == \"number\")"))
         assertTrue(st.contains("„Neu“ hinter dem Namen"))
-        assertEquals(2, Regex("Symbol-Bilder \\(zu groß oder fehlen\\)").findAll(st).count())
+        assertEquals(2, Regex("Symbol-Bilder\"\\)\\} \\(zu groß oder fehlen\\)").findAll(st).count())
         assertFalse(st.contains("Symbol-Bilder (zu groß)\""))
         val o = src("Overlays.kt")
         assertTrue(o.contains("if (!Badges.open(ctx, n, at[0]?.toAndroidRect()))"))
@@ -2167,5 +2167,24 @@ class AusbauTest {
         assertTrue(st.contains("if (dockStyled) Choice(t(\"Symbolstil im Dock\""))
         assertTrue(st.contains("modifier = Modifier.padding(start = 12.dp).widthIn(max = 180.dp))"))
         assertTrue(src("Drawer.kt").contains("val names = s.drawerLabels || s.drawerStyle == \"list\""))
+    }
+
+    @Test fun textEinzahlUndTalkBack() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertEquals("1 App", amount(1, "App", "Apps"))
+        assertEquals("3 Apps", amount(3, "App", "Apps"))
+        assertEquals("0 Apps", amount(0, "App", "Apps"))
+        val s = src("SettingsActivity.kt")
+        assertFalse(s.contains("t(\"\$n Apps\", \"\$n apps\")"))
+        assertTrue(s.contains("\${amount(r.apps, \"App\", \"Apps\")}"))
+        assertTrue(s.contains("Dein Startbildschirm bleibt, wie er ist."))
+        assertFalse(s.contains("hat keinen Dienst, der im Hintergrund läuft"))
+        assertTrue(s.contains("Chooser.MARKET -> t(\"App-Store-Suche: immer \$name\""))
+        // TalkBack: Farben und Symbole mit Namen, Stile mit Auswahlzustand
+        assertEquals("Blau", Glyphs.colorName("#4A68C9").let { if (it == "Blue") "Blau" else it })
+        val e = src("Editing.kt")
+        assertTrue(e.contains("Icon(vec, name, tint = Color(fg), modifier = Modifier.size(23.dp))"))
+        assertTrue(e.contains(".semantics { contentDescription = color?.let(Glyphs::colorName) ?: t(\"Keine Farbe\", \"No color\") }"))
+        assertTrue(s.contains("selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(k) }.padding(8.dp)"))
     }
 }

@@ -23,6 +23,9 @@ import java.util.Locale
 /** Deutsch bei deutscher Systemsprache, sonst Englisch. */
 fun t(de: String, en: String) = if (Locale.getDefault().language == "de") de else en
 
+/** Zahl mit Einzahl oder Mehrzahl („1 App“, „3 Apps“); in beide Texte von [t] einsetzen. */
+fun amount(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
+
 /** Sperren, Übersicht und (zuverlässig) Benachrichtigungen nur über [LockService]; ohne ihn klappt die Statusleiste per Systemdienst auf. */
 object Actions {
     /** Gesetzt, wenn eine Aktion die Bedienungshilfe braucht, die noch fehlt: der Startbildschirm erklärt es dann. */

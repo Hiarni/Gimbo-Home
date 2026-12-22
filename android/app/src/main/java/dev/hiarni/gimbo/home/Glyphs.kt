@@ -42,6 +42,13 @@ object Glyphs {
 
     /** Farben zur Auswahl (ohne „#“), die erste ist der Gimbo-Akzent. */
     val COLORS = listOf("4A68C9", "2F8FD8", "0EA5B7", "2FA36B", "E0A32E", "F08A24", "E5484D", "D9468F", "8B5CF6", "5A6378")
+
+    /** Name einer dieser Farben (auch mit „#“) für TalkBack; sonst der Farbwert. */
+    fun colorName(hex: String): String = when (hex.removePrefix("#").uppercase()) {
+        "4A68C9" -> t("Blau", "Blue"); "2F8FD8" -> t("Himmelblau", "Sky blue"); "0EA5B7" -> t("Türkis", "Teal"); "2FA36B" -> t("Grün", "Green")
+        "E0A32E" -> t("Gelb", "Yellow"); "F08A24" -> t("Orange", "Orange"); "E5484D" -> t("Rot", "Red"); "D9468F" -> t("Pink", "Pink")
+        "8B5CF6" -> t("Violett", "Violet"); "5A6378" -> t("Grau", "Grey"); else -> hex
+    }
     /** fill = Farbfläche, weißes Zeichen · tonal = helle Fläche, farbiges Zeichen · dark = dunkle Fläche, farbiges Zeichen. */
     val STYLES = listOf("fill", "tonal", "dark")
 
