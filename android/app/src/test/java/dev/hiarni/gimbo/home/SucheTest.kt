@@ -150,4 +150,13 @@ class SucheTest {
         assertEquals(2, Search.rank("Telegram", "gram"))
         assertEquals(-1, Search.matchAt("uhr", "x"))
     }
+
+    /** Telefonnummern und Datumsangaben werden nicht ausgerechnet, einfache Differenzen schon. */
+    @Test fun nummernSindKeineRechnung() {
+        assertNull(r("0711-123456"))
+        assertNull(r("2024-12-22"))
+        assertNull(r("555-123-4567"))
+        assertEquals("7", r("10-3"))
+        assertEquals("750", r("1000-250"))
+    }
 }

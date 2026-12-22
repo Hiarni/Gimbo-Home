@@ -76,6 +76,12 @@ object Calc {
         // Nur mit Rechenzeichen zwischen Zahlen; „-5“ oder „2024“ allein ist keine Rechnung
         val e = q.replace('×', '*').replace('x', '*').replace('÷', '/').replace(',', '.')
         if (!Regex("\\d\\s*[+\\-*/^%]|[)%]\\s*[+\\-*/^]|\\(").containsMatchIn(e)) return null
+        // Telefonnummern und Datumsangaben („0711-123456“, „2024-12-22“) sind keine Rechnung: nur Ziffern und Bindestriche,
+        // dabei eine Gruppe mit führender Null, zwei und mehr Bindestriche oder eine sehr lange Gruppe
+        if (Regex("\\d+(-\\d+)+").matches(e.trim())) {
+            val parts = e.trim().split('-')
+            if (parts.size > 2 || parts.any { (it.length > 1 && it[0] == '0') || it.length >= 6 }) return null
+        }
         val v = runCatching { Parser(e).run() }.getOrNull() ?: return null
         if (!v.isFinite()) return null
         return query.trim() to format(v, locale)
