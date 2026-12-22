@@ -791,7 +791,8 @@ private fun HomePage() {
         Nav(Ic.Plus, t("Frei auf den Startbildschirm legen", "Place freely on the home screen"),
             t("Wie ein Widget: verschieben, Breite ändern, auf mehreren Seiten", "Like a widget: move, resize, on several pages")) {
             val pg = addSearchBar(s.homePage.coerceIn(0, maxOf(s.pages, Layout.pages(Store.items.value)) - 1))
-            Apps.toast(ctx, if (pg == null) t("Das Layout ist gesperrt", "The layout is locked") else t("Suchleiste liegt auf Seite ${pg + 1}", "Search bar added to page ${pg + 1}"))
+            // Ohne Platz sagt es addSearchBar selbst
+            if (pg != null || s.lockLayout) Apps.toast(ctx, if (pg == null) t("Das Layout ist gesperrt", "The layout is locked") else t("Suchleiste liegt auf Seite ${pg + 1}", "Search bar added to page ${pg + 1}"))
         }
         val placed = Store.items.value.any { it.isSearchBar }
         if (s.searchBar != "off" || placed) {

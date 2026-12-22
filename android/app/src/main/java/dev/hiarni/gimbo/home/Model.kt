@@ -175,6 +175,11 @@ object Layout {
         return Triple(maxOf(last, fromPage), 0, 0)
     }
 
+    /** Wie [firstFree], aber nie über die letzte erlaubte Seite hinaus: ist ab [fromPage] alles voll, von vorn; null = nirgends Platz. */
+    fun freeSpot(items: List<Item>, w: Int, h: Int, grid: Grid, fromPage: Int = 0): Triple<Int, Int, Int>? =
+        firstFree(items, w, h, grid, fromPage).takeIf { it.first < Settings.MAX_PAGES }
+            ?: firstFree(items, w, h, grid).takeIf { it.first < Settings.MAX_PAGES }
+
     fun nextId(items: List<Item>) = (items.maxOfOrNull { it.id } ?: 0) + 1
 
     /** Nummer eines Platzhalters beim Ziehen (aus Übersicht oder Menü): keine gespeicherte trägt sie, [fromJson] lässt nur 0 und mehr zu. */
@@ -242,8 +247,8 @@ object Layout {
                 val spot = if (fits(base, target.page, x, y, w, h, grid)) x to y else nearestFree(base, target.page, x, y, w, h, grid)
                 val placed = if (spot != null) moving.copy(container = DESKTOP, page = target.page, x = spot.first, y = spot.second, w = w, h = h)
                 // Kein Platz mehr bis zur letzten erlaubten Seite: liegen lassen statt eine Seite zu viel anzulegen
-                else (firstFree(base, w, h, grid, target.page).takeIf { it.first < Settings.MAX_PAGES } ?: firstFree(base, w, h, grid))
-                    .let { (p, xx, yy) -> if (p >= Settings.MAX_PAGES) { onFull(); return items }; moving.copy(container = DESKTOP, page = p, x = xx, y = yy, w = w, h = h) }
+                else (freeSpot(base, w, h, grid, target.page) ?: run { onFull(); return items })
+                    .let { (p, xx, yy) -> moving.copy(container = DESKTOP, page = p, x = xx, y = yy, w = w, h = h) }
                 return base + placed
             }
             is Target.Dock -> {
@@ -293,7 +298,7 @@ object Layout {
         return tidyFolder(out, folderId)
     }
 
-    /** Ordner auflösen: der erste Eintrag nimmt den Platz des Ordners, die anderen die nächsten freien Plätze. */
+    /** Ordner auflösen: der erste Eintrag nimmt den Platz des Ordners, die anderen die nächsten freien Plätze. Passen nicht alle, bleibt er. */
     fun unfold(items: List<Item>, folderId: Long, grid: Grid, from: Int = 0): List<Item> {
         val folder = items.firstOrNull { it.id == folderId && it.kind == Kind.FOLDER } ?: return items
         val kids = children(items, folderId)
@@ -306,7 +311,7 @@ object Layout {
                 val page = if (folder.onDesktop) folder.page else from
                 val spot = nearestFree(out, page, folder.x, folder.y, u, u, grid)
                 if (spot != null && folder.onDesktop) k.copy(container = DESKTOP, page = page, x = spot.first, y = spot.second, w = u, h = u)
-                else firstFree(out, u, u, grid, page).let { (p, x, y) -> k.copy(container = DESKTOP, page = p, x = x, y = y, w = u, h = u) }
+                else (freeSpot(out, u, u, grid, page) ?: return items).let { (p, x, y) -> k.copy(container = DESKTOP, page = p, x = x, y = y, w = u, h = u) }
             }
             out = out + placed
         }

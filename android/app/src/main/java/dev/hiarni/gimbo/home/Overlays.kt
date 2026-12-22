@@ -206,7 +206,11 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
                 if (!s.lockLayout) add(Entry(Ic.Plus, t("Apps auswählen", "Select apps")) { close(); state.pickFolder = item })
                 if (!s.lockLayout) add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
-                    close(); Store.edit { tidyPages(Layout.unfold(it, item.id, s.grid, state.page)) }
+                    close()
+                    Store.edit { l ->
+                        val out = Layout.unfold(l, item.id, s.grid, state.page)
+                        if (out == l) { Apps.toast(ctx, t("Kein Platz", "No room")); l } else tidyPages(out)
+                    }
                 })
             }
             else -> {
@@ -216,8 +220,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 if (app != null) {
                     if (!s.lockLayout) add(Entry(Ic.Home, t("Zum Startbildschirm", "Add to home screen")) {
                         close()
+                        if (Layout.freeSpot(Store.items.value, s.unit, s.unit, s.grid, state.page) == null) return@Entry Apps.toast(ctx, t("Kein Platz", "No room"))
                         Store.edit { list ->
-                            val (pg, x, y) = Layout.firstFree(list, s.unit, s.unit, s.grid, state.page)
+                            val (pg, x, y) = Layout.freeSpot(list, s.unit, s.unit, s.grid, state.page) ?: return@edit list
                             list + Item(Layout.nextId(list), Kind.APP, DESKTOP, pg, x, y, s.unit, s.unit, pkg = app.pkg, cls = app.cls, user = app.serial)
                         }
                         Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
@@ -298,9 +303,10 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                             close()
                             if (Store.settings.value.lockLayout) return@itemGestures
                             if (sc.info.id.length > Layout.MAX_SHORTCUT_ID) return@itemGestures Apps.toast(ctx, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added"))
+                            val u = Store.settings.value.unit
+                            if (Layout.freeSpot(Store.items.value, u, u, Store.settings.value.grid, state.page) == null) return@itemGestures Apps.toast(ctx, t("Kein Platz", "No room"))
                             Store.edit { list ->
-                                val u = Store.settings.value.unit
-                                val (pg, x, y) = Layout.firstFree(list, u, u, Store.settings.value.grid, state.page)
+                                val (pg, x, y) = Layout.freeSpot(list, u, u, Store.settings.value.grid, state.page) ?: return@edit list
                                 list + pinned(sc).copy(id = Layout.nextId(list), page = pg, x = x, y = y, w = u, h = u)
                             }
                             Apps.toast(ctx, t("Auf den Startbildschirm gelegt", "Added to home screen"))
@@ -842,7 +848,8 @@ fun Dialogs(state: HomeState) {
                 val u = s.unit
                 // Wie beim Ablegen eines Symbols: die nächste freie Stelle, erst dann irgendwo
                 val near = if (Layout.fits(list, pg, x, y, u, u, s.grid)) x to y else Layout.nearestFree(list, pg, x, y, u, u, s.grid)
-                val spot = near?.let { (nx, ny) -> Triple(pg, nx, ny) } ?: Layout.firstFree(list, u, u, s.grid, pg)
+                val spot = near?.let { (nx, ny) -> Triple(pg, nx, ny) } ?: Layout.freeSpot(list, u, u, s.grid, pg)
+                    ?: run { Apps.toast(ctx, t("Kein Platz", "No room")); return@edit list }
                 list + Item(Layout.nextId(list), Kind.ACTION, DESKTOP, spot.first, spot.second, spot.third, u, u, shortcut = action)
             }
         } }
@@ -945,13 +952,13 @@ private fun Step(icon: androidx.compose.ui.graphics.vector.ImageVector, title: S
     }
 }
 
-/** Eingebaute Suchleiste auf den ersten freien Platz ab [page] legen: volle Breite, eine Zeile. Gibt die Seite zurück, null bei gesperrtem Layout. */
+/** Eingebaute Suchleiste auf den ersten freien Platz ab [page] legen: volle Breite, eine Zeile. Gibt die Seite zurück, null bei gesperrtem Layout oder ohne Platz. */
 fun addSearchBar(page: Int): Int? {
     val s = Store.settings.value
     if (s.lockLayout) return null
-    var placed = page
+    var placed: Int? = null
     Store.edit { list ->
-        val (pg, x, y) = Layout.firstFree(list, s.grid.cols, s.unit, s.grid, page)
+        val (pg, x, y) = Layout.freeSpot(list, s.grid.cols, s.unit, s.grid, page) ?: run { Apps.toast(Apps.context, t("Kein Platz", "No room")); return@edit list }
         placed = pg
         list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, s.grid.cols, s.unit, pkg = BuildConfig.APPLICATION_ID, cls = SEARCH_WIDGET)
     }

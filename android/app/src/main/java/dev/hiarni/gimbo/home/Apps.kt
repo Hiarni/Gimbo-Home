@@ -202,7 +202,7 @@ object Apps {
                 if (out.any { it.kind == Kind.APP && it.pkg == a.pkg && it.cls == a.cls && it.user == a.serial }) continue
                 val s = Store.settings.value
                 val u = s.unit
-                val (p, x, y) = Layout.firstFree(out, u, u, s.grid)
+                val (p, x, y) = Layout.freeSpot(out, u, u, s.grid) ?: break // alle Seiten voll: die App bleibt in der Übersicht
                 out = out + Item(Layout.nextId(out), Kind.APP, DESKTOP, p, x, y, u, u, pkg = a.pkg, cls = a.cls, user = a.serial)
             }
             out

@@ -75,14 +75,17 @@ class PinActivity : ComponentActivity() {
             val info = req.shortcutInfo ?: return true
             // Längere IDs kürzt das Speichern: nach einem Neustart fände die Verknüpfung ihr Ziel nicht mehr
             if (info.id.length > Layout.MAX_SHORTCUT_ID) { Apps.toast(this, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added")); return true }
-            if (!runCatching { req.accept() }.getOrDefault(false)) return true
             // Dieselbe Verknüpfung erneut angeheftet (z. B. zweimal „Zum Startbildschirm“): Android fragt trotzdem, ein zweites Symbol braucht es nicht
             val serial = Apps.serial(info.userHandle)
-            if (Store.items.value.any { it.kind == Kind.SHORTCUT && it.pkg == info.`package` && it.user == serial && it.shortcut == info.id }) {
+            val there = Store.items.value.any { it.kind == Kind.SHORTCUT && it.pkg == info.`package` && it.user == serial && it.shortcut == info.id }
+            // Vor dem Annehmen: sonst meldete die App Erfolg, und es läge nichts da
+            if (!there && Layout.freeSpot(Store.items.value, s.unit, s.unit, s.grid) == null) { Apps.toast(this, t("Kein Platz", "No room")); return true }
+            if (!runCatching { req.accept() }.getOrDefault(false)) return true
+            if (there) {
                 Apps.toast(this, t("Liegt schon auf dem Startbildschirm", "Already on the home screen")); return true
             }
             Store.edit { list ->
-                val (pg, x, y) = Layout.firstFree(list, s.unit, s.unit, s.grid)
+                val (pg, x, y) = Layout.freeSpot(list, s.unit, s.unit, s.grid) ?: return@edit list
                 list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, s.unit, s.unit, pkg = info.`package`, user = serial,
                     shortcut = info.id, label = (info.shortLabel ?: info.longLabel)?.toString())
             }
@@ -125,15 +128,20 @@ class PinActivity : ComponentActivity() {
         // Länger als einen Tag offen: der Schutz ist abgelaufen, die ID womöglich schon aufgeräumt
         if (id !in Widgets.pinIds()) return finish()
         Widgets.clearPin(id)
+        val s = Store.settings.value
+        // Zellmaße sind hier nicht gemessen: aus Bildschirm und Raster schätzen
+        val (w, h) = Widgets.estimateSpan(this, info, s.grid)
+        if (Layout.freeSpot(Store.items.value, w, h, s.grid) == null) {
+            runCatching { Widgets.host.deleteAppWidgetId(id) }
+            Apps.toast(this, t("Kein Platz", "No room"))
+            return finish()
+        }
         if (!runCatching { req.isValid }.getOrDefault(false) || !runCatching { req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }) }.getOrDefault(false)) {
             runCatching { Widgets.host.deleteAppWidgetId(id) }
             return finish()
         }
-        val s = Store.settings.value
-        // Zellmaße sind hier nicht gemessen: aus Bildschirm und Raster schätzen
-        val (w, h) = Widgets.estimateSpan(this, info, s.grid)
         Store.edit { list ->
-            val (pg, x, y) = Layout.firstFree(list, w, h, s.grid)
+            val (pg, x, y) = Layout.freeSpot(list, w, h, s.grid) ?: return@edit list
             list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, w, h, pkg = info.provider.packageName,
                 cls = info.provider.className, user = Apps.serial(info.profile), widget = id)
         }

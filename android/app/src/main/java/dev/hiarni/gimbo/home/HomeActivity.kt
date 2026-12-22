@@ -354,8 +354,12 @@ class HomeActivity : ComponentActivity() {
         // Gleich nach einem Prozess-Neustart ist das Raster noch nicht gemessen: dann aus dem Bildschirm schätzen
         val (w, h) = if (state.geo.cellW <= 1f) Widgets.estimateSpan(this, p.info, s.grid) else Widgets.span(p.info, state.geo.cellW / d, state.geo.cellH / d, d, s.grid)
         var page = p.page
+        if (Layout.freeSpot(Store.items.value, w, h, s.grid, p.page) == null) {
+            runCatching { Widgets.host.deleteAppWidgetId(p.id) }
+            return Apps.toast(this, t("Kein Platz", "No room"))
+        }
         Store.edit { list ->
-            val (pg, x, y) = Layout.firstFree(list, w, h, s.grid, p.page)
+            val (pg, x, y) = Layout.freeSpot(list, w, h, s.grid, p.page) ?: return@edit list
             page = pg
             list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, w, h, pkg = p.info.provider.packageName,
                 cls = p.info.provider.className, user = Apps.serial(p.info.profile), widget = p.id)

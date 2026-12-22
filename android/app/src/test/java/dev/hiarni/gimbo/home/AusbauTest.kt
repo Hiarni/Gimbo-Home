@@ -2467,4 +2467,22 @@ class AusbauTest {
         assertTrue(ha.contains("if (p.stackOn >= 0 && !p.stale)"))
         assertTrue(ha.contains("if (p.stale) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return }"))
     }
+
+    /** Höchstens 12 Seiten, auf jedem Weg: sind alle voll, wird nichts abgelegt statt eine 13. Seite angelegt. */
+    @Test fun nieEineDreizehnteSeite() {
+        val g = Grid(2, 2)
+        val full = (0 until Settings.MAX_PAGES).flatMap { p -> (0..1).flatMap { y -> (0..1).map { x -> Item(p * 4L + y * 2 + x, Kind.APP, DESKTOP, p, x, y, pkg = "p$p$x$y", cls = "M") } } }
+        assertEquals(Settings.MAX_PAGES, Layout.firstFree(full, 1, 1, g).first)
+        assertNull(Layout.freeSpot(full, 1, 1, g))
+        assertNull(Layout.freeSpot(full, 1, 1, g, 5))
+        // Vorn ist noch etwas frei: dorthin, auch wenn ab der aktuellen Seite alles voll ist
+        assertEquals(Triple(2, 1, 0), Layout.freeSpot(full.filter { !(it.page == 2 && it.x == 1 && it.y == 0) }, 1, 1, g, 7))
+        assertEquals(Triple(0, 0, 0), Layout.freeSpot(emptyList(), 1, 1, g))
+        // Ordner auflösen ohne Platz: der Ordner bleibt ganz
+        val f = full.filter { it.id != 0L } + Item(100, Kind.FOLDER, DESKTOP, 0, 0, 0) +
+            (0..2).map { Item(101L + it, Kind.APP, 100, x = it, pkg = "k$it", cls = "M") }
+        assertEquals(f, Layout.unfold(f, 100, g))
+        // Kein Weg ruft die Suche ohne Grenze auf
+        for (n in java.io.File("src/main/java/dev/hiarni/gimbo/home").listFiles()!!) if (n.name != "Model.kt") assertFalse(n.name, n.readText().contains("firstFree("))
+    }
 }
