@@ -73,8 +73,9 @@ object LauncherImport {
 
     /** [resolve] liefert zu (Paket, Klasse oder null, Profil) die startbare Klasse oder null, wenn nicht installiert; [me] = eigenes Profil. */
     /** [widget] prüft (Paket, Klasse, Profil) gegen die installierten Widget-Anbieter; ohne ihn genügt, dass das Paket eine App hat. */
+    /** [guess]: Halbraster aus der Ausdehnung schließen (Datenbank); ein Export führt ganze Zellen, dort nie. */
     fun convert(rows: List<Row>, me: Long, screens: Map<Long, Int>? = null, half: Boolean = false,
-                widget: ((String, String, Long) -> Boolean)? = null, resolve: (String, String?, Long) -> String?): Result? {
+                widget: ((String, String, Long) -> Boolean)? = null, guess: Boolean = true, resolve: (String, String?, Long) -> String?): Result? {
         if (rows.isEmpty()) return null
         var skipped = 0
         var next = 1L
@@ -166,7 +167,7 @@ object LauncherImport {
         val desk = out.filter { it.onDesktop }
         val maxX = desk.maxOfOrNull { it.x + it.w } ?: 0
         val maxY = desk.maxOfOrNull { it.y + it.h } ?: 0
-        val sub = half || maxX > 8 || maxY > 10
+        val sub = half || (guess && (maxX > 8 || maxY > 10))
         val cols = (if (sub) (maxX + 1) / 2 else maxX).coerceIn(3, 8)
         val rowsN = (if (sub) (maxY + 1) / 2 else maxY).coerceIn(3, 10)
         val dock = out.filter { it.inDock }.maxOfOrNull { it.x + 1 } ?: 0
@@ -221,7 +222,7 @@ object LauncherImport {
             }
         }
         val (half, placed) = scaled(raw)
-        val r = convert(rows + placed, me, null, half, widget, resolve) ?: return null
+        val r = convert(rows + placed, me, null, half, widget, guess = false, resolve = resolve) ?: return null
         // Raster und Dock-Breite stehen im Export; sonst gilt, was convert aus den Plätzen schließt
         val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols && !half } ?: r.cols
         val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows && !half } ?: r.rows
@@ -369,7 +370,7 @@ object LauncherImport {
                     ) to doubleArrayOf(num(iX, 0.0), num(iY, 0.0), num(iW, 1.0), num(iH, 1.0)))
                 }
             }.let(::scaled)
-            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, widgetThere(), installed())
+            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, widgetThere(), resolve = installed())
         }
     }
 }

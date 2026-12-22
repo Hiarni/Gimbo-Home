@@ -1453,4 +1453,14 @@ class AusbauTest {
         assertTrue(ov.contains("Layout.nearestFree(list, pg, x, y, u, u, s.grid)"))
         assertTrue(ov.contains("(w + u - 1) / u} × \${(h + u - 1) / u}"))
     }
+
+    /** Layout-Export mit 11 ganzen Reihen: kein geratenes Halbraster, das ganze und halbe Zellen mischte. */
+    @Test fun exportOhneGeratenesHalbraster() {
+        val json = """{"kind":"home","version":1,"columns":6,"rows":11,"subgrid":false,"items":[
+            {"placement":{"kind":"page","page":0,"column":5,"row":10},"content":{"kind":"app","app":{"component":"com.a/com.a.Main","profile":"personal"}}},
+            {"placement":{"kind":"page","page":0,"column":0,"row":0},"content":{"kind":"app","app":{"component":"com.b/com.b.Main","profile":"personal"}}}]}"""
+        val j = LauncherImport.fromHomeJson(json, 0) { _, c, _ -> c }!!
+        assertFalse(j.subgrid)
+        assertEquals(6, j.cols)
+    }
 }
