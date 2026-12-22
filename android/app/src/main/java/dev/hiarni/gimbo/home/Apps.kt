@@ -165,10 +165,11 @@ object Apps {
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
             if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)
-            if (extNow != extBefore) Store.flush { writeSynced(externalFile, extNow.joinToString("\n").toByteArray()) }
+            // Erst, wenn die umgeschlüsselten Einträge gespeichert sind: sonst sähe der nächste Start keinen Wechsel mehr
+            if (extNow != extBefore) Store.flush(onlyIfSaved = true) { writeSynced(externalFile, extNow.joinToString("\n").toByteArray()) }
             // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
-            if (nowKeys != before) Store.flush { writeSynced(knownFile, nowKeys.joinToString("\n").toByteArray()) }
-            if (st != prev) Store.flush { writeSynced(stampFile, st.entries.joinToString("\n") { "${it.key}\t${it.value}" }.toByteArray()) }
+            if (nowKeys != before) Store.flush(onlyIfSaved = true) { writeSynced(knownFile, nowKeys.joinToString("\n").toByteArray()) }
+            if (st != prev) Store.flush(onlyIfSaved = true) { writeSynced(stampFile, st.entries.joinToString("\n") { "${it.key}\t${it.value}" }.toByteArray()) }
             then?.invoke(old, sorted)
         }
     }

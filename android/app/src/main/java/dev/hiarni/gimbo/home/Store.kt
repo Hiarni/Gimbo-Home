@@ -90,14 +90,20 @@ object Store {
         io.postDelayed(write, 400)
     }
 
-    /** Sofort schreiben (z. B. wenn die App in den Hintergrund geht); läuft im Hintergrund-Thread. */
-    fun flush(then: (() -> Unit)? = null) {
+    /**
+     * Sofort schreiben (z. B. wenn die App in den Hintergrund geht); läuft im Hintergrund-Thread. [then] läuft danach, mit
+     * [onlyIfSaved] erst, wenn der Stand wirklich gespeichert ist (sonst beim nächsten geglückten Schreiben).
+     */
+    fun flush(onlyIfSaved: Boolean = false, then: (() -> Unit)? = null) {
         if (!::dir.isInitialized) return
         io.removeCallbacks(write)
         io.post(write)
-        // [then] läuft erst, wenn der Stand geschrieben ist
-        then?.let { io.post(it) }
+        then?.let { t -> io.post { if (!onlyIfSaved || saved) t() else afterSave.add(t) } }
     }
+
+    /** Ob das letzte Schreiben geklappt hat, und was darauf wartet (nur im Schreib-Thread benutzt). */
+    private var saved = true
+    private val afterSave = ArrayList<() -> Unit>()
 
     /** Wartet, bis der anstehende Stand geschrieben ist (samt Tagessicherung und dem, was sie festhält). */
     suspend fun written() {
@@ -123,6 +129,8 @@ object Store {
             atomic(File(dir, "layout.json"), JSONObject().put("items", Layout.toJson(list)).toString())
         // Gescheitert: beim nächsten Anlass (Änderung, flush) erneut versuchen
         if (!ok) written = null
+        saved = ok
+        if (ok && afterSave.isNotEmpty()) { val waiting = afterSave.toList(); afterSave.clear(); waiting.forEach { runCatching { it() } } }
         if (s.autoBackup && s.backupFolder.isNotEmpty()) { folderIo.removeCallbacks(folderTick); folderIo.post(folderTick) }
     }
 

@@ -63,6 +63,8 @@ sealed interface Target {
 object Layout {
     val COLOR = Regex("#[0-9A-Fa-f]{6}")
     const val MAX_ITEMS = 2000
+    /** Höchste Nummer beim Laden: weit unter dem Überlauf, aber mit Platz für neue Einträge darüber (nextId = größte + 1). */
+    const val MAX_ID = Long.MAX_VALUE / 4
 
     fun overlaps(a: Item, x: Int, y: Int, w: Int, h: Int) = a.x < x + w && x < a.x + a.w && a.y < y + h && y < a.y + a.h
 
@@ -422,8 +424,8 @@ object Layout {
             val o = arr.optJSONObject(i) ?: continue
             val kind = runCatching { Kind.valueOf(o.optString("kind")) }.getOrNull() ?: continue
             val id = o.optLong("id", -1)
-            // Obergrenze, damit nextId nie überläuft (manipulierte Datei)
-            if (id !in 0..1_000_000_000L || !ids.add(id)) continue
+            // Obergrenze, damit nextId nie überläuft (manipulierte Datei); mit viel Platz darüber, sonst fielen neue Einträge beim nächsten Laden weg
+            if (id !in 0..MAX_ID || !ids.add(id)) continue
             val c = o.optLong("c", DESKTOP)
             val it = Item(
                 id = id, kind = kind, container = c,

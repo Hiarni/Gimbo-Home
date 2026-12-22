@@ -1416,7 +1416,7 @@ class AusbauTest {
         assertTrue(a.contains("was.orEmpty(), absent)"))
         assertTrue(a.contains("if (!loaded) { waiting += from to to; return }"))
         val load = a.substringAfter("val nowKeys = st.keys.toSet()").substringBefore("then?.invoke")
-        assertTrue(load.indexOf("retargetChanged(before, nowKeys)") < load.indexOf("Store.flush {"))
+        assertTrue(load.indexOf("retargetChanged(before, nowKeys)") < load.indexOf("Store.flush(onlyIfSaved = true) {"))
         assertFalse(load.substringBefore("main.post").contains("writeText"))
     }
 
@@ -2067,5 +2067,19 @@ class AusbauTest {
         val i = src("Import.kt")
         assertTrue(i.contains("PRAGMA table_info(workspaceScreens)"))
         assertTrue(i.contains("FROM workspaceScreens ORDER BY screenRank LIMIT \${Layout.MAX_ITEMS}"))
+    }
+
+    @Test fun nachSpeichernUndNummerngrenze() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertEquals(3, Regex("Store\\.flush\\(onlyIfSaved = true\\)").findAll(src("Apps.kt")).count())
+        assertTrue(src("Store.kt").contains("if (!onlyIfSaved || saved) t() else afterSave.add(t)"))
+        // Eine Sicherung mit sehr großer Nummer: der nächste neue Eintrag (größte + 1) wird beim Laden nicht verworfen
+        val big = 1_000_000_000L
+        val folder = Item(big + 1, Kind.FOLDER, DESKTOP, 0, 1, 0, label = "Neu")
+        val list = listOf(Item(big, Kind.APP, DESKTOP, 0, 0, 0, pkg = "x.a", cls = "x.a.M"), folder,
+            Item(big + 2, Kind.APP, big + 1, 0, 0, 0, pkg = "x.b", cls = "x.b.M"), Item(big + 3, Kind.APP, big + 1, 0, 1, 0, pkg = "x.c", cls = "x.c.M"))
+        assertEquals(big + 4, Layout.nextId(list))
+        val back = Layout.fromJson(Layout.toJson(list))
+        assertEquals(4, back.size)
     }
 }
