@@ -61,6 +61,15 @@ fun pinTargets(s: Settings, items: List<Item>): Map<Pair<String, Long>, Set<Stri
 fun hiddenPackages(appKeys: List<String>, hidden: Set<String>): Set<String> =
     if (hidden.isEmpty()) emptySet() else appKeys.groupBy { it.substringBefore('/') + "#" + it.substringAfterLast('#') }.filterValues { l -> l.all { it in hidden } }.keys
 
+/** Schlüssel einer App umbenennen (neue Start-Aktivität); was schon unter dem neuen Schlüssel steht, bleibt. */
+fun Settings.rekeyed(from: Set<String>, to: String): Settings {
+    if (from.isEmpty()) return this
+    fun <V> moved(m: Map<String, V>): Map<String, V> = (m.filterKeys { it in from }.values.firstOrNull()?.let { mapOf(to to it) } ?: emptyMap()) + m.filterKeys { it !in from }
+    fun swap(keys: Set<String>) = if (keys.any { it in from }) keys - from + to else keys
+    return copy(names = moved(names), icons = moved(icons), hidden = swap(hidden),
+        drawerOrder = drawerOrder.map { if (it in from) to else it }.distinct(), groups = groups.map { (n, k) -> n to swap(k) })
+}
+
 data class Settings(
     val cols: Int = 5,
     val rows: Int = 6,

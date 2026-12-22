@@ -90,11 +90,14 @@ object Layout {
     const val MAX_SHORTCUT_ID = 512
 
     /**
-     * App-Einträge eines Pakets, deren Aktivität es nicht mehr gibt, auf die erste verbliebene umstellen.
-     * Ohne verbliebene (deinstalliert, Profil pausiert) bleibt alles, wie es ist.
+     * App-Einträge eines Pakets, deren Aktivität es nicht mehr gibt, auf die neue umstellen.
+     * Nur wenn genau eine Aktivität neu dazukam (Alias gewechselt, im Update umbenannt); sonst bliebe unklar,
+     * welche gemeint ist, und ein nur kurz abgeschalteter zweiter Eintrag würde dauerhaft umgebogen.
      */
-    fun retarget(items: List<Item>, pkg: String, user: Long, now: List<String>): List<Item> {
-        val to = now.firstOrNull() ?: return items
+    fun retargetTo(now: List<String>, before: List<String>): String? = (now - before.toSet()).singleOrNull()
+
+    fun retarget(items: List<Item>, pkg: String, user: Long, now: List<String>, before: List<String>): List<Item> {
+        val to = retargetTo(now, before) ?: return items
         if (items.none { it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now }) return items
         return items.map { if (it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now) it.copy(cls = to) else it }
     }

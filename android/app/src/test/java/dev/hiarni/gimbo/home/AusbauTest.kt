@@ -1196,11 +1196,11 @@ class AusbauTest {
             Item(2, Kind.APP, DESKTOP, 0, 1, 0, pkg = "p", cls = "p.Other", user = 0),
             Item(3, Kind.APP, DESKTOP, 0, 2, 0, pkg = "p", cls = "p.Old", user = 10),
         )
-        val out = Layout.retarget(items, "p", 0, listOf("p.New", "p.Other"))
+        val out = Layout.retarget(items, "p", 0, listOf("p.New", "p.Other"), listOf("p.Old", "p.Other"))
         assertEquals("p.New", out[0].cls)
         assertEquals("p.Other", out[1].cls)
         assertEquals("p.Old", out[2].cls) // anderes Profil
-        assertSame(items, Layout.retarget(items, "p", 0, emptyList()))
+        assertSame(items, Layout.retarget(items, "p", 0, emptyList(), listOf("p.Old")))
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
         assertTrue(src("PinActivity.kt").contains("info.id.length > Layout.MAX_SHORTCUT_ID"))
         assertTrue(src("HomeActivity.kt").contains("Store.flush()\n        Usage.flush()"))
@@ -1209,7 +1209,7 @@ class AusbauTest {
     /** Übersicht: neue Suche und Reiter beginnen oben, ein verwaister Ordner schließt, der Editor baut nur Sichtbares, die Leiste folgt der Liste. */
     @Test fun uebersichtScrollOrdnerLeiste() {
         val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
-        assertTrue(d.contains("LaunchedEffect(state.query, tab, state.searchScope) { grid.scrollToItem(0); listState.scrollToItem(0) }"))
+        assertTrue(d.contains("LaunchedEffect(state.query, tab, state.searchScope) { launch { grid.scrollToItem(0) }; launch { listState.scrollToItem(0) } }"))
         assertTrue(d.contains("key(tab) { PagedApps("))
         assertTrue(d.contains("tiles.none { it.first == openGroup }) openGroup = null"))
         assertTrue(d.contains("if (i / cols in visible || k == dragKey)"))
@@ -1231,5 +1231,22 @@ class AusbauTest {
         val ed = src("Editing.kt")
         assertTrue(ed.contains("maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048"))
         assertTrue(ed.contains("name = it.take(if (group != null) 30 else 40)"))
+    }
+
+    /** Nachprüfung: Umstellen nur bei genau einer neuen Aktivität, eigene Einstellungen ziehen mit, fremder Pin-Schutz bleibt. */
+    @Test fun nachpruefungRetargetUndPin() {
+        val items = listOf(Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "p", cls = "p.Main", user = 0))
+        // Zweiter Eintrag nur kurz abgeschaltet: nichts Neues, nichts umbiegen
+        assertSame(items, Layout.retarget(items, "p", 0, listOf("p.Tasks"), listOf("p.Main", "p.Tasks")))
+        // Umbenannt bei zwei Einträgen: genau die neue
+        assertEquals("p.Main2", Layout.retarget(items, "p", 0, listOf("p.Main2", "p.Tasks"), listOf("p.Main", "p.Tasks")).single().cls)
+        val old = "p/p.Main#0"; val new = "p/p.Main2#0"
+        val s = Settings(names = mapOf(old to "Mein"), icons = mapOf(old to "x.png"), hidden = setOf(old), drawerOrder = listOf("a", old), groups = listOf("G" to setOf(old, "b")))
+            .rekeyed(setOf(old), new)
+        assertEquals("Mein", s.names[new]); assertEquals("x.png", s.icons[new]); assertEquals(setOf(new), s.hidden)
+        assertEquals(listOf("a", new), s.drawerOrder); assertEquals(setOf(new, "b"), s.groups.single().second)
+        val pin = java.io.File("src/main/java/dev/hiarni/gimbo/home/PinActivity.kt").readText()
+        assertFalse(pin.contains("deleteAppWidgetId(it) }; Widgets.clearPin()"))
+        assertFalse(pin.contains("deleteAppWidgetId(resumed) }; Widgets.clearPin()"))
     }
 }

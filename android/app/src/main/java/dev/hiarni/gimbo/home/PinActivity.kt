@@ -19,7 +19,7 @@ class PinActivity : ComponentActivity() {
         val req = runCatching { Apps.la.getPinItemRequest(intent) }.getOrNull()
         if (req == null || !req.isValid) {
             // Anfrage inzwischen ungültig: eine schon belegte Widget-ID wieder freigeben
-            savedInstanceState?.getInt(KEY_ID, -1)?.takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) }; Widgets.clearPin() }
+            savedInstanceState?.getInt(KEY_ID, -1)?.takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) }; if (Widgets.pinId() == it) Widgets.clearPin() }
             return finish()
         }
         val name = when (req.requestType) {
@@ -30,7 +30,7 @@ class PinActivity : ComponentActivity() {
         val resumed = savedInstanceState?.getInt(KEY_ID, -1) ?: -1
         if (resumed >= 0) {
             val info = req.getAppWidgetProviderInfo(this)
-            if (info == null) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(); return finish() }
+            if (info == null) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; if (Widgets.pinId() == resumed) Widgets.clearPin(); return finish() }
             widget = Triple(req, info, resumed)
         }
         setContent {

@@ -286,7 +286,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val grid = rememberLazyGridState()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Neue Suche, anderer Filter oder Reiter: von oben, sonst hielte die Liste die vorige oberste App fest und die besten Treffer lägen darüber
-    LaunchedEffect(state.query, tab, state.searchScope) { grid.scrollToItem(0); listState.scrollToItem(0) }
+    // Getrennt: der Zustand des gerade nicht gezeigten Stils wird nie gemessen und wartet darauf für immer
+    LaunchedEffect(state.query, tab, state.searchScope) { launch { grid.scrollToItem(0) }; launch { listState.scrollToItem(0) } }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val fromDrawerDrag = state.drag?.fromDrawer == true

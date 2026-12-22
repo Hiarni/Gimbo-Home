@@ -1,5 +1,6 @@
 package dev.hiarni.gimbo.home
 
+import androidx.core.net.toUri
 import androidx.compose.material3.HorizontalDivider
 import android.content.Context
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -893,7 +894,7 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         // Zweimal abgelehnt: Android fragt nicht mehr und antwortet sofort; dann die App-Info, wo es sich erlauben lässt
         val asked = remember { longArrayOf(0L) }
         fun denied(msg: String) {
-            if (System.currentTimeMillis() - asked[0] < 700) Actions.open(ctx, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+            if (System.currentTimeMillis() - asked[0] < 700) Actions.open(ctx, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${ctx.packageName}".toUri()))
             Apps.toast(ctx, msg)
         }
         val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->

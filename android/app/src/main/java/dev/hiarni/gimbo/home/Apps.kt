@@ -121,15 +121,22 @@ object Apps {
     }
 
     /** Neue Start-Aktivität (Symbolwechsel per Alias, umbenannt im Update): Einträge zeigen auf die neue statt leer zu bleiben. */
-    private fun retarget(pkg: String, user: UserHandle, new: List<AppInfo>) {
+    private fun retarget(pkg: String, user: UserHandle, old: List<AppInfo>, new: List<AppInfo>) {
         val serial = serial(user)
-        Store.edit { Layout.retarget(it, pkg, serial, new.filter { a -> a.pkg == pkg && a.serial == serial }.map { a -> a.cls }) }
+        fun classes(l: List<AppInfo>) = l.filter { a -> a.pkg == pkg && a.serial == serial }.map { a -> a.cls }
+        val now = classes(new)
+        val before = classes(old)
+        val to = Layout.retargetTo(now, before) ?: return
+        Store.edit { Layout.retarget(it, pkg, serial, now, before) }
+        // Eigener Name, eigenes Symbol, Ausblenden, Reihenfolge und Gruppen hängen am Schlüssel: mitnehmen
+        val from = (before - now.toSet()).map { "$pkg/$it#$serial" }.toSet()
+        Store.update { it.rekeyed(from, "$pkg/$to#$serial") }
     }
 
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageAdded(pkg: String, user: UserHandle) = reload { old, new ->
             Icons.forget(pkg)
-            retarget(pkg, user, new)
+            retarget(pkg, user, old, new)
             if (!Store.settings.value.autoAdd || user != myUser) return@reload
             // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
             // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
@@ -166,7 +173,7 @@ object Apps {
             freeRemovedWidgets(before)
         }
 
-        override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, new -> Icons.forget(pkg); retarget(pkg, user, new) }
+        override fun onPackageChanged(pkg: String, user: UserHandle) = reload { old, new -> Icons.forget(pkg); retarget(pkg, user, old, new) }
         override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = reload { _, _ -> pkgs.forEach(Icons::forget) }
