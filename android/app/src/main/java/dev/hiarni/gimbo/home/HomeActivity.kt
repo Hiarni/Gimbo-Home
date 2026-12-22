@@ -195,6 +195,7 @@ class HomeActivity : ComponentActivity() {
         Badges.ensure(this)
         Icons.checkDay()
         checkNews()
+        thread(name = "gimbo-search-access") { SearchScope.refresh(this) }
         if (Store.settings.value.updates) thread(name = "gimbo-update") {
             Updater.checkIfDue(this)
             (Updater.state as? UpdateState.Available)?.let { notifyUpdate(it.info) }

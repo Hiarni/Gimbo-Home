@@ -110,6 +110,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val item = m.item
     val app = m.app
     val close = { state.menu = null; state.menuDragging = false }
+    // App oder Eintrag inzwischen weg (z. B. von außen deinstalliert): Menü zu, sonst legte es noch ein totes Symbol ab
+    val gone = (app != null && Apps.list.value.none { it.key == app.key }) || (item != null && Store.items.value.none { it.id == item.id })
+    androidx.compose.runtime.LaunchedEffect(gone) { if (gone && !state.menuDragging) close() }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     // Paket, Klasse, Profil der App hinter dem Eintrag

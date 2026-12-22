@@ -239,6 +239,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     androidx.activity.compose.BackHandler(openGroup != null && state.menu == null) { openGroup = null }
     if (tabs.none { it.first == tab }) tab = ""
     val searching = state.query.isNotBlank()
+    // Wer bei offenem Gruppen-Ordner tippt, sucht: der Ordner schließt, statt unsichtbar offen zu bleiben
+    androidx.compose.runtime.LaunchedEffect(searching) { if (searching) openGroup = null }
     val list = remember(all, s.hidden, s.protectHidden, s.names, s.drawerSort, s.drawerOrder, s.drawerNewTop, groups, if (searching) "" else tab, if (s.drawerSort == "used") usage else null) {
         drawerApps(all, s, groups, if (searching) "" else tab, usage)
     }
@@ -257,6 +259,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         if (!appsWanted) emptyList() else Search.filter(pool.filter { it.key !in inFolders }, state.query) { Apps.label(it) }
     }
     val extrasWanted = searching && scope0 != SearchScope.APPS
+    // Außerhalb der Liste: Wegscrollen verwirft die Abschnitte nicht und fragt nicht neu ab
+    val found = if (extrasWanted) rememberSearchFound(state.query, state) else null
     val calcWanted = searching && s.searchCalc && scope0 == SearchScope.ALL
     val appsHead = searching && shown.isNotEmpty()
     // In der Liste stehen die Apps oben als Symbolreihen zu fünft, sonst in den Spalten der Übersicht
@@ -368,7 +372,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             if (appsHead) item(key = "apps-head") { SearchHeader(t("Apps", "Apps"), text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, true) }
-                            if (extrasWanted) item(key = "extras") { SearchExtras(state.query, text, state, scope) }
+                            if (extrasWanted) item(key = "extras") { SearchExtras(state.query, found, text, state, scope) }
                         }
                         s.drawerStyle == "pages" && !searching -> PagedApps(shown, s, state, scope, spec, app, gap)
                         else -> LazyVerticalGrid(
@@ -386,7 +390,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             if (appsHead) item(key = "apps-head", span = { GridItemSpan(maxLineSpan) }) { SearchHeader(t("Apps", "Apps"), text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state) { openGroup = name } }
                             items(shown, key = { it.key }) { app(it, false) }
-                            if (extrasWanted) item(key = "extras", span = { GridItemSpan(maxLineSpan) }) { SearchExtras(state.query, text, state, scope) }
+                            if (extrasWanted) item(key = "extras", span = { GridItemSpan(maxLineSpan) }) { SearchExtras(state.query, found, text, state, scope) }
                         }
                     }
                     if (letters) Letters(shown, lead + tiles.size, grid, listState, s.drawerStyle == "list", scope, text, Modifier.align(Alignment.CenterEnd))

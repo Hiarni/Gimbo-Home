@@ -355,6 +355,14 @@ private fun thumb(ctx: Context, uri: Uri): androidx.compose.ui.graphics.ImageBit
 
 /** Worauf sich die Suche beschränken lässt (Filter im Suchfeld). */
 object SearchScope {
+    private val contactsOk = androidx.compose.runtime.mutableStateOf(true)
+    private val filesOk = androidx.compose.runtime.mutableStateOf(true)
+
+    /** Erlaubnisse neu bestimmen, bei jeder Rückkehr zum Startbildschirm (im Hintergrund aufrufen). */
+    fun refresh(ctx: Context) {
+        contactsOk.value = runCatching { ContactSearch.allowed(ctx) }.getOrDefault(true)
+        filesOk.value = runCatching { FileSearch.allowed(ctx) }.getOrDefault(true)
+    }
     const val ALL = ""
     const val APPS = "apps"
     const val SHORTCUTS = "shortcuts"
@@ -368,9 +376,9 @@ object SearchScope {
         add(ALL); add(APPS)
         if (s.searchShortcuts) add(SHORTCUTS)
         if (s.searchFolders) add(FOLDERS)
-        // Ohne Erlaubnis (später entzogen) fände der Filter nie etwas
-        if (s.searchContacts && runCatching { ContactSearch.allowed(Apps.context) }.getOrDefault(true)) add(CONTACTS)
-        if (s.searchFiles && runCatching { FileSearch.allowed(Apps.context) }.getOrDefault(true)) add(FILES)
+        // Ohne Erlaubnis (später entzogen) fände der Filter nie etwas; gemerkt statt bei jedem Tastendruck gefragt
+        if (s.searchContacts && contactsOk.value) add(CONTACTS)
+        if (s.searchFiles && filesOk.value) add(FILES)
         if (s.searchOwn || s.searchSettings) add(SETTINGS)
     }
 
@@ -465,7 +473,7 @@ private fun copy(ctx: Context, s: String) {
 }
 
 /** Was außer Apps gesucht wird, auf einen Blick: Ordner, Verknüpfungen, Kontakte, Dateien. */
-private class Found(
+internal class Found(
     val scope: String = SearchScope.ALL,
     val store: Boolean = false,
     val folders: List<Item> = emptyList(),
@@ -477,8 +485,7 @@ private class Found(
 /** Unter den Apps, je Art ein Abschnitt mit Überschrift: Ordner, Verknüpfungen, Kontakte, Dateien, Einstellungen, Weitersuchen.
  *  Mit Filter nur diese Art, dafür mehr Treffer. */
 @Composable
-fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.coroutines.CoroutineScope) {
-    val ctx = LocalContext.current
+internal fun SearchExtras(query: String, found: Found?, text: Color, state: HomeState, scope: kotlinx.coroutines.CoroutineScope) {
     val s = Store.settings.value
     val only = SearchScope.effective(state.searchScope, s)
     fun wants(k: String) = only == SearchScope.ALL || only == k
@@ -486,6 +493,18 @@ fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.co
     val pages = remember(query, s.searchSettings, only) { if (s.searchSettings && wants(SearchScope.SETTINGS)) SettingsSearch.find(query, if (many) 8 else 3) else emptyList() }
     val own = remember(query, s.searchOwn, only) { if (s.searchOwn && wants(SearchScope.SETTINGS)) OwnSettingsSearch.find(query, if (many) 8 else 2) else emptyList() }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    @Suppress("NAME_SHADOWING") val found = found ?: Found()
+    SearchSections(query, found, pages, own, density, text, state, scope)
+}
+
+/** Kontakte, Dateien, Verknüpfungen und Ordner zur Suche; in der App-Übersicht außerhalb der Liste gehalten. */
+@Composable
+internal fun rememberSearchFound(query: String, state: HomeState): Found {
+    val ctx = LocalContext.current
+    val s = Store.settings.value
+    val only = SearchScope.effective(state.searchScope, s)
+    fun wants(k: String) = only == SearchScope.ALL || only == k
+    val many = only != SearchScope.ALL
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
     // Auch Ausblenden und Schützen gehören dazu: sonst blieben Verknüpfungen einer eben geschützten App stehen
     val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles, s.hidden, s.protectHidden, s.searchHidden) {
@@ -513,6 +532,15 @@ fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.co
             )
         }
     }
+    return found
+}
+
+@Composable
+private fun SearchSections(query: String, found: Found, pages: List<SettingsSearch.Page>, own: List<String>, density: androidx.compose.ui.unit.Density,
+                           text: Color, state: HomeState, scope: kotlinx.coroutines.CoroutineScope) {
+    val ctx = LocalContext.current
+    val s = Store.settings.value
+    val many = SearchScope.effective(state.searchScope, s) != SearchScope.ALL
     val small = with(density) { 36.dp.roundToPx() }
     val badge = with(density) { 18.dp.roundToPx() }
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {

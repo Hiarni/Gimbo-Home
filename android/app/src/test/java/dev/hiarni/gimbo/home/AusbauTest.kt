@@ -734,7 +734,7 @@ class AusbauTest {
         assertTrue(src("Overlays.kt").contains("Eingeschränkte Einstellungen zulassen"))
         assertTrue(src("Updater.kt").contains("GitHub-Limit erreicht"))
         assertTrue(src("SettingsActivity.kt").contains("ContactSearch.allowed(ctx)"))
-        assertTrue(src("Finder.kt").contains("s.searchContacts && runCatching { ContactSearch.allowed"))
+        assertTrue(src("Finder.kt").contains("s.searchContacts && contactsOk.value"))
     }
 
     /** Icon-Paket-Update vergisst gewählte Einzelsymbole, Laden richtet ins Raster aus, Widget-Abfrage gemerkt, Marken aus lösen den Dienst. */
@@ -794,7 +794,7 @@ class AusbauTest {
     @Test fun sortierungUndDateienFilter() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Drawer.kt").contains("\"used\" -> az(inTab).sortedByDescending"))
-        assertTrue(src("Finder.kt").contains("s.searchFiles && runCatching { FileSearch.allowed"))
+        assertTrue(src("Finder.kt").contains("s.searchFiles && filesOk.value"))
     }
 
     /** Gesten-Auswahl, Vorschauen, Widget-Liste und „Sicherung speichern“ verraten geschützte ausgeblendete Apps nicht. */
@@ -1120,5 +1120,17 @@ class AusbauTest {
         assertTrue(src.contains("groupBy { \"\${it.provider.packageName}#\${Apps.serial(it.profile)}\" }"))
         assertTrue(src.contains("it.pkg == pkg && it.serial == serial"))
         assertTrue(src.contains("items(list, key = { it.key }) { g ->"))
+    }
+
+    /** Übersicht und Suche: Tippen schließt den Gruppen-Ordner, Menü einer verschwundenen App schließt, Abschnitte außerhalb der Liste, Erlaubnisse gemerkt. */
+    @Test fun uebersichtUndSucheStabil() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Drawer.kt").contains("LaunchedEffect(searching) { if (searching) openGroup = null }"))
+        assertTrue(src("Overlays.kt").contains("if (gone && !state.menuDragging) close()"))
+        val drawer = src("Drawer.kt")
+        assertTrue(drawer.indexOf("rememberSearchFound(state.query, state)") in 0 until drawer.indexOf("LazyColumn("))
+        val scope = src("Finder.kt").substringAfter("fun available(s: Settings)").substringBefore("fun label(")
+        assertFalse(scope.contains("allowed("))
+        assertTrue(src("HomeActivity.kt").contains("SearchScope.refresh(this)"))
     }
 }
