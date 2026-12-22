@@ -841,4 +841,15 @@ class AusbauTest {
         for (slow in listOf("remember(tick) { isHome ?: Actions.isDefaultHome", "remember(tick) { Actions.isDefaultHome", "mutableStateOf(Store.autoBackups())", "remember { Changelog.load(ctx) }"))
             assertTrue(slow, !src.contains(slow))
     }
+
+    /** Symbole: Vorschau ohne eigenes Symbol, Paket-Update erneuert auch einzeln gewählte App-Symbole, Abzeichen bei eigenem Symbol, Systemform im Speicher. */
+    @Test fun symboleAktuell() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val icons = src("Icons.kt")
+        assertTrue(icons.contains("it.startsWith(\"pack:\$pkg:\") }.keys"))
+        assertTrue(icons.contains("getUserBadgedIcon(BitmapDrawable(app.resources, ic.bitmap.asAndroidBitmap())"))
+        assertTrue(icons.contains("\"system:\${mask"))
+        assertTrue(icons.contains("if (s.shape == \"system\" && mask.isNotEmpty() && m != mask) refresh()"))
+        assertTrue(src("Editing.kt").contains("app != null && s.icons[app.key] != null -> IconImage("))
+    }
 }

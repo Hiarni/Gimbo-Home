@@ -217,6 +217,9 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                             group != null -> groupFolder(group, groupApps, icon).let { (f, kids) -> FolderIcon(f, kids, spec, 0) }
                             folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
                             icon != null -> IconImage(customIcon(icon, px), spec)
+                            // Eben „Standard-Symbol“ gewählt, gespeichert ist aber ein eigenes: das Symbol ohne das eigene zeigen
+                            app != null && s.icons[app.key] != null -> IconImage(androidx.compose.runtime.produceState<Icon?>(null, app.key) {
+                                value = Icons.previewWith(s.iconPack, app.pkg, app.cls, app.serial, px) }.value, spec)
                             app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px)) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
                             item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
                             item != null -> IconImage(shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px), spec)

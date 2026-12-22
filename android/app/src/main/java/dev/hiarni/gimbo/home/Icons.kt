@@ -77,7 +77,19 @@ object Icons {
         val s = Store.settings.value
         if (day != -1 && d != day && listOf(s.iconPack, s.dockIcons, s.folderIcons).any { loadedPack(it)?.hasCalendars == true }) refresh()
         day = d
+        // „Wie System“: hat der Nutzer die Symbolform im System geändert, alle App-Symbole neu zeichnen
+        val m = maskPrint()
+        if (s.shape == "system" && mask.isNotEmpty() && m != mask) refresh()
+        mask = m
     }
+
+    /** Fingerabdruck der Symbolmaske des Systems (Länge und Fläche des Umrisses). */
+    @Volatile private var mask = ""
+    private fun maskPrint(): String = runCatching {
+        val p = shapePath("system", 100f)
+        val b = android.graphics.RectF().also { p.computeBounds(it, true) }
+        "%.1f|%.1f|%.1f".format(java.util.Locale.ROOT, android.graphics.PathMeasure(p, true).length, b.width(), b.height())
+    }.getOrDefault("")
 
     /** Steigt bei jeder Änderung an Symbolen: angezeigte Symbole laden dann neu (meist aus dem Speicher). */
     val generation = androidx.compose.runtime.mutableIntStateOf(0)
@@ -96,7 +108,9 @@ object Icons {
         val own = s.icons[app]
         // Stand der Pakete im Namen: die Dateien überdauern einen Wechsel, ein Update des Pakets soll sie trotzdem ablösen
         val ver = "${packStamp(id)}|${own?.takeIf { it.startsWith("pack:") }?.split(':')?.getOrNull(1)?.let(::packStamp)}"
-        val raw = "$RENDER|$key|${s.shape}|$id$tone|$own|$stamp|$ver"
+        // „Wie System“: die Form gehört zum Namen, sonst kämen nach einem Wechsel im System alte Bilder von der Platte
+        val shape = if (s.shape == "system") "system:${mask.ifEmpty { maskPrint().also { mask = it } }}" else s.shape
+        val raw = "$RENDER|$key|$shape|$id$tone|$own|$stamp|$ver"
         val md = java.security.MessageDigest.getInstance("SHA-1").digest(raw.toByteArray())
         return md.joinToString("") { "%02x".format(it) } + ".png"
     }
@@ -188,7 +202,8 @@ object Icons {
         val s = Store.settings.value
         if (pkg.isNotEmpty() && (pkg == s.iconPack || pkg == s.dockIcons || pkg == s.folderIcons)) { clear(); return }
         // Auch alles, was das Symbol dieser App nur übernommen hat („app:…“)
-        val borrowers = Store.settings.value.icons.filterValues { it.startsWith("app:$pkg/") }.keys
+        // und Apps mit einem einzelnen Symbol aus diesem Icon-Paket („pack:<Paket>:…“)
+        val borrowers = Store.settings.value.icons.filterValues { it.startsWith("app:$pkg/") || it.startsWith("pack:$pkg:") }.keys
         cache.snapshot().keys.filter { k ->
             // „pack:<Paket>:“: einzelne Symbole, die aus diesem Icon-Paket gewählt wurden
             k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
@@ -276,7 +291,11 @@ object Icons {
         val pack = packOf(id)
         val info = Apps.info("$pkg/$cls#$serial")
         val user = Apps.user(serial)
-        if (custom) s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px)?.let { return it } }
+        // Eigenes Symbol: im Arbeitsprofil trotzdem mit Koffer-Abzeichen, sonst sähe es aus wie die private App
+        if (custom) s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px)?.let { ic ->
+            return if (user == null || user == Apps.myUser) ic
+            else Icon(plain(app.packageManager.getUserBadgedIcon(BitmapDrawable(app.resources, ic.bitmap.asAndroidBitmap()), user), px).asImageBitmap(), ic.color)
+        } }
         val component = "$pkg/$cls"
         val fromPack = pack?.drawable(component)
         val d = fromPack ?: info?.getIcon(app.resources.displayMetrics.densityDpi) ?: return null
