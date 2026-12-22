@@ -1327,8 +1327,8 @@ class AusbauTest {
     /** Schutz: Umzug nur entsperrt, Gruppenzahl ohne geschützte Apps, Suchtreffer „Ausgeblendete Apps“ führt zum Entsperr-Eintrag. */
     @Test fun schutzBeiUmzugUndGruppen() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
-        assertTrue(st.contains("val pickOther = rememberUnlock { other.launch(arrayOf(\"*/*\")) }"))
-        assertTrue(st.contains("if (Store.settings.value.protectHidden) pickOther() else other.launch"))
+        assertTrue(st.contains("if (got != null && Store.settings.value.protectHidden) unlockImport()"))
+        assertTrue(st.contains("if (!Store.settings.value.protectHidden || Guard.unlocked) foreign?.let { r ->"))
         assertTrue(st.contains("a.key in apps && !(s.protectHidden && a.key in s.hidden)"))
         assertTrue(st.contains("Store.settings.value.protectHidden) \"drawer\" else it"))
     }
@@ -1627,7 +1627,7 @@ class AusbauTest {
     /** Audit 1632c05, 7+8+12–16: leere Seiten, Dock-Namen, verlorene Bildauswahl, Update-Prüfung, alter Dialog, Uhr, verspätete Auswahl. */
     @Test fun kleinereFunde1632() {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
-        assertTrue(src("SettingsActivity.kt").contains("if (s.labels || (s.dock && s.dockLabels)) {"))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.labels || (s.dock && s.dockLabels) || s.indicator == \"number\") {"))
         assertTrue(src("Editing.kt").contains("ImagePick.start(ctx); image.launch"))
         assertTrue(src("HomeActivity.kt").contains("if (ImagePick.lost(this@HomeActivity))"))
         val set = src("SettingsActivity.kt")
@@ -1686,7 +1686,7 @@ class AusbauTest {
         assertTrue(preview.contains("!(s.protectHidden && it.key in s.hidden)"))
         assertTrue(set.contains("k.startsWith(\"group:\") || (locked && k in it.hidden)"))
         val font = set.indexOf("Choice(t(\"Schriftart\", \"Font\")")
-        assertTrue(font in 0 until set.indexOf("if (s.labels || (s.dock && s.dockLabels)) {"))
+        assertTrue(font in 0 until set.indexOf("if (s.labels || (s.dock && s.dockLabels) || s.indicator == \"number\") {"))
         assertTrue(set.contains("val styles = listOf(s.iconPack, if (dockStyled) s.dockIcons else \"\", s.folderIcons)"))
         assertTrue(set.contains("Wischen nach oben oder unten eigens belegen"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("Ein paar kurze Schritte"))
@@ -1953,5 +1953,32 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
         assertTrue(src.contains("val rowH = spec.dp + if (s.dockLabels) (reserve + 12f).dp else 18.dp"))
         assertTrue(src.contains("density.density, g.grid.width / density.density, density.fontScale)"))
+    }
+
+    @Test fun sucheFaltetSchriften() {
+        assertEquals("fussball", Search.fold("Fußball"))
+        assertEquals("lodz", Search.fold("Łódź"))
+        assertEquals("cafe", Search.fold("Café"))
+        assertEquals("oresund", Search.fold("Øresund"))
+        assertEquals("ελλαδα", Search.fold("Ελλάδα"))
+        // Vokalzeichen in Hindi bleiben: „गु“ ist nicht „ग“
+        assertEquals("गु", Search.fold("गु"))
+        assertTrue(Search.fold("गुगल").startsWith("गु"))
+    }
+
+    @Test fun einstellungenMenueUndSpeicher() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val st = src("SettingsActivity.kt")
+        assertTrue(st.contains("Ohne Dock sind seine Einträge ausgeblendet und kommen beim Einschalten zurück."))
+        assertTrue(st.contains("if (s.labels || (s.dock && s.dockLabels) || s.indicator == \"number\")"))
+        assertTrue(st.contains("„Neu“ hinter dem Namen"))
+        assertEquals(2, Regex("Symbol-Bilder \\(zu groß oder fehlen\\)").findAll(st).count())
+        assertFalse(st.contains("Symbol-Bilder (zu groß)\""))
+        val o = src("Overlays.kt")
+        assertTrue(o.contains("if (!Badges.open(ctx, n, at[0]?.toAndroidRect()))"))
+        assertTrue(o.contains("val leaveDrawer = {"))
+        assertEquals(2, Regex("leaveDrawer\\(\\)").findAll(o).count())
+        assertTrue(src("Badges.kt").contains("pi.send(ctx, 0, null, null, null, null, reveal?.toBundle())"))
+        assertTrue(src("HomeActivity.kt").contains("{ Icons.trim(); Widgets.trim() }"))
     }
 }

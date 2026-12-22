@@ -108,10 +108,37 @@ import kotlin.math.roundToInt
 
 /** Ohne Groß/Klein und Akzente; Treffer am Anfang vor Wortanfang vor irgendwo. */
 object Search {
-    private val marks = Regex("\\p{Mn}+")
     // Gemerkt: jeder Tastendruck vergleicht mit allen Namen, die sich dabei nicht ändern (LruCache ist threadsicher)
     private val normed = android.util.LruCache<String, String>(2048)
-    fun norm(s: String): String = normed.get(s) ?: marks.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "").also { normed.put(s, it) }
+    fun norm(s: String): String = normed.get(s) ?: fold(s).also { normed.put(s, it) }
+
+    /**
+     * Klein, Akzente weg (é → e), ß → ss, ø → o … Akzente nur bei lateinischer, griechischer und kyrillischer Schrift: in Hindi,
+     * Thai und ähnlichen sind die Zeichen Vokale, ohne sie träfe „गु“ jeden Namen mit „ग“ und die Liste würde beim Tippen nicht kleiner.
+     */
+    internal fun fold(s: String): String {
+        val d = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
+        val out = StringBuilder(d.length)
+        var strip = false
+        var i = 0
+        while (i < d.length) {
+            val cp = d.codePointAt(i)
+            i += Character.charCount(cp)
+            if (Character.getType(cp) == Character.NON_SPACING_MARK.toInt()) { if (!strip) out.appendCodePoint(cp); continue }
+            val script = Character.UnicodeScript.of(cp)
+            strip = script == Character.UnicodeScript.LATIN || script == Character.UnicodeScript.GREEK || script == Character.UnicodeScript.CYRILLIC
+            when (cp) {
+                'ß'.code -> out.append("ss")
+                'ø'.code -> out.append('o')
+                'ł'.code -> out.append('l')
+                'đ'.code -> out.append('d')
+                'æ'.code -> out.append("ae")
+                'œ'.code -> out.append("oe")
+                else -> out.appendCodePoint(cp)
+            }
+        }
+        return out.toString()
+    }
 
     /** 0 = Anfang, 1 = Wortanfang, 2 = irgendwo, -1 = kein Treffer. */
     fun rank(label: String, query: String): Int {
