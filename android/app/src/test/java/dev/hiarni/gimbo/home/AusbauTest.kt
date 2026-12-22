@@ -823,4 +823,10 @@ class AusbauTest {
         assertTrue(store.contains("post { Widgets.cleanup(items.value) }"))
         assertTrue(Regex("deleteBackup\\(it\\) }\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
     }
+
+    /** Widgets erben die feste Links-nach-rechts-Richtung des Rasters nicht. */
+    @Test fun widgetsInSystemrichtung() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Views.kt").readText()
+        assertTrue(src.contains("v.layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE"))
+    }
 }

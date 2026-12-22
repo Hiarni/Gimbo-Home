@@ -450,6 +450,8 @@ fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Uni
         },
         update = { v: AppWidgetHostView ->
             (v as? Widgets.HostView)?.itemId = item.id
+            // Der Startbildschirm rechnet fest von links; der Inhalt fremder Widgets folgt trotzdem der Sprache des Systems
+            v.layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE
             v.alpha = if (dim) 0f else 1f
             Widgets.size(v, wDp.value, hDp.value)
         },
