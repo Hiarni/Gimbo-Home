@@ -110,9 +110,13 @@ object Actions {
             a == Action.CALENDAR -> Chooser.open(ctx, Chooser.CALENDAR, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR))
             a == Action.STORE -> Chooser.open(ctx, Chooser.STORE, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET))
             a == Action.BROWSER -> Chooser.open(ctx, Chooser.BROWSER, label(a), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER))
-            a == Action.CAMERA -> if (!open(ctx, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) Apps.toast(ctx, t("Keine Kamera-App gefunden", "No camera app found"))
-            a == Action.ASSISTANT -> if (!open(ctx, Intent(Intent.ACTION_ASSIST)) && !open(ctx, Intent(Intent.ACTION_VOICE_COMMAND)))
+            // Eigene Auswahl nur, wenn die von Android eine geschützte App zeigte
+            a == Action.CAMERA -> Chooser.openGuarded(ctx, "camera", label(a), Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) {
+                Apps.toast(ctx, t("Keine Kamera-App gefunden", "No camera app found"))
+            }
+            a == Action.ASSISTANT -> Chooser.openGuarded(ctx, "assistant", label(a), Intent(Intent.ACTION_ASSIST), Intent(Intent.ACTION_VOICE_COMMAND)) {
                 Apps.toast(ctx, t("Kein Assistent eingerichtet", "No assistant set up"))
+            }
             a == Action.SCREENSHOT -> when {
                 Build.VERSION.SDK_INT < 28 -> Apps.toast(ctx, t("Screenshot per Geste gibt es erst ab Android 9", "Screenshot gesture needs Android 9 or newer"))
                 !LockService.global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT) -> needAccessibility.value = true

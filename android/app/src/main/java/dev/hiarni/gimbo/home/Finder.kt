@@ -354,7 +354,7 @@ object FileSearch {
 
     fun open(ctx: Context, f: Hit) {
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(f.uri, f.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (!Actions.open(ctx, i)) Apps.toast(ctx, t("Keine App für diese Datei", "No app for this file"))
+        Chooser.openGuarded(ctx, "file:" + f.mime.substringBefore('/'), t("Öffnen mit", "Open with"), i) { Apps.toast(ctx, t("Keine App für diese Datei", "No app for this file")) }
     }
 }
 
@@ -518,7 +518,9 @@ internal fun rememberSearchFound(query: String, state: HomeState): Found {
     val many = only != SearchScope.ALL
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
     // Auch Ausblenden und Schützen gehören dazu: sonst blieben Verknüpfungen einer eben geschützten App stehen
-    val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles, s.hidden, s.protectHidden, s.searchHidden) {
+    // Auch das Ende des ersten App-Scans: bis dahin sperrt die Suche vorsichtshalber mehr, danach genau
+    val loaded = Apps.list.value.isNotEmpty()
+    val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles, s.hidden, s.protectHidden, s.searchHidden, loaded) {
         // Anderer Filter: alte Abschnitte gleich weg, nicht erst nach der neuen Suche
         if (value.scope != only) value = Found(scope = only)
         // Eben ausgeblendet oder geschützt: Verknüpfungen dieser Apps sofort weg, nicht erst nach der neuen Suche
@@ -583,7 +585,7 @@ private fun SearchSections(query: String, found: Found, pages: List<SettingsSear
         if (found.contacts.isNotEmpty()) Section(t("Kontakte", "Contacts"), text) {
             for (c in found.contacts) key(c.uri) { ExtraRow(Ic.Person, highlight(c.name, query), t("Kontakt", "Contact"), text, initial = c.name.firstOrNull()?.uppercaseChar(),
                 image = c.photo?.let { p -> { androidx.compose.foundation.Image(p, null, Modifier.size(36.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } }) {
-                Actions.open(ctx, Intent(Intent.ACTION_VIEW, c.uri))
+                Chooser.openGuarded(ctx, "contact", t("Kontakt öffnen", "Open contact"), Intent(Intent.ACTION_VIEW, c.uri)) { }
             } }
         }
         if (found.files.isNotEmpty()) Section(t("Dateien", "Files"), text) {

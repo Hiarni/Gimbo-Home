@@ -867,7 +867,7 @@ class AusbauTest {
     @Test fun schutzAuchOrdnerSucheReiter() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("SettingsActivity.kt").contains("if (s.protectHidden) pickFolder() else folder.launch(null)"))
-        assertTrue(src("Finder.kt").contains("s.searchFiles, s.hidden, s.protectHidden, s.searchHidden)"))
+        assertTrue(src("Finder.kt").contains("s.searchFiles, s.hidden, s.protectHidden, s.searchHidden, loaded)"))
         val drawer = src("Drawer.kt")
         assertTrue(drawer.contains("it.user != Apps.myUser && it.key !in s.hidden"))
         assertTrue(drawer.contains("groups.filter { (_, keys) -> all.any { it.key in keys"))
@@ -1659,5 +1659,20 @@ class AusbauTest {
         assertEquals(dock, out.filter { it.inDock })
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
         assertFalse(st.contains("new.dock != old.dock"))
+    }
+
+    /** Audit f44f737, 2+3: Auswahl von Android ohne geschützte Apps, Sperre auch vor dem ersten App-Scan. */
+    @Test fun schutzAuswahlUndStart() {
+        assertEquals(setOf("bank#0", "chat#10"), hiddenPackages(emptyList(), setOf("bank/bank.Main#0", "chat/chat.A#10")))
+        assertTrue(hiddenPackages(emptyList(), emptySet()).isEmpty())
+        assertTrue(Chooser.guarded("websearch") && Chooser.guarded("file:image") && !Chooser.guarded(Chooser.STORE))
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Drawer.kt").contains("Chooser.openGuarded(ctx, \"websearch\""))
+        assertTrue(src("Finder.kt").contains("Chooser.openGuarded(ctx, \"file:\""))
+        assertTrue(src("Finder.kt").contains("Chooser.openGuarded(ctx, \"contact\""))
+        assertTrue(src("Actions.kt").contains("Chooser.openGuarded(ctx, \"camera\""))
+        assertTrue(src("Actions.kt").contains("Chooser.openGuarded(ctx, \"assistant\""))
+        assertTrue(src("Finder.kt").contains("s.searchHidden, loaded) {"))
+        assertTrue(src("SettingsActivity.kt").contains("s.defaults.filterKeys { Chooser.guarded(it) }"))
     }
 }

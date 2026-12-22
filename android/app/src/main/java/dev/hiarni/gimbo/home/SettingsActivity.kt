@@ -1380,12 +1380,15 @@ private fun GesturesPage() {
     Group(t("Tasten", "Buttons")) {
         row(t("Home-Taste auf dem Startbildschirm", "Home button on home screen"), s.homePress, home = true) { v -> set { it.copy(homePress = v) } }
     }
-    // Gemerkte Wahl der Aktionen Kalender, App-Store und Browser: nur, wenn eine gemerkt ist
+    // Gemerkte Wahl der Aktionen Kalender, App-Store und Browser und der eigenen Auswahl: nur, wenn eine gemerkt ist
     val ctx = LocalContext.current
     val saved = androidx.compose.runtime.produceState(emptyList<Pair<String, String>>(), s.defaults) {
         value = withContext(Dispatchers.IO) {
             listOf(Chooser.CALENDAR to Intent.CATEGORY_APP_CALENDAR, Chooser.STORE to Intent.CATEGORY_APP_MARKET, Chooser.BROWSER to Intent.CATEGORY_APP_BROWSER).mapNotNull { (k, cat) ->
                 Chooser.savedLabel(ctx, k, Intent(Intent.ACTION_MAIN).addCategory(cat))?.let { k to it }
+            } + s.defaults.filterKeys { Chooser.guarded(it) }.mapNotNull { (k, pkg) ->
+                // Gemerkt in der eigenen Auswahl statt der von Android (Websuche, Dateien, Kontakte, Kamera, Assistent)
+                runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull()?.let { k to it }
             }
         }
     }.value
@@ -1393,7 +1396,8 @@ private fun GesturesPage() {
         for ((k, name) in saved) Nav(Ic.Refresh, when (k) {
             Chooser.CALENDAR -> t("Kalender: immer $name", "Calendar: always $name")
             Chooser.STORE -> t("App-Store: immer $name", "App store: always $name")
-            else -> t("Browser: immer $name", "Browser: always $name")
+            Chooser.BROWSER -> t("Browser: immer $name", "Browser: always $name")
+            else -> Chooser.guardedLabel(k) + t(": immer $name", ": always $name")
         },
             t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(k, null) }
     }

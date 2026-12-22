@@ -257,10 +257,7 @@ object Chooser {
         val pm = ctx.packageManager
         val px = (40 * ctx.resources.displayMetrics.density).toInt()
         // Geschützte ausgeblendete Apps erscheinen auch hier nicht (etwa ein zweiter App-Store)
-        val hidden = if (!hiddenLocked()) emptySet() else runCatching {
-            val me = Apps.serial(Apps.myUser)
-            hiddenPackages(Apps.list.value.map { it.key }, Store.settings.value.hidden).filter { it.endsWith("#$me") }.map { it.substringBefore('#') }.toSet()
-        }.getOrDefault(emptySet())
+        val hidden = if (!hiddenLocked()) emptySet() else lockedPackages()
         // Startseiten einer Art (Kalender, Store, Browser) tragen meist keine Standard-Kategorie: dort nicht danach filtern
         val flags = if (intent.action == Intent.ACTION_MAIN) 0 else PackageManager.MATCH_DEFAULT_ONLY
         return runCatching { pm.queryIntentActivities(intent, flags) }.getOrDefault(emptyList())
@@ -296,6 +293,48 @@ object Chooser {
                     shown.isEmpty() -> if (fallback == null || !Actions.open(ctx, fallback)) Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found"))
                     else -> ask.value = Ask(key, title, intent, shown)
                 }
+            }
+        }
+    }
+
+    /** Schlüssel von [openGuarded]: ihre gemerkte Wahl lässt sich in den Einstellungen (Gesten) zurücksetzen. */
+    fun guarded(key: String) = key in setOf("websearch", "contact", "camera", "assistant") || key.startsWith("file:")
+
+    fun guardedLabel(key: String) = when (key) {
+        "websearch" -> t("Websuche", "Web search")
+        "contact" -> t("Kontakte", "Contacts")
+        "camera" -> t("Kamera", "Camera")
+        "assistant" -> t("Assistent", "Assistant")
+        "file:image" -> t("Bilder", "Images")
+        "file:video" -> t("Videos", "Videos")
+        "file:audio" -> t("Musik", "Music")
+        else -> t("Dateien", "Files")
+    }
+
+    /** Pakete geschützter ausgeblendeter Apps im eigenen Profil (nur gesperrt von Belang). */
+    private fun lockedPackages(): Set<String> = runCatching {
+        val me = Apps.serial(Apps.myUser)
+        hiddenPackages(Apps.list.value.map { it.key }, Store.settings.value.hidden).filter { it.endsWith("#$me") }.map { it.substringBefore('#') }.toSet()
+    }.getOrDefault(emptySet())
+
+    /**
+     * Wie [Actions.open] (Standard-App von Android, sonst deren Auswahl), außer die Auswahl von Android zeigte eine geschützte App:
+     * dann die eigene Auswahl ohne sie. Kein Treffer: [fallback], sonst [none].
+     */
+    fun openGuarded(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null, none: () -> Unit) {
+        fun plain() { if (!Actions.open(ctx, intent) && (fallback == null || !Actions.open(ctx, fallback))) none() }
+        if (!hiddenLocked()) return plain()
+        val main = Handler(Looper.getMainLooper())
+        kotlin.concurrent.thread(name = "gimbo-chooser") {
+            val pm = ctx.packageManager
+            val blocked = lockedPackages()
+            val all = runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList()).map { it.activityInfo.packageName }
+            // Fest gewählte Standard-App (die Auswahl von Android selbst gehört zu keinem der Treffer)
+            val def = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
+            val direct = all.none { it in blocked } || (def != null && def in all && def !in blocked)
+            main.post {
+                if ((ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post
+                if (direct) plain() else open(ctx, key, title, intent, fallback)
             }
         }
     }

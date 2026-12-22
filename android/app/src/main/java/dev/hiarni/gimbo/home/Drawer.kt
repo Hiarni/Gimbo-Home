@@ -806,8 +806,9 @@ private fun Letters(
 
 fun webSearch(ctx: android.content.Context, q: String) {
     if (q.isBlank()) return
-    if (Actions.open(ctx, Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q))) return
-    Actions.open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(q))))
+    // Über die eigene Auswahl, falls die von Android eine geschützte App zeigte
+    Chooser.openGuarded(ctx, "websearch", t("Im Web suchen", "Search the web"), Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q),
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(q)))) { }
 }
 
 /** Neue Reihenfolge [shown] übernehmen; Schlüssel aus [old], die gerade fehlen (ausgeblendet, Profil pausiert), bleiben hinter ihrem bisherigen Vorgänger. */

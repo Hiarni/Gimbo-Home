@@ -57,9 +57,14 @@ fun pinTargets(s: Settings, items: List<Item>): Map<Pair<String, Long>, Set<Stri
     return out
 }
 
-/** Paket und Profil („pkg#serial“), deren App-Einträge alle ausgeblendet sind: ihre Verknüpfungen gelten als ausgeblendet. */
+/**
+ * Paket und Profil („pkg#serial“), deren App-Einträge alle ausgeblendet sind: ihre Verknüpfungen gelten als ausgeblendet.
+ * App-Liste noch nicht geladen (gleich nach dem Start): jedes Paket mit einem ausgeblendeten Eintrag, lieber zu viel sperren.
+ */
 fun hiddenPackages(appKeys: List<String>, hidden: Set<String>): Set<String> =
-    if (hidden.isEmpty()) emptySet() else appKeys.groupBy { it.substringBefore('/') + "#" + it.substringAfterLast('#') }.filterValues { l -> l.all { it in hidden } }.keys
+    if (hidden.isEmpty()) emptySet()
+    else if (appKeys.isEmpty()) hidden.mapTo(HashSet()) { it.substringBefore('/') + "#" + it.substringAfterLast('#') }
+    else appKeys.groupBy { it.substringBefore('/') + "#" + it.substringAfterLast('#') }.filterValues { l -> l.all { it in hidden } }.keys
 
 /** Alle App-Schlüssel („Paket/Klasse#Profil“), auf die die Einstellungen zeigen (Namen, Symbole, Ausblenden, Reihenfolge, Gruppen, Gesten, Knöpfe). */
 fun Settings.appKeys(): Set<String> = buildSet {
