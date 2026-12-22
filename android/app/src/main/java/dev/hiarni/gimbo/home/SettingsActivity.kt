@@ -142,19 +142,16 @@ class SettingsActivity : ComponentActivity() {
 
     /** „Installieren“ aus der Benachrichtigung; war die App inzwischen beendet, erst neu bei GitHub fragen. */
     private fun installFrom(i: Intent?) {
-        // Nur unsere eigene Benachrichtigung darf das Update anstoßen
-        val token = runCatching { i?.getStringExtra("install") }.getOrNull() ?: return
+        // Nur unsere eigene Benachrichtigung darf das Update anstoßen, und nur beim Antippen: öffnet man die Einstellungen später aus
+        // „Letzte Apps“, liefert Android den alten Aufruf samt Token noch einmal
+        if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val token = runCatching { i.getStringExtra("install") }.getOrNull() ?: return
         if (token != HomeActivity.installToken(this)) return
-        i?.removeExtra("install")
+        i.removeExtra("install")
         runCatching { androidx.core.app.NotificationManagerCompat.from(this).cancel(HomeActivity.UPDATE_ID) }
         val app = applicationContext
-        thread(name = "gimbo-update") {
-            if (Updater.state !is UpdateState.Available) Updater.check(app)
-            // Lief gerade schon eine Prüfung (Start des Launchers), deren Ergebnis abwarten
-            var waited = 0
-            while (Updater.state == UpdateState.Checking && waited < 20_000) { Thread.sleep(150); waited += 150 }
-            Updater.install(app)
-        }
+        // Fragt vor dem Laden selbst neu bei GitHub (auch, wenn die App inzwischen beendet war)
+        thread(name = "gimbo-update") { Updater.install(app) }
     }
 
     override fun onResume() {

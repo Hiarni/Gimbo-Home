@@ -2325,4 +2325,17 @@ class AusbauTest {
         assertTrue(st.contains("it.isChangingConfigurations || it.isDestroyed } != true) foreign = null"))
         assertTrue(st.contains("Store.restore(data, onboarded = Store.settings.value.onboarded)"))
     }
+
+    /** Updater: fragt vor jedem Installieren neu, nennt den Grund einer Ablehnung, ignoriert alte Aufrufe aus „Letzte Apps“. */
+    @Test fun updaterFrischUndGruende() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val u = src("Updater.kt")
+        val inst = u.substringAfter("fun install(ctx: Context) {").substringBefore("private fun installNow")
+        assertTrue(inst.indexOf("check(ctx)") in 1 until inst.indexOf("installNow(ctx)"))
+        assertTrue(u.contains("state = UpdateState.Failed(failure(intent.getIntExtra(PackageInstaller.EXTRA_STATUS"))
+        assertFalse(Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_STORAGE) == Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED))
+        assertFalse(Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT) == Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE))
+        val st = src("SettingsActivity.kt")
+        assertTrue(st.contains("if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return"))
+    }
 }

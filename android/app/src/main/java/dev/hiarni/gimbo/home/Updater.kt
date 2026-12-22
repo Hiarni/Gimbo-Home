@@ -101,7 +101,14 @@ object Updater {
     /** Laden, prüfen, an Androids Installer geben (blockiert; im Thread aufrufen). */
     fun install(ctx: Context) {
         if (!installing.compareAndSet(false, true)) return
-        try { installNow(ctx) } finally { installing.set(false) }
+        try {
+            // Die gemerkte Release-Angabe kann veraltet sein (der Launcher läuft tagelang, das alte Release samt Datei ist inzwischen
+            // gelöscht): erst neu fragen. Ohne Netz bleibt die bisherige Angabe; läuft schon eine Prüfung, deren Ergebnis abwarten
+            var waited = 0
+            while (state == UpdateState.Checking && waited < 20_000) { Thread.sleep(150); waited += 150 }
+            check(ctx)
+            installNow(ctx)
+        } finally { installing.set(false) }
     }
 
     private fun installNow(ctx: Context) {
@@ -275,6 +282,18 @@ object Updater {
         }
     }
 
+    /** Grund einer abgelehnten Installation in Worten: nicht jeder Fehler ist ein Abbruch durch den Nutzer. */
+    internal fun failure(status: Int): String = when (status) {
+        PackageInstaller.STATUS_FAILURE_ABORTED -> t("Installation abgebrochen", "Installation cancelled")
+        PackageInstaller.STATUS_FAILURE_STORAGE -> t("Zu wenig Speicher für das Update", "Not enough storage for the update")
+        // Etwa eine selbst gebaute App mit anderem Schlüssel: Android ersetzt sie nicht
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> t("Passt nicht zur installierten App (andere Signatur): bitte von GitHub neu installieren",
+            "Doesn't match the installed app (different signature): please reinstall from GitHub")
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> t("Das Update passt nicht zu diesem Gerät", "The update isn't compatible with this device")
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> t("Vom System blockiert", "Blocked by the system")
+        else -> t("Installation fehlgeschlagen", "Installation failed")
+    }
+
     /** Rückmeldung des Installers: Bestätigung öffnen oder Fehler zeigen. Erfolg beendet die App ohnehin (neue Version startet). */
     class UpdateReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
@@ -289,7 +308,7 @@ object Updater {
                         else UpdateState.Failed(t("Bestätigung ließ sich nicht öffnen", "Couldn't open the confirmation"), info)
                 }
                 PackageInstaller.STATUS_SUCCESS -> Unit
-                else -> state = UpdateState.Failed(t("Installation abgebrochen", "Installation cancelled"), infoOf(state))
+                else -> state = UpdateState.Failed(failure(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)), infoOf(state))
             }
         }
     }
