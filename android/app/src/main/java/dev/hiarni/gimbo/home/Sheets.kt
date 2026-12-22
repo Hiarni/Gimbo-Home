@@ -322,11 +322,14 @@ object Chooser {
      * dann die eigene Auswahl ohne sie. Kein Treffer: [fallback], sonst [none].
      */
     fun openGuarded(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null, none: () -> Unit) {
-        if (!hiddenLocked()) { if (!Actions.open(ctx, intent) && (fallback == null || !Actions.open(ctx, fallback))) none(); return }
+        // Gemerkte Wahl („Immer“ in der eigenen Auswahl): gilt, solange die App da und nicht gesperrt ist, auch ohne Sperre
+        val saved = Store.settings.value.defaults[key]
+        val locked = hiddenLocked()
+        if (!locked && saved == null) { if (!Actions.open(ctx, intent) && (fallback == null || !Actions.open(ctx, fallback))) none(); return }
         val main = Handler(Looper.getMainLooper())
         kotlin.concurrent.thread(name = "gimbo-chooser") {
             val pm = ctx.packageManager
-            val blocked = lockedPackages()
+            val blocked = if (locked) lockedPackages() else emptySet()
             val all = runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList()).map { it.activityInfo.packageName }
             // Fest gewählte Standard-App (die Auswahl von Android selbst gehört zu keinem der Treffer)
             val def = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
@@ -336,6 +339,7 @@ object Chooser {
                 // Ersatz (DuckDuckGo, Sprachbefehl) ebenso geschützt öffnen, nie direkt über die Auswahl von Android
                 fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none) else none()
                 when {
+                    saved != null && saved in usable -> open(ctx, key, title, intent)
                     // Nichts Sichtbares (geschützte Apps sind immer sichtbar): wie bisher versuchen, dann der Ersatz
                     all.isEmpty() -> if (!Actions.open(ctx, intent)) other()
                     usable.isEmpty() -> other()

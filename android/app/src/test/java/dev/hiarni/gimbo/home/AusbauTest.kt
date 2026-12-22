@@ -2230,7 +2230,7 @@ class AusbauTest {
         assertFalse(rec.contains("removeCallbacks(save)"))
         assertTrue(rec.contains("if (dirty) return"))
         // Vorschau der Ordnerbreite rechnet mit der echten Bildschirmbreite
-        assertTrue(src("SettingsActivity.kt").contains("val k = w / androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp"))
+        assertTrue(src("SettingsActivity.kt").contains("val k = w / screen.coerceAtLeast(1f)"))
         assertFalse(src("SettingsActivity.kt").contains("val k = w / 400f"))
         // Geborgte Symbole direkt an Elementen frischen sich nach dem Update ihres Pakets auf
         assertTrue(src("Icons.kt").contains("val onItems = Store.items.value.any { borrowed(it.icon) }"))
@@ -2274,5 +2274,28 @@ class AusbauTest {
             home.contains("if (full) { Apps.toast(ctx, t(\"Kein Platz\", \"No room\")); return }\r\n    if (fromFolder) state.folder = null"))
         assertTrue(home.contains("if (d.fromDrawer && d.item.pkg.isNotEmpty() && Apps.list.value.none { it.pkg == d.item.pkg && it.serial == d.item.user }) return"))
         assertTrue(src("PinActivity.kt").contains("t(\"Liegt schon auf dem Startbildschirm\", \"Already on the home screen\")"))
+    }
+
+    @Test fun sucheTrefferUndAuswahl() {
+        // Daten mit Bindestrich sind keine Rechnung, große Zahlen weiter schon
+        assertNull(Calc.eval("22-12-2024"))
+        assertNull(Calc.eval("12-22-2024"))
+        assertNotNull(Calc.eval("100-20-5"))
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val f = src("Finder.kt")
+        // Dateien nach Trefferart, erst dann Vorschaubilder
+        assertTrue(f.contains("return rows.sortedBy { Search.rank(it.name, q)"))
+        // Verlassen bricht laufende Abfragen ab
+        assertTrue(f.contains("try { work.await() } finally { signal.cancel() }"))
+        // Filter Verknüpfungen nur als Standard-Startbildschirm, Store-Zeile kennt die Sperre
+        assertTrue(f.contains("if (s.searchShortcuts && shortcutsOk.value) add(SHORTCUTS)"))
+        assertTrue(f.contains("Store.settings.value.hidden.hashCode()) * 2 + if (hiddenLocked()) 1 else 0"))
+        // Nur noch angeheftete Verknüpfungen, die nicht mehr liegen, sind keine Treffer
+        assertTrue(f.contains("(!it.onlyPinned || placed[it.pkg to it.serial]?.contains(it.id) == true)"))
+        assertTrue(f.contains("{ noApp(ctx) }") && src("Drawer.kt").contains("{ noApp(ctx) }"))
+        // „Immer“ gilt auch ohne Sperre und mit sichtbaren Apps
+        val sh = src("Sheets.kt")
+        assertTrue(sh.contains("if (!locked && saved == null)"))
+        assertTrue(sh.contains("saved != null && saved in usable -> open(ctx, key, title, intent)"))
     }
 }

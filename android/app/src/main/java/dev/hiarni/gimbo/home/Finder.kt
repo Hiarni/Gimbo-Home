@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -58,9 +59,9 @@ object Calc {
     // Kein „:“: „12:30“ ist eine Uhrzeit, keine Rechnung
     private val EXPR_CHARS = Regex("^[0-9.,+\\-*/^()%\\s×÷x]+$")
 
-    /** „12/24/2025“, „3/4/25“: Tag und Monat in beliebiger Reihenfolge; „60/3/10“ bleibt eine Rechnung. */
+    /** „12/24/2025“, „3/4/25“, „22-12-2024“: Tag und Monat in beliebiger Reihenfolge; „60/3/10“ und „100-20-5“ bleiben Rechnungen. */
     private fun slashDate(t: String): Boolean {
-        val (a, b) = Regex("(\\d{1,2})/(\\d{1,2})/(\\d{2,4})").matchEntire(t)?.destructured ?: return false
+        val (a, b) = Regex("(\\d{1,2})([-/])(\\d{1,2})\\2(\\d{2,4})").matchEntire(t)?.destructured?.let { it.component1() to it.component3() } ?: return false
         val x = a.toInt()
         val y = b.toInt()
         return x in 1..31 && y in 1..31 && minOf(x, y) <= 12
@@ -279,7 +280,8 @@ object ContactSearch {
 /** Verknüpfungen aller Apps; einmal geladen, solange die Suche offen ist (höchstens eine halbe Minute alt). */
 object ShortcutSearch {
     /** [cls]: Aktivität, zu der die Verknüpfung gehört (null: unbekannt); [app]: Name der App zum Anzeigen. */
-    class Hit(val pkg: String, val id: String, val serial: Long, val label: String, val cls: String?, val app: String = "")
+    /** [onlyPinned]: weder dynamisch noch fest in der App, nur angeheftet; zählt nur, solange sie wirklich auf dem Startbildschirm liegt. */
+    class Hit(val pkg: String, val id: String, val serial: Long, val label: String, val cls: String?, val app: String = "", val onlyPinned: Boolean = false)
 
     @Volatile private var cache: Pair<Long, List<Hit>>? = null
     @Volatile private var stampOf = 0L
@@ -290,7 +292,8 @@ object ShortcutSearch {
         // Gilt höchstens 30 s und nur, solange sich weder Verknüpfungen noch Apps geändert haben
         val stamp = Apps.shortcutsVersion.intValue.toLong() * 31 + System.identityHashCode(Apps.list.value)
         val all = cache?.takeIf { now - it.first < 30_000 && stampOf == stamp }?.second ?: Apps.allShortcuts(pinned = true).map { sc ->
-            Hit(sc.`package`, sc.id, Apps.serial(sc.userHandle), sc.shortLabel.toString(), sc.activity?.className)
+            Hit(sc.`package`, sc.id, Apps.serial(sc.userHandle), sc.shortLabel.toString(), sc.activity?.className,
+                onlyPinned = sc.isPinned && !sc.isDynamic && !sc.isDeclaredInManifest)
         }.also { cache = now to it; stampOf = stamp }
         // Verknüpfungen ausgeblendeter Apps nur, wenn die Suche Ausgeblendete finden darf (nie bei geschützter Liste)
         val s = Store.settings.value
@@ -298,7 +301,10 @@ object ShortcutSearch {
         val block = if (open) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
         // Auch einzeln geschützte Startsymbole eines Pakets, das noch andere hat: deren eigene Verknüpfungen bleiben weg
         val own = if (open) emptySet() else s.hidden
-        return Search.filter(all.filter { "${it.pkg}#${it.serial}" !in block && "${it.pkg}/${it.cls}#${it.serial}" !in own }, query) { it.label }.take(max)
+        // Nur angeheftete, die nicht mehr auf dem Startbildschirm liegen (eine Sicherung hält sie noch angeheftet): keine Treffer mehr
+        val placed = pinTargets(s, Store.items.value)
+        return Search.filter(all.filter { "${it.pkg}#${it.serial}" !in block && "${it.pkg}/${it.cls}#${it.serial}" !in own &&
+            (!it.onlyPinned || placed[it.pkg to it.serial]?.contains(it.id) == true) }, query) { it.label }.take(max)
             // Name erst jetzt: er hängt an der Sperre (gesperrt nie der eines geschützten Eintrags)
             .map { Hit(it.pkg, it.id, it.serial, it.label, it.cls, Apps.entryOf(it.pkg, it.serial, it.cls)?.let(Apps::label) ?: it.pkg) }
     }
@@ -327,6 +333,9 @@ object FileSearch {
     /** Installationsdateien bleiben draußen: geöffnet ginge die Installation mit dem Installationsrecht von Gimbo Home (für eigene Updates) ohne Rückfrage zur Quelle. */
     private const val APK = "application/vnd.android.package-archive"
 
+    /** So viele Zeilen werden gelesen und nach Trefferart sortiert, bevor die besten gezeigt werden. */
+    private const val SCAN = 60
+
     fun find(ctx: Context, query: String, max: Int = 5, signal: android.os.CancellationSignal? = null): List<Hit> {
         val q = query.trim()
         if (q.length < 2 || !allowed(ctx)) return emptyList()
@@ -338,25 +347,29 @@ object FileSearch {
         fun like(v: String) = "%" + v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         // LIKE ignoriert Groß/Klein nur bei A–Z: Umlaute klein, groß und mit großem Anfang einzeln fragen
         val forms = listOf(q.lowercase(), q.uppercase(), q.lowercase().replaceFirstChar { it.uppercaseChar() }, q).distinct().map(::like)
-        val out = ArrayList<Hit>()
+        class Row(val name: String, val uri: Uri, val type: String, val path: String)
+        val rows = ArrayList<Row>()
         runCatching {
             // Ordner haben keine Art; versteckte Dateien (Punkt am Anfang) bleiben draußen
             ctx.contentResolver.query(files, arrayOf(android.provider.BaseColumns._ID, name, mime, path),
                 "(" + forms.joinToString(" OR ") { "$name LIKE ? ESCAPE '\\'" } + ") AND $mime IS NOT NULL AND $mime != '$APK' AND $name NOT LIKE '.%'", forms.toTypedArray(),
                 android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC", signal)?.use { c ->
-                while (c.moveToNext() && out.size < max && signal?.isCanceled != true) {
+                // Mehr lesen als gezeigt wird (ohne Vorschau, das ist billig): dann zählt die Trefferart, nicht nur das Datum
+                while (c.moveToNext() && rows.size < SCAN && signal?.isCanceled != true) {
                     val n = c.getString(1) ?: continue
                     val p = c.getString(3).orEmpty().let { if (android.os.Build.VERSION.SDK_INT >= 29) it else it.substringBeforeLast('/').substringAfter("/0/") }
-                    val uri = android.content.ContentUris.withAppendedId(files, c.getLong(0))
-                    val type = c.getString(2) ?: "*/*"
-                    // Vorschau für Bilder, Videos und Musik (Albumbild); das System hält sie ohnehin bereit
-                    val small = if (android.os.Build.VERSION.SDK_INT >= 29 && (type.startsWith("image/") || type.startsWith("video/") || type.startsWith("audio/")))
-                        runCatching { ctx.contentResolver.loadThumbnail(uri, android.util.Size(96, 96), signal).asImageBitmap() }.getOrNull() else null
-                    out += Hit(n.take(80), uri, type, p.trimEnd('/').take(60), small)
+                    rows += Row(n, android.content.ContentUris.withAppendedId(files, c.getLong(0)), c.getString(2) ?: "*/*", p)
                 }
             }
         }
-        return out
+        // Name beginnt mit der Eingabe vor Wortanfang vor irgendwo; innerhalb gleich gut bleibt das neueste vorn (stabil sortiert)
+        return rows.sortedBy { Search.rank(it.name, q).let { r -> if (r < 0) 3 else r } }.take(max).map { r ->
+            // Vorschau für Bilder, Videos und Musik (Albumbild); das System hält sie ohnehin bereit
+            val small = if (signal?.isCanceled != true && android.os.Build.VERSION.SDK_INT >= 29 &&
+                (r.type.startsWith("image/") || r.type.startsWith("video/") || r.type.startsWith("audio/")))
+                runCatching { ctx.contentResolver.loadThumbnail(r.uri, android.util.Size(96, 96), signal).asImageBitmap() }.getOrNull() else null
+            Hit(r.name.take(80), r.uri, r.type, r.path.trimEnd('/').take(60), small)
+        }
     }
 
     fun open(ctx: Context, f: Hit) {
@@ -374,11 +387,14 @@ private fun thumb(ctx: Context, uri: Uri): androidx.compose.ui.graphics.ImageBit
 object SearchScope {
     private val contactsOk = androidx.compose.runtime.mutableStateOf(true)
     private val filesOk = androidx.compose.runtime.mutableStateOf(true)
+    private val shortcutsOk = androidx.compose.runtime.mutableStateOf(true)
 
     /** Erlaubnisse neu bestimmen, bei jeder Rückkehr zum Startbildschirm (im Hintergrund aufrufen). */
     fun refresh(ctx: Context) {
         contactsOk.value = runCatching { ContactSearch.allowed(ctx) }.getOrDefault(true)
         filesOk.value = runCatching { FileSearch.allowed(ctx) }.getOrDefault(true)
+        // Verknüpfungen anderer Apps liest nur der Standard-Startbildschirm
+        shortcutsOk.value = Apps.canShortcuts()
     }
     const val ALL = ""
     const val APPS = "apps"
@@ -391,7 +407,7 @@ object SearchScope {
     /** Nur die eingeschalteten Arten. */
     fun available(s: Settings) = buildList {
         add(ALL); add(APPS)
-        if (s.searchShortcuts) add(SHORTCUTS)
+        if (s.searchShortcuts && shortcutsOk.value) add(SHORTCUTS)
         if (s.searchFolders) add(FOLDERS)
         // Ohne Erlaubnis (später entzogen) fände der Filter nie etwas; gemerkt statt bei jedem Tastendruck gefragt
         if (s.searchContacts && contactsOk.value) add(CONTACTS)
@@ -543,8 +559,8 @@ internal fun rememberSearchFound(query: String, state: HomeState): Found {
         val max = if (many) 30 else 0
         // Eine neue Suche bricht die vorige ab (Datenbank und Vorschaubilder), sonst stauen sich Abfragen beim Tippen
         val signal = SearchWork.next()
-        value = withContext(Dispatchers.IO) {
-            Found(
+        value = kotlinx.coroutines.coroutineScope {
+            val work = async(Dispatchers.IO) { Found(
                 scope = only,
                 store = s.searchStore && !many && storeAvailable(ctx),
                 folders = if (!s.searchFolders || !wants(SearchScope.FOLDERS) || query.trim().length < 2) emptyList()
@@ -552,7 +568,9 @@ internal fun rememberSearchFound(query: String, state: HomeState): Found {
                 shortcuts = if (s.searchShortcuts && wants(SearchScope.SHORTCUTS)) ShortcutSearch.find(query, maxOf(max, 4)) else emptyList(),
                 contacts = if (s.searchContacts && wants(SearchScope.CONTACTS)) ContactSearch.find(ctx, query, maxOf(max, 4), signal) else emptyList(),
                 files = if (s.searchFiles && wants(SearchScope.FILES)) FileSearch.find(ctx, query, maxOf(max, 5), signal) else emptyList(),
-            )
+            ) }
+            // Suche verlassen oder neue Eingabe: Abfrage und Vorschaubilder gleich abbrechen, nicht erst fertig laden und wegwerfen
+            try { work.await() } finally { signal.cancel() }
         }
     }
     return found
@@ -597,7 +615,7 @@ private fun SearchSections(query: String, found: Found, pages: List<SettingsSear
         if (found.contacts.isNotEmpty()) Section(t("Kontakte", "Contacts"), text) {
             for (c in found.contacts) key(c.uri) { ExtraRow(Ic.Person, highlight(c.name, query), t("Kontakt", "Contact"), text, initial = c.name.firstOrNull()?.uppercaseChar(),
                 image = c.photo?.let { p -> { androidx.compose.foundation.Image(p, null, Modifier.size(36.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop) } }) {
-                Chooser.openGuarded(ctx, "contact", t("Kontakt öffnen", "Open contact"), Intent(Intent.ACTION_VIEW, c.uri)) { }
+                Chooser.openGuarded(ctx, "contact", t("Kontakt öffnen", "Open contact"), Intent(Intent.ACTION_VIEW, c.uri)) { noApp(ctx) }
             } }
         }
         if (found.files.isNotEmpty()) Section(t("Dateien", "Files"), text) {
@@ -633,7 +651,8 @@ private object SearchWork {
 @Volatile private var storeKnown: Pair<Int, Boolean>? = null
 
 private fun storeAvailable(ctx: Context): Boolean {
-    val key = System.identityHashCode(Apps.list.value)
+    // Auch Ausblenden und Sperre: die Auswahl lässt geschützte Stores weg
+    val key = (System.identityHashCode(Apps.list.value) * 31 + Store.settings.value.hidden.hashCode()) * 2 + if (hiddenLocked()) 1 else 0
     storeKnown?.takeIf { it.first == key }?.let { return it.second }
     return Chooser.options(ctx, storeSearch("x")).isNotEmpty().also { storeKnown = key to it }
 }

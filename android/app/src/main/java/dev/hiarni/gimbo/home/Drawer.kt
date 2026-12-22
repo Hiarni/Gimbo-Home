@@ -869,8 +869,11 @@ fun webSearch(ctx: android.content.Context, q: String) {
     if (q.isBlank()) return
     // Über die eigene Auswahl, falls die von Android eine geschützte App zeigte
     Chooser.openGuarded(ctx, "websearch", t("Im Web suchen", "Search the web"), Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q),
-        Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(q)))) { }
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(q)))) { noApp(ctx) }
 }
+
+/** Keine App kann das öffnen (kein Browser, keine Kontakte-App): sagen, statt dass der Tipp nichts tut. */
+fun noApp(ctx: android.content.Context) = Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found"))
 
 /** Neue Reihenfolge [shown] übernehmen; Schlüssel aus [old], die gerade fehlen (ausgeblendet, Profil pausiert), bleiben hinter ihrem bisherigen Vorgänger. */
 fun mergeOrder(old: List<String>, shown: List<String>): List<String> {
