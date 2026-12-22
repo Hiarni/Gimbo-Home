@@ -78,7 +78,7 @@ class HomeState {
     /** Widget, dessen Rand gerade eingestellt wird. */
     var widgetPad by mutableStateOf<Long?>(null)
     /** Ordner mit Inhalt auf „Entfernen“ gezogen: erst nachfragen. */
-    var removeFolder by mutableStateOf<Long?>(null)
+    var removeFolder by mutableStateOf<Item?>(null)
     var widgets by mutableStateOf(false)
     /** Eigene Reihenfolge der App-Übersicht wird gerade bearbeitet. */
     var drawerEdit by mutableStateOf(false)

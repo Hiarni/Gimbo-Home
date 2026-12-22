@@ -1448,7 +1448,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val home = src("Home.kt")
         assertFalse(home.contains("p.y < state.geo.barBottom"))
-        assertTrue(home.contains("Layout.children(Store.items.value, d.item.id).isNotEmpty()) state.removeFolder = d.item.id"))
+        assertTrue(Regex("isNotEmpty\\(\\)\\) state\\.removeFolder = d\\.item\\s").containsMatchIn(home))
         assertTrue(home.contains("own = if (up) hit?.takeIf { it.kind == Kind.FOLDER && it.cover }?.let { OPEN_FOLDER } ?: hit?.swipe"))
         val ov = src("Overlays.kt")
         assertTrue(ov.contains("if (entries.isEmpty() && target == null)"))
@@ -2035,5 +2035,15 @@ class AusbauTest {
         // Zwei belegte Seiten ergeben zwei Seiten
         val a = { id: Long, p: Int -> Item(id, Kind.APP, DESKTOP, p, 0, 0, pkg = "a$id", cls = "a$id.M") }
         assertEquals(2, Layout.pages(listOf(a(1, 0), a(2, 1))))
+    }
+
+    @Test fun ordnerRueckfrageGenauDieser() {
+        val o = java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText()
+        assertTrue(o.contains("Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label }"))
+        assertTrue(o.contains("if (asked != null && folder == null) state.removeFolder = null"))
+        assertFalse(o.contains("state.removeFolder?.let { id -> Store.items.value.firstOrNull { it.id == id } }"))
+        // Nach dem Laden einer Sicherung: gleiche Nummer, aber ein Symbol, kein Ordner
+        val f = Item(7, Kind.FOLDER, DESKTOP, 0, 0, 0, label = "Spiele")
+        assertFalse(Layout.same(Item(7, Kind.APP, DESKTOP, 0, 0, 0, pkg = "a", cls = "a.M"), f))
     }
 }

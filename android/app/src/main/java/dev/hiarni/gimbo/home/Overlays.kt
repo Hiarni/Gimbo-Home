@@ -806,7 +806,11 @@ fun Dialogs(state: HomeState) {
         state.pickGroup?.let { g -> GroupAppsDialog(g) { state.pickGroup = null } }
         state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
         // Ein Ordner nimmt beim Entfernen seinen ganzen Inhalt mit: wie beim Entfernen einer Seite erst fragen
-        state.removeFolder?.let { id -> Store.items.value.firstOrNull { it.id == id } }?.let { f ->
+        // Genau dieser Ordner: nach dem Laden einer Sicherung kann seine Nummer ein anderes Element sein. Dann nichts löschen, Rückfrage zu
+        val asked = state.removeFolder
+        val folder = asked?.let { a -> Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label } }
+        androidx.compose.runtime.LaunchedEffect(asked, folder == null) { if (asked != null && folder == null) state.removeFolder = null }
+        folder?.let { f ->
             val name = f.label?.takeIf { it.isNotBlank() } ?: t("Ordner", "Folder")
             GimboDialog(
                 onDismissRequest = { state.removeFolder = null },
