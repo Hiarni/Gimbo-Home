@@ -390,7 +390,7 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                     items(Glyphs.ALL, key = { it.first }) { (name, vec) ->
                         Box(Modifier.padding(5.dp).size(42.dp).clip(shape).background(Color(bg)).clickable { onPick(Glyphs.spec(name, color, style)) },
                             contentAlignment = Alignment.Center) {
-                            Icon(vec, name, tint = Color(fg), modifier = Modifier.size(23.dp))
+                            Icon(vec, Glyphs.spokenName(name), tint = Color(fg), modifier = Modifier.size(23.dp))
                         }
                     }
                 }
@@ -416,7 +416,7 @@ fun ButtonGlyphPicker(current: String?, onDismiss: () -> Unit, onPick: (String?)
                         Modifier.padding(4.dp).size(40.dp).clip(CircleShape).background(if (on) c.primary.copy(alpha = 0.14f) else Color.Transparent)
                             .border(1.dp, if (on) c.primary else Color.Transparent, CircleShape).clickable { onPick(name) },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(vec, name, tint = if (on) c.primary else c.onSurface, modifier = Modifier.size(22.dp)) }
+                    ) { Icon(vec, Glyphs.spokenName(name), tint = if (on) c.primary else c.onSurface, modifier = Modifier.size(22.dp)) }
                 }
             }
         },

@@ -46,6 +46,8 @@ class Geometry {
     var cellH = 1f
     /** Rasterzellen je Symbol (2 im Halbraster). */
     var unit = 1
+    /** Ob das Raster gerade Namen zeigt (fehlt der Platz, nicht): das gezogene Symbol rechnet seine Größe genauso. */
+    var labels = true
     var barBottom = 0f
     /**
      * Bis hierhin gilt ein Finger als über der Leiste: höchstens bis zur Mitte der ersten Symbolreihe, sonst verdeckte die Leiste

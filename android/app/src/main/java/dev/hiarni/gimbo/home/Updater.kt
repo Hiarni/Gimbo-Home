@@ -105,6 +105,8 @@ object Updater {
     }
 
     private fun installNow(ctx: Context) {
+        // Das Installieren beendet den Prozess: gesammelte App-Starts vorher speichern
+        Usage.flush()
         val info = infoOf(state) ?: return
         if (state is UpdateState.Downloading || state is UpdateState.Installing) return
         if (!info.signed) {

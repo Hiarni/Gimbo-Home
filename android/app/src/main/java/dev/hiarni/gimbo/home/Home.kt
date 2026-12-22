@@ -381,6 +381,7 @@ fun HomeScreen(state: HomeState) {
                 val cellH = maxHeight / s.grid.rows
                 // Passt unter das kleinste Symbol kein Name (Handy quer mit vielen Reihen): Namen weglassen, statt sie über die Reihe darunter zu legen
                 val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, density.fontScale)) * 0.82f >= 28f
+                state.geo.labels = labels
                 state.geo.cellW = with(density) { cellW.toPx() }
                 state.geo.cellH = with(density) { cellH.toPx() }
                 state.geo.unit = s.unit
@@ -1056,7 +1057,7 @@ private fun Ghost(state: HomeState, items: List<Item>) {
             } else {
                 val spec = remember(d.size, s.iconScale) {
                     val g = state.geo
-                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, s.labels, s, density.density, g.grid.width / density.density, density.fontScale)
+                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, g.labels, s, density.density, g.grid.width / density.density, density.fontScale)
                 }
                 // Stil und Marken wie an der Stelle, von der es kommt (Dock, Ordner): sonst wechselt das Symbol beim Ziehen sein Aussehen
                 androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides areaStyle(d.item, items, s)) {

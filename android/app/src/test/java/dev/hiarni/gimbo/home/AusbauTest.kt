@@ -2094,12 +2094,10 @@ class AusbauTest {
     @Test fun keinNeuaufbauOhneAenderung() {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val apps = src("Apps.kt")
-        // Gleiche App-Liste (z. B. nur pausiert): keine neue Liste, sonst baut der Startbildschirm samt Symbolen neu auf
-        assertTrue(apps.contains("if (sorted != old) list.value = sorted"))
         // Verknüpfungsnamen je Paket: eine Chat-App macht nicht alle ungültig
         assertTrue(apps.contains("scVersions.merge(pkg, 1, Int::plus)"))
         assertTrue(src("Actions.kt").contains("private fun labelStamp(pkg: String) = (Apps.shortcutVersion(pkg)"))
-        assertTrue(src("Icons.kt").contains("if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++"))
+        assertTrue(src("Icons.kt").contains("if (removed.isNotEmpty() || borrowers.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++"))
         // Widget-Info nicht bei jedem Drehen neu abfragen
         assertFalse(src("Views.kt").contains("remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }"))
     }
@@ -2183,8 +2181,21 @@ class AusbauTest {
         // TalkBack: Farben und Symbole mit Namen, Stile mit Auswahlzustand
         assertEquals("Blau", Glyphs.colorName("#4A68C9").let { if (it == "Blue") "Blau" else it })
         val e = src("Editing.kt")
-        assertTrue(e.contains("Icon(vec, name, tint = Color(fg), modifier = Modifier.size(23.dp))"))
+        assertTrue(e.contains("Icon(vec, Glyphs.spokenName(name), tint = Color(fg), modifier = Modifier.size(23.dp))"))
         assertTrue(e.contains(".semantics { contentDescription = color?.let(Glyphs::colorName) ?: t(\"Keine Farbe\", \"No color\") }"))
         assertTrue(s.contains("selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(k) }.padding(8.dp)"))
+    }
+
+    @Test fun nachpruefungRunde1() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        // App-Starts: höchstens 30 s ungespeichert, vor einem Update gespeichert
+        assertTrue(src("Apps.kt").contains("private const val RECORD_DELAY = 30_000L"))
+        assertTrue(src("Updater.kt").contains("Usage.flush()\n        val info = infoOf(state) ?: return") || src("Updater.kt").contains("Usage.flush()\r\n        val info = infoOf(state) ?: return"))
+        // Das gezogene Symbol rechnet mit denselben Namen wie das Raster
+        assertTrue(src("Home.kt").contains("state.geo.labels = labels"))
+        assertTrue(src("Home.kt").contains("g.cellH * g.unit / density.density, g.labels, s,"))
+        // TalkBack: jedes Gimbo-Symbol hat einen eigenen Namen
+        for ((name, _) in Glyphs.ALL) assertTrue(name, Glyphs.spokenName(name) != name)
+        assertFalse(src("SettingsActivity.kt").contains("keinen ständig laufenden Hintergrunddienst"))
     }
 }

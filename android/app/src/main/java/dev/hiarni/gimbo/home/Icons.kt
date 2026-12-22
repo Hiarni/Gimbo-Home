@@ -218,7 +218,8 @@ object Icons {
             k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
         }.map { cache.remove(it) }.let { removed ->
             // Nichts davon im Speicher und keine App dieses Pakets zu sehen: nichts neu zu zeichnen
-            if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++
+            // Auch bei Symbolen, die nur geborgt sind (aus diesem Icon-Paket, das selbst kein Startsymbol hat): ihr Bild kann noch angezeigt sein
+            if (removed.isNotEmpty() || borrowers.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++
         }
     }
 

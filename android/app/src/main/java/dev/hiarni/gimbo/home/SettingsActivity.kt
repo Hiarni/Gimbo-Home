@@ -1575,8 +1575,8 @@ private fun AccessPage(tick: Int) {
         Nav(Ic.Battery, t("Autostart erlauben", "Allow autostart"), t("Manche Hersteller beenden sonst den Markendienst", "Some makers otherwise stop the dot service")) { Actions.openAutostart(ctx) }
     }
     Note(t(
-        "Gimbo Home hat keinen ständig laufenden Hintergrunddienst (der Markendienst wird nur bei neuen Benachrichtigungen aktiv) und keinen Internetzugang außer der Update-Prüfung bei GitHub (alle 3 Stunden beim Öffnen, abschaltbar).",
-        "Gimbo Home runs no always-on background service (the dot service only wakes for new notifications) and uses the internet only for the update check on GitHub (every 3 hours when opened, can be turned off).",
+        "Gimbo Home läuft im Hintergrund nur über die Dienste, die du oben einschaltest (Marken, Bedienungshilfe); sie arbeiten nur bei neuen Benachrichtigungen bzw. deinen Gesten. Ins Internet geht nur die Update-Prüfung bei GitHub (alle 3 Stunden beim Öffnen, abschaltbar).",
+        "Gimbo Home only runs in the background through the services you turn on above (dots, accessibility); they only work on new notifications or your gestures. The internet is used only for the update check on GitHub (every 3 hours when opened, can be turned off).",
     ))
 }
 

@@ -163,8 +163,7 @@ object Apps {
             // Aktualisiert, während Gimbo Home nicht lief: das im Speicher gemerkte Symbol ist veraltet
             st.filter { (k, v) -> prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)
             val old = list.value
-            // Inhaltlich gleich (z. B. Apps nur pausiert): keine neue Liste, sonst baute alles, was sie liest, neu auf
-            if (sorted != old) list.value = sorted
+            list.value = sorted
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
@@ -526,10 +525,11 @@ object Usage {
     /** Ein Thread für alle Schreibvorgänge statt eines neuen je App-Start. */
     private val writer by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
     /**
-     * Ein App-Start schreibt nicht gleich: sonst schriebe jeder Start (mit fsync) die ganze Datei. Gesammelt wird bis zu 10 Minuten;
-     * gefährdet ist der Prozess erst, wenn Android Speicher zurückfordert, dann wird sofort gespeichert ([HomeApp.onTrimMemory]).
+     * Ein App-Start schreibt nicht gleich: sonst schriebe jeder Start (mit fsync) die ganze Datei. Gesammelt wird 30 s, so geht bei
+     * Neustart, Absturz oder eigenem Update höchstens das verloren; bei Speicherdruck ([HomeApp.onTrimMemory]) und vor dem
+     * Installieren eines Updates wird sofort gespeichert.
      */
-    private const val RECORD_DELAY = 10 * 60_000L
+    private const val RECORD_DELAY = 30_000L
     private val save = Runnable {
         dirty = false
         val snap = data.value

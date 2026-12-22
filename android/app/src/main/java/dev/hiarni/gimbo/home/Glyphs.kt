@@ -40,6 +40,30 @@ object Glyphs {
     }
     private val byName by lazy { ALL.toMap() }
 
+    /** Angesagter Name eines Symbols (TalkBack); die Kennung selbst ist englisch und bleibt so (steht in Sicherungen). */
+    fun spokenName(name: String): String = when (name) {
+        "phone" -> t("Telefon", "Phone"); "sms" -> t("SMS", "SMS"); "chat" -> t("Chat", "Chat"); "forum" -> t("Forum", "Forum")
+        "mail" -> t("E-Mail", "Email"); "send" -> t("Senden", "Send"); "web" -> t("Web", "Web"); "public" -> t("Weltkugel", "Globe")
+        "camera" -> t("Kamera", "Camera"); "photos" -> t("Fotos", "Photos"); "image" -> t("Bild", "Image"); "video" -> t("Video", "Video")
+        "music" -> t("Musik", "Music"); "headphones" -> t("Kopfhörer", "Headphones"); "play" -> t("Abspielen", "Play"); "movie" -> t("Film", "Movie")
+        "tv" -> t("Fernsehen", "TV"); "radio" -> t("Radio", "Radio"); "mic" -> t("Mikrofon", "Microphone"); "map" -> t("Karte", "Map")
+        "navigation" -> t("Navigation", "Navigation"); "place" -> t("Ort", "Place"); "calendar" -> t("Kalender", "Calendar"); "clock" -> t("Uhr", "Clock")
+        "alarm" -> t("Wecker", "Alarm"); "calculator" -> t("Rechner", "Calculator"); "settings" -> t("Einstellungen", "Settings"); "build" -> t("Werkzeug", "Tools")
+        "cloud" -> t("Cloud", "Cloud"); "folder" -> t("Ordner", "Folder"); "note" -> t("Notiz", "Note"); "book" -> t("Buch", "Book")
+        "edit" -> t("Bearbeiten", "Edit"); "cart" -> t("Einkaufswagen", "Cart"); "store" -> t("Laden", "Store"); "wallet" -> t("Geldbörse", "Wallet")
+        "card" -> t("Karte (Zahlung)", "Card"); "bank" -> t("Bank", "Bank"); "games" -> t("Spiele", "Games"); "fitness" -> t("Fitness", "Fitness")
+        "run" -> t("Laufen", "Running"); "heart" -> t("Herz", "Heart"); "health" -> t("Gesundheit", "Health"); "food" -> t("Essen", "Food")
+        "cafe" -> t("Café", "Café"); "car" -> t("Auto", "Car"); "bus" -> t("Bus", "Bus"); "train" -> t("Zug", "Train")
+        "flight" -> t("Flug", "Flight"); "home" -> t("Zuhause", "Home"); "work" -> t("Arbeit", "Work"); "school" -> t("Schule", "School")
+        "pets" -> t("Haustiere", "Pets"); "sun" -> t("Sonne", "Sun"); "night" -> t("Nacht", "Night"); "lock" -> t("Schloss", "Lock")
+        "key" -> t("Schlüssel", "Key"); "security" -> t("Sicherheit", "Security"); "wifi" -> t("WLAN", "Wi-Fi"); "bluetooth" -> t("Bluetooth", "Bluetooth")
+        "download" -> t("Download", "Download"); "translate" -> t("Übersetzen", "Translate"); "news" -> t("Nachrichten", "News"); "people" -> t("Gruppe", "Group")
+        "person" -> t("Person", "Person"); "star" -> t("Stern", "Star"); "bolt" -> t("Blitz", "Flash"); "idea" -> t("Idee", "Idea")
+        "brush" -> t("Pinsel", "Brush"); "palette" -> t("Farbpalette", "Palette"); "code" -> t("Code", "Code"); "search" -> t("Suche", "Search")
+        "bell" -> t("Glocke", "Bell"); "apps" -> t("Apps", "Apps"); "android" -> t("Android", "Android"); "qr" -> t("QR-Code", "QR code")
+        else -> name
+    }
+
     /** Farben zur Auswahl (ohne „#“), die erste ist der Gimbo-Akzent. */
     val COLORS = listOf("4A68C9", "2F8FD8", "0EA5B7", "2FA36B", "E0A32E", "F08A24", "E5484D", "D9468F", "8B5CF6", "5A6378")
 
