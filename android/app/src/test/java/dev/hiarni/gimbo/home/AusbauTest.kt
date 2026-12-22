@@ -2559,4 +2559,28 @@ class AusbauTest {
         assertEquals(9, lines.size)
         for (l in lines) assertTrue(l.trim(), open.findAll(l).all { l.substring(0, it.range.first).endsWith("opening(ctx) { ") })
     }
+
+    /** Endlos ohne Animationen: Vorlauf von einer Seite; Halbraster: Ziel unter dem gezogenen Bild; Größe ändern trotz zu kleiner Höhe. */
+    @Test fun ziehenVorlaufMitteUndGriffe() {
+        for (pages in 2..12) for (away in 0..pages) assertTrue(keptPages(loop = true, pages = pages, away = away) >= away + 1)
+        // Halbraster 8 × 10, halbe Zelle 50 × 80; Symbol aus einem Ordner mit 2 Spalten: Zelle 200 breit, Symbol in der Mitte
+        val st = HomeState()
+        st.geo.grid = androidx.compose.ui.geometry.Rect(0f, 100f, 400f, 900f); st.geo.cellW = 50f; st.geo.cellH = 80f
+        val s = Settings(cols = 4, rows = 5, subgrid = true, dock = false)
+        val o = { x: Float, y: Float -> androidx.compose.ui.geometry.Offset(x, y) }
+        val app = Item(Layout.DRAG_ID, Kind.APP, pkg = "a", cls = "A")
+        // Finger auf der Mitte des Bildes bei (250, 420): Platz 2 × 2 (100 × 160) um diese Mitte, also ab (200, 340) = Zelle 4, 3
+        assertEquals(Target.Cell(0, 4, 3), targetAt(st, o(250f, 420f), Drag(app, o(100f, 80f), androidx.compose.ui.unit.IntSize(200, 160), true), s))
+        // Aus dem Raster selbst (gleich große Zelle) bleibt es wie bisher
+        assertEquals(Target.Cell(0, 4, 3), targetAt(st, o(250f, 420f), Drag(app, o(50f, 80f), androidx.compose.ui.unit.IntSize(100, 160), false), s))
+        // Widget 2 × 1 bei Mindestmaß 2 × 2: Breite lässt sich ändern, Höhe wachsen, nichts unter das Mindestmaß schrumpfen
+        val g = Grid(5, 6)
+        val w = Item(1, Kind.WIDGET, w = 2, h = 1)
+        assertTrue(resizeOk(w, w.copy(w = 3), 2, 2, g))
+        assertTrue(resizeOk(w, w.copy(h = 2), 2, 2, g))
+        assertFalse(resizeOk(w, w.copy(w = 1), 2, 2, g))
+        assertFalse(resizeOk(w, w.copy(h = 0), 2, 2, g))
+        assertFalse(resizeOk(w.copy(h = 3), w.copy(h = 1), 2, 2, g))
+        assertTrue(resizeOk(w.copy(w = 5), w.copy(w = 5, h = 2), 9, 2, g))
+    }
 }

@@ -130,9 +130,9 @@ const val LOOP = 1000
 /**
  * Seiten, die neben der sichtbaren aufgebaut bleiben: ohne Endlos alle (beim Ziehen samt der neuen Seite). Endlos jede Seite einmal um die
  * sichtbare; beim Ziehen so viele mehr, wie man sich von der Ausgangsseite entfernt hat ([away]): die darf nie wegfallen, sonst bricht das
- * Ziehen ab. Nicht gleich alle Seiten: das Anheben baute sonst jede Seite ein zweites Mal auf, samt Bildern aller Widgets.
+ * Ziehen ab. Eine mehr als nötig: ohne Android-Animationen springt der Pager schon weiter, bevor [away] nachkommt. Nicht gleich alle Seiten: das Anheben baute sonst jede Seite ein zweites Mal auf, samt Bildern aller Widgets.
  */
-internal fun keptPages(loop: Boolean, pages: Int, away: Int = 0) = if (loop) maxOf(1, pages / 2, away) else pages
+internal fun keptPages(loop: Boolean, pages: Int, away: Int = 0) = if (loop) maxOf(pages / 2, away + 1) else pages
 
 /** Endlos: welche Kopie einer Seite das echte Widget bekommt (jede Seite genau einmal um [center]). Beim Blättern nach links
  *  ([leftward]) liegt das Fenster links, damit die Seite, die gerade hereinkommt, ihr echtes Widget zeigt und nicht ein altes Bild. */
@@ -938,9 +938,10 @@ fun targetAt(state: HomeState, p: Offset, d: Drag, s: Settings): Target? {
     if (p.y < g.grid.top || p.y > g.grid.bottom) return null
     val page = state.page
     val (w, h) = dropSpan(d.item, s)
-    // Symbole: die Zelle unter dem Finger; größere Widgets: die linke obere Ecke rund auf die nächste Zelle
-    val x = if (w == 1 && h == 1) floor((p.x - g.grid.left) / g.cellW).toInt() else ((p.x - d.grab.x - g.grid.left) / g.cellW).roundToInt()
-    val y = if (w == 1 && h == 1) floor((p.y - g.grid.top) / g.cellH).toInt() else ((p.y - d.grab.y - g.grid.top) / g.cellH).roundToInt()
+    // Symbole: die Zelle unter dem Finger; Größeres: von der Mitte des gezogenen Bildes aus auf die nächste Zelle gerundet
+    // (nicht von seiner Ecke: aus Ordner, Dock oder Übersicht ist es anders groß als der Platz, das Symbol sitzt darin mittig)
+    val x = if (w == 1 && h == 1) floor((p.x - g.grid.left) / g.cellW).toInt() else ((p.x - d.grab.x + d.size.width / 2f - g.grid.left) / g.cellW - w / 2f).roundToInt()
+    val y = if (w == 1 && h == 1) floor((p.y - g.grid.top) / g.cellH).toInt() else ((p.y - d.grab.y + d.size.height / 2f - g.grid.top) / g.cellH - h / 2f).roundToInt()
     val gr = s.grid
     return Target.Cell(page, x.coerceIn(0, gr.cols - w.coerceAtMost(gr.cols)), y.coerceIn(0, gr.rows - h.coerceAtMost(gr.rows)))
 }

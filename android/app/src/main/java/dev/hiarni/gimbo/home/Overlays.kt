@@ -714,6 +714,11 @@ private fun WidgetCard(info: AppWidgetProviderInfo, name: String, size: String, 
     }
 }
 
+/** Mindestmaß beim Ändern der Größe; ein schon kleineres Widget darf bleiben, wie es ist, nur nicht weiter schrumpfen (sonst sperrte die
+ *  Höhe auch die seitlichen Griffe). */
+internal fun resizeOk(now: Item, next: Item, minW: Int, minH: Int, grid: Grid) =
+    next.w >= minOf(minW, grid.cols, now.w) && next.h >= minOf(minH, grid.rows, now.h)
+
 @Composable
 fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
     val id = state.resize ?: return
@@ -763,7 +768,7 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
                             "b" -> it.copy(h = it.h + n)
                             else -> it.copy(y = it.y + n, h = it.h - n)
                         }
-                        if (next.w >= minW.coerceAtMost(s.grid.cols) && next.h >= minH.coerceAtMost(s.grid.rows) &&
+                        if (resizeOk(it, next, minW, minH, s.grid) &&
                             Layout.fits(Store.items.value, next.page, next.x, next.y, next.w, next.h, s.grid, ignore = it.id)
                         ) {
                             Store.edit { list -> list.map { e -> if (e.id == it.id) next else e } }
