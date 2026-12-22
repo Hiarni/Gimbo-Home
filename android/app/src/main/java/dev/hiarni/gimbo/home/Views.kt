@@ -46,6 +46,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,10 +76,13 @@ fun itemLabel(item: Item): String = when (item.kind) {
 @Composable
 fun appIcon(pkg: String, cls: String, serial: Long, px: Int): Icon? {
     val gen = Icons.generation.intValue
-    val apps = Apps.list.value
+    // Nur der Stand dieses Pakets, nicht die ganze App-Liste: ein Update einer App startet nicht jeden Symbol-Lader neu
+    val ver = Icons.version(pkg)
     val area = LocalIconStyle.current.ifEmpty { null }
-    val icon by produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area)), pkg, cls, serial, px, gen, apps, area) {
+    val icon by produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area)), pkg, cls, serial, px, gen, ver, area) {
         value = Icons.app(pkg, cls, serial, px, area) ?: value
+        // Noch kein Symbol (App noch nicht gefunden, Arbeitsprofil gesperrt): mit jeder neuen App-Liste noch einmal versuchen
+        if (value == null) androidx.compose.runtime.snapshotFlow { Apps.list.value }.drop(1).first { Icons.app(pkg, cls, serial, px, area)?.also { value = it } != null }
     }
     return icon
 }
@@ -86,8 +91,9 @@ fun appIcon(pkg: String, cls: String, serial: Long, px: Int): Icon? {
 fun shortcutIcon(pkg: String, id: String, serial: Long, px: Int): Icon? {
     val gen = Icons.generation.intValue
     val ver = Apps.shortcutsVersion.intValue
+    val own = Icons.version(pkg)
     val area = LocalIconStyle.current.ifEmpty { null }
-    val icon by produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area)), pkg, id, serial, px, gen, ver, area) {
+    val icon by produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area)), pkg, id, serial, px, gen, ver, own, area) {
         value = Icons.shortcut(pkg, id, serial, px, area) ?: value
     }
     return icon

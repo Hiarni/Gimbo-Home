@@ -258,6 +258,7 @@ fun HomeScreen(state: HomeState) {
     val dockPager = rememberPagerState(initialPage = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { state.dockPage }) { Store.settings.value.dockPages }
     val s = Store.settings.value
     val items = Store.items.value
+    val kids = remember(items) { Kids.of(items) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -422,7 +423,7 @@ fun HomeScreen(state: HomeState) {
                     ) {
                         for (item in items) if (item.onDesktop && item.page == page) key(item.id) {
                             Box(Modifier.offset(cellW * item.x, cellH * item.y).size(cellW * item.w, cellH * item.h)) {
-                                Cell(item, items, spec, labels, state, scope, cellW * item.w, cellH * item.h)
+                                Cell(item, kids[item.id] ?: Kids.NONE, spec, labels, state, scope, cellW * item.w, cellH * item.h)
                             }
                         }
                     }
@@ -463,16 +464,27 @@ private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Setting
     return IconSpec(dp.dp, (dp * density).roundToInt())
 }
 
+/** Inhalt eines Ordners oder Stapels. Gleicher Inhalt gilt als unverändert: eine Änderung anderswo baut die Zelle nicht neu auf. */
+@androidx.compose.runtime.Immutable
+data class Kids(val list: List<Item>) {
+    companion object {
+        val NONE = Kids(emptyList())
+        /** Einmal je Änderung der Einträge statt einer Suche über alle Einträge in jeder Zelle. */
+        fun of(items: List<Item>): Map<Long, Kids> = items.groupBy { it.container }.mapValues { Kids(it.value) }
+    }
+}
+
 /** Ein Platz im Raster oder Dock: Symbol mit Gesten oder Widget. */
 @Composable
 private fun Cell(
-    item: Item, items: List<Item>, spec: IconSpec, labels: Boolean, state: HomeState, scope: CoroutineScope,
+    item: Item, kids: Kids, spec: IconSpec, labels: Boolean, state: HomeState, scope: CoroutineScope,
     w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp,
 ) {
     val s = Store.settings.value
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val hidden = state.drag?.item?.id == item.id
+    // Nur die gezogene Zelle (und die, die wieder sichtbar wird) baut sich beim Anheben und Ablegen neu auf, nicht jede Zelle aller Seiten
+    val hidden by remember(state, item.id) { derivedStateOf { state.drag?.item?.id == item.id } }
     if (item.isSearchBar) {
         // Höhe der Leiste folgt der Zelle, bleibt aber in einem bequemen Bereich; die Leiste sitzt mittig
         val bar = (h - 12.dp).coerceIn(36.dp, 60.dp)
@@ -498,7 +510,7 @@ private fun Cell(
     }
     if (item.kind == Kind.WIDGET) {
         val pad = (item.pad ?: s.widgetPad).dp
-        val stack = remember(items, item.id) { Layout.stack(items, item.id) }
+        val stack = remember(item, kids) { Layout.stack(listOf(item) + kids.list, item.id) }
         if (stack.size <= 1) {
             Box(Modifier.fillMaxSize().padding(pad)) {
                 WidgetBox(item, (w - pad * 2).coerceAtLeast(1.dp), (h - pad * 2).coerceAtLeast(1.dp), hidden, { placeholderMenu(state, item, haptic) }) { state.setupWidget(item) }
@@ -546,7 +558,7 @@ private fun Cell(
         return
     }
     ItemFace(
-        item, items, spec, labels,
+        item, kids.list, spec, labels,
         Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden) 0f else 1f }.itemGestures(
             key = item.id,
             onTap = { b -> openItem(ctx, state, item, b, scope) },
@@ -572,6 +584,7 @@ private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope, pag
 @Composable
 private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope, pager: androidx.compose.foundation.pager.PagerState, side: Boolean) {
     val s = Store.settings.value
+    val kids = remember(items) { Kids.of(items) }
     val density = LocalDensity.current
     val style = s.dockStyle
     val a = s.dockAlpha / 100f
@@ -661,7 +674,7 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
                         for (r in 0 until rows) Column(Modifier.width(colW).fillMaxHeight()) {
                             for (col in 0 until s.dockSlots) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 Layout.dockAt(items, pg * s.dockPerPage + r * s.dockSlots + col)?.let { item ->
-                                    key(item.id) { Cell(item, items, spec, s.dockLabels, state, scope, colW, slot) }
+                                    key(item.id) { Cell(item, kids[item.id] ?: Kids.NONE, spec, s.dockLabels, state, scope, colW, slot) }
                                 }
                             }
                         }
@@ -675,7 +688,7 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
                         for (r in 0 until rows) Row(Modifier.fillMaxWidth().height(rowH), verticalAlignment = Alignment.CenterVertically) {
                             for (col in 0 until s.dockSlots) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Layout.dockAt(items, pg * s.dockPerPage + r * s.dockSlots + col)?.let { item ->
-                                    key(item.id) { Cell(item, items, spec, s.dockLabels, state, scope, slot, rowH) }
+                                    key(item.id) { Cell(item, kids[item.id] ?: Kids.NONE, spec, s.dockLabels, state, scope, slot, rowH) }
                                 }
                             }
                         }

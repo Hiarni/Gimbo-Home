@@ -2097,7 +2097,7 @@ class AusbauTest {
         // Verknüpfungsnamen je Paket: eine Chat-App macht nicht alle ungültig
         assertTrue(apps.contains("scVersions.merge(pkg, 1, Int::plus)"))
         assertTrue(src("Actions.kt").contains("private fun labelStamp(pkg: String) = (Apps.shortcutVersion(pkg)"))
-        assertTrue(src("Icons.kt").contains("if (removed.isNotEmpty() || borrowers.isNotEmpty() || onItems || Apps.list.value.any { it.pkg == pkg }) generation.intValue++"))
+        assertTrue(src("Icons.kt").contains("if (borrowers.isNotEmpty() || onItems || !removed.all(own)) generation.intValue++"))
         // Widget-Info nicht bei jedem Drehen neu abfragen
         assertFalse(src("Views.kt").contains("remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }"))
     }
@@ -2346,5 +2346,33 @@ class AusbauTest {
         assertTrue(wf.contains("\$nfix = & \$rows \$defix"))
         assertTrue(wf.contains("if (\$notes.Length -gt \$max) { throw"))
         assertEquals(3, Regex("\\\$notes = & \\\$make").findAll(wf).count())
+    }
+
+    /** Leistung: Ziehen und Ablegen bauen nur betroffene Zellen neu, ein App-Update lädt nur die Symbole dieser App neu. */
+    @Test fun neuaufbauNurWoNoetig() {
+        val folder = Item(1, Kind.FOLDER)
+        val a = Item(2, Kind.APP, container = 1, pkg = "a")
+        val b = Item(3, Kind.APP, container = 1, x = 1, pkg = "b")
+        val loose = Item(4, Kind.APP, pkg = "c")
+        val before = Kids.of(listOf(folder, a, b, loose))
+        // Eine Änderung außerhalb des Ordners: gleicher Inhalt gilt als gleich (die Zelle wird übersprungen)
+        val after = Kids.of(listOf(folder, a, b, loose.copy(x = 3)))
+        assertEquals(before[1L], after[1L])
+        assertFalse(before[1L] === after[1L])
+        // Im Ordner verschoben: neu
+        assertFalse(before[1L] == Kids.of(listOf(folder, a.copy(x = 2), b, loose))[1L])
+        assertNull(before[4L])
+        assertEquals(listOf(Item(10, Kind.WIDGET), Item(11, Kind.WIDGET, container = 10, x = 0)),
+            Layout.stack(listOf(Item(10, Kind.WIDGET)) + Kids.of(listOf(Item(11, Kind.WIDGET, container = 10)))[10L]!!.list, 10))
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val home = src("Home.kt")
+        assertTrue(home.contains("val hidden by remember(state, item.id) { derivedStateOf { state.drag?.item?.id == item.id } }"))
+        assertFalse(home.contains("Cell(item, items,"))
+        assertEquals(3, Regex("Cell\\(item, kids\\[item.id\\] \\?: Kids.NONE,").findAll(home).count())
+        val v = src("Views.kt")
+        val appIcon = v.substringAfter("fun appIcon(").substringBefore("return icon")
+        assertFalse(appIcon.contains("val apps = Apps.list.value"))
+        assertTrue(appIcon.contains("pkg, cls, serial, px, gen, ver, area)"))
+        assertTrue(src("Icons.kt").contains("else if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) versions[pkg] = version(pkg) + 1"))
     }
 }

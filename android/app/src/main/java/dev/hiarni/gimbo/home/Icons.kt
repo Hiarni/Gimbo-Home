@@ -100,6 +100,10 @@ object Icons {
     /** Steigt bei jeder Änderung an Symbolen: angezeigte Symbole laden dann neu (meist aus dem Speicher). */
     val generation = androidx.compose.runtime.mutableIntStateOf(0)
 
+    /** Stand je Paket: ein Update einer App lädt nur deren Symbole neu, nicht alle (wie [generation] für alles). */
+    private val versions = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    fun version(pkg: String) = versions[pkg] ?: 0
+
     fun init(ctx: Context) { app = ctx.applicationContext }
 
     /** Fertige Symbole als PNG, damit die Schublade nach einem Neustart sofort voll ist. */
@@ -219,10 +223,13 @@ object Icons {
         cache.snapshot().keys.filter { k ->
             // „pack:<Paket>:“: einzelne Symbole, die aus diesem Icon-Paket gewählt wurden
             k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
-        }.map { cache.remove(it) }.let { removed ->
+        }.onEach { cache.remove(it) }.let { removed ->
             // Nichts davon im Speicher und keine App dieses Pakets zu sehen: nichts neu zu zeichnen
             // Auch bei Symbolen, die nur geborgt sind (aus diesem Icon-Paket, das selbst kein Startsymbol hat): ihr Bild kann noch angezeigt sein
-            if (removed.isNotEmpty() || borrowers.isNotEmpty() || onItems || Apps.list.value.any { it.pkg == pkg }) generation.intValue++
+            // Nur App- und Verknüpfungssymbole dieses Pakets betroffen: nur diese neu; Geborgtes hängt an anderen Einträgen, dann alles
+            val own = { k: String -> k.startsWith("sc|$pkg|") || (k.startsWith("app|") && k.contains("|$pkg/")) }
+            if (borrowers.isNotEmpty() || onItems || !removed.all(own)) generation.intValue++
+            else if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) versions[pkg] = version(pkg) + 1
         }
     }
 
