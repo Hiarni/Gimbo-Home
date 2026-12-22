@@ -1,5 +1,8 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.Image
@@ -822,7 +825,11 @@ fun SearchBarFace(
                     }
                 }
             }
-            Box(tap, contentAlignment = Alignment.Center) { SearchButtonFace(b, look.icons, fg, height * 0.46f) }
+            // Eigener Knopf für Bildschirmleser, sonst ginge er im Element der Leiste auf und öffnete nur die Suche
+            val a11y = if (onButton == null) Modifier else Modifier.semantics(mergeDescendants = true) {
+                role = androidx.compose.ui.semantics.Role.Button; onClick { onButton(b); true }
+            }
+            Box(tap.then(a11y), contentAlignment = Alignment.Center) { SearchButtonFace(b, look.icons, fg, height * 0.46f) }
         }
     }
     }

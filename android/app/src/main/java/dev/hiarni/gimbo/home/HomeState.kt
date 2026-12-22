@@ -245,9 +245,10 @@ fun Modifier.itemGestures(
     onGloballyPositioned { holder[0] = it }
         // Bildschirmleser (TalkBack): ein Element mit Namen, Öffnen und Menü als Aktionen (die Gesten unten sind reine Berührung)
         .semantics(mergeDescendants = true) {
-            if (label != null) contentDescription = label
+            if (!label.isNullOrBlank()) contentDescription = label
             onClick { holder[0]?.takeIf { it.isAttached }?.let { tap(it.boundsInRoot()) }; true }
-            onLongClick { holder[0]?.takeIf { it.isAttached }?.let { long(it.boundsInRoot()) }; true }
+            // Wie lange drücken und loslassen ohne Ziehen (etwa Verknüpfung aus dem Menü auf den Startbildschirm)
+            onLongClick { holder[0]?.takeIf { it.isAttached }?.let { long(it.boundsInRoot()); release?.invoke() }; true }
         }
         .pointerInput(key) {
         awaitEachGesture {

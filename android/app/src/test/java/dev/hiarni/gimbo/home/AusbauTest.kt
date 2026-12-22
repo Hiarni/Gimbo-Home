@@ -1729,8 +1729,8 @@ class AusbauTest {
         assertEquals(setOf("a", "b"), was)
         assertEquals(setOf("a", "c"), now)
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
-        assertTrue(src.contains("if (first && before != null) catchUp(before, nowKeys, sorted)"))
-        assertTrue(src.contains("if (gone(pkg, user)) dropPackage(pkg, serial(user), new)"))
+        assertTrue(src.contains("if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)"))
+        assertTrue(src.contains("if (gone(pkg, myUser, pkg in external)) dropPackage(pkg, me, new)"))
         assertTrue(src.contains(".filterNot { it.key in known }"))
         assertTrue(src.contains("filter { it != me && user(it) == null }"))
     }
@@ -1788,9 +1788,9 @@ class AusbauTest {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val hs = src("HomeState.kt")
         assertTrue(hs.contains(".semantics(mergeDescendants = true) {"))
-        assertTrue(hs.contains("onLongClick { holder[0]?.takeIf { it.isAttached }?.let { long(it.boundsInRoot()) }; true }"))
+        assertTrue(hs.contains("long(it.boundsInRoot()); release?.invoke() }; true }"))
         assertTrue(src("Home.kt").contains("label = if (labels) null else itemLabel(item),"))
-        assertTrue(src("Drawer.kt").contains("label = if (list || Store.settings.value.drawerLabels) null else Apps.label(app),"))
+        assertTrue(src("Drawer.kt").contains("label = if (list || labels) null else Apps.label(app),"))
         assertTrue(src("Overlays.kt").contains("label = if (s.folderLabels) null else itemLabel(k),"))
         val set = src("SettingsActivity.kt")
         assertTrue(set.contains("toggleable(value, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)"))
@@ -1798,5 +1798,19 @@ class AusbauTest {
         assertTrue(set.contains("LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr"))
         assertFalse(src("Theme.kt").contains(".toggleable("))
         assertTrue(src("Home.kt").contains("bars.getRight(this, dir)"))
+    }
+
+    @Test fun folgefehler86f() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val a = src("Apps.kt")
+        // Karte nicht eingebunden: unbekannt heißt nicht weg; deaktiviert (App-Einfrierer) löscht nichts
+        assertTrue(a.contains("if (ai == null) !external else ai.flags and ApplicationInfo.FLAG_INSTALLED == 0"))
+        assertTrue(a.contains("NameNotFoundException) { !external }"))
+        assertFalse(a.contains("!ai.enabled"))
+        assertTrue(a.contains("override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg) }"))
+        assertTrue(a.contains("storageUuid != android.os.storage.StorageManager.UUID_DEFAULT) ext += ai.pkg"))
+        assertTrue(a.contains("val extNow = ext + extBefore.filter { it !in present }"))
+        assertTrue(src("Home.kt").contains("role = androidx.compose.ui.semantics.Role.Button; onClick { onButton(b); true }"))
+        assertTrue(src("HomeState.kt").contains("if (!label.isNullOrBlank()) contentDescription = label"))
     }
 }

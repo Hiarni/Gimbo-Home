@@ -120,6 +120,7 @@ object Apps {
         val map = HashMap<String, LauncherActivityInfo>()
         val st = HashMap<String, Long>()
         val out = ArrayList<AppInfo>()
+        val ext = HashSet<String>()
         for (user in runCatching { la.profiles }.getOrDefault(listOf(myUser))) {
             // Ein gesperrtes oder pausiertes Arbeitsprofil liefert nichts oder wirft: dann ohne dieses Profil
             val acts = runCatching { la.getActivityList(null, user) }.getOrDefault(emptyList())
@@ -128,6 +129,8 @@ object Apps {
                 val ai = AppInfo(a.componentName.packageName, a.componentName.className, user, serial, a.label?.toString().orEmpty().trim(),
                     a.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0, a.firstInstallTime, a.applicationInfo.category)
                 st[ai.key] = runCatching { java.io.File(a.applicationInfo.sourceDir).lastModified() }.getOrDefault(0L)
+                // Auf einem anderen Speicher (SD-Karte als interner Speicher): fehlt sie später, ist die Karte vielleicht nur nicht eingebunden
+                if (user == myUser && a.applicationInfo.storageUuid != android.os.storage.StorageManager.UUID_DEFAULT) ext += ai.pkg
                 if (ai.pkg == app.packageName && user == myUser) continue // sich selbst nicht in der Schublade zeigen
                 map[ai.key] = a
                 out += ai
@@ -142,6 +145,11 @@ object Apps {
         // Zuletzt bekannte Start-Aktivitäten, auch über einen Neustart hinweg: ein Wechsel, während Gimbo Home nicht lief, wird so beim Start erkannt
         val first = known == null
         val before = known ?: runCatching { knownFile.takeIf { it.isFile }?.readLines()?.toSet() }.getOrNull()
+        val extBefore = externals ?: runCatching { externalFile.takeIf { it.isFile }?.readLines()?.toSet() }.getOrNull().orEmpty()
+        // Gemerkt bleibt auch, was gerade fehlt: sonst gälte eine App auf herausgenommener Karte beim nächsten Start als deinstalliert
+        val present = out.filter { it.user == myUser }.mapTo(HashSet()) { it.pkg }
+        val extNow = ext + extBefore.filter { it !in present }
+        externals = extNow
         val nowKeys = st.keys.toSet()
         known = nowKeys
         main.post {
@@ -152,7 +160,8 @@ object Apps {
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
-            if (first && before != null) catchUp(before, nowKeys, sorted)
+            if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)
+            if (extNow != extBefore) Store.flush { runCatching { val tmp = java.io.File(externalFile.path + ".tmp"); tmp.writeText(extNow.joinToString("\n")); tmp.renameTo(externalFile) } }
             // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
             if (nowKeys != before) Store.flush { runCatching { val tmp = java.io.File(knownFile.path + ".tmp"); tmp.writeText(nowKeys.joinToString("\n")); tmp.renameTo(knownFile) } }
             if (st != prev) Store.flush { runCatching { val tmp = java.io.File(stampFile.path + ".tmp"); tmp.writeText(st.entries.joinToString("\n") { "${it.key}\t${it.value}" }); tmp.renameTo(stampFile) } }
@@ -161,6 +170,8 @@ object Apps {
     }
 
     @Volatile private var known: Set<String>? = null
+    @Volatile private var externals: Set<String>? = null
+    private val externalFile by lazy { java.io.File(app.filesDir, "apps-external.txt") }
 
     /** Frisch installierte Apps des Pakets auf den Startbildschirm (wenn „Neue Apps hinzufügen“ an ist). Nur im Hauptthread. */
     private fun addFresh(pkg: String, user: UserHandle, new: List<AppInfo>) {
@@ -204,22 +215,23 @@ object Apps {
     }
 
     /**
-     * Wirklich nicht mehr da: nicht installiert oder deaktiviert. Eine App auf gerade nicht eingebundenem Speicher bleibt installiert
-     * (darum auch nicht installierte Pakete abfragen und das Kennzeichen prüfen). Im Zweifel (Fehler) gilt sie als vorhanden.
+     * Wirklich deinstalliert. Deaktiviert zählt nicht: App-Einfrierer schalten Apps nur vorübergehend ab, Symbole und Widgets sollen bleiben.
+     * Ab Android 11 meldet das System eine App auf nicht eingebundenem Speicher als unbekannt: für solche ([external]) heißt unbekannt nicht weg.
+     * Im Zweifel (Fehler) gilt sie als vorhanden.
      */
-    private fun gone(pkg: String, user: UserHandle): Boolean = try {
+    private fun gone(pkg: String, user: UserHandle, external: Boolean): Boolean = try {
         val ai = la.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES, user)
-        ai == null || ai.flags and ApplicationInfo.FLAG_INSTALLED == 0 || !ai.enabled
-    } catch (e: android.content.pm.PackageManager.NameNotFoundException) { true } catch (e: Exception) { false }
+        if (ai == null) !external else ai.flags and ApplicationInfo.FLAG_INSTALLED == 0
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) { !external } catch (e: Exception) { false }
 
     /**
      * Nach dem ersten Scan eines neuen Prozesses: Änderungen, während Gimbo Home beendet war, nachholen (deinstalliert, deaktiviert,
      * frisch installiert, Arbeitsprofil entfernt). Nur das eigene Profil je Paket: ein pausiertes Arbeitsprofil liefert gar nichts.
      */
-    private fun catchUp(before: Set<String>, now: Set<String>, new: List<AppInfo>) {
+    private fun catchUp(before: Set<String>, now: Set<String>, new: List<AppInfo>, external: Set<String>) {
         val me = serial(myUser)
         val (was, isNow) = catchUpPackages(before, now, me)
-        for (pkg in was - isNow) if (gone(pkg, myUser)) dropPackage(pkg, me, new)
+        for (pkg in was - isNow) if (gone(pkg, myUser, pkg in external)) dropPackage(pkg, me, new)
         for (pkg in isNow - was) addFresh(pkg, myUser, new)
         // Nur Profile, die dieses Gerät kannte: Einträge einer fremden Sicherung (anderes Profil) bleiben wie bisher stehen
         val dead = before.mapNotNull { it.substringAfterLast('#').toLongOrNull() }.toSet().filter { it != me && user(it) == null }.toSet()
@@ -349,11 +361,7 @@ object Apps {
             dropPackage(pkg, serial(user), new)
         }
 
-        // Deaktiviert (Einstellungen › Apps): fällt aus der Liste wie deinstalliert, Einträge blieben sonst als leere Kreise stehen
-        override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, new ->
-            Icons.forget(pkg)
-            if (gone(pkg, user)) dropPackage(pkg, serial(user), new)
-        }
+        override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg) }
         override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon()
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = soon { _, _ -> pkgs.forEach(Icons::forget) }

@@ -748,7 +748,7 @@ private fun DrawerApp(
         },
         onDrag = { state.pointer.value = it },
         onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled); state.query = "" },
-        label = if (list || Store.settings.value.drawerLabels) null else Apps.label(app),
+        label = if (list || labels) null else Apps.label(app),
     )
     if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(gestures).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(spec.dp)) {
