@@ -217,7 +217,9 @@ object Layout {
 
     /** Legt [moving] bei [target] ab: auf App/Verknüpfung neuer Ordner, auf Ordner hinein, sonst nächster freier Platz; Widgets nie ins Dock. */
     /** [dockPerPage] und [dockCols]: Plätze je Dock-Seite und je Reihe; ein besetzter Platz weicht nur auf derselben Dock-Seite aus. */
-    fun drop(items: List<Item>, moving: Item, target: Target, grid: Grid, dockSlots: Int, dockPerPage: Int = dockSlots, dockCols: Int = dockPerPage): List<Item> {
+    /** [onFull]: abgelehnt, weil kein Platz ist (Dock-Seite voll, letzte Seite voll); sonst unverändert heißt „liegt schon dort“. */
+    fun drop(items: List<Item>, moving: Item, target: Target, grid: Grid, dockSlots: Int, dockPerPage: Int = dockSlots, dockCols: Int = dockPerPage,
+             onFull: () -> Unit = {}): List<Item> {
         val existing = items.firstOrNull { it.id == moving.id }
         val icon = moving.kind == Kind.APP || moving.kind == Kind.SHORTCUT
         when (target) {
@@ -241,11 +243,11 @@ object Layout {
                 val placed = if (spot != null) moving.copy(container = DESKTOP, page = target.page, x = spot.first, y = spot.second, w = w, h = h)
                 // Kein Platz mehr bis zur letzten erlaubten Seite: liegen lassen statt eine Seite zu viel anzulegen
                 else (firstFree(base, w, h, grid, target.page).takeIf { it.first < Settings.MAX_PAGES } ?: firstFree(base, w, h, grid))
-                    .let { (p, xx, yy) -> if (p >= Settings.MAX_PAGES) return items; moving.copy(container = DESKTOP, page = p, x = xx, y = yy, w = w, h = h) }
+                    .let { (p, xx, yy) -> if (p >= Settings.MAX_PAGES) { onFull(); return items }; moving.copy(container = DESKTOP, page = p, x = xx, y = yy, w = w, h = h) }
                 return base + placed
             }
             is Target.Dock -> {
-                if (moving.kind == Kind.WIDGET || target.slot !in 0 until dockSlots) return items
+                if (moving.kind == Kind.WIDGET || target.slot !in 0 until dockSlots) { onFull(); return items }
                 if (existing != null && existing.inDock && existing.x == target.slot) return items
                 val occupant = dockAt(items, target.slot)?.takeIf { it.id != moving.id }
                 if (existing != null && occupant != null && existing.container == occupant.id) return items
@@ -257,7 +259,7 @@ object Layout {
                 // Nächster freier Platz nach Lage (Reihe und Spalte), nur auf der sichtbaren Dock-Seite
                 fun dist(s: Int) = kotlin.math.abs((s - first) / cols - (target.slot - first) / cols) + kotlin.math.abs((s - first) % cols - (target.slot - first) % cols)
                 val slot = if (dockAt(base, target.slot) == null) target.slot
-                else (first until minOf(first + per, dockSlots)).filter { dockAt(base, it) == null }.minByOrNull { dist(it) } ?: return items
+                else (first until minOf(first + per, dockSlots)).filter { dockAt(base, it) == null }.minByOrNull { dist(it) } ?: run { onFull(); return items }
                 return base + moving.copy(container = DOCK, page = 0, x = slot, y = 0, w = 1, h = 1)
             }
         }

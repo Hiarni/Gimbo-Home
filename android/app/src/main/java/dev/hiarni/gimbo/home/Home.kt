@@ -972,8 +972,13 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
         return
     }
     val target = targetAt(state, p, d, s) ?: return
+    // Aus Übersicht oder Menü, die App ist inzwischen weg (deinstalliert, Profil entfernt): kein totes Symbol ablegen
+    if (d.fromDrawer && d.item.pkg.isNotEmpty() && Apps.list.value.none { it.pkg == d.item.pkg && it.serial == d.item.user }) return
     val moving = if (d.fromDrawer) d.item.copy(id = Layout.nextId(Store.items.value)) else d.item
-    Store.edit { tidyPages(Layout.drop(it, moving, target, s.grid, s.dockCapacity, s.dockPerPage, s.dockSlots)) }
+    var full = false
+    Store.edit { tidyPages(Layout.drop(it, moving, target, s.grid, s.dockCapacity, s.dockPerPage, s.dockSlots) { full = true }) }
+    // Kein Platz: sagen, statt stumm nichts zu tun; ein offener Ordner bleibt offen (die App liegt ja noch darin)
+    if (full) { Apps.toast(ctx, t("Kein Platz", "No room")); return }
     if (fromFolder) state.folder = null
     // Nach dem Aufräumen der Seiten dorthin blättern, wo der Eintrag jetzt liegt
     // Liegt er in einem (eben angelegten) Ordner: dorthin, wo der Ordner liegt

@@ -2250,4 +2250,29 @@ class AusbauTest {
         // Größe ändern: Dock und Suchleisten bedienen nichts, ein Tipp schließt den Rahmen
         assertEquals(5, Regex("ResizeGuard\\(state\\) \\{ (SearchBar|Dock)\\(").findAll(home).count())
     }
+
+    @Test fun ablegenOhnePlatzUndDoppeltesAnheften() {
+        val grid = Grid(5, 6)
+        val dock = (0 until 5).map { Item(10L + it, Kind.APP, DOCK, 0, it, 0, 1, 1, pkg = "x.d$it", cls = "x.d$it.M") }
+        val m = Item(1, Kind.APP, 99L, 0, 0, 0, 1, 1, pkg = "x.m", cls = "x.m.M")
+        val folder = Item(99, Kind.FOLDER, DESKTOP, 0, 0, 0, 1, 1)
+        val other = Item(2, Kind.APP, 99L, 0, 1, 0, 1, 1, pkg = "x.o", cls = "x.o.M")
+        val act = Item(20, Kind.ACTION, DOCK, 0, 4, 0, 1, 1, cls = "drawer")
+        val items = dock.dropLast(1) + act + folder + m + other
+        // Volles Dock, Ablegen auf eine Aktion: abgelehnt, und das wird gemeldet
+        var full = false
+        assertSame(items, Layout.drop(items, m, Target.Dock(4), grid, 5) { full = true })
+        assertTrue(full)
+        // Zurück an den eigenen Platz ist keine Ablehnung
+        full = false
+        val d0 = dock[0]
+        assertSame(items, Layout.drop(items, d0, Target.Dock(0), grid, 5) { full = true })
+        assertFalse(full)
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val home = src("Home.kt")
+        assertTrue(home.contains("if (full) { Apps.toast(ctx, t(\"Kein Platz\", \"No room\")); return }\n    if (fromFolder) state.folder = null") ||
+            home.contains("if (full) { Apps.toast(ctx, t(\"Kein Platz\", \"No room\")); return }\r\n    if (fromFolder) state.folder = null"))
+        assertTrue(home.contains("if (d.fromDrawer && d.item.pkg.isNotEmpty() && Apps.list.value.none { it.pkg == d.item.pkg && it.serial == d.item.user }) return"))
+        assertTrue(src("PinActivity.kt").contains("t(\"Liegt schon auf dem Startbildschirm\", \"Already on the home screen\")"))
+    }
 }

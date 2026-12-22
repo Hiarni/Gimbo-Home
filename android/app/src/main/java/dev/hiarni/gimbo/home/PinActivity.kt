@@ -76,9 +76,14 @@ class PinActivity : ComponentActivity() {
             // Längere IDs kürzt das Speichern: nach einem Neustart fände die Verknüpfung ihr Ziel nicht mehr
             if (info.id.length > Layout.MAX_SHORTCUT_ID) { Apps.toast(this, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added")); return true }
             if (!runCatching { req.accept() }.getOrDefault(false)) return true
+            // Dieselbe Verknüpfung erneut angeheftet (z. B. zweimal „Zum Startbildschirm“): Android fragt trotzdem, ein zweites Symbol braucht es nicht
+            val serial = Apps.serial(info.userHandle)
+            if (Store.items.value.any { it.kind == Kind.SHORTCUT && it.pkg == info.`package` && it.user == serial && it.shortcut == info.id }) {
+                Apps.toast(this, t("Liegt schon auf dem Startbildschirm", "Already on the home screen")); return true
+            }
             Store.edit { list ->
                 val (pg, x, y) = Layout.firstFree(list, s.unit, s.unit, s.grid)
-                list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, s.unit, s.unit, pkg = info.`package`, user = Apps.serial(info.userHandle),
+                list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, s.unit, s.unit, pkg = info.`package`, user = serial,
                     shortcut = info.id, label = (info.shortLabel ?: info.longLabel)?.toString())
             }
             return true
