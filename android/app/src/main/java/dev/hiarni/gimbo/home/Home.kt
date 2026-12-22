@@ -371,8 +371,10 @@ fun HomeScreen(state: HomeState) {
         WallpaperShade(s)
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            val barPad = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth(s.searchWidth / 100f)
-            if (s.searchBar == "top") ResizeGuard(state) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 8.dp)) }
+            // Mittig richtet der Rahmen um die Leiste aus (ResizeGuard), die Leiste selbst nimmt nur ihre Breite
+            val barPad = Modifier.fillMaxWidth(s.searchWidth / 100f)
+            val center = Modifier.align(Alignment.CenterHorizontally)
+            if (s.searchBar == "top") ResizeGuard(state, center) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 8.dp)) }
             BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = (6 + s.marginX).dp, vertical = (4 + s.marginY).dp)
                     .onGloballyPositioned { state.geo.grid = it.boundsInRoot() },
@@ -432,9 +434,9 @@ fun HomeScreen(state: HomeState) {
             // erscheinen soll sie dafür nicht (bei einer Seite änderte sich sonst mitten im Ziehen die Rasterhöhe)
             if (pages > 1) PageIndicator(s.indicator, if (loop) pages else pager.pageCount, pager, loop)
             // Über dem Dock: zwischen Seitenanzeige und Dock; steht das Dock quer an der Seite, unten wie „unter dem Dock“
-            if (s.searchBar == "dock") ResizeGuard(state) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = if (s.dock && !side) 4.dp else 8.dp)) }
+            if (s.searchBar == "dock") ResizeGuard(state, center) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = if (s.dock && !side) 4.dp else 8.dp)) }
             if (s.dock && !side) ResizeGuard(state) { Dock(state, items, scope, dockPager, side = false) }
-            if (s.searchBar == "bottom") ResizeGuard(state) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) }
+            if (s.searchBar == "bottom") ResizeGuard(state, center) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) }
         }
         if (side) ResizeGuard(state) { Dock(state, items, scope, dockPager, side = true) }
         }
@@ -1130,8 +1132,8 @@ fun itemAt(state: HomeState, p: Offset): Item? {
  * Ein Tipp dort schließt den Rahmen, statt eine App zu starten oder ein Menü über dem Rahmen zu öffnen.
  */
 @Composable
-private fun ResizeGuard(state: HomeState, content: @Composable () -> Unit) {
-    Box {
+private fun ResizeGuard(state: HomeState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier) {
         content()
         if (state.resize != null) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { state.resize = null } })
     }

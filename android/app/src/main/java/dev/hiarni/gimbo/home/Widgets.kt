@@ -129,16 +129,21 @@ object Widgets {
         private fun rootX(): Float { rootView.getLocationOnScreen(loc); return loc[0].toFloat() }
         private fun rootY(): Float { rootView.getLocationOnScreen(loc); return loc[1].toFloat() }
 
+        // Jede Berührung, auch wenn eine scrollende Liste das Abfangen sperrt (dann kommt onInterceptTouchEvent nicht mehr)
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            touchedAt = ev.eventTime
+            return super.dispatchTouchEvent(ev)
+        }
+
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY; downAt = ev.downTime; pressed = false; dragging = false
-                    touchedAt = ev.eventTime
                     scrollDownAt = if (scrollsAt(this, ev.x, ev.y)) ev.eventTime else -1L
                     removeCallbacks(longPress)
                     postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
-                MotionEvent.ACTION_MOVE -> { touchedAt = ev.eventTime; if (!pressed && hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress) }
+                MotionEvent.ACTION_MOVE -> if (!pressed && hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(longPress)
             }
             return pressed

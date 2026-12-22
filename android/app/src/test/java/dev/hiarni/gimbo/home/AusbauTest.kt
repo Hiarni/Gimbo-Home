@@ -2248,7 +2248,7 @@ class AusbauTest {
         assertTrue(g.indexOf("state.stopClosing()") in 0 until g.indexOf("if (state.busy) return@awaitEachGesture"))
         assertTrue(src("HomeState.kt").contains("closing = target == 0f"))
         // Größe ändern: Dock und Suchleisten bedienen nichts, ein Tipp schließt den Rahmen
-        assertEquals(5, Regex("ResizeGuard\\(state\\) \\{ (SearchBar|Dock)\\(").findAll(home).count())
+        assertEquals(5, Regex("ResizeGuard\\(state(, center)?\\) \\{ (SearchBar|Dock)\\(").findAll(home).count())
     }
 
     @Test fun ablegenOhnePlatzUndDoppeltesAnheften() {
@@ -2297,5 +2297,22 @@ class AusbauTest {
         val sh = src("Sheets.kt")
         assertTrue(sh.contains("if (!locked && saved == null)"))
         assertTrue(sh.contains("saved != null && saved in usable -> open(ctx, key, title, intent)"))
+    }
+
+    @Test fun nachpruefungSuchleisteDatumStapel() {
+        // Bindestrich-Ketten mit kurzem Jahr bleiben Rechnungen, nur vierstellige Jahre sind Daten
+        assertNotNull(Calc.eval("20-10-10"))
+        assertNotNull(Calc.eval("5-3-10"))
+        assertNull(Calc.eval("22-12-2024"))
+        assertNull(Calc.eval("12/24/25"))
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val home = src("Home.kt")
+        // Schmale Suchleiste bleibt mittig: der Rahmen um sie wird ausgerichtet
+        assertEquals(3, Regex("ResizeGuard\\(state, center\\) \\{ SearchBar\\(").findAll(home).count())
+        assertTrue(home.contains("Box(modifier) {"))
+        assertFalse(home.contains("val barPad = Modifier.align("))
+        // Stapel: jede Berührung zählt, auch beim Scrollen einer Liste
+        assertTrue(src("Widgets.kt").contains("override fun dispatchTouchEvent(ev: MotionEvent): Boolean {\n            touchedAt = ev.eventTime") ||
+            src("Widgets.kt").contains("override fun dispatchTouchEvent(ev: MotionEvent): Boolean {\r\n            touchedAt = ev.eventTime"))
     }
 }

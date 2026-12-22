@@ -59,9 +59,12 @@ object Calc {
     // Kein „:“: „12:30“ ist eine Uhrzeit, keine Rechnung
     private val EXPR_CHARS = Regex("^[0-9.,+\\-*/^()%\\s×÷x]+$")
 
-    /** „12/24/2025“, „3/4/25“, „22-12-2024“: Tag und Monat in beliebiger Reihenfolge; „60/3/10“ und „100-20-5“ bleiben Rechnungen. */
+    /**
+     * „12/24/2025“, „3/4/25“, „22-12-2024“: Tag und Monat in beliebiger Reihenfolge; „60/3/10“ bleibt eine Rechnung.
+     * Mit Bindestrich nur mit vierstelligem Jahr: „20-10-10“ oder „100-20-5“ sind Rechnungen.
+     */
     private fun slashDate(t: String): Boolean {
-        val (a, b) = Regex("(\\d{1,2})([-/])(\\d{1,2})\\2(\\d{2,4})").matchEntire(t)?.destructured?.let { it.component1() to it.component3() } ?: return false
+        val (a, b) = (Regex("(\\d{1,2})/(\\d{1,2})/\\d{2,4}").matchEntire(t) ?: Regex("(\\d{1,2})-(\\d{1,2})-\\d{4}").matchEntire(t))?.destructured ?: return false
         val x = a.toInt()
         val y = b.toInt()
         return x in 1..31 && y in 1..31 && minOf(x, y) <= 12
