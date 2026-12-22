@@ -125,8 +125,9 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     val density = LocalDensity.current
     val s = Store.settings.value
     val item = e.item
-    // App hinter dem Eintrag: Name und Symbol gelten dann überall für die App
-    val app: AppInfo? = e.app ?: item?.takeIf { it.kind == Kind.APP }?.let { Apps.find(it.pkg, it.cls, it.user) ?: AppInfo(it.pkg, it.cls, Apps.myUser, it.user, itemLabel(it), false) }
+    // App hinter dem Eintrag: Name und Symbol gelten dann überall für die App.
+    // Fehlt sie gerade (Profil pausiert): ohne Originalnamen, sonst gälte der eigene Name als „unverändert“ und ginge verloren
+    val app: AppInfo? = e.app ?: item?.takeIf { it.kind == Kind.APP }?.let { Apps.find(it.pkg, it.cls, it.user) ?: AppInfo(it.pkg, it.cls, Apps.myUser, it.user, "", false) }
     // Gruppe der App-Übersicht: wie ein Ordner, gespeichert in den Einstellungen
     val group = e.group
     val groupApps = remember(group) { group?.let { g -> drawerGroups(Apps.list.value, s).firstOrNull { it.first == g }?.second }?.let { keys -> Apps.list.value.filter { it.key in keys && it.key !in s.hidden } } ?: emptyList() }

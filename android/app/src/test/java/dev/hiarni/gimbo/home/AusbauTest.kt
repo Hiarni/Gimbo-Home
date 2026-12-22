@@ -807,4 +807,10 @@ class AusbauTest {
         assertTrue(set.contains("if (Store.settings.value.protectHidden) save() else export.launch"))
         assertTrue(src("Overlays.kt").contains("!in block }"))
     }
+
+    /** Bearbeiten einer gerade fehlenden App behält ihren eigenen Namen. */
+    @Test fun eigenerNameFehlendeApp() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText()
+        assertTrue(src.contains("Apps.myUser, it.user, \"\", false)"))
+    }
 }
