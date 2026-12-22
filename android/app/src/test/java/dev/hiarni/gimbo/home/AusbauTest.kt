@@ -1255,9 +1255,9 @@ class AusbauTest {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
         assertTrue(st.contains("val adopt = prefs().getString(\"folderOwned\", null) != s.backupFolder"))
         val f = st.substringAfter("private fun toFolder(").substringBefore("var old = found[name]")
-        assertTrue(f.contains("if (adopt != null) for (n in listOf(name, tmpName))"))
+        assertTrue(f.contains("if (adopt) for (n in listOf(name, tmpName))"))
         assertTrue(st.contains("if (!p.contains(\"folderOwned\")) p.edit().putString(\"folderOwned\", s.backupFolder).apply()"))
-        assertTrue(st.substringAfter("private fun toFolder(").contains("if (adopt != null) prefs().edit().putString(\"folderOwned\", adopt).apply()"))
+        assertTrue(st.substringAfter("private fun toFolder(").contains("if (adopt) prefs().edit().putString(\"folderOwned\", folder).apply()"))
         assertTrue(f.contains("DocumentsContract.renameDocument(cr, doc, aside)"))
     }
 
@@ -1357,5 +1357,16 @@ class AusbauTest {
         val apps = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
         assertTrue(apps.contains("val old = (before + referenced(pkg, serial)).distinct()"))
         assertTrue(apps.contains("if (before != null) retargetChanged(before, nowKeys)"))
+    }
+
+    /** Sicherungsordner mit zwei Geräten: Kennung gleich oben, fremde Hauptdatei bleibt, diese Installation schreibt in eine eigene; Hinweis gleich nach dem Beiseitelegen. */
+    @Test fun sicherungsordnerZweiGeraete() {
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText().replace("\r\n", "\n")
+        assertTrue(st.contains("put(\"app\", \"Gimbo Home\")\n        // Gleich oben"))
+        val f = st.substringAfter("private fun toFolder(").substringBefore("\n    }\n")
+        assertTrue(f.contains("if (other != null && other != device)"))
+        assertTrue(f.contains("return toFolder(folder, bytes)"))
+        assertTrue(f.indexOf("if (asides.isNotEmpty()) Notice.show") < f.indexOf("var old = found[name]"))
+        assertFalse(st.contains("kept?.let"))
     }
 }

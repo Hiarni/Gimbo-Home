@@ -133,10 +133,8 @@ object Store {
         folderFor = s.backupFolder
         // Erstes Schreiben in diesen Ordner (neu gewählt, Neuinstallation, zweites Gerät): was dort liegt, wird beiseitegelegt, nie überschrieben
         val adopt = prefs().getString("folderOwned", null) != s.backupFolder
-        var kept: String? = null
         var left = 0
-        val err = runCatching { val b = backupBytes(s, list, images = true); left = b.imagesLeft; kept = toFolder(Uri.parse(s.backupFolder), b.bytes, s.backupFolder.takeIf { adopt }) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
-        kept?.let { Notice.show(app, t("Vorhandene Sicherung im Ordner behalten als „$it“", "Existing backup in the folder kept as “$it”")) }
+        val err = runCatching { val b = backupBytes(s, list, images = true); left = b.imagesLeft; toFolder(s.backupFolder, b.bytes, adopt) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
         // Inzwischen anderer oder kein Ordner gewählt: dessen Hinweis nicht mit einem alten Fehler überschreiben
         if (err != null) left = 0
         Handler(android.os.Looper.getMainLooper()).post { if (settings.value.backupFolder == s.backupFolder) { folderError.value = err; folderImagesLeft.intValue = left } }
@@ -174,6 +172,8 @@ object Store {
     /** [images] = eigene Symbol-Bilder mitnehmen (für den Umzug); tägliche Sicherungen brauchen sie nicht. */
     fun backupJson(s: Settings = settings.value, list: List<Item> = items.value, images: Boolean = false, counts: IntArray? = null): JSONObject = JSONObject().apply {
         put("app", "Gimbo Home")
+        // Gleich oben: im Sicherungsordner erkennt eine andere Installation daran, dass die Datei nicht ihre ist (siehe toFolder)
+        put("device", device)
         put("format", FORMAT)
         put("version", BuildConfig.VERSION_NAME)
         put("created", System.currentTimeMillis())
@@ -354,11 +354,30 @@ object Store {
 
     /** Erst eine neue Datei ganz schreiben, dann die alte ersetzen: bricht das Schreiben ab (Speicher voll, Netz weg),
      *  bleibt die letzte gute Sicherung heil. Kann der Anbieter nicht umbenennen, wird die alte erst nach geglücktem Probeschreiben überschrieben. */
-    /** [adopt]: erstes Schreiben in diesen Ordner (sein Schlüssel); liefert den Namen, unter dem eine vorgefundene Sicherung beiseitegelegt wurde, sonst null. */
-    private fun toFolder(tree: Uri, bytes: ByteArray, adopt: String? = null): String? {
+    /** Zufällige Kennung dieser Installation (neu nach einer Neuinstallation). */
+    private val device by lazy { prefs().getString("device", null) ?: java.util.UUID.randomUUID().toString().also { prefs().edit().putString("device", it).apply() } }
+
+    /** Kennung aus dem Kopf einer Sicherung (steht gleich oben), ohne die ganze Datei zu lesen; null bei älteren Sicherungen. */
+    private fun headDevice(doc: Uri): String? = runCatching {
+        app.contentResolver.openInputStream(doc)?.use { input ->
+            val b = ByteArray(2048)
+            var n = 0
+            while (n < b.size) { val r = input.read(b, n, b.size - n); if (r < 0) break; n += r }
+            Regex("\"device\"\\s*:\\s*\"([0-9a-f-]{8,64})\"").find(String(b, 0, n))?.groupValues?.get(1)
+        }
+    }.getOrNull()
+
+    /**
+     * [adopt]: erstes Schreiben in diesen Ordner; eine vorgefundene Sicherung wird beiseitegelegt. Schreibt danach eine andere Installation
+     * (zweites Gerät) in die Hauptdatei, schreibt diese hier in eine eigene Datei, statt jene zu ersetzen oder bei jedem Mal beiseitezulegen.
+     */
+    private fun toFolder(folder: String, bytes: ByteArray, adopt: Boolean = false) {
+        val tree = Uri.parse(folder)
         val cr = app.contentResolver
-        val name = "Gimbo-Home-Sicherung.json"
-        val tmpName = "Gimbo-Home-Sicherung.neu.json"
+        if (adopt) prefs().edit().remove("folderFile").apply()
+        val own = prefs().getString("folderFile", null)?.takeIf { prefs().getString("folderFileFor", null) == folder }
+        val name = own ?: "Gimbo-Home-Sicherung.json"
+        val tmpName = name.removeSuffix(".json") + ".neu.json"
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val found = HashMap<String, Pair<Uri, Int>>()
@@ -369,8 +388,17 @@ object Store {
                 if (n == name || n == tmpName) found[n] = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)) to c.getInt(2)
             }
         }
-        var kept: String? = null
-        if (adopt != null) for (n in listOf(name, tmpName)) {
+        if (own == null && !adopt) found[name]?.let { (doc, _) ->
+            val other = headDevice(doc)
+            if (other != null && other != device) {
+                val mine = "Gimbo-Home-Sicherung-" + device.take(8) + ".json"
+                prefs().edit().putString("folderFile", mine).putString("folderFileFor", folder).apply()
+                Notice.show(app, t("Im Ordner liegt die Sicherung eines anderen Geräts: diese hier heißt jetzt „$mine“", "The folder holds another device's backup: this one is now called “$mine”"))
+                return toFolder(folder, bytes)
+            }
+        }
+        val asides = ArrayList<String>()
+        if (adopt) for (n in listOf(name, tmpName)) {
             val (doc, flags) = found[n] ?: continue
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date())
             val aside = "Gimbo-Home-Sicherung-" + stamp + (if (n == tmpName) "-neu" else "") + ".json"
@@ -382,10 +410,11 @@ object Store {
                 val copy = DocumentsContract.createDocument(cr, parent, "application/json", aside) ?: error("createDocument")
                 cr.openOutputStream(copy, "wt")?.use { it.write(text.toByteArray()) } ?: error("openOutputStream")
             }
-            if (n == name) kept = aside
+            asides += aside
         }
-        // Gleich jetzt als eigen merken: scheitert das Schreiben danach, legt der nächste Versuch nicht noch eine Kopie an
-        if (adopt != null) prefs().edit().putString("folderOwned", adopt).apply()
+        // Gleich jetzt als eigen merken und melden: scheitert das Schreiben danach, legt der nächste Versuch keine weitere Kopie an
+        if (adopt) prefs().edit().putString("folderOwned", folder).apply()
+        if (asides.isNotEmpty()) Notice.show(app, t("Vorhandene Sicherung im Ordner behalten als „${asides.joinToString("“, „")}“", "Existing backup in the folder kept as “${asides.joinToString("”, “")}”"))
         var old = found[name]
         var leftover = found[tmpName]
         // Vom letzten Mal liegt nur die neue Datei (dort scheiterte das Umbenennen): erst zur Hauptdatei machen, nie leeren
@@ -406,7 +435,7 @@ object Store {
             // Kann der Anbieter nicht löschen, die Datei wenigstens auffrischen, damit sie keinen alten Stand behält
             if (!runCatching { DocumentsContract.deleteDocument(cr, only.first) }.getOrDefault(false))
                 runCatching { cr.openOutputStream(only.first, "wt")?.use { it.write(bytes) } }
-            return kept
+            return
         }
         val tmp = broken?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
         val failed = runCatching { cr.openOutputStream(tmp, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
@@ -419,12 +448,11 @@ object Store {
         if (canSwap && (prev == null || runCatching { DocumentsContract.deleteDocument(cr, prev.first) }.getOrDefault(false))) {
             // Scheitert nur das Umbenennen, liegt die ganze Sicherung in der neuen Datei und wird beim nächsten Mal übernommen
             DocumentsContract.renameDocument(cr, tmp, name) ?: error("renameDocument")
-            return kept
+            return
         }
         // Ohne Umbenennen: der Platz hat eben gereicht, also die alte Datei überschreiben und die neue wieder entfernen
         val target = prev?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
         cr.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: error("openOutputStream")
         runCatching { DocumentsContract.deleteDocument(cr, tmp) }
-        return kept
     }
 }
