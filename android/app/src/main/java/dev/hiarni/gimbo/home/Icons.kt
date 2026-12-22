@@ -214,8 +214,10 @@ object Icons {
         cache.snapshot().keys.filter { k ->
             // „pack:<Paket>:“: einzelne Symbole, die aus diesem Icon-Paket gewählt wurden
             k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
-        }.forEach { cache.remove(it) }
-        generation.intValue++
+        }.map { cache.remove(it) }.let { removed ->
+            // Nichts davon im Speicher und keine App dieses Pakets zu sehen: nichts neu zu zeichnen
+            if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++
+        }
     }
 
     /** Nur die Verknüpfungssymbole einer App vergessen (das App-Symbol bleibt, nichts wird neu gezeichnet). */

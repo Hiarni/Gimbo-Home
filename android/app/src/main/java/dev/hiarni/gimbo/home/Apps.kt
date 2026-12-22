@@ -32,6 +32,9 @@ object Apps {
     val list = mutableStateOf<List<AppInfo>>(emptyList())
     /** Steigt, wenn sich App-Verknüpfungen ändern (angeheftete neu laden). */
     val shortcutsVersion = mutableIntStateOf(0)
+    /** Je Paket, wie oft sich seine Verknüpfungen änderten (nur im Hauptthread): eine Chat-App macht nicht alle Namen ungültig. */
+    private val scVersions = HashMap<String, Int>()
+    fun shortcutVersion(pkg: String): Int { shortcutsVersion.intValue; return scVersions[pkg] ?: 0 }
     /** Schon einmal automatisch hinzugefügt (in diesem Prozess): ein Update kurz nach der Installation bringt sie nicht zurück. */
     private val autoAdded = HashSet<String>()
 
@@ -160,7 +163,8 @@ object Apps {
             // Aktualisiert, während Gimbo Home nicht lief: das im Speicher gemerkte Symbol ist veraltet
             st.filter { (k, v) -> prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)
             val old = list.value
-            list.value = sorted
+            // Inhaltlich gleich (z. B. Apps nur pausiert): keine neue Liste, sonst baute alles, was sie liest, neu auf
+            if (sorted != old) list.value = sorted
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
@@ -393,6 +397,7 @@ object Apps {
         override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
             // Chat-Apps melden das bei fast jeder Nachricht: nur die Verknüpfungssymbole, das App-Symbol bleibt
             Icons.forgetShortcuts(pkg)
+            scVersions.merge(pkg, 1, Int::plus)
             shortcutsVersion.intValue++
         }
     }

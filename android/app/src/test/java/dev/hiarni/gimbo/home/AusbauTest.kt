@@ -2089,4 +2089,17 @@ class AusbauTest {
         assertTrue(s.contains("if (pruneBackups()) Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup() }"))
         assertTrue(s.contains("private fun pruneBackups(): Boolean"))
     }
+
+    @Test fun keinNeuaufbauOhneAenderung() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val apps = src("Apps.kt")
+        // Gleiche App-Liste (z. B. nur pausiert): keine neue Liste, sonst baut der Startbildschirm samt Symbolen neu auf
+        assertTrue(apps.contains("if (sorted != old) list.value = sorted"))
+        // Verknüpfungsnamen je Paket: eine Chat-App macht nicht alle ungültig
+        assertTrue(apps.contains("scVersions.merge(pkg, 1, Int::plus)"))
+        assertTrue(src("Actions.kt").contains("private fun labelStamp(pkg: String) = (Apps.shortcutVersion(pkg)"))
+        assertTrue(src("Icons.kt").contains("if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++"))
+        // Widget-Info nicht bei jedem Drehen neu abfragen
+        assertFalse(src("Views.kt").contains("remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }"))
+    }
 }

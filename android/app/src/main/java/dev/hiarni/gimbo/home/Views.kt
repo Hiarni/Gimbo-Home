@@ -425,7 +425,8 @@ fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Uni
     // Systemabfrage: nur neu, wenn sich Widget, Widgets oder Apps ändern (nicht bei jedem Neuzeichnen beim Ziehen)
     // Nur die Einträge des eigenen Pakets als Schlüssel: ein Update einer anderen App fragt nicht jedes Widget neu ab
     val own = Apps.list.value.filter { it.pkg == item.pkg }
-    val info = remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }
+    // Nicht beim Drehen oder Wechsel ins Dunkle (generation): die Info ändert sich nur mit dem Paket oder der Bildschirmdichte
+    val info = remember(item.widget, androidx.compose.ui.platform.LocalDensity.current.density, own) { Widgets.info(item.widget) }
     if (info == null) {
         Box(
             Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.35f))

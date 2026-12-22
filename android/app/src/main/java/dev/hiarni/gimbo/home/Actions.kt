@@ -67,17 +67,18 @@ object Actions {
     private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     // Mit der Sperre: gesperrt nie der Name eines geschützten Eintrags (siehe [Apps.entryOf])
-    private fun labelStamp() = (Apps.shortcutsVersion.intValue.toLong() * 31 + System.identityHashCode(Apps.list.value)) * 2 + if (hiddenLocked()) 1 else 0
+    // Nur die Verknüpfungen dieses Pakets: eine neue Chat-Nachricht einer anderen App fragt nicht alle Namen neu ab
+    private fun labelStamp(pkg: String) = (Apps.shortcutVersion(pkg).toLong() * 31 + System.identityHashCode(Apps.list.value)) * 2 + if (hiddenLocked()) 1 else 0
 
     /** Beim Auswählen schon bekannt: dann braucht die Anzeige keine Abfrage beim System. */
-    fun rememberShortcutLabel(a: String, label: String) { shortcutLabels[a] = labelStamp() to label }
+    fun rememberShortcutLabel(a: String, label: String) { Action.parseShortcut(a)?.let { shortcutLabels[a] = labelStamp(it.first) to label } }
 
     /** „App · Verknüpfung“; fehlt die Verknüpfung (Gimbo Home nicht Standard, App entfernt), nur der App-Name. */
     private fun shortcutLabel(a: String): String {
-        val stamp = labelStamp()
+        val (pkg, id, serial) = Action.parseShortcut(a) ?: return t("Verknüpfung", "Shortcut")
+        val stamp = labelStamp(pkg)
         val known = shortcutLabels[a]
         if (known?.first == stamp) return known.second
-        val (pkg, id, serial) = Action.parseShortcut(a) ?: return t("Verknüpfung", "Shortcut")
         val app = Apps.entryOf(pkg, serial)?.let(Apps::label)
         if (asking.add(a)) labelWorker.execute {
             val sc = Apps.pinned(pkg, id, serial)?.shortLabel?.toString()?.takeIf { it.isNotBlank() }
