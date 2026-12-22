@@ -27,6 +27,9 @@ interface WidgetTouch {
 
 object Widgets {
     private const val HOST_ID = 1024
+    /** Ein Hintergrund-Thread für das Aufbauen der Widget-Ansichten. */
+    private val inflater by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gimbo-widget-inflate").apply { isDaemon = true } } }
+
     lateinit var host: Host
         private set
     lateinit var awm: AppWidgetManager
@@ -39,7 +42,10 @@ object Widgets {
     }
 
     class Host(ctx: Context) : AppWidgetHost(ctx, HOST_ID) {
-        override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView = HostView(context)
+        // Ab Android 10 baut das System die Ansicht im Hintergrund auf (fremde Ressourcen laden, aufblasen); nur das Anwenden bleibt im Hauptthread.
+        // Sonst kostete das bei zehn Widgets am Start und bei jeder Rückkehr nach Hause spürbar Zeit
+        override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView =
+            HostView(context).also { if (android.os.Build.VERSION.SDK_INT >= 29) it.setExecutor(inflater) }
         /** Alle Ansichten beim System abmelden (geschützt in AppWidgetHost). */
         fun forgetViews() = clearViews()
     }
@@ -54,7 +60,7 @@ object Widgets {
     fun reinflate() {
         views.clear()
         shots.clear()
-        shotAt.clear()
+        dirty.clear()
         generation.intValue++
     }
 
@@ -135,6 +141,19 @@ object Widgets {
             return true
         }
 
+        private var capturing = false
+
+        // Neu gezeichnet oder neuer Inhalt: das gemerkte Bild ist veraltet. Nur dann wird es neu gemacht (Seitenübersicht, Doppel beim Blättern)
+        override fun dispatchDraw(canvas: android.graphics.Canvas) {
+            super.dispatchDraw(canvas)
+            if (!capturing) dirty += appWidgetId
+        }
+
+        override fun updateAppWidget(remoteViews: android.widget.RemoteViews?) {
+            super.updateAppWidget(remoteViews)
+            dirty += appWidgetId
+        }
+
         override fun onDetachedFromWindow() {
             removeCallbacks(longPress)
             super.onDetachedFromWindow()
@@ -145,10 +164,13 @@ object Widgets {
             if (width <= 0 || height <= 0) return null
             val k = minOf(1f, max.toFloat() / maxOf(width, height))
             // Widgets mit Hardware-Bildern lassen sich nicht in eine Software-Leinwand zeichnen: dann bleibt das alte Bild
-            return runCatching {
-                androidx.core.graphics.createBitmap((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1))
-                    .also { b -> android.graphics.Canvas(b).apply { scale(k, k) }.let(::draw) }
-            }.getOrNull()
+            capturing = true
+            return try {
+                runCatching {
+                    androidx.core.graphics.createBitmap((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1))
+                        .also { b -> android.graphics.Canvas(b).apply { scale(k, k) }.let(::draw) }
+                }.getOrNull()
+            } finally { capturing = false }
         }
     }
 
@@ -157,7 +179,8 @@ object Widgets {
     // (Seite neu aufgebaut, endloses Blättern) ließ die sichtbare bis zum Neustart veralten.
     private val views = HashMap<Int, HostView>()
     private val shots = HashMap<Int, android.graphics.Bitmap>()
-    private val shotAt = HashMap<Int, Long>()
+    /** Widgets, deren Bild seit dem letzten nicht mehr stimmt. */
+    private val dirty = HashSet<Int>()
 
     /** Die eine Ansicht zu [id]; hängt sie noch an einer alten Stelle, zieht sie hierher um. */
     fun view(ctx: Context, id: Int, info: AppWidgetProviderInfo): AppWidgetHostView {
@@ -175,25 +198,25 @@ object Widgets {
     fun delete(id: Int) {
         views.remove(id)
         shots.remove(id)
-        shotAt.remove(id)
+        dirty.remove(id)
         // Hält ein Stand vor Umzug/Laden die ID, bleibt sie verbunden (Zurücknehmen bringt das Widget samt Einrichtung zurück); frei gibt sie dann [cleanup]
         // Liest die gehaltenen Stände von der Platte: nicht auf dem Hauptthread
         kotlin.concurrent.thread(name = "gimbo-widget-delete") { if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) } }
     }
 
-    /** Bild für die Seitenübersicht und Doppel beim endlosen Blättern: frisch aus der Ansicht, sonst das zuletzt gemachte. */
+    /** Bild für die Seitenübersicht: neu nur, wenn sich das Widget seit dem letzten geändert hat, sonst das zuletzt gemachte. */
     fun shot(id: Int): android.graphics.Bitmap? {
-        views[id]?.capture()?.let { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() }
+        if (id in dirty || shots[id] == null) { dirty -= id; views[id]?.capture()?.let { shots[id] = it } }
         return shots[id]
     }
 
-    /** Bild für ein Doppel in voller Schärfe ([max] px); ein höchstens [maxAge] ms altes, gleich großes wird wiederverwendet
+    /** Bild für ein Doppel in voller Schärfe ([max] px); ein unverändertes, groß genuges wird wiederverwendet
      *  (viele Doppel beim Ziehen, Richtungswechsel). Ohne Ansicht null, damit der Aufrufer auf sie wartet. */
-    fun recentShot(id: Int, max: Int = 720, maxAge: Long = 2000): android.graphics.Bitmap? {
+    fun recentShot(id: Int, max: Int = 720): android.graphics.Bitmap? {
         val old = shots[id]
-        if (old != null && maxOf(old.width, old.height) >= minOf(max, views[id]?.let { maxOf(it.width, it.height) } ?: max) &&
-            android.os.SystemClock.uptimeMillis() - (shotAt[id] ?: 0L) < maxAge) return old
-        return views[id]?.capture(max)?.also { shots[id] = it; shotAt[id] = android.os.SystemClock.uptimeMillis() }
+        if (old != null && id !in dirty && maxOf(old.width, old.height) >= minOf(max, views[id]?.let { maxOf(it.width, it.height) } ?: max)) return old
+        dirty -= id
+        return views[id]?.capture(max)?.also { shots[id] = it }
     }
 
     /** Das zuletzt gemachte Bild, ohne neu zu zeichnen (im Aufbau billig). */

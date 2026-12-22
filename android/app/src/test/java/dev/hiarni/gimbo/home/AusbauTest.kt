@@ -1517,4 +1517,16 @@ class AusbauTest {
         assertTrue(src("Finder.kt").contains("AND \$mime != '\$APK'"))
         assertTrue(src("SettingsActivity.kt").contains("Apps.list.value.count { it.key in s.icons && !(locked && it.key in s.hidden) }"))
     }
+
+
+    /** Audit c67a003, 4+7: Widgets im Hintergrund aufbauen, Bilder nur bei Änderung neu. */
+    @Test fun widgetsImHintergrund() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val w = src("Widgets.kt")
+        assertTrue(w.contains("it.setExecutor(inflater)"))
+        assertTrue(w.contains("if (!capturing) dirty += appWidgetId"))
+        assertTrue(w.contains("if (id in dirty || shots[id] == null)"))
+        assertFalse(w.contains("maxAge"))
+        assertTrue(src("Editing.kt").contains("Widgets.lastShot(it.widget)?.asImageBitmap()) }"))
+    }
 }

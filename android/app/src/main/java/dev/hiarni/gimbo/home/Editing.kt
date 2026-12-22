@@ -743,9 +743,12 @@ private fun MiniPage(items: List<Item>, s: Settings) {
         val all = Store.items.value
         for (it in items) Box(Modifier.offset(cw * it.x, ch * it.y).size(cw * it.w, ch * it.h), contentAlignment = Alignment.Center) {
             if (it.kind == Kind.WIDGET) {
-                val shot = remember(it.widget) { if (it.isSearchBar) null else Widgets.shot(it.widget)?.asImageBitmap() }
+                // Erst das gemerkte Bild (im Aufbau billig), nach dem ersten Bild auffrischen: neu gezeichnet wird nur ein geändertes Widget
+                var shot by remember(it.widget) { mutableStateOf(if (it.isSearchBar) null else Widgets.lastShot(it.widget)?.asImageBitmap()) }
+                if (!it.isSearchBar) { val id = it.widget; LaunchedEffect(id) { androidx.compose.runtime.withFrameNanos { }; Widgets.shot(id)?.let { b -> shot = b.asImageBitmap() } } }
+                val img = shot
                 if (it.isSearchBar) Box(Modifier.fillMaxWidth().padding(horizontal = 3.dp).height(minOf(ch * it.h, 14.dp)).clip(CircleShape).background(Color.White.copy(alpha = 0.55f)))
-                else if (shot != null) Image(shot, null, Modifier.fillMaxSize().padding(2.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                else if (img != null) Image(img, null, Modifier.fillMaxSize().padding(2.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                 else Box(Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.3f)))
             }
             else ItemFace(it, all, IconSpec(icon, px), label = false, badges = false)
