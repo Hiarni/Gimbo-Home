@@ -1922,4 +1922,36 @@ class AusbauTest {
         assertEquals(2, Regex("selectable\\(selected = on, role = androidx.compose.ui.semantics.Role.Tab\\)").findAll(d).count())
         assertTrue(d.contains("modifier = Modifier.semantics { selected = on }"))
     }
+
+    @Test fun ablegenZielUndSeitenAufraeumen() {
+        // 4 × 5 Raster ab y = 100, Zelle 100 × 160; Dock unten, 4 Plätze
+        val st = HomeState()
+        st.geo.grid = androidx.compose.ui.geometry.Rect(0f, 100f, 400f, 900f); st.geo.cellW = 100f; st.geo.cellH = 160f
+        st.geo.dock = androidx.compose.ui.geometry.Rect(0f, 920f, 400f, 1000f)
+        val s = Settings(cols = 4, rows = 5, dockSlots = 4)
+        val app = Drag(Item(Layout.DRAG_ID, Kind.APP, pkg = "a", cls = "A"), androidx.compose.ui.geometry.Offset(10f, 10f), androidx.compose.ui.unit.IntSize(80, 80), true)
+        val o = { x: Float, y: Float -> androidx.compose.ui.geometry.Offset(x, y) }
+        assertEquals(Target.Cell(0, 2, 1), targetAt(st, o(250f, 300f), app, s))
+        assertEquals(Target.Cell(0, 3, 4), targetAt(st, o(399f, 899f), app, s))
+        assertNull(targetAt(st, o(200f, 50f), app, s))
+        assertEquals(Target.Dock(3), targetAt(st, o(350f, 950f), app, s))
+        // Knapp über dem Dock (Toleranz 8 px) zählt schon zum Dock
+        assertEquals(Target.Dock(0), targetAt(st, o(10f, 913f), app, s))
+        // Dock aus: dort ist nichts
+        assertNull(targetAt(st, o(350f, 950f), app, s.copy(dock = false)))
+        // Breites Widget am rechten Rand rückt ins Raster
+        val w = Drag(Item(Layout.DRAG_ID, Kind.WIDGET, w = 3, h = 2), o(0f, 0f), androidx.compose.ui.unit.IntSize(300, 320), true)
+        assertEquals(Target.Cell(0, 1, 3), targetAt(st, o(390f, 880f), w, s))
+        // Startseite rückt mit: Seiten 0, 1, 3 belegt, Start 3 -> 2; Start 2 (leer) -> die nachrückende 3, also 2
+        assertEquals(2 to 3, tidiedPages(listOf(0, 1, 3, 3), 3))
+        assertEquals(2 to 3, tidiedPages(listOf(0, 1, 3), 2))
+        assertEquals(0 to 1, tidiedPages(emptyList(), 4))
+        assertEquals(1 to 2, tidiedPages(listOf(0, 1), 7))
+        // Hintergrundbild ohne Endlos-Blättern: auf der Zusatzseite beim Ziehen am Rand, nicht zurück
+        assertEquals(1f, wallX(3f, 3, loop = false), 0f)
+        assertEquals(0.5f, wallX(1f, 3, loop = false), 0f)
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
+        assertTrue(src.contains("val rowH = spec.dp + if (s.dockLabels) (reserve + 12f).dp else 18.dp"))
+        assertTrue(src.contains("density.density, g.grid.width / density.density, density.fontScale)"))
+    }
 }

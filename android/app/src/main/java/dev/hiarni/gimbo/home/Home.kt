@@ -141,12 +141,20 @@ fun tidyPages(items: List<Item>): List<Item> {
     val s = Store.settings.value
     if (s.keepEmptyPages) return items
     // Die Startseite rückt mit ihren Nachbarn auf (fällt sie selbst weg, die Seite, die an ihre Stelle rückt)
-    val used = items.filter { it.onDesktop }.map { it.page }.distinct().sorted()
-    val home = used.indexOf(s.homePage).takeIf { it >= 0 } ?: used.count { it < s.homePage }.coerceAtMost((used.size - 1).coerceAtLeast(0))
-    // Seitenzahl im selben Schritt: sonst entstünde der Pager beim Endlos-Blättern erst danach neu und spränge auf die Startseite
-    val count = maxOf(1, used.size).coerceAtMost(Settings.MAX_PAGES)
+    val (home, count) = tidiedPages(items.filter { it.onDesktop }.map { it.page }, s.homePage)
     if (home != s.homePage || count != s.pages) Store.update { it.copy(homePage = home, pages = count) }
     return Layout.compactPages(items)
+}
+
+/**
+ * Startseite und Seitenzahl nach dem Entfernen leerer Seiten ([used]: Seiten der Einträge). Die Startseite rückt mit ihren Nachbarn
+ * auf; fällt sie selbst weg, die Seite, die an ihre Stelle rückt. Seitenzahl im selben Schritt: sonst entstünde der Pager beim
+ * Endlos-Blättern erst danach neu und spränge auf die Startseite.
+ */
+internal fun tidiedPages(used: List<Int>, homePage: Int): Pair<Int, Int> {
+    val pages = used.distinct().sorted()
+    val home = pages.indexOf(homePage).takeIf { it >= 0 } ?: pages.count { it < homePage }.coerceAtMost((pages.size - 1).coerceAtLeast(0))
+    return home to maxOf(1, pages.size).coerceAtMost(Settings.MAX_PAGES)
 }
 
 /** Menü eines Widget-Platzhalters wie bei einem echten Widget, damit man ihn entfernen kann. */
@@ -310,7 +318,7 @@ fun HomeScreen(state: HomeState) {
         snapshotFlow { (if (loop) pager.currentPage % pages else pager.currentPage) + pager.currentPageOffsetFraction }.collect { pos ->
             val token = view.windowToken ?: return@collect
             val n = pages
-            val x = if (!s.wallpaperScroll) 0.5f else wallX(pos, n)
+            val x = if (!s.wallpaperScroll) 0.5f else wallX(pos, n, loop)
             // Nur bei einer Änderung zum System schicken (ohne Mitbewegen bliebe es sonst bei jedem Bild derselbe Wert)
             if (x == sent && steps == n) return@collect
             runCatching {
@@ -559,16 +567,18 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
         val slot = if (side) maxHeight / s.dockSlots else maxWidth / s.dockSlots
         val rows = s.dockRows
         val grid = state.gridIcon
-        val spec = remember(slot, side, grid, s.dockIconScale, s.drawerCols, s.iconScale, s.dockLabels) {
+        // Platz für Namen wie im Raster (wächst mit Namensgröße und Systemschrift), sonst würden sie im Dock abgeschnitten
+        val reserve = if (s.dockLabels) labelReserve(s.labelSize, density.fontScale) else 0f
+        val spec = remember(slot, side, grid, s.dockIconScale, s.drawerCols, s.iconScale, s.dockLabels, reserve) {
             if (side) {
                 // So groß wie die Symbole im Raster, aber nie größer als der Platz
                 val base = if (grid > 0f) grid * 100f / s.iconScale else minOf(slot.value * 0.64f, 56f)
-                val cap = (slot.value - if (s.dockLabels) 22f else 0f) * 0.82f
+                val cap = (slot.value - reserve) * 0.82f
                 val dp = (base * s.dockIconScale / 100f).coerceAtMost(cap).coerceIn(24f, 96f)
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
             } else iconSpec(slot.value, 80f, false, s.copy(iconScale = s.dockIconScale), density.density, maxWidth.value)
         }
-        val rowH = spec.dp + if (s.dockLabels) 34.dp else 18.dp
+        val rowH = spec.dp + if (s.dockLabels) (reserve + 12f).dp else 18.dp
         // An der Seite: Breite einer Spalte (mit Namen breit genug für eine kurze Beschriftung)
         val colW = maxOf(spec.dp + 24.dp, if (s.dockLabels) 76.dp else 0.dp)
         val h = rowH * rows + 6.dp
@@ -679,7 +689,7 @@ private fun PageIndicator(style: String, pages: Int, pager: androidx.compose.fou
                 .drawBehind {
                     val seg = size.width / pages
                     // Endlos: zwischen letzter und erster Seite gleichmäßig zurück statt stehen und springen (wie das Hintergrundbild)
-                    val pos = if (pages <= 1) 0f else wallX(real() + pager.currentPageOffsetFraction, pages) * (pages - 1)
+                    val pos = if (pages <= 1) 0f else wallX(real() + pager.currentPageOffsetFraction, pages, loop) * (pages - 1)
                     drawRoundRect(Color.White.copy(alpha = 0.95f), Offset(pos * seg, 0f), androidx.compose.ui.geometry.Size(seg, size.height),
                         androidx.compose.ui.geometry.CornerRadius(size.height / 2))
                 })
@@ -1046,7 +1056,7 @@ private fun Ghost(state: HomeState, items: List<Item>) {
             } else {
                 val spec = remember(d.size, s.iconScale) {
                     val g = state.geo
-                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, s.labels, s, density.density, g.width / density.density, density.fontScale)
+                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, s.labels, s, density.density, g.grid.width / density.density, density.fontScale)
                 }
                 // Stil und Marken wie an der Stelle, von der es kommt (Dock, Ordner): sonst wechselt das Symbol beim Ziehen sein Aussehen
                 androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides areaStyle(d.item, items, s)) {
@@ -1204,8 +1214,10 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
  * Lage des Hintergrundbilds (0 bis 1) bei Seite [pos] von [n]. Endlos blättern bringt Werte über n-1 oder unter 0 (Übergang
  * letzte ↔ erste Seite): dort gleichmäßig zurücklaufen, statt erst stillzustehen und dann um die ganze Breite zu springen.
  */
-internal fun wallX(pos: Float, n: Int): Float = when {
+internal fun wallX(pos: Float, n: Int, loop: Boolean = true): Float = when {
     n <= 1 -> 0.5f
+    // Ohne Endlos-Blättern gibt es kein Überlaufen: beim Ziehen auf die neue, zusätzliche Seite am Rand stehen bleiben
+    !loop -> (pos / (n - 1)).coerceIn(0f, 1f)
     pos > n - 1 -> (n - pos).coerceIn(0f, 1f)
     pos < 0f -> (-pos).coerceIn(0f, 1f)
     else -> pos / (n - 1)
