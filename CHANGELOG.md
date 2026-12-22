@@ -12,6 +12,83 @@
 
 </div>
 
+## 1.9.1
+
+- 59 Fehler behoben, gefunden in weiteren gründlichen Prüfrunden
+- Sicherung im eigenen Ordner: nach einem Fehler von selbst erneut, zwei Geräte im selben Ordner kommen sich nicht mehr in die Quere
+- Flüssiger: beim Ziehen und nach App-Updates bauen sich nur die betroffenen Symbole neu auf, nicht mehr alle Seiten
+- Updater: fragt vor dem Installieren neu bei GitHub und nennt den Grund, wenn ein Update scheitert
+- Suche: Rechner ohne Rundungsreste, Umrechnen versteht ausgeschriebene Einheiten wie „1 Stunde in Minuten“
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-59.svg" alt="59 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Umzug aus einem anderen Launcher bei geschützter Liste stürzt auf Android 8 und 9 nach dem Drehen beim Lesen nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Bricht man das Entsperren beim Umzug ab, taucht die Rückfrage später nicht mehr unerwartet auf |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Eine Sicherung auf einem neuen Gerät laden zeigt trotzdem die Begrüßung mit den Rechten, Benachrichtigungsmarken bleiben nicht stumm |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Installieren“ und „Nochmal versuchen“ fragen erst neu bei GitHub: läuft der Launcher lange, lädt das Update nicht mehr endlos eine inzwischen gelöschte Datei |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Scheitert ein Update, nennt Gimbo Home den Grund (zu wenig Speicher, andere Signatur, nicht passend, blockiert) statt immer „abgebrochen“ |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Öffnet man die Einstellungen später aus „Letzte Apps“, startet nicht erneut ein Update |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ein Symbol anheben und ablegen ruckelt auf vollen Startbildschirmen nicht mehr: nur die betroffenen Zellen bauen sich neu auf statt aller Seiten |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ein App-Update lädt nur noch die Symbole dieser App neu, nicht alle Symbole auf Startbildschirm und Dock |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Endlos-Blättern: ein Symbol anheben baut nicht mehr alle Seiten samt Bildern aller Widgets zusätzlich auf, das spart Speicher und Ruckler |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Was ist neu“: eine lange Liste der Fehlerbehebungen öffnet flüssig statt mit einem Ruckler |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Einfarbig und Schwarz-Weiß: ältere Symbole mit ausgestanztem Logo werden keine leeren Kacheln mehr |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Nach „Cache leeren“ in den App-Infos legt Gimbo Home seine Symbole wieder ab, der nächste Start zeigt sie sofort |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Reste eines abgebrochenen Umzugs (bis 160 MB) werden beim nächsten Start weggeräumt |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Umzug: ein einzelnes Dock-Symbol behält seinen Platz statt ganz links zu landen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Gruppe löschen fragt vorher nach, wie beim Löschen eines Stands |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Einstellungssuche führt bei „Schrift“ zur richtigen Seite und findet „Widget“ |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Der Hinweis bei „Ausgeblendete Apps“ stimmt auch mit „Liste schützen“ |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | „Einfarbig“ im hellen Design: Minze, Sand und Schiefer haben dunklere, gut lesbare Zeichen |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Gimbo-Symbole: Gelb, Orange und Türkis bekommen auf der Farbfläche ein dunkles Zeichen, auf heller Fläche werden blasse Zeichen kräftiger |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Hinweise wie „Kopiert“ oder „Keine App für diese Datei“ erscheinen über der Tastatur statt dahinter |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | TalkBack liest Hinweise vor |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | TalkBack: „Öffnen mit“ sagt an, welche App gewählt ist |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | TalkBack: das Suchfeld hat einen Namen, die Buchstabenleiste hält nicht mehr an jedem Buchstaben an |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Umzug mit geschützter Liste: geht der Bildschirm aus oder wechselst du kurz die App, kommt die Rückfrage danach wieder; dieselbe Datei lässt sich erneut wählen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Alle zurücksetzen“ bei eigenen Symbolen und „Auf A–Z zurücksetzen“ fragen vorher nach |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Gruppen: die App-Auswahl bleibt beim Drehen offen und behält die Haken |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Abgebrochenes „Sicherung laden“ gibt den Speicher der Bilder gleich wieder frei |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Nach dem Laden einer Sicherung schließt sich ein noch offenes Menü oder Bearbeiten-Fenster, statt das falsche Element zu ändern |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Die App-Übersicht geht nach der Home-Taste nicht mehr von selbst wieder auf |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Sind alle 12 Seiten voll, sagt Gimbo Home „Kein Platz“, statt eine 13. Seite anzulegen |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Nach einem App-Update zeigt Gimbo Home zuverlässig das neue Symbol |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Automatische Stände mit falschem Datum (Uhr ging vor) verdrängen keine echten mehr |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Angeheftete Verknüpfungen: nur was Android bestätigt, landet auf dem Startbildschirm |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Suche: Verknüpfungen einer gerade deinstallierten App verschwinden sofort |
+| <picture><img src="https://img.shields.io/badge/Dock-0EA5E9?style=flat-square" alt="Dock"></picture> | Ein Symbol aus Dock oder Ordner behält beim Ziehen seine Größe |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Der Hinweis zum Benachrichtigungszugriff sagt genau, was gelesen wird: Titel und Text fürs Menü des Symbols, nur im Arbeitsspeicher |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Fehlt eine App für Bildauswahl, Dateien oder Browser, kommt ein Hinweis statt eines Absturzes |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Endlos blättern bei abgeschalteten Android-Animationen: Ziehen über mehrere Seiten bricht nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | „Größe ändern“: die seitlichen Griffe gehen auch, wenn ein Widget niedriger als sein Mindestmaß ist (und umgekehrt) |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Feines Raster: ein Symbol aus Ordner, Dock oder Übersicht landet genau dort, wo man es sieht |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Rechner in der Suche: Prozent in einem Produkt stimmt, „100+50*10%“ ergibt 105 statt 600 |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Beendet Android den Startbildschirm im Hintergrund, steht danach kein alter Suchtext mehr im Feld |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | „Öffnen mit“ lässt sich scrollen: „Nur einmal“ und „Immer“ sind auch im Querformat erreichbar |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | TalkBack nennt die Suchleiste beim Namen, auch wenn ihr Hinweistext ausgeschaltet ist |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Umzug aus einem anderen Launcher mit halben Zellen: das Raster wird groß genug, Symbole am rechten und unteren Rand bleiben an ihrem Platz |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Sicherung im eigenen Ordner: scheitert sie (Netz weg), versucht Gimbo Home es stündlich von selbst wieder; denselben Ordner neu zu wählen sichert sofort |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Zwei Geräte im selben Sicherungsordner löschen sich ihre Sicherungen auch nach einem Abbruch nicht mehr; eine gerade nicht lesbare Datei gilt nicht mehr als kaputt |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Rechner in der Suche: „20-19,9-0,1“ ergibt 0 statt „1,41553e-15“ |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Umrechnen versteht ausgeschriebene Einheiten wie „1 Stunde in Minuten“ oder „5 Meilen in Kilometern“ |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Telefonnummern wie „0711 / 123456“ oder „+49-711-123456“ werden nicht mehr ausgerechnet |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Unterseiten der Einstellungen öffnen immer ganz oben, und zurück auf der Hauptseite steht man, wo man war |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | „Navigationsleiste abdunkeln“: im hellen Design sind die Tasten auch in der App-Übersicht und der Widget-Auswahl gut sichtbar |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Vor Android 12 heißt die Voreinstellung der Statusleisten-Symbole „Standard (hell)“, weil Android dort nicht sagt, ob das Bild hell ist |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Fehlt das eigene Symbol eines Ordners oder einer Gruppe (Icon-Paket deinstalliert), erscheint die normale Ordnerdarstellung statt fast nichts |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Eine deaktivierte App im Ordner zeigt nach dem Umsortieren nicht mehr das Symbol ihrer Nachbar-App |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | TalkBack nennt den Umschalter eines Widget-Stapels: „Nächstes Widget, 1 von 2“ |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | „Gruppe auflösen“ im Menü fragt vorher nach, wie in den Einstellungen |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Einen ganzen Widget-Stapel zu entfernen fragt vorher nach |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Scheitert beim ersten Sichern in einen Ordner das Beiseitelegen einer vorhandenen Sicherung, bleiben keine leeren Dateien mehr liegen |
+
+</details>
+
 ## 1.9.0
 
 - 288 Fehler behoben, gefunden in vielen gründlichen Prüfrunden: Startbildschirm, App-Übersicht, Suche, Sicherung und Einstellungen arbeiten spürbar verlässlicher

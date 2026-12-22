@@ -12,6 +12,83 @@
 
 </div>
 
+## 1.9.1
+
+- 59 bugs fixed, found in further thorough review rounds
+- Backup to your own folder: retries by itself after an error, two devices sharing a folder no longer get in each other's way
+- Smoother: dragging and app updates rebuild only the icons concerned instead of every page
+- Updater: asks GitHub again before installing and names the reason if an update fails
+- Search: calculator without rounding leftovers, unit conversion understands written-out units such as “1 hour in minutes”
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-59.svg" alt="59 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Importing from another launcher with a protected list no longer crashes on Android 8 and 9 after rotating while reading |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Cancelling the unlock during an import no longer makes the prompt pop up unexpectedly later |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Loading a backup on a new device still shows the welcome with permissions, notification badges no longer stay silent |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “Install” and “Try again” ask GitHub again first: if the launcher ran for a long time, the update no longer keeps loading a file that has since been deleted |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | If an update fails, Gimbo Home names the reason (not enough storage, different signature, incompatible, blocked) instead of always “cancelled” |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Opening settings later from Recents no longer starts an update again |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Lifting and dropping an icon no longer stutters on full home screens: only the affected cells rebuild instead of every page |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | An app update now reloads only that app's icons, not every icon on the home screen and dock |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Endless scrolling: lifting an icon no longer builds every page plus images of all widgets a second time, saving memory and stutter |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “What's new”: a long list of bug fixes opens smoothly instead of stuttering |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Monochrome and black-and-white: older icons with a cut-out logo no longer become empty tiles |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | After “Clear cache” in app info, Gimbo Home stores its icons again and the next start shows them right away |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Leftovers of a cancelled import (up to 160 MB) are cleaned up on the next start |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Import: a single dock icon keeps its spot instead of ending up at the far left |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Deleting a group asks first, like deleting a saved state |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Settings search takes “font” to the right page and finds “widget” |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The note on “Hidden apps” is also correct with “Protect the list” |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | “Mono” in light mode: mint, sand and slate get darker, readable glyphs |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Gimbo symbols: yellow, orange and teal get a dark glyph on the colored tile, pale glyphs on light tiles get stronger |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Notices such as “Copied” or “No app for this file” appear above the keyboard instead of behind it |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | TalkBack reads notices aloud |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | TalkBack: “Open with” announces which app is selected |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | TalkBack: the search field has a name, and the letter index no longer stops at every letter |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Import with a protected list: if the screen turns off or you briefly switch apps, the question comes back; the same file can be picked again |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “Reset all” for custom icons and “Reset to A–Z” ask first |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Groups: the app selection stays open and keeps its ticks when you rotate |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Cancelling “Load backup” frees the memory of its images right away |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | After loading a backup, a menu or edit window left open closes instead of changing the wrong item |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | The app drawer no longer reopens by itself after pressing Home |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | When all 12 pages are full, Gimbo Home says “No room” instead of adding a 13th page |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | After an app update, Gimbo Home reliably shows the new icon |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Automatic states with a wrong date (clock was ahead) no longer push out real ones |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Pinned shortcuts: only what Android confirms lands on the home screen |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Search: shortcuts of an app you just uninstalled disappear right away |
+| <picture><img src="https://img.shields.io/badge/Dock-0EA5E9?style=flat-square" alt="Dock"></picture> | An icon from the dock or a folder keeps its size while you drag it |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The notification access note says exactly what is read: title and text for the icon's menu, kept in memory only |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | If there is no app for picking images, files or browsing, you get a notice instead of a crash |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Endless scrolling with Android animations turned off: dragging across several pages no longer aborts |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | “Resize”: the side handles also work when a widget is lower than its minimum size (and vice versa) |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Fine grid: an icon from a folder, the dock or the app drawer lands exactly where you see it |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Calculator in the search: percent inside a product is right, “100+50*10%” gives 105 instead of 600 |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | If Android stops the home screen in the background, no old search text is left in the field afterwards |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | “Open with” can be scrolled: “Just once” and “Always” are reachable in landscape too |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | TalkBack names the search bar even when its hint text is turned off |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Moving over from another launcher with half cells: the grid becomes large enough, icons at the right and bottom edge stay in place |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Backup to your own folder: if it fails (network down), Gimbo Home retries hourly by itself; picking the same folder again backs up at once |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Two devices sharing a backup folder no longer delete each other's backups after an interruption; a file that can't be read right now no longer counts as broken |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Calculator in the search: “20-19.9-0.1” gives 0 instead of “1.41553e-15” |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Unit conversion understands written-out units such as “1 hour in minutes” or “10 meters in feet” |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Phone numbers such as “0711 / 123456” or “+49-711-123456” are no longer calculated |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Settings pages always open at the top, and going back returns you to where you were on the main page |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | “Darken navigation bar”: in the light theme the buttons are clearly visible in the app drawer and widget picker too |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Before Android 12 the default for status bar icons is called “Default (light)”, as Android doesn't tell there whether the wallpaper is bright |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | If a folder's or group's own icon is gone (icon pack uninstalled), the normal folder look appears instead of almost nothing |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | A disabled app in a folder no longer shows its neighbor's icon after reordering |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | TalkBack names the switcher of a widget stack: “Next widget, 1 of 2” |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | “Delete group” in the menu asks first, just like in the settings |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Removing a whole widget stack asks first |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | If setting aside an existing backup fails on the first save to a folder, no empty files are left behind anymore |
+
+</details>
+
 ## 1.9.0
 
 - 288 bugs fixed, found in many thorough review rounds: home screen, app drawer, search, backup and settings are noticeably more reliable
