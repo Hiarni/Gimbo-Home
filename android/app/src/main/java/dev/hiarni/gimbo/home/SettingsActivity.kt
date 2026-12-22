@@ -246,7 +246,8 @@ fun rememberUnlock(onCancel: () -> Unit = {}, onOk: () -> Unit): () -> Unit {
             } else {
                 @Suppress("DEPRECATION")
                 val i = ctx.getSystemService(android.app.KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(t("Ausgeblendete Apps", "Hidden apps"), null)
-                if (i != null) legacy.launch(i) else { Guard.unlocked = true; ok.value() }
+                // Stammt der Aufruf noch aus einer abgebauten Oberfläche, ist deren Starter abgemeldet und würfe
+                if (i != null) runCatching { legacy.launch(i) }.onFailure { no.value() } else { Guard.unlocked = true; ok.value() }
             }
         }
     }
@@ -1675,7 +1676,13 @@ private fun BackupPage() {
     var reading by BackupHold.reading
     // Die Rückfrage verrät, welche Apps installiert sind, und legt sie auf den Startbildschirm: bei geschützter Liste erst nach dem
     // Lesen entsperren (die Dateiauswahl sperrt wieder, eine Abfrage davor hielte nicht bis zur Rückfrage)
-    val unlockImport = rememberUnlock { }
+    // Abgebrochen: die Datei vergessen, sonst stünde die Rückfrage nach einem späteren Entsperren plötzlich da. Nicht beim Drehen,
+    // dort bricht Android die Abfrage der alten Oberfläche ab und die neue fragt gleich wieder
+    val unlockImport = rememberUnlock(onCancel = {
+        if ((ctx as? android.app.Activity)?.let { it.isChangingConfigurations || it.isDestroyed } != true) foreign = null
+    }) { }
+    // Aus der Oberfläche fragen, nicht aus dem Lesevorgang: der überdauert ein Drehen und hielte die Abfrage der alten Oberfläche fest
+    LaunchedEffect(foreign) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         reading = true
@@ -1687,7 +1694,6 @@ private fun BackupPage() {
             foreign = got ?: run {
                 Apps.toast(ctx, t("Kein Startbildschirm in der Datei gefunden", "No home screen found in the file")); null
             }
-            if (got != null && Store.settings.value.protectHidden) unlockImport()
         }
     }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -1829,7 +1835,8 @@ private fun BackupPage() {
             val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) lost = Store.restoreImages(images) } }
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
             val pre = Apps.staleRefs()
-            Store.restore(data); Apps.reconcile(pre); Apps.markRestored(); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
+            // Auf einem frischen Gerät kommt die Begrüßung mit den Rechten trotzdem
+            Store.restore(data, onboarded = Store.settings.value.onboarded); Apps.reconcile(pre); Apps.markRestored(); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
             pinNow()
             list = withContext(Dispatchers.IO) { Store.autoBackups() }
             Apps.toast(ctx, if (lost == 0) t("Übernommen", "Restored")

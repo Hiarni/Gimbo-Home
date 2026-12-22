@@ -1327,7 +1327,7 @@ class AusbauTest {
     /** Schutz: Umzug nur entsperrt, Gruppenzahl ohne geschützte Apps, Suchtreffer „Ausgeblendete Apps“ führt zum Entsperr-Eintrag. */
     @Test fun schutzBeiUmzugUndGruppen() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
-        assertTrue(st.contains("if (got != null && Store.settings.value.protectHidden) unlockImport()"))
+        assertTrue(st.contains("LaunchedEffect(foreign) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
         assertTrue(st.contains("if (!Store.settings.value.protectHidden || Guard.unlocked) foreign?.let { r ->"))
         assertTrue(st.contains("a.key in apps && !(s.protectHidden && a.key in s.hidden)"))
         assertTrue(st.contains("Store.settings.value.protectHidden) \"drawer\" else it"))
@@ -2314,5 +2314,15 @@ class AusbauTest {
         // Stapel: jede Berührung zählt, auch beim Scrollen einer Liste
         assertTrue(src("Widgets.kt").contains("override fun dispatchTouchEvent(ev: MotionEvent): Boolean {\n            touchedAt = ev.eventTime") ||
             src("Widgets.kt").contains("override fun dispatchTouchEvent(ev: MotionEvent): Boolean {\r\n            touchedAt = ev.eventTime"))
+    }
+
+    /** Umzug: Entsperren aus der Oberfläche (kein Absturz nach Drehen auf Android 8/9), Abbruch vergisst die Datei; Laden behält die Begrüßung. */
+    @Test fun umzugEntsperrenUndLaden() {
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(st.contains("runCatching { legacy.launch(i) }.onFailure { no.value() }"))
+        assertFalse(st.contains("if (got != null && Store.settings.value.protectHidden) unlockImport()"))
+        assertTrue(st.contains("LaunchedEffect(foreign) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
+        assertTrue(st.contains("it.isChangingConfigurations || it.isDestroyed } != true) foreign = null"))
+        assertTrue(st.contains("Store.restore(data, onboarded = Store.settings.value.onboarded)"))
     }
 }
