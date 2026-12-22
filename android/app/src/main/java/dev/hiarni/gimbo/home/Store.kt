@@ -289,9 +289,9 @@ object Store {
             hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })
             holdPins(f.name, pinTargets(s, list))
         }
-        pruneBackups()
-        // Ausgedünnte Stände geben ihre gehaltenen Widgets gleich frei (sonst erst beim nächsten Start)
-        Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup() }
+        // Ausgedünnte Stände geben ihre gehaltenen Widgets gleich frei (sonst erst beim nächsten Start). Nur dann: cleanup schreibt
+        // erst, und scheitert dieses Schreiben (Speicher voll), liefe es sonst ohne Ende im Kreis über diese Tagessicherung
+        if (pruneBackups()) Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup() }
     }
 
     /** Stand vor einem Umzug ([kind] "import") oder dem Laden einer Sicherung ("load"); im Hintergrund aufrufen. false: nicht gesichert. */
@@ -360,7 +360,8 @@ object Store {
         prefs().edit().putString("heldWidgets", o.put(name, org.json.JSONArray(ids)).toString()).apply()
     }
 
-    private fun pruneBackups() = surplus(autoBackups().map { it.name }).forEach { File(backups, it).delete() }
+    /** true: etwas gelöscht. */
+    private fun pruneBackups(): Boolean = surplus(autoBackups().map { it.name }).count { File(backups, it).delete() } > 0
 
     /** Stand vor Umzug oder Laden (nicht Tagessicherung). */
     fun isSnapshot(name: String) = name.endsWith("-import.json") || name.endsWith("-load.json")

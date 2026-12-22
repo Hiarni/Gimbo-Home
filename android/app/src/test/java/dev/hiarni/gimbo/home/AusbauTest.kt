@@ -2082,4 +2082,11 @@ class AusbauTest {
         val back = Layout.fromJson(Layout.toJson(list))
         assertEquals(4, back.size)
     }
+
+    @Test fun keinKreisBeiVollemSpeicher() {
+        val s = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
+        // Das Aufräumen schreibt erst: nach jeder (auch gescheiterten) Tagessicherung angestoßen, liefe es bei vollem Speicher im Kreis
+        assertTrue(s.contains("if (pruneBackups()) Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup() }"))
+        assertTrue(s.contains("private fun pruneBackups(): Boolean"))
+    }
 }
