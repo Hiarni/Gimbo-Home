@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.widthIn
 import android.app.SearchManager
 import android.content.Intent
@@ -811,9 +812,14 @@ private fun Letters(
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        for ((ch, _) in first) Text(
-            ch.toString(), color = if (ch == active) Accent else text.copy(alpha = 0.6f),
-            fontSize = 10.sp, fontWeight = if (ch == active) FontWeight.Bold else FontWeight.Medium,
+        // Jeder Buchstabe gleich viel Platz (so stimmt die Sprungrechnung), eigene Zeilenhöhe statt der 24 sp des Themes.
+        // Reicht die Höhe nicht (Querformat, große Schrift), nur jeder k-te: ein Tipp springt in seinen Abschnitt, Wischen erreicht alle
+        val minPx = with(LocalDensity.current) { 12.sp.toPx() }
+        val step = if (h <= 1f) 1 else maxOf(1, kotlin.math.ceil(first.size * minPx / h).toInt())
+        for ((i, pair) in first.withIndex()) if (i % step == 0) Text(
+            pair.first.toString(), color = if (pair.first == active) Accent else text.copy(alpha = 0.6f),
+            fontSize = 10.sp, lineHeight = 11.sp, fontWeight = if (pair.first == active) FontWeight.Bold else FontWeight.Medium,
+            textAlign = TextAlign.Center, modifier = Modifier.weight(1f).wrapContentHeight(),
         )
     }
 }

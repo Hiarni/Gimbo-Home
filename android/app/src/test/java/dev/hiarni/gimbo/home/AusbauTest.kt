@@ -1891,4 +1891,13 @@ class AusbauTest {
         for (n in listOf("Finder.kt", "Overlays.kt", "Views.kt", "Icons.kt"))
             assertFalse(n, Regex("firstOrNull \\{ it.pkg == [a-z.]+pkg && it.serial == [a-z.]+ \\}").containsMatchIn(src(n)))
     }
+
+    @Test fun buchstabenleisteUndMarke() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val d = src("Drawer.kt")
+        assertTrue(d.contains("fontSize = 10.sp, lineHeight = 11.sp"))
+        assertTrue(d.contains("modifier = Modifier.weight(1f).wrapContentHeight()"))
+        assertTrue(d.contains("val step = if (h <= 1f) 1 else maxOf(1, kotlin.math.ceil(first.size * minPx / h).toInt())"))
+        assertTrue(src("Views.kt").contains("lineHeight = (size * 1.1f).sp"))
+    }
 }

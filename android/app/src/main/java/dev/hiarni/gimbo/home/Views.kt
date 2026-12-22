@@ -218,7 +218,9 @@ fun androidx.compose.foundation.layout.BoxScope.Badge(count: Int, appColor: Colo
             base.sizeIn(minWidth = h, minHeight = h).clip(shape).background(fill).then(ring).padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (count > 99) "99+" else count.toString(), color = ink, fontSize = (iconDp.value * 0.2f * k).coerceIn(8f, 16f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            // Zeilenhöhe wie die Schrift: die 24 sp des Themes machten die runde Marke oval
+            val size = (iconDp.value * 0.2f * k).coerceIn(8f, 16f)
+            Text(if (count > 99) "99+" else count.toString(), color = ink, fontSize = size.sp, lineHeight = (size * 1.1f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     } else {
         Box(base.size(h).clip(shape).background(fill).then(ring), contentAlignment = Alignment.Center) {
