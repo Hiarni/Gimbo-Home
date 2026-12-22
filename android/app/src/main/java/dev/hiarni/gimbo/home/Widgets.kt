@@ -203,6 +203,13 @@ object Widgets {
     fun providers(): List<AppWidgetProviderInfo> = runCatching { Apps.la.profiles }.getOrDefault(listOf(Apps.myUser))
         .flatMap { u -> runCatching { awm.getInstalledProvidersForProfile(u) }.getOrDefault(emptyList()) }
 
+    /** Der Anbieter eines Eintrags, nur in dessen Profil gesucht. */
+    fun provider(pkg: String, cls: String, serial: Long): AppWidgetProviderInfo? {
+        val user = Apps.user(serial) ?: return null
+        return runCatching { awm.getInstalledProvidersForProfile(user) }.getOrDefault(emptyList())
+            .firstOrNull { it.provider.packageName == pkg && it.provider.className == cls }
+    }
+
     // Ein Widget, das gerade verbunden oder eingerichtet wird, überlebt so auch, wenn Android den Startbildschirm
     // währenddessen beendet: ID, Anbieter, Profil, Seite und Platzhalter liegen bis zum Ergebnis in den Einstellungen
     private fun prefs() = Apps.context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
@@ -286,20 +293,29 @@ object Widgets {
         }
     }
 
-    /** Nach dem Wiederherstellen: Widgets ohne gültige ID neu verbinden, soweit Android es ohne Rückfrage erlaubt. */
-    fun rebind() {
-        Store.edit { items ->
-            items.map { item ->
+    /**
+     * Nach dem Wiederherstellen: Widgets ohne gültige ID neu verbinden, soweit Android es ohne Rückfrage erlaubt.
+     * Widgets mit Pflicht-Einrichtung bleiben Platzhalter: erst Antippen verbindet sie samt Einrichtung.
+     * Die Systemaufrufe laufen im Hintergrund, nur das Speichern auf dem Hauptthread.
+     */
+    suspend fun rebind() {
+        val items = Store.items.value
+        val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            items.filter { it.kind == Kind.WIDGET && !it.isSearchBar }.mapNotNull { item ->
                 // Gültig nur, wenn die ID noch genau zu diesem Anbieter gehört (sonst neu verbinden)
-                if (item.kind != Kind.WIDGET || item.isSearchBar) return@map item
                 val bound = info(item.widget)
                 if (bound != null && bound.provider.packageName == item.pkg && bound.provider.className == item.cls &&
-                    runCatching { Apps.serial(bound.profile) }.getOrNull() == item.user) return@map item
-                val user = Apps.user(item.user) ?: return@map item.copy(widget = -1)
+                    runCatching { Apps.serial(bound.profile) }.getOrNull() == item.user) return@mapNotNull null
+                val user = Apps.user(item.user) ?: return@mapNotNull item.id to -1
+                val p = provider(item.pkg, item.cls, item.user) ?: return@mapNotNull item.id to -1
+                val optional = Build.VERSION.SDK_INT >= 28 && p.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
+                if (p.configure != null && !optional) return@mapNotNull item.id to -1
                 val id = host.allocateAppWidgetId()
                 val ok = runCatching { awm.bindAppWidgetIdIfAllowed(id, user, ComponentName(item.pkg, item.cls), null) }.getOrDefault(false)
-                if (ok) item.copy(widget = id) else { host.deleteAppWidgetId(id); item.copy(widget = -1) }
-            }
+                if (!ok) runCatching { host.deleteAppWidgetId(id) }
+                item.id to (if (ok) id else -1)
+            }.toMap()
         }
+        if (fresh.isNotEmpty()) Store.edit { list -> list.map { fresh[it.id]?.let { w -> it.copy(widget = w) } ?: it } }
     }
 }

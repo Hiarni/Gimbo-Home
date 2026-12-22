@@ -323,7 +323,7 @@ class HomeActivity : ComponentActivity() {
 
     /** Platzhalter (z. B. nach Wiederherstellen) antippen: dasselbe Widget neu verbinden. */
     private fun setup(item: Item) {
-        val info = Widgets.providers().firstOrNull { it.provider.packageName == item.pkg && it.provider.className == item.cls && Apps.serial(it.profile) == item.user }
+        val info = Widgets.provider(item.pkg, item.cls, item.user)
             ?: return Apps.toast(this, t("Die App zu diesem Widget fehlt", "The app for this widget is missing"))
         bind(Pending(Widgets.host.allocateAppWidgetId(), info, item.page, replace = item.id))
     }

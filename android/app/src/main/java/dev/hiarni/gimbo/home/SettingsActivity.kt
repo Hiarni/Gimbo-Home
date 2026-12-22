@@ -1617,7 +1617,7 @@ private fun BackupPage() {
                         dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
                     Widgets.rebind(); Widgets.cleanup()
                     pinNow()
-                    list = Store.autoBackups()
+                    list = withContext(Dispatchers.IO) { Store.autoBackups() }
                     Apps.toast(ctx, t("Übernommen", "Imported"))
                 }
             }) },
@@ -1672,11 +1672,13 @@ private fun BackupPage() {
                 else t("Alle automatischen Sicherungen auf diesem Gerät werden endgültig gelöscht. Deine Startseite bleibt, wie sie ist.", "All automatic backups on this device will be deleted for good. Your home screen stays as it is.")) },
             confirmButton = { DialogButton(t("Löschen", "Delete"), onClick = {
                 remove = null
-                val failed = files.count { !Store.deleteBackup(it) }
-                // Widgets gelöschter Stände nicht länger bei Android verbunden halten
-                Widgets.cleanup()
-                list = Store.autoBackups()
-                if (failed > 0) Apps.toast(ctx, t("Nicht alles ließ sich löschen", "Some could not be deleted"))
+                RestoreScope.launch {
+                    val (failed, left) = withContext(Dispatchers.IO) { files.count { !Store.deleteBackup(it) } to Store.autoBackups() }
+                    // Widgets gelöschter Stände nicht länger bei Android verbunden halten
+                    Widgets.cleanup()
+                    list = left
+                    if (failed > 0) Apps.toast(ctx, t("Nicht alles ließ sich löschen", "Some could not be deleted"))
+                }
             }) },
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { remove = null }) },
         )
@@ -1691,7 +1693,7 @@ private fun BackupPage() {
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
             Store.restore(data); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
             pinNow()
-            list = Store.autoBackups()
+            list = withContext(Dispatchers.IO) { Store.autoBackups() }
             Apps.toast(ctx, t("Übernommen", "Restored"))
         }
     }

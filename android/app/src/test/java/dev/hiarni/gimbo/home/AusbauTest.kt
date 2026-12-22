@@ -821,7 +821,7 @@ class AusbauTest {
         assertTrue(store.contains("if (only != null) {"))
         assertTrue(store.contains("if (settings.value.backupFolder == s.backupFolder) folderError.value = err"))
         assertTrue(store.contains("post { Widgets.cleanup() }"))
-        assertTrue(Regex("deleteBackup\\(it\\) }\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
+        assertTrue(Regex("deleteBackup\\(it\\) }[^\\n]*\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
     }
 
     /** Widgets erben die feste Links-nach-rechts-Richtung des Rasters nicht. */
@@ -1064,5 +1064,16 @@ class AusbauTest {
             assertTrue(f, body.contains("SecureWhileHiddenShown()"))
             assertTrue(f, body.indexOf("SecureWhileHiddenShown()") > body.indexOf("text = {"))
         }
+    }
+
+    /** Sicherung laden: Widgets mit Pflicht-Einrichtung bleiben Platzhalter, Systemaufrufe und Dateien im Hintergrund. */
+    @Test fun widgetsNachLadenEingerichtet() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val rebind = src("Widgets.kt").substringAfter("suspend fun rebind()")
+        assertTrue(rebind.contains("p.configure != null && !optional"))
+        assertTrue(rebind.indexOf("Dispatchers.IO") < rebind.indexOf("allocateAppWidgetId"))
+        val backup = src("SettingsActivity.kt").substringAfter("private fun BackupPage()")
+        assertFalse(Regex("\\n\\s+list = Store.autoBackups\\(\\)").containsMatchIn(backup))
+        assertFalse(src("HomeActivity.kt").contains("Widgets.providers().firstOrNull"))
     }
 }
