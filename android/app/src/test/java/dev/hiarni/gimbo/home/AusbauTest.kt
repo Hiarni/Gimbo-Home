@@ -829,4 +829,16 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Views.kt").readText()
         assertTrue(src.contains("v.layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE"))
     }
+
+    /** Einstellungsseiten: Icon-Pakete nach Rückkehr neu, Update-Text bei abgeschalteter Prüfung, Hinweistexte, Systemabfragen im Hintergrund. */
+    @Test fun einstellungsseiten() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(src.contains("\"icons\" -> IconsPage(tick)"))
+        assertTrue(src.contains("Automatische Prüfung ist aus."))
+        assertTrue(src.contains("Zugriff fehlt: zweimal antippen und „Zugriff auf alle Dateien“"))
+        assertTrue(src.contains("Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen."))
+        assertTrue(src.contains("Nur für Gesten: Sperren, Letzte Apps, Screenshot"))
+        for (slow in listOf("remember(tick) { isHome ?: Actions.isDefaultHome", "remember(tick) { Actions.isDefaultHome", "mutableStateOf(Store.autoBackups())", "remember { Changelog.load(ctx) }"))
+            assertTrue(slow, !src.contains(slow))
+    }
 }

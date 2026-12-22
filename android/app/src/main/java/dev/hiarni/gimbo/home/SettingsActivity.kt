@@ -259,7 +259,7 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "groups" -> GroupsPage()
                 "dock" -> DockPage()
                 "drawer" -> DrawerPage(go, tick)
-                "icons" -> IconsPage()
+                "icons" -> IconsPage(tick)
                 "folders" -> FoldersPage()
                 "gestures" -> GesturesPage()
                 "badges" -> BadgesPage(tick)
@@ -391,7 +391,8 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     val ctx = LocalContext.current
     val setHome = rememberSetHome()
     val s = Store.settings.value
-    val home = remember(tick) { isHome ?: Actions.isDefaultHome(ctx) }
+    // Systemabfragen im Hintergrund; bis dahin kein Hinweis
+    val home = androidx.compose.runtime.produceState(isHome ?: true, tick) { value = isHome ?: withContext(Dispatchers.IO) { Actions.isDefaultHome(ctx) } }.value
     val update = Updater.state
     if (!home) Box(Modifier.padding(top = 10.dp)) {
         Hint(Ic.Home, t("Gimbo Home ist noch nicht dein Startbildschirm", "Gimbo Home isn't your home screen yet"), t("Festlegen", "Set")) {
@@ -415,9 +416,12 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     }
     Group {
         // Immer da, auch wenn Gimbo Home schon Standard ist: zum Zurück- oder Weiterwechseln
-        val current = remember(tick) { if (isHome != null) "Gimbo Home" else Actions.homeName(ctx) }
+        // "" = wird noch gelesen
+        val current = androidx.compose.runtime.produceState<String?>(if (isHome != null) "Gimbo Home" else "", tick) {
+            value = if (isHome != null) "Gimbo Home" else withContext(Dispatchers.IO) { Actions.homeName(ctx) }
+        }.value
         Nav(Ic.Home, t("Standard-Launcher wechseln", "Change default launcher"),
-            current?.let { t("Jetzt: $it", "Now: $it") } ?: t("Keiner festgelegt", "None set")) { Actions.switchHome(ctx) }
+            when (current) { "" -> null; null -> t("Keiner festgelegt", "None set"); else -> t("Jetzt: $current", "Now: $current") }) { Actions.switchHome(ctx) }
         Nav(Ic.Shield, title("access")) { go("access") }
         Nav(Ic.History, title("backup"), if (s.autoBackup) t("Automatisch täglich", "Automatic, daily") else t("Nur von Hand", "Manual only")) { go("backup") }
         Nav(Ic.Info, title("about"), "Version ${BuildConfig.VERSION_NAME}") { go("about") }
@@ -889,7 +893,7 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             else Apps.toast(ctx, t("Zugriff auf Speicher unter App-Info › Berechtigungen erlauben", "Allow storage under App info › Permissions"))
         }
         Toggle(t("Dateien", "Files"),
-            if (s.searchFiles && !filesOk) t("Zugriff fehlt: antippen und „Zugriff auf alle Dateien“ erlauben", "Access missing: tap and allow “All files access”")
+            if (s.searchFiles && !filesOk) t("Zugriff fehlt: zweimal antippen und „Zugriff auf alle Dateien“ erlauben", "Access missing: tap twice and allow “All files access”")
             else t("Sucht im Dateiindex des Geräts; liest nur Namen, nichts verlässt das Gerät", "Searches the device file index; reads names only, nothing leaves the device"),
             s.searchFiles) { v ->
             when {
@@ -1006,8 +1010,8 @@ private fun WallpaperPage() {
 private fun HiddenPage() {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
-    Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist.",
-        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there."))
+    Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen.",
+        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups."))
     // Sortierung gilt nur für diese Liste; „Ausgeblendete zuerst“ springt beim Antippen nicht um, erst beim nächsten Öffnen
     var sort by remember { mutableStateOf("name") }
     val hiddenAtOpen = remember(sort) { s.hidden }
@@ -1055,11 +1059,12 @@ fun styleLabel(id: String, packs: List<Pair<String, String>> = emptyList()) = wh
 }
 
 @Composable
-private fun IconsPage() {
+private fun IconsPage(tick: Int) {
     val ctx = LocalContext.current
     val s = Store.settings.value
     var packs by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
-    LaunchedEffect(Unit) { packs = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
+    // Auch bei der Rückkehr aus dem App-Markt: ein eben installiertes Paket erscheint sofort
+    LaunchedEffect(tick) { packs = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
     val sample = remember(Apps.list.value, Store.items.value) { previewApps() }
     Group(t("Symbolstil", "Icon style")) {
         StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample)
@@ -1381,10 +1386,12 @@ private fun LookPage() {
 private fun AccessPage(tick: Int) {
     val ctx = LocalContext.current
     val setHome = rememberSetHome()
-    val home = remember(tick) { Actions.isDefaultHome(ctx) }
-    val badges = remember(tick) { Badges.allowed(ctx) }
-    val access = remember(tick) { Actions.accessibilityOn(ctx) }
-    val battery = remember(tick) { Actions.ignoresBattery(ctx) }
+    // Systemabfragen im Hintergrund; bei der Rückkehr bleibt der alte Stand sichtbar, bis der neue da ist
+    val got = androidx.compose.runtime.produceState<BooleanArray?>(null, tick) {
+        value = withContext(Dispatchers.IO) { booleanArrayOf(Actions.isDefaultHome(ctx), Badges.allowed(ctx), Actions.accessibilityOn(ctx), Actions.ignoresBattery(ctx)) }
+    }.value
+    val (home, badges, access) = got?.let { Triple(it[0], it[1], it[2]) } ?: Triple(true, true, true)
+    val battery = got?.get(3) ?: true
     var notify by remember(tick) { mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
     val asked = remember { longArrayOf(0L) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -1400,7 +1407,7 @@ private fun AccessPage(tick: Int) {
     }
     Group(t("Für Extras", "For extras")) {
         Status(t("Benachrichtigungszugriff", "Notification access"), t("Für die Marken an den Symbolen", "For the dots on icons"), badges) { Actions.openNotificationAccess(ctx) }
-        Status(t("Bedienungshilfe", "Accessibility"), t("Nur für Sperren und „Letzte Apps“ per Geste", "Only for lock and “Recent apps” gestures"), access) { Actions.openAccessibility(ctx) }
+        Status(t("Bedienungshilfe", "Accessibility"), t("Nur für Gesten: Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü, geteilter Bildschirm", "Only for gestures: lock, recent apps, screenshot, power menu, split screen"), access) { Actions.openAccessibility(ctx) }
         if (Build.VERSION.SDK_INT >= 33) Status(t("Benachrichtigungen", "Notifications"), t("Für den Hinweis auf Updates", "For update notices"), notify) { asked[0] = System.currentTimeMillis(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
     if (!badges || !access) RestrictedHint()
@@ -1460,7 +1467,8 @@ private fun BackupPage() {
     // Bilder aus der geladenen Datei (schon geprüft), werden erst beim Übernehmen geschrieben
     var pendingImages by BackupHold.pendingImages
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var list by remember { mutableStateOf(Store.autoBackups()) }
+    var list by remember { mutableStateOf(emptyList<File>()) }
+    LaunchedEffect(Unit) { list = withContext(Dispatchers.IO) { Store.autoBackups() } }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         val s0 = Store.settings.value
@@ -1688,7 +1696,8 @@ private fun AboutPage(go: (String) -> Unit) {
             }
             Text(
                 when (state) {
-                    UpdateState.Idle, UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
+                    UpdateState.Idle -> if (Store.settings.value.updates) t("Suche nach Updates …", "Checking for updates …") else t("Automatische Prüfung ist aus.", "Automatic checking is off.")
+                    UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …")
                     UpdateState.UpToDate -> t("Du hast die neueste Version.", "You have the latest version.")
                     is UpdateState.Available -> t("Version ${state.info.version} ist da.", "Version ${state.info.version} is available.")
                     is UpdateState.Downloading -> t("Lädt … ${(state.progress * 100).toInt()} %", "Downloading … ${(state.progress * 100).toInt()} %")
@@ -1785,7 +1794,7 @@ private fun LicensesPage() {
 private fun WhatsNew() {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
-    val log = remember { Changelog.load(ctx) }
+    val log = androidx.compose.runtime.produceState<List<ChangelogEntry>?>(null) { value = withContext(Dispatchers.IO) { Changelog.load(ctx) } }.value ?: return
     val current = log.firstOrNull { it.version == BuildConfig.VERSION_NAME } ?: log.firstOrNull() ?: return
     val earlier = log.filter { it !== current }
     var fixes by remember { mutableStateOf(false) }
