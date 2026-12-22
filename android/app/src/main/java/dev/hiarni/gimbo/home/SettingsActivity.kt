@@ -1726,7 +1726,9 @@ private fun BackupPage() {
                     Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
                         dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
                         // Übernommen zählt als eingerichtet (keine Grundausstattung darüber); die Begrüßung mit den Rechten kommt trotzdem
-                        dockPages = if (dockUsed) 1 else cur.dockPages, seeded = true) to r.items, onboarded = cur.onboarded)
+                        dockPages = if (dockUsed) 1 else cur.dockPages, seeded = true,
+                        // Seiten gehören zum ersetzten Startbildschirm: sonst blieben alte leere Seiten und die Startseite zeigte auf eine davon
+                        pages = Layout.pages(r.items).coerceIn(1, Settings.MAX_PAGES), homePage = 0) to r.items, onboarded = cur.onboarded)
                     Apps.reconcile(pre); Widgets.rebind(); Widgets.cleanup()
                     pinNow()
                     list = withContext(Dispatchers.IO) { Store.autoBackups() }

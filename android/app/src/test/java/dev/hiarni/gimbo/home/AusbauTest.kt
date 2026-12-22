@@ -1756,7 +1756,7 @@ class AusbauTest {
         assertTrue(w.contains("ACTION_APP_NOTIFICATION_SETTINGS"))
         assertTrue(w.contains("asked[0] = System.currentTimeMillis(); notify.launch"))
         assertTrue(w.contains("Eingeschränkte Einstellungen zulassen"))
-        assertTrue(src("SettingsActivity.kt").contains("seeded = true) to r.items, onboarded = cur.onboarded)"))
+        assertTrue(src("SettingsActivity.kt").contains("homePage = 0) to r.items, onboarded = cur.onboarded)"))
         assertTrue(src("Store.kt").contains("onboarded = onboarded)"))
         assertTrue(src("Import.kt").contains("while (Apps.list.value.isEmpty() && waited < 5000)"))
     }
@@ -2027,5 +2027,13 @@ class AusbauTest {
         assertFalse(w.contains("gimbo-widget-delete"))
         assertFalse(w.contains("gimbo-widget-cleanup"))
         assertTrue(src("HomeActivity.kt").contains("Store.written(); withContext(Dispatchers.IO) { Apps.syncAllPins(t) }"))
+    }
+
+    @Test fun umzugSetztSeiten() {
+        val set = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(set.contains("pages = Layout.pages(r.items).coerceIn(1, Settings.MAX_PAGES), homePage = 0) to r.items"))
+        // Zwei belegte Seiten ergeben zwei Seiten
+        val a = { id: Long, p: Int -> Item(id, Kind.APP, DESKTOP, p, 0, 0, pkg = "a$id", cls = "a$id.M") }
+        assertEquals(2, Layout.pages(listOf(a(1, 0), a(2, 1))))
     }
 }
