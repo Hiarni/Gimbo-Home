@@ -62,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -279,6 +280,9 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
         if (Store.settings.value.protectHidden && !Guard.unlocked && "hidden" in stack) stack = stack.filter { it != "hidden" }.ifEmpty { listOf("main") }
     }
     val c = MaterialTheme.colorScheme
+    // Jede Unterseite beginnt oben; die Hauptseite steht nach dem Zurück, wo man sie verließ
+    val mainScroll = rememberScrollState()
+    val scroll = if (page == "main") mainScroll else key(page) { rememberScrollState() }
     Box(Modifier.fillMaxSize().background(c.background)) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         Header(title(page), onBack = back)
@@ -286,7 +290,7 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
         val side = sidePad(maxWidth)
         // Lange Liste: nur die sichtbaren Zeilen bauen; gesperrt nichts davon zeichnen, auch nicht im ersten Bild nach der Rückkehr
         if (page == "hidden") { if (!hiddenLocked()) HiddenPage(side) } else
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).padding(horizontal = side).padding(bottom = 24.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).padding(horizontal = side).padding(bottom = 24.dp)) {
             when (page) {
                 "main" -> Main(go, tick, isHome)
                 "home" -> HomePage()
@@ -535,7 +539,8 @@ private val FOLDER_CORNER_NAMES get() = listOf("large" to t("Stark gerundet", "V
 private val FOLDER_TITLE_NAMES get() = listOf("left" to t("Links", "Left"), "center" to t("Mittig", "Centred"), "large" to t("Groß", "Large"), "small" to t("Klein, Großbuchstaben", "Small caps"))
 private val BADGE_POS_NAMES get() = listOf("topEnd" to t("Oben rechts", "Top right"), "topStart" to t("Oben links", "Top left"),
     "bottomEnd" to t("Unten rechts", "Bottom right"), "bottomStart" to t("Unten links", "Bottom left"))
-private val BAR_ICON_NAMES get() = listOf("auto" to t("Automatisch (nach Hintergrundbild)", "Automatic (by wallpaper)"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
+/** Ob das Hintergrundbild hell ist, sagt Android erst ab 12: davor ist die Voreinstellung immer hell. */
+private val BAR_ICON_NAMES get() = listOf("auto" to if (Build.VERSION.SDK_INT >= 31) t("Automatisch (nach Hintergrundbild)", "Automatic (by wallpaper)") else t("Standard (hell)", "Default (light)"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark"))
 private val FOLDER_NAMES get() = listOf("grid" to t("Raster 2 × 2", "Grid 2 × 2"), "grid9" to t("Raster 3 × 3", "Grid 3 × 3"), "stack" to t("Stapel", "Stack"),
     "fan" to t("Fächer", "Fan"), "big" to t("Groß und klein", "Big and small"), "pair" to t("Paar", "Pair"), "plain" to t("Ordnerzeichen", "Folder sign"))
 private val FONT_NAMES get() = listOf("default" to t("Standard", "Default"), "light" to t("Leicht", "Light"), "condensed" to t("Schmal", "Condensed"),

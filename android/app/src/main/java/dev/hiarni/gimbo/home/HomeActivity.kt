@@ -133,10 +133,12 @@ class HomeActivity : ComponentActivity() {
                     window.attributes = lp.apply { blurBehindRadius = want }
                 }
             }
-            LaunchedEffect(lightBars, s.statusBar, s.navShade) {
+            // Abgedunkelt ist die Leiste nur über dem Hintergrundbild: Übersicht und Widget-Auswahl decken die Fläche zu und brauchen auf Hell dunkle Tasten
+            val shaded = s.navShade && !drawerUp && !state.widgets
+            LaunchedEffect(lightBars, s.statusBar, shaded) {
                 val c = WindowCompat.getInsetsController(window, window.decorView)
                 c.isAppearanceLightStatusBars = lightBars
-                c.isAppearanceLightNavigationBars = lightBars && !s.navShade
+                c.isAppearanceLightNavigationBars = lightBars && !shaded
                 if (s.statusBar) c.show(WindowInsetsCompat.Type.statusBars())
                 else {
                     c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

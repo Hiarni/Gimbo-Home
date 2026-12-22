@@ -2631,4 +2631,17 @@ class AusbauTest {
         for (q in listOf("0711 / 123456", "0711 - 123456", "0711-123456", "+49-711-123456", "+49 - 711 - 123456", "+1-555-123-4567")) assertNull(q, Calc.eval(q, de))
         for ((q, r) in listOf("100 - 20 - 5" to "75", "2024 - 12 - 22" to "1990", "+5-3" to "2", "1500 / 30" to "50", "+10-5-3" to "2")) assertEquals(q, r, Calc.eval(q, de)?.second)
     }
+
+    /** Einstellungen: jede Seite mit eigener Scrollposition; Navigationstasten folgen der Fläche darunter; „Automatisch“ nur, wo es wirkt. */
+    @Test fun scrollJeSeiteUndLeisten() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        val ui = src("SettingsActivity.kt").substringAfter("internal fun SettingsUi(").substringBefore("\n}\n")
+        assertTrue(ui.contains("val scroll = if (page == \"main\") mainScroll else key(page) { rememberScrollState() }"))
+        assertTrue(ui.contains("verticalScroll(scroll)")); assertFalse(ui.contains("verticalScroll(rememberScrollState())"))
+        assertTrue(src("SettingsActivity.kt").contains("listOf(\"auto\" to if (Build.VERSION.SDK_INT >= 31)"))
+        val home = src("HomeActivity.kt")
+        assertTrue(home.contains("val shaded = s.navShade && !drawerUp && !state.widgets"))
+        assertTrue(home.contains("LaunchedEffect(lightBars, s.statusBar, shaded)"))
+        assertTrue(home.contains("isAppearanceLightNavigationBars = lightBars && !shaded"))
+    }
 }
