@@ -2357,7 +2357,7 @@ class AusbauTest {
         val v = src("Views.kt")
         val appIcon = v.substringAfter("fun appIcon(").substringBefore("return icon")
         assertFalse(appIcon.contains("val apps = Apps.list.value"))
-        assertTrue(appIcon.contains("pkg, cls, serial, px, gen, ver, area)"))
+        assertTrue(appIcon.contains("px, area)), px, gen, ver, area) {"))
         assertTrue(src("Icons.kt").contains("else if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) versions[pkg] = version(pkg) + 1"))
     }
 
@@ -2643,5 +2643,15 @@ class AusbauTest {
         assertTrue(home.contains("val shaded = s.navShade && !drawerUp && !state.widgets"))
         assertTrue(home.contains("LaunchedEffect(lightBars, s.statusBar, shaded)"))
         assertTrue(home.contains("isAppearanceLightNavigationBars = lightBars && !shaded"))
+    }
+
+    /** Ordner-Symbole: Bild gehört zur App, nicht zum Platz; fehlt das eigene Bild, normale Darstellung; Stapel-Punkte haben einen Namen. */
+    @Test fun ordnerSymboleUndStapelPunkte() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        val v = src("Views.kt")
+        assertTrue(v.contains("key(pkg, cls, serial) { produceState(")); assertTrue(v.contains("key(pkg, id, serial) { produceState("))
+        assertTrue(v.contains("if (own != null && !gone) {"))
+        assertTrue(v.contains("icon to (gone && icon == null)"))
+        assertTrue(src("Home.kt").contains("\"Next widget, \${idx + 1} of \${stack.size}\""))
     }
 }

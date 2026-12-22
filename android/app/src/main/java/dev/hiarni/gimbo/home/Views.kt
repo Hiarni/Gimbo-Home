@@ -78,11 +78,12 @@ fun appIcon(pkg: String, cls: String, serial: Long, px: Int): Icon? {
     // Nur der Stand dieses Pakets, nicht die ganze App-Liste: ein Update einer App startet nicht jeden Symbol-Lader neu
     val ver = Icons.version(pkg)
     val area = LocalIconStyle.current.ifEmpty { null }
-    val icon by produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area)), pkg, cls, serial, px, gen, ver, area) {
+    // Das alte Bild bleibt nur bei derselben App stehen (Stil, Update): rückt an diesen Platz eine andere, gehört es ihr nicht
+    val icon by androidx.compose.runtime.key(pkg, cls, serial) { produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area)), px, gen, ver, area) {
         value = Icons.app(pkg, cls, serial, px, area) ?: value
         // Noch kein Symbol (App noch nicht gefunden, Arbeitsprofil gesperrt): mit jeder neuen App-Liste noch einmal versuchen
         if (value == null) androidx.compose.runtime.snapshotFlow { Apps.list.value }.drop(1).first { Icons.app(pkg, cls, serial, px, area)?.also { value = it } != null }
-    }
+    } }
     return icon
 }
 
@@ -92,19 +93,24 @@ fun shortcutIcon(pkg: String, id: String, serial: Long, px: Int): Icon? {
     val ver = Apps.shortcutsVersion.intValue
     val own = Icons.version(pkg)
     val area = LocalIconStyle.current.ifEmpty { null }
-    val icon by produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area)), pkg, id, serial, px, gen, ver, own, area) {
+    val icon by androidx.compose.runtime.key(pkg, id, serial) { produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area)), px, gen, ver, own, area) {
         value = Icons.shortcut(pkg, id, serial, px, area) ?: value
-    }
+    } }
     return icon
 }
 
 @Composable
-fun customIcon(spec: String?, px: Int): Icon? {
+fun customIcon(spec: String?, px: Int): Icon? = customIconOrGone(spec, px).first
+
+/** Dazu, ob es das Bild nicht mehr gibt (Icon-Paket, App oder Datei weg) statt nur noch nicht geladen. */
+@Composable
+fun customIconOrGone(spec: String?, px: Int): Pair<Icon?, Boolean> {
     // Immer gleich viele Compose-Aufrufe (kein frühes return davor); aus dem Speicher sofort, sonst im Hintergrund laden
     val gen = Icons.generation.intValue
     var icon by remember(spec, px) { mutableStateOf(spec?.let { Icons.cached("cu|$it|$px") }) }
-    LaunchedEffect(spec, px, gen) { if (spec != null) Icons.custom(spec, px)?.let { icon = it } }
-    return if (spec == null) null else icon
+    var gone by remember(spec, px) { mutableStateOf(false) }
+    LaunchedEffect(spec, px, gen) { if (spec != null) { val i = Icons.custom(spec, px); if (i != null) icon = i; gone = i == null } }
+    return if (spec == null) null to false else icon to (gone && icon == null)
 }
 
 private val fonts = HashMap<String, FontFamily>()
@@ -348,8 +354,10 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
         Box(Modifier.requiredSize(d).align(Alignment.Center)) {
             val cover = if (folder.cover) kids.firstOrNull() else null
             val own = folder.icon?.takeIf { !Layout.COLOR.matches(it) }
-            if (own != null) {
-                customIcon(own, spec.px)?.let { Image(it.bitmap, null, Modifier.fillMaxSize()) }
+            // Gibt es das eigene Bild nicht mehr, sieht der Ordner aus wie ohne (sonst bliebe nur das kleine Zeichen)
+            val (image, gone) = customIconOrGone(own, spec.px)
+            if (own != null && !gone) {
+                image?.let { Image(it.bitmap, null, Modifier.fillMaxSize()) }
                 Box(Modifier.align(Alignment.BottomEnd).size(d * 0.36f).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                     Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.22f))
                 }

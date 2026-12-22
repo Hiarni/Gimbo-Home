@@ -552,6 +552,7 @@ private fun Cell(
             }
             Row(
                 Modifier.fillMaxWidth().height(dots).graphicsLayer { alpha = if (hidden) 0f else 1f }
+                    .semantics { role = androidx.compose.ui.semantics.Role.Button; contentDescription = t("Nächstes Widget, ${idx + 1} von ${stack.size}", "Next widget, ${idx + 1} of ${stack.size}") }
                     .clickable(interactionSource = null, indication = null) { state.stackIndex[item.id] = (idx + 1) % stack.size },
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
