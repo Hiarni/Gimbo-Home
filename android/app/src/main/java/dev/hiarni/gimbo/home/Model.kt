@@ -204,7 +204,8 @@ object Layout {
                 val spot = if (fits(base, target.page, x, y, w, h, grid)) x to y else nearestFree(base, target.page, x, y, w, h, grid)
                 val placed = if (spot != null) moving.copy(container = DESKTOP, page = target.page, x = spot.first, y = spot.second, w = w, h = h)
                 // Kein Platz mehr bis zur letzten erlaubten Seite: liegen lassen statt eine Seite zu viel anzulegen
-                else firstFree(base, w, h, grid, target.page).let { (p, xx, yy) -> if (p >= Settings.MAX_PAGES) return items; moving.copy(container = DESKTOP, page = p, x = xx, y = yy, w = w, h = h) }
+                else (firstFree(base, w, h, grid, target.page).takeIf { it.first < Settings.MAX_PAGES } ?: firstFree(base, w, h, grid))
+                    .let { (p, xx, yy) -> if (p >= Settings.MAX_PAGES) return items; moving.copy(container = DESKTOP, page = p, x = xx, y = yy, w = w, h = h) }
                 return base + placed
             }
             is Target.Dock -> {

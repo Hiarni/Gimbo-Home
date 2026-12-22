@@ -1023,11 +1023,7 @@ private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
     // Geschützt: kein Vorschaubild in „Letzte Apps“ und keine Bildschirmfotos, solange die Liste offen ist
-    val window = androidx.activity.compose.LocalActivity.current?.window
-    androidx.compose.runtime.DisposableEffect(window, s.protectHidden) {
-        if (s.protectHidden) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    SecureWhileHiddenShown(s.protectHidden)
     // Sortierung gilt nur für diese Liste; „Ausgeblendete zuerst“ springt beim Antippen nicht um, erst beim nächsten Öffnen
     var sort by remember { mutableStateOf("name") }
     val hiddenAtOpen = remember(sort) { s.hidden }
@@ -1364,6 +1360,7 @@ private fun AppPick(onPick: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp, horizontal = 12.dp)) {
         Text(t("App öffnen …", "Open app …"), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
+    if (open) SecureWhileHiddenShown()
     if (open) Column(Modifier.heightIn(max = 320.dp)) {
         LazyColumn {
             items(pickableApps(), key = { it.key }) { a ->
@@ -1618,7 +1615,7 @@ private fun BackupPage() {
                     Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
                         dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
                         dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
-                    Widgets.rebind(); Widgets.cleanup(Store.items.value)
+                    Widgets.rebind(); Widgets.cleanup()
                     pinNow()
                     list = Store.autoBackups()
                     Apps.toast(ctx, t("Übernommen", "Imported"))
@@ -1677,7 +1674,7 @@ private fun BackupPage() {
                 remove = null
                 val failed = files.count { !Store.deleteBackup(it) }
                 // Widgets gelöschter Stände nicht länger bei Android verbunden halten
-                Widgets.cleanup(Store.items.value)
+                Widgets.cleanup()
                 list = Store.autoBackups()
                 if (failed > 0) Apps.toast(ctx, t("Nicht alles ließ sich löschen", "Some could not be deleted"))
             }) },
@@ -1692,7 +1689,7 @@ private fun BackupPage() {
             // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen; geht das nicht, wird nichts ersetzt
             val saved = withContext(Dispatchers.IO) { Store.snapshot("load").also { if (it) Store.restoreImages(images) } }
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
-            Store.restore(data); Widgets.rebind(); Widgets.cleanup(Store.items.value); Icons.clear(); Badges.refresh()
+            Store.restore(data); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
             pinNow()
             list = Store.autoBackups()
             Apps.toast(ctx, t("Übernommen", "Restored"))

@@ -756,7 +756,7 @@ class AusbauTest {
     /** Widgets gesicherter Stände vor Umzug/Laden werden nicht freigegeben, solange der Stand da ist. */
     @Test fun widgetsInStaendenGehalten() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Widgets.kt").contains("pendingId() + pinId() + Store.heldWidgets()"))
+        assertTrue(src("Widgets.kt").contains("pendingId() + pinId() + held"))
         assertTrue(src("Store.kt").substringAfter("fun snapshot(kind: String)").substringBefore("\n    }\n").contains("hold(f.name"))
     }
 
@@ -820,7 +820,7 @@ class AusbauTest {
         val store = src("Store.kt")
         assertTrue(store.contains("if (only != null) {"))
         assertTrue(store.contains("if (settings.value.backupFolder == s.backupFolder) folderError.value = err"))
-        assertTrue(store.contains("post { Widgets.cleanup(items.value) }"))
+        assertTrue(store.contains("post { Widgets.cleanup() }"))
         assertTrue(Regex("deleteBackup\\(it\\) }\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
     }
 
@@ -965,7 +965,7 @@ class AusbauTest {
     @Test fun geschuetzteListeSicher() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
         assertTrue(src.contains("if (page == \"hidden\") { if (!hiddenLocked()) HiddenPage(side) }"))
-        assertTrue(src.contains("addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)"))
+        assertTrue(src.contains("SecureWhileHiddenShown(s.protectHidden)"))
         assertTrue(src.substringAfter("private fun HiddenPage(").substringBefore("private fun HiddenSort").contains("itemsIndexed(apps, key"))
         assertTrue(src.contains("s.searchHidden && !s.protectHidden) { v -> if (!s.protectHidden)"))
     }
@@ -1039,5 +1039,20 @@ class AusbauTest {
         for (f in listOf("Sheets.kt", "Icons.kt", "Editing.kt", "Overlays.kt")) assertFalse(f, Regex("sortedBy \\{[^}]*lowercase\\(\\) \\}").containsMatchIn(src(f)))
         assertTrue(src("Editing.kt").contains("it.key in keys && (it.key !in s.hidden || !s.protectHidden)"))
         assertTrue(src("Drawer.kt").contains("raw in order.indices) slot(o, width) else -1"))
+    }
+
+    /** Nachprüfung: Widget-Aufräumen entscheidet erst auf dem Hauptthread, Auswahllisten mit entsperrten geschützten Apps sind geschützt, Ablegen sucht auch auf früheren Seiten. */
+    @Test fun nachpruefungSchutzUndAufraeumen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val cleanup = src("Widgets.kt").substringAfter("fun cleanup()").substringBefore("fun rebind()")
+        assertTrue(cleanup.indexOf("Store.items.value") > cleanup.indexOf(".post {"))
+        assertTrue(src("Editing.kt").substringAfter("fun AppSelectDialog(").substringBefore("var chosen").contains("SecureWhileHiddenShown()"))
+        assertTrue(src("SettingsActivity.kt").contains("if (open) SecureWhileHiddenShown()"))
+        val grid = Grid(2, 2)
+        var id = 0L
+        val pages = (0 until Settings.MAX_PAGES).map { p -> Item(++id, Kind.WIDGET, DESKTOP, p, 0, 0, if (p == 1) 1 else 2, 2, pkg = "w", cls = "w.W", widget = p) }
+        val dockApp = Item(++id, Kind.APP, DOCK, 0, 0, 0, pkg = "d", cls = "c")
+        val r = Layout.drop(pages + dockApp, dockApp, Target.Cell(Settings.MAX_PAGES - 1, 0, 0), grid, 5)
+        assertEquals(1, r.single { it.id == dockApp.id }.page)
     }
 }

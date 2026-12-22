@@ -396,6 +396,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val density = LocalDensity.current
     // Wie alle Auswahllisten: geschützte ausgeblendete Apps nur entsperrt
     val apps = remember { pickableApps().filter { it.user == Apps.myUser }.sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }) }
+    SecureWhileHiddenShown()
     var query by remember { mutableStateOf("") }
     val px = (44 * density.density).roundToInt()
     val spec = IconSpec(44.dp, px)
@@ -503,6 +504,7 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
     val c = MaterialTheme.colorScheme
     // "", "apps" oder "shortcuts"
     var mode by remember { mutableStateOf("") }
+    if (mode == "apps") SecureWhileHiddenShown()
     GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(when (mode) { "apps" -> t("App öffnen", "Open app"); "shortcuts" -> t("App-Verknüpfung", "App shortcut"); else -> t("Aktion", "Action") }) },
@@ -535,6 +537,18 @@ internal fun pickableApps(): List<AppInfo> {
 
 /** Ausgeblendete Apps sind geschützt und gerade nicht entsperrt: dann zeigt keine Auswahlliste sie. */
 internal fun hiddenLocked() = Store.settings.value.protectHidden && !Guard.unlocked
+
+/** Solange entsperrt geschützte ausgeblendete Apps zu sehen sind: kein Vorschaubild in „Letzte Apps“, keine Bildschirmfotos (Fenster und Dialog). */
+@Composable
+internal fun SecureWhileHiddenShown(on: Boolean = Store.settings.value.let { it.protectHidden && it.hidden.isNotEmpty() } && !hiddenLocked()) {
+    val activity = androidx.activity.compose.LocalActivity.current?.window
+    val dialog = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+    androidx.compose.runtime.DisposableEffect(on, activity, dialog) {
+        val windows = listOfNotNull(activity, dialog)
+        if (on) windows.forEach { it.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+        onDispose { if (on) windows.forEach { it.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) } }
+    }
+}
 
 /** Verknüpfungen aller Apps (z. B. „Neuer privater Tab“), nach App geordnet; antippen wählt sie als Aktion. */
 @Composable
@@ -666,7 +680,7 @@ private fun followHome(a: Int, b: Int) = Store.update { s ->
 
 private fun removePage(p: Int, pages: Int) {
     Store.edit { Layout.removePage(it, p) }
-    Widgets.cleanup(Store.items.value)
+    Widgets.cleanup()
     Store.update { s ->
         // Wie beim Aufräumen leerer Seiten: die nachrückende Seite wird Startseite
         val home = when { s.homePage == p -> p.coerceAtMost(pages - 2).coerceAtLeast(0); s.homePage > p -> s.homePage - 1; else -> s.homePage }
@@ -748,6 +762,7 @@ fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit
     val sel = remember(selected) { selected.distinct() }
     // Geschützte ausgeblendete Apps zeigt nur die entsperrte Liste, auch schon gewählte nicht; die Aufrufer behalten sie
     val all = Apps.list.value.let { l -> if (hiddenLocked()) l.filter { it.key !in s.hidden } else l }
+    SecureWhileHiddenShown()
     var chosen by remember { mutableStateOf(sel.filter { k -> all.any { it.key == k } }) }
     var query by remember { mutableStateOf("") }
     // Reihenfolge beim Öffnen festhalten, damit beim Anhaken nichts springt

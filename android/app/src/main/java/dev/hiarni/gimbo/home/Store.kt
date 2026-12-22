@@ -238,7 +238,7 @@ object Store {
         if (atomic(f, backupJson(s, list).toString(), warn = false)) runCatching { mark.writeText(day) }
         pruneBackups()
         // Ausgedünnte Stände geben ihre gehaltenen Widgets gleich frei (sonst erst beim nächsten Start)
-        Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup(items.value) }
+        Handler(android.os.Looper.getMainLooper()).post { Widgets.cleanup() }
     }
 
     /** Stand vor einem Umzug ([kind] "import") oder dem Laden einer Sicherung ("load"); im Hintergrund aufrufen. false: nicht gesichert. */

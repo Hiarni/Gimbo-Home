@@ -88,7 +88,7 @@ class HomeActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { state.back(uiScope) }
         })
-        Widgets.cleanup(Store.items.value)
+        Widgets.cleanup()
         if (savedInstanceState == null) openOrder(intent)
         setContent {
             val s = Store.settings.value
