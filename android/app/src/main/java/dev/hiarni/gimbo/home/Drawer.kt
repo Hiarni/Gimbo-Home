@@ -103,7 +103,9 @@ import kotlin.math.roundToInt
 /** Ohne Groß/Klein und Akzente; Treffer am Anfang vor Wortanfang vor irgendwo. */
 object Search {
     private val marks = Regex("\\p{Mn}+")
-    fun norm(s: String) = marks.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "")
+    // Gemerkt: jeder Tastendruck vergleicht mit allen Namen, die sich dabei nicht ändern (LruCache ist threadsicher)
+    private val normed = android.util.LruCache<String, String>(2048)
+    fun norm(s: String): String = normed.get(s) ?: marks.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "").also { normed.put(s, it) }
 
     /** 0 = Anfang, 1 = Wortanfang, 2 = irgendwo, -1 = kein Treffer. */
     fun rank(label: String, query: String): Int {
@@ -289,7 +291,6 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     // Getrennt: der Zustand des gerade nicht gezeigten Stils wird nie gemessen und wartet darauf für immer
     LaunchedEffect(state.query, tab, state.searchScope) { launch { grid.scrollToItem(0) }; launch { listState.scrollToItem(0) } }
     val focus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
     val fromDrawerDrag = state.drag?.fromDrawer == true
 
     // Die Schublade entsteht bei jedem Öffnen neu: nur eine noch nicht erledigte Bitte um Fokus ausführen
@@ -303,9 +304,6 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
             runCatching { focus.requestFocus() }
         }
     }
-    // Zu: Fokus weg, wieder nach oben (nicht während eine App aus der Schublade gezogen wird, sonst verschwindet sie)
-    val closed = !open && state.drag == null
-    LaunchedEffect(closed) { if (closed) { focusManager.clearFocus(); grid.scrollToItem(0); listState.scrollToItem(0); tab = ""; openGroup = null; wanted = false } }
     // Bearbeiten-Modus aus einem offenen Gruppen-Ordner: der Ordner geht zu, sonst läge er darüber
     LaunchedEffect(state.drawerEdit) { if (state.drawerEdit) openGroup = null }
 

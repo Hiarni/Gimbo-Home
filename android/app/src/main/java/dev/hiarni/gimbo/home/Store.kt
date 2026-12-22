@@ -28,10 +28,8 @@ object Store {
     val items = mutableStateOf<List<Item>>(emptyList())
     /** Letzter Fehler beim Sichern in den eigenen Ordner, sonst null. */
     val folderError = mutableStateOf<String?>(null)
-    /** Wie viele eigene Symbol-Bilder die letzte Sicherung mit Bildern weglassen musste (zu groß oder über die Grenze). */
-    @Volatile var imagesLeft = 0
-        private set
-    @Volatile private var imagesAll = 0
+    /** Sicherung samt Zahl der eigenen Symbol-Bilder, die sie weglassen musste (zu groß oder über die Grenze); je Aufruf, nicht geteilt. */
+    class Backup(val bytes: ByteArray, val imagesLeft: Int)
     /** Dasselbe für die letzte Sicherung im eigenen Ordner, für den Hinweis in den Einstellungen. */
     val folderImagesLeft = androidx.compose.runtime.mutableIntStateOf(0)
 
@@ -133,11 +131,12 @@ object Store {
         // Erstes Schreiben in diesen Ordner (neu gewählt, Neuinstallation, zweites Gerät): was dort liegt, wird beiseitegelegt, nie überschrieben
         val adopt = prefs().getString("folderOwned", null) != s.backupFolder
         var kept: String? = null
-        val err = runCatching { kept = toFolder(Uri.parse(s.backupFolder), backupBytes(s, list, images = true), adopt) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+        var left = 0
+        val err = runCatching { val b = backupBytes(s, list, images = true); left = b.imagesLeft; kept = toFolder(Uri.parse(s.backupFolder), b.bytes, adopt) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
         if (err == null) prefs().edit().putString("folderOwned", s.backupFolder).apply()
         kept?.let { Notice.show(app, t("Vorhandene Sicherung im Ordner behalten als „$it“", "Existing backup in the folder kept as “$it”")) }
         // Inzwischen anderer oder kein Ordner gewählt: dessen Hinweis nicht mit einem alten Fehler überschreiben
-        val left = if (err == null) imagesLeft else 0
+        if (err != null) left = 0
         Handler(android.os.Looper.getMainLooper()).post { if (settings.value.backupFolder == s.backupFolder) { folderError.value = err; folderImagesLeft.intValue = left } }
     }
 
@@ -171,7 +170,7 @@ object Store {
     private fun read(f: File): String? = runCatching { if (f.length() > MAX_FILE) null else AtomicFile(f).readFully().decodeToString() }.getOrNull()
 
     /** [images] = eigene Symbol-Bilder mitnehmen (für den Umzug); tägliche Sicherungen brauchen sie nicht. */
-    fun backupJson(s: Settings = settings.value, list: List<Item> = items.value, images: Boolean = false): JSONObject = JSONObject().apply {
+    fun backupJson(s: Settings = settings.value, list: List<Item> = items.value, images: Boolean = false, counts: IntArray? = null): JSONObject = JSONObject().apply {
         put("app", "Gimbo Home")
         put("format", FORMAT)
         put("version", BuildConfig.VERSION_NAME)
@@ -193,8 +192,7 @@ object Store {
                 o.put(n, java.util.Base64.getEncoder().encodeToString(b))
             }
             if (o.length() > 0) put("images", o)
-            imagesLeft = left
-            imagesAll = left + o.length()
+            counts?.let { it[0] = left; it[1] = left + o.length() }
         }
     }
 
@@ -225,11 +223,11 @@ object Store {
     }
 
     /** Zu groß mit Bildern: ohne Bilder (Layout geht vor). Im Hintergrund aufrufen, liest von der Platte. */
-    fun backupBytes(s: Settings, list: List<Item>, images: Boolean): ByteArray {
-        val full = backupJson(s, list, images).toString(2).toByteArray()
-        if (full.size <= MAX_FILE - 64 * 1024 || !images) return full
-        imagesLeft = imagesAll
-        return backupJson(s, list, false).toString(2).toByteArray()
+    fun backupBytes(s: Settings, list: List<Item>, images: Boolean): Backup {
+        val counts = IntArray(2)
+        val full = backupJson(s, list, images, counts).toString(2).toByteArray()
+        if (full.size <= MAX_FILE - 64 * 1024 || !images) return Backup(full, counts[0])
+        return Backup(backupJson(s, list, false).toString(2).toByteArray(), counts[1])
     }
 
     /**

@@ -761,7 +761,8 @@ private fun HomePage() {
         if (s.searchBar != "off" || placed) {
             StylePicker(SEARCH_STYLE_NAMES, s.searchStyle, { k -> SearchPreview(SearchLook.of(s).copy(style = k)) }) { v -> set { it.copy(searchStyle = v) } }
             Choice(t("Form", "Shape"), s.searchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(searchShape = v) } }
-            Steps(t("Deckkraft", "Opacity"), s.searchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(searchAlpha = v) } }
+            // Umriss und Ohne Fläche haben keine Fläche, deren Deckkraft der Regler ändern könnte
+            if (s.searchStyle != "outline" && s.searchStyle != "clear") Steps(t("Deckkraft", "Opacity"), s.searchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(searchAlpha = v) } }
             Steps(t("Höhe", "Height"), s.searchHeight, 36..64, 4, { "$it dp" }) { v -> set { it.copy(searchHeight = v) } }
             Choice(t("Schriftfarbe", "Text colour"), s.searchTint, SEARCH_TINT_NAMES) { v -> set { it.copy(searchTint = v) } }
             Choice(t("Datum", "Date"), s.searchDate, SEARCH_DATE_NAMES) { v -> set { it.copy(searchDate = v) } }
@@ -876,7 +877,7 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         Choice(t("Suchfeld", "Search field"), s.drawerSearch, DRAWER_SEARCH_POS_NAMES) { v -> set { it.copy(drawerSearch = v) } }
         StylePicker(DRAWER_SEARCH_NAMES, s.drawerSearchStyle, { k -> DrawerSearchPreview(k, s.drawerSearchShape, s.drawerBg) }) { v -> set { it.copy(drawerSearchStyle = v) } }
         if (s.drawerSearchStyle != "line" && s.drawerSearchStyle != "clear") Choice(t("Form", "Shape"), s.drawerSearchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(drawerSearchShape = v) } }
-        Steps(t("Deckkraft", "Opacity"), s.drawerSearchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(drawerSearchAlpha = v) } }
+        if (s.drawerSearchStyle != "clear") Steps(t("Deckkraft", "Opacity"), s.drawerSearchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(drawerSearchAlpha = v) } }
         Steps(t("Höhe", "Height"), s.drawerSearchHeight, 36..64, 4, { "$it dp" }) { v -> set { it.copy(drawerSearchHeight = v) } }
         Choice(t("Schriftfarbe", "Text colour"), s.drawerSearchTint, SEARCH_TINT_NAMES) { v -> set { it.copy(drawerSearchTint = v) } }
         Toggle(t("Text „Apps suchen“", "“Search apps” text"), value = s.drawerSearchHint) { v -> set { it.copy(drawerSearchHint = v) } }
@@ -1118,8 +1119,10 @@ private fun IconsPage(tick: Int) {
     // Auch bei der Rückkehr aus dem App-Markt: ein eben installiertes Paket erscheint sofort
     LaunchedEffect(tick) { packs = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
     val sample = remember(Apps.list.value, Store.items.value, hiddenLocked()) { previewApps() }
+    // Gewähltes Paket nicht (mehr) installiert: es gelten die Original-Symbole, also ist „Original“ angehakt
+    val gone = packs?.let { l -> s.iconPack.isNotEmpty() && !IconStyle.builtIn(s.iconPack) && l.none { it.first == s.iconPack } } == true
     Group(t("Symbolstil", "Icon style")) {
-        StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample)
+        StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample, selected = gone)
         StyleOption(IconStyle.MONO, styleLabel(IconStyle.MONO), t("Ruhig in Gimbo-Blau, passt zu hell und dunkel", "Calm Gimbo blue, fits light and dark"), sample)
         StyleOption(IconStyle.PASTEL, styleLabel(IconStyle.PASTEL), t("Sanfte Farben, jede App in ihrem eigenen Ton", "Soft colours, each app in its own tone"), sample)
         StyleOption(IconStyle.GRAY, styleLabel(IconStyle.GRAY), t("Schwarz, Weiß oder Grau, ganz ohne Farbe", "Black, white or grey, no colour at all"), sample)
@@ -1539,10 +1542,10 @@ private fun BackupPage() {
         val l0 = Store.items.value
         // Bilder lesen und in einen Cloud-Ordner schreiben kann dauern: nicht auf dem Hauptthread
         scope.launch {
+            var left = 0
             val ok = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.backupBytes(s0, l0, images = true)) } }.isSuccess
+                runCatching { val b = Store.backupBytes(s0, l0, images = true); left = b.imagesLeft; ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b.bytes) } }.isSuccess
             }
-            val left = Store.imagesLeft
             Apps.toast(ctx, when {
                 !ok -> t("Speichern fehlgeschlagen", "Saving failed")
                 left > 0 -> t("Gesichert, ohne $left Symbol-Bilder (zu groß)", "Saved, without $left icon images (too large)")
@@ -1970,9 +1973,9 @@ private fun MonoColors(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppInfo>, pack: Boolean = false) {
+private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppInfo>, pack: Boolean = false, selected: Boolean = false) {
     val c = MaterialTheme.colorScheme
-    val on = Store.settings.value.iconPack == id
+    val on = selected || Store.settings.value.iconPack == id
     var info by remember(id) { mutableStateOf(sub) }
     if (pack) LaunchedEffect(id) {
         info = withContext(Dispatchers.IO) {

@@ -82,16 +82,21 @@ fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatchi
     // Auch die lange Seite begrenzen: ein Streifen von 300 × 40.000 Pixeln würde sonst voll gelesen
     while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 192 || maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
     val src = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
-    val turn = runCatching {
+    // Drehung und Spiegelung laut EXIF-Ausrichtung 1–8 (gespiegelte Selfies: 2, 4, 5, 7)
+    val (turn, flip) = runCatching {
         when (cr.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }) {
-            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
+            2 -> 0f to true
+            3 -> 180f to false
+            4 -> 180f to true
+            5 -> 90f to true
+            6 -> 90f to false
+            7 -> 270f to true
+            8 -> 270f to false
+            else -> 0f to false
         }
-    }.getOrDefault(0f)
+    }.getOrDefault(0f to false)
     val side = minOf(src.width, src.height)
-    val matrix = android.graphics.Matrix().apply { if (turn != 0f) postRotate(turn) }
+    val matrix = android.graphics.Matrix().apply { if (turn != 0f) postRotate(turn); if (flip) postScale(-1f, 1f) }
     val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side, matrix, true)
     val small = Bitmap.createScaledBitmap(square, 192, 192, true)
     val name = java.util.UUID.randomUUID().toString().replace("-", "") + ".png"
@@ -138,6 +143,8 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     val original = when {
         app != null -> app.label
         item?.kind == Kind.ACTION -> Actions.short(item.shortcut.orEmpty())
+        // Unbenannt heißt ein Ordner „Ordner“ in der jeweiligen Sprache: diesen Namen nicht fest speichern
+        item?.kind == Kind.FOLDER -> t("Ordner", "Folder")
         else -> ""
     }
     var name by remember { mutableStateOf(when { group != null -> group; app != null -> Apps.label(app); else -> itemLabel(item!!) }) }

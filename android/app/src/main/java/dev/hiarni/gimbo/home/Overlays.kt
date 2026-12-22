@@ -576,7 +576,8 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
 }
 
 /** [key]: Paket und Profil. */
-private class Group(val label: String, val key: String, val list: List<AppWidgetProviderInfo>)
+/** [names]: Widget-Namen, schon im Hintergrund gelesen (loadLabel liest die Ressourcen des Pakets). */
+private class Group(val label: String, val key: String, val list: List<AppWidgetProviderInfo>, val names: Map<AppWidgetProviderInfo, String>)
 
 @Composable
 fun WidgetPicker(state: HomeState) {
@@ -602,7 +603,8 @@ fun WidgetPicker(state: HomeState) {
                 val work = list[0].profile != Apps.myUser
                 val name = Apps.list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.label(it) }
                     ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-                Group(if (work) name + " · " + t("Arbeit", "Work") else name, key, list.sortedWith(compareBy(java.text.Collator.getInstance()) { it.loadLabel(pm) }))
+                val names = list.associateWith { it.loadLabel(pm).orEmpty() }
+                Group(if (work) name + " · " + t("Arbeit", "Work") else name, key, list.sortedWith(compareBy(java.text.Collator.getInstance()) { names[it] }), names)
             }.sortedWith(compareBy(java.text.Collator.getInstance()) { it.label })
         }
     }
@@ -635,7 +637,7 @@ fun WidgetPicker(state: HomeState) {
                     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = side - 6.dp)) {
                         items(g.list, key = { it.provider.flattenToString() + it.profile.hashCode() }) { info ->
                             val (w, h) = Widgets.span(info, state.geo.cellW / density.density, state.geo.cellH / density.density, density.density, s.grid)
-                            WidgetCard(info, "$w × $h") {
+                            WidgetCard(info, g.names[info].orEmpty(), "$w × $h") {
                                 state.widgets = false
                                 state.addWidget(info, state.page)
                             }
@@ -662,7 +664,7 @@ private fun loadPreview(ctx: android.content.Context, info: AppWidgetProviderInf
 }.getOrNull()
 
 @Composable
-private fun WidgetCard(info: AppWidgetProviderInfo, size: String, onClick: () -> Unit) {
+private fun WidgetCard(info: AppWidgetProviderInfo, name: String, size: String, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
@@ -674,7 +676,7 @@ private fun WidgetCard(info: AppWidgetProviderInfo, size: String, onClick: () ->
         Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
             preview?.let { Image(it, null, Modifier.padding(8.dp).fillMaxSize()) }
         }
-        Text(info.loadLabel(ctx.packageManager), color = c.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2,
+        Text(name, color = c.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2,
             textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(size, color = c.onSurfaceVariant, fontSize = 12.sp)
     }

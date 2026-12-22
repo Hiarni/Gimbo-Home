@@ -1139,8 +1139,8 @@ class AusbauTest {
     @Test fun sicherungUndSpeicherSauber() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val store = src("Store.kt")
-        assertTrue(store.contains("imagesLeft = left"))
-        assertTrue(store.contains("imagesLeft = imagesAll"))
+        assertTrue(store.contains("counts?.let { it[0] = left; it[1] = left + o.length() }"))
+        assertTrue(store.contains("return Backup(backupJson(s, list, false).toString(2).toByteArray(), counts[1])"))
         val restore = store.substringAfter("fun restoreImages(").substringBefore("\n    }\n")
         assertTrue(restore.contains("tmp.renameTo(f)"))
         assertFalse(restore.contains("f.writeBytes(b)"))
@@ -1303,5 +1303,22 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Drawer.kt").contains("val (g0, s0) = if (!list) grab to size else"))
         assertTrue(src("Home.kt").contains("if (state.pager == null) s.homePage else state.page"))
+    }
+
+    /** Kleinere Funde: Widget-Namen im Hintergrund, Ordnername, EXIF-Spiegelung, Bilderzahl je Sicherung, Symbol-Speicher, Datum, Regler, Paket fehlt, Suche, Vorabversionen. */
+    @Test fun kleinereFundeBehoben() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        assertFalse(src("Overlays.kt").contains("Text(info.loadLabel(ctx.packageManager)"))
+        assertTrue(src("Editing.kt").contains("item?.kind == Kind.FOLDER -> t(\"Ordner\", \"Folder\")"))
+        assertTrue(src("Editing.kt").contains("            7 -> 270f to true"))
+        assertFalse(src("Store.kt").contains("var imagesLeft"))
+        assertTrue(src("Icons.kt").contains("f.setLastModified(System.currentTimeMillis())"))
+        assertTrue(src("HomeActivity.kt").contains("addAction(android.content.Intent.ACTION_DATE_CHANGED)"))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.searchStyle != \"outline\" && s.searchStyle != \"clear\") Steps("))
+        assertTrue(src("SettingsActivity.kt").contains("sample, selected = gone)"))
+        assertTrue(src("Drawer.kt").contains("private val normed = android.util.LruCache<String, String>(2048)"))
+        assertFalse(src("Drawer.kt").contains("val closed = !open && state.drag == null"))
+        val wf = java.io.File("../../.github/workflows/build.yml").readText()
+        assertTrue(wf.contains("^v([0-9]+\\.[0-9]+\\.[0-9]+)\$ ]]"))
     }
 }

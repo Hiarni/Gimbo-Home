@@ -187,6 +187,17 @@ class HomeActivity : ComponentActivity() {
         // Widgets nur aktualisieren lassen, solange man sie sieht (spart Akku)
         runCatching { Widgets.host.startListening() }
         Widgets.touch = touch
+        // Kalendersymbole wechseln um Mitternacht auch dann, wenn der Startbildschirm durchgehend offen ist (Ladeständer)
+        val f = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_DATE_CHANGED)
+            addAction(android.content.Intent.ACTION_TIME_CHANGED)
+            addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, dayChange, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private val dayChange = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) { Icons.checkDay() }
     }
 
     override fun onResume() {
@@ -205,6 +216,7 @@ class HomeActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         runCatching { Widgets.host.stopListening() }
+        runCatching { unregisterReceiver(dayChange) }
         state.drag = null
         // Ein unsichtbares Menü (Verknüpfung wurde herausgezogen) nicht zurücklassen
         if (state.menuDragging) { state.menu = null; state.menuDragging = false }
