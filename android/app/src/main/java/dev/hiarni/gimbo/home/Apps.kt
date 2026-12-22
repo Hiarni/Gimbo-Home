@@ -160,10 +160,11 @@ object Apps {
         val nowKeys = st.keys.toSet()
         known = nowKeys
         main.post {
-            // Aktualisiert, während Gimbo Home nicht lief: das im Speicher gemerkte Symbol ist veraltet
-            st.filter { (k, v) -> prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)
             val old = list.value
             list.value = sorted
+            // Aktualisiert, während Gimbo Home nicht lief: das im Speicher gemerkte Symbol ist veraltet. Erst nach der neuen Liste:
+            // sonst kennt forget die App beim ersten Scan noch nicht und zeichnet nichts neu
+            st.filter { (k, v) -> prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr

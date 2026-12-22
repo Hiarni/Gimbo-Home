@@ -211,6 +211,8 @@ object Icons {
     fun trim() = cache.trimToSize(cache.maxSize() / 2)
 
     fun forget(pkg: String) {
+        // Was gerade noch lädt, begann vielleicht mit dem alten Stand der App: zeigen ja, merken nein
+        epoch.incrementAndGet()
         // Das gewählte Icon-Paket selbst wurde aktualisiert oder entfernt: alle Symbole neu (Speicher und Platte)
         synchronized(packs) { packs.remove(pkg) }
         packStamps.remove(pkg)

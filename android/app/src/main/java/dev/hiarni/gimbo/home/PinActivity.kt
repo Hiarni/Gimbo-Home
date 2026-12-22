@@ -81,13 +81,16 @@ class PinActivity : ComponentActivity() {
             // Vor dem Annehmen: sonst meldete die App Erfolg, und es läge nichts da
             if (!there && Layout.freeSpot(Store.items.value, s.unit, s.unit, s.grid) == null) { Apps.toast(this, t("Kein Platz", "No room")); return true }
             if (!runCatching { req.accept() }.getOrDefault(false)) return true
+            // Eine fremde App könnte die Anfrage gefälscht haben: nur ablegen, was Android wirklich für Gimbo Home angeheftet hat
+            val real = Apps.pinned(info.`package`, info.id, serial)?.takeIf { it.isPinned }
+            if (real == null) { Apps.toast(this, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added")); return true }
             if (there) {
                 Apps.toast(this, t("Liegt schon auf dem Startbildschirm", "Already on the home screen")); return true
             }
             Store.edit { list ->
                 val (pg, x, y) = Layout.freeSpot(list, s.unit, s.unit, s.grid) ?: return@edit list
                 list + Item(Layout.nextId(list), Kind.SHORTCUT, DESKTOP, pg, x, y, s.unit, s.unit, pkg = info.`package`, user = serial,
-                    shortcut = info.id, label = (info.shortLabel ?: info.longLabel)?.toString())
+                    shortcut = info.id, label = (real.shortLabel ?: real.longLabel)?.toString())
             }
             return true
         }

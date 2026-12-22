@@ -1541,7 +1541,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
         val a = src("Apps.kt")
         assertTrue(a.contains("\"apps-stamps.txt\""))
-        assertTrue(a.contains("forEach(Icons::forget)\n            val old = list.value"))
+        assertTrue(a.contains("prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)"))
         assertTrue(a.contains("main.postDelayed(batch, 400)"))
         assertFalse(a.contains("= reload {"))
         assertTrue(src("Views.kt").contains("derivedStateOf { if (badges) badgeOf(item, Badges.counts.value, items) else 0 }"))
@@ -2484,5 +2484,37 @@ class AusbauTest {
         assertEquals(f, Layout.unfold(f, 100, g))
         // Kein Weg ruft die Suche ohne Grenze auf
         for (n in java.io.File("src/main/java/dev/hiarni/gimbo/home").listFiles()!!) if (n.name != "Model.kt") assertFalse(n.name, n.readText().contains("firstFree("))
+    }
+
+    /** Falsch datierte Stände (Uhr ging vor) stehen hinten und gehen zuerst; geht die Uhr nach, bleibt alles wie nach Namen. */
+    @Test fun staendeMitFalschemDatum() {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT)
+        val now = fmt.parse("2026-12-21 14:00")!!.time
+        val days = (15..21).map { "auto-2026-12-$it.json" }.sortedDescending()
+        val wrong = "auto-2027-06-01.json"
+        assertEquals(days + wrong, Store.newestFirst(days + wrong, now))
+        assertEquals(listOf(wrong), Store.surplus(Store.newestFirst(days + wrong, now), now))
+        val snaps = (10..13).map { "auto-2026-11-$it-090000-import.json" }.sortedDescending()
+        val bad = "auto-2027-06-01-090000-load.json"
+        val out = Store.surplus(Store.newestFirst(snaps + bad, now), now)
+        assertEquals(setOf(snaps.last(), bad), out.toSet())
+        // Morgen (andere Zeitzone) ist noch kein Fehler
+        assertEquals("auto-2026-12-22.json", Store.newestFirst(days + "auto-2026-12-22.json", now).first())
+        // Uhr auf 1970 (Akku leer): kein echter Stand vor Umzug geht verloren
+        val dead = fmt.parse("1970-01-01 02:00")!!.time
+        val young = (1..9).map { "auto-2026-12-20-10000$it-load.json" }.sortedDescending()
+        assertEquals(young, Store.newestFirst(young, dead))
+        assertTrue(Store.surplus(young, dead).isEmpty())
+    }
+
+    /** Spätes Laden nach einem App-Update, gefälschtes Anheften, Verknüpfungstreffer einer eben entfernten App. */
+    @Test fun symboleAnheftenTreffer() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText().replace("\r\n", "\n") }
+        assertTrue(src("Icons.kt").substringAfter("fun forget(pkg: String) {").substringBefore("synchronized(packs)").contains("epoch.incrementAndGet()"))
+        val ap = src("Apps.kt")
+        assertTrue(ap.indexOf("list.value = sorted") in 0 until ap.indexOf(".forEach(Icons::forget)"))
+        val pin = src("PinActivity.kt")
+        assertTrue(pin.indexOf("req.accept() }") < pin.indexOf("?.takeIf { it.isPinned }") && pin.indexOf("?.takeIf { it.isPinned }") < pin.indexOf("Kind.SHORTCUT, DESKTOP"))
+        assertTrue(src("Finder.kt").contains("it.app == it.pkg || Apps.entryOf(it.pkg, it.serial, it.cls) != null"))
     }
 }

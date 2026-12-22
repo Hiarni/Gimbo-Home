@@ -597,8 +597,11 @@ private fun SearchSections(query: String, found: Found, pages: List<SettingsSear
                 }
             }
         }
-        if (found.shortcuts.isNotEmpty()) Section(t("Verknüpfungen", "Shortcuts"), text) {
-            for (h in found.shortcuts) key(h.pkg, h.id, h.serial) {
+        // App bei offener Suche deinstalliert: ihre Treffer gleich weg, sie ließen sich nicht mehr starten.
+        // Ein Paketname statt des App-Namens heißt: hatte nie ein Startsymbol, bleibt also
+        val shortcuts = found.shortcuts.filter { it.app == it.pkg || Apps.entryOf(it.pkg, it.serial, it.cls) != null }
+        if (shortcuts.isNotEmpty()) Section(t("Verknüpfungen", "Shortcuts"), text) {
+            for (h in shortcuts) key(h.pkg, h.id, h.serial) {
                 val img = shortcutIcon(h.pkg, h.id, h.serial, small)
                 val at = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
                 // Kleines App-Symbol unten rechts: man sieht gleich, zu welcher App die Verknüpfung gehört
