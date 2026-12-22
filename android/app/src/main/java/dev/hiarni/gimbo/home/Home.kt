@@ -394,7 +394,9 @@ fun HomeScreen(state: HomeState) {
                 }
                 ResizeFrame(state, cellW, cellH)
             }
-            if (pages > 1) PageIndicator(s.indicator, pages, pager, loop)
+            // Beim Ziehen hat der Pager eine Seite mehr: die zählt in der Anzeige mit
+            val shown = if (loop) pages else pager.pageCount
+            if (shown > 1) PageIndicator(s.indicator, shown, pager, loop)
             // Über dem Dock: zwischen Seitenanzeige und Dock; steht das Dock quer an der Seite, unten wie „unter dem Dock“
             if (s.searchBar == "dock") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = if (s.dock && !side) 4.dp else 8.dp))
             if (s.dock && !side) Dock(state, items, scope, dockPager, side = false)
@@ -919,10 +921,12 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
     }
     val target = targetAt(state, p, d, s) ?: return
     val moving = if (d.fromDrawer) d.item.copy(id = Layout.nextId(Store.items.value)) else d.item
-    Store.edit { tidyPages(Layout.drop(it, moving, target, s.grid, s.dockCapacity)) }
+    Store.edit { tidyPages(Layout.drop(it, moving, target, s.grid, s.dockCapacity, s.dockPerPage, s.dockSlots)) }
     if (fromFolder) state.folder = null
     // Nach dem Aufräumen der Seiten dorthin blättern, wo der Eintrag jetzt liegt
-    val placed = Store.items.value.firstOrNull { it.id == moving.id }
+    // Liegt er in einem (eben angelegten) Ordner: dorthin, wo der Ordner liegt
+    val now = Store.items.value
+    val placed = now.firstOrNull { it.id == moving.id }?.let { p -> if (p.onDesktop || p.inDock) p else now.firstOrNull { it.id == p.container } ?: p }
     val page = placed?.takeIf { it.onDesktop }?.page
     if (page != null) state.goTo(scope, page, animate = false)
 }

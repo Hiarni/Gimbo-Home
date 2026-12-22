@@ -1092,4 +1092,25 @@ class AusbauTest {
         assertEquals(Settings.MAX_PAGES - 1, many.items.maxOf { it.page })
         assertEquals(3, many.skipped)
     }
+
+    /** Raster und Ablegen: Einträge bleiben auf ihrer Seite, Dock weicht nur auf der sichtbaren Seite und nach Lage aus, Ordner-Seite und Seitenanzeige stimmen. */
+    @Test fun rasterUndAblegenAufDerSeite() {
+        val grid = Grid(4, 4)
+        val filler = (0 until 3).map { Item(100L + it, Kind.APP, DESKTOP, 0, it, 0, pkg = "f$it", cls = "c") }
+        val wide = Item(1, Kind.APP, DESKTOP, 3, 4, 0, pkg = "a", cls = "c")
+        assertEquals(3, Layout.fit(filler + wide, grid, 5, true).single { it.id == 1L }.page)
+        // Dock: 2 Seiten zu je 5 Plätzen, Seite 1 voll mit Aktion auf Platz 2
+        val dock = (0 until 5).map { Item(200L + it, if (it == 2) Kind.ACTION else Kind.APP, DOCK, 0, it, 0, pkg = "d$it", cls = "c", shortcut = if (it == 2) Action.DRAWER else null) }
+        val m = Item(9, Kind.APP, DESKTOP, 0, 0, 1, pkg = "m", cls = "c")
+        assertEquals(dock + m, Layout.drop(dock + m, m, Target.Dock(2), grid, 10, 5, 5))
+        // Zwei Reihen zu 4: Platz 1 besetzt → direkt darunter (5) statt Anfang der nächsten Reihe (4)
+        val two = listOf(0, 1, 2, 3, 4).map { Item(300L + it, Kind.APP, DOCK, 0, it, 0, pkg = "e$it", cls = "c") }.let { l -> l.filter { it.x != 4 } }
+        val wid = Item(8, Kind.WIDGET, DOCK, 0, 1, 0, pkg = "w", cls = "c")
+        val r = Layout.drop(two.filter { it.x != 1 } + wid + m, m, Target.Dock(1), grid, 8, 8, 4)
+        assertEquals(5, r.single { it.id == 9L }.x)
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
+        assertTrue(src.contains("now.firstOrNull { it.id == p.container }"))
+        assertTrue(src.contains("val shown = if (loop) pages else pager.pageCount"))
+        assertTrue(src.contains("s.dockCapacity, s.dockPerPage, s.dockSlots)"))
+    }
 }

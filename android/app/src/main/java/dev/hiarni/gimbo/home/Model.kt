@@ -181,7 +181,8 @@ object Layout {
     }
 
     /** Legt [moving] bei [target] ab: auf App/Verknüpfung neuer Ordner, auf Ordner hinein, sonst nächster freier Platz; Widgets nie ins Dock. */
-    fun drop(items: List<Item>, moving: Item, target: Target, grid: Grid, dockSlots: Int): List<Item> {
+    /** [dockPerPage] und [dockCols]: Plätze je Dock-Seite und je Reihe; ein besetzter Platz weicht nur auf derselben Dock-Seite aus. */
+    fun drop(items: List<Item>, moving: Item, target: Target, grid: Grid, dockSlots: Int, dockPerPage: Int = dockSlots, dockCols: Int = dockPerPage): List<Item> {
         val existing = items.firstOrNull { it.id == moving.id }
         val icon = moving.kind == Kind.APP || moving.kind == Kind.SHORTCUT
         when (target) {
@@ -215,9 +216,13 @@ object Layout {
                 if (existing != null && occupant != null && existing.container == occupant.id) return items
                 if (occupant != null && icon && occupant.kind != Kind.WIDGET && occupant.kind != Kind.ACTION) return merge(items, moving, occupant)
                 val base = detach(items, moving.id)
+                val per = dockPerPage.coerceAtLeast(1)
+                val cols = dockCols.coerceIn(1, per)
+                val first = target.slot / per * per
+                // Nächster freier Platz nach Lage (Reihe und Spalte), nur auf der sichtbaren Dock-Seite
+                fun dist(s: Int) = kotlin.math.abs((s - first) / cols - (target.slot - first) / cols) + kotlin.math.abs((s - first) % cols - (target.slot - first) % cols)
                 val slot = if (dockAt(base, target.slot) == null) target.slot
-                else (0 until dockSlots).minByOrNull { s -> if (dockAt(base, s) == null) kotlin.math.abs(s - target.slot) else Int.MAX_VALUE }
-                    ?.takeIf { dockAt(base, it) == null } ?: return items
+                else (first until minOf(first + per, dockSlots)).filter { dockAt(base, it) == null }.minByOrNull { dist(it) } ?: return items
                 return base + moving.copy(container = DOCK, page = 0, x = slot, y = 0, w = 1, h = 1)
             }
         }
@@ -323,13 +328,15 @@ object Layout {
             }
         }
         var out: List<Item> = keep
-        // Je Größe ab der zuletzt gefundenen Seite weitersuchen: davor ist für diese Größe nichts mehr frei (sonst wächst das bei vielen Einträgen kubisch)
-        val from = HashMap<Pair<Int, Int>, Int>()
+        // Ab der eigenen Seite suchen (sonst wandert ein Eintrag von Seite 4 auf Seite 1);
+        // je Größe und Ausgangsseite ab der zuletzt gefundenen weiter: dazwischen ist nichts mehr frei (sonst wächst das bei vielen Einträgen kubisch)
+        val from = HashMap<Triple<Int, Int, Int>, Int>()
         for (it in move) {
             val w = if (it.kind == Kind.WIDGET) it.w.coerceAtMost(grid.cols) else grid.unit
             val h = if (it.kind == Kind.WIDGET) it.h.coerceAtMost(grid.rows) else grid.unit
-            val (p, x, y) = firstFree(out, w, h, grid, from[w to h] ?: 0)
-            from[w to h] = p
+            val own = if (it.onDesktop) it.page.coerceAtLeast(0) else 0
+            val (p, x, y) = firstFree(out, w, h, grid, from[Triple(w, h, own)] ?: own)
+            from[Triple(w, h, own)] = p
             out = out + it.copy(container = DESKTOP, page = p, x = x, y = y, w = w, h = h)
         }
         return out
