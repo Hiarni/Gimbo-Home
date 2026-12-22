@@ -889,7 +889,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             if (ok) set { it.copy(searchContacts = true) }
             else Apps.toast(ctx, t("Zugriff auf Kontakte unter App-Info › Berechtigungen erlauben", "Allow contacts under App info › Permissions"))
         }
-        val contactsOk = remember(tick) { ContactSearch.allowed(ctx) }
+        // Systemabfragen im Hintergrund; bis zur Antwort kein „Zugriff fehlt“
+        val contactsOk = androidx.compose.runtime.produceState(true, tick) { value = withContext(Dispatchers.IO) { ContactSearch.allowed(ctx) } }.value
         Toggle(t("Kontakte", "Contacts"),
             if (s.searchContacts && !contactsOk) t("Zugriff fehlt: zweimal antippen und erlauben", "Access missing: tap twice and allow")
             else t("Braucht Zugriff auf Kontakte; nichts verlässt das Gerät", "Needs contacts access; nothing leaves the device"),
@@ -897,7 +898,7 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             if (!v) set { it.copy(searchContacts = false) }
             else if (ContactSearch.allowed(ctx)) set { it.copy(searchContacts = true) } else contacts.launch(android.Manifest.permission.READ_CONTACTS)
         }
-        val filesOk = remember(tick) { FileSearch.allowed(ctx) }
+        val filesOk = androidx.compose.runtime.produceState(true, tick) { value = withContext(Dispatchers.IO) { FileSearch.allowed(ctx) } }.value
         val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) set { it.copy(searchFiles = true) }
             else Apps.toast(ctx, t("Zugriff auf Speicher unter App-Info › Berechtigungen erlauben", "Allow storage under App info › Permissions"))
@@ -946,10 +947,11 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
     Group {
         Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
         // Neu prüfen bei jeder Rückkehr: die Bildschirmsperre wird oft erst jetzt eingerichtet
-        val secure = remember(tick) { Guard.secure(ctx) }
+        val secure = androidx.compose.runtime.produceState(Seen.secure ?: true, tick) { value = withContext(Dispatchers.IO) { Guard.secure(ctx) }.also { Seen.secure = it } }.value
         Toggle(t("Liste schützen", "Protect the list"),
             if (secure) t("Nur nach Fingerabdruck oder PIN des Geräts", "Only after fingerprint or device PIN") else t("Erst eine Bildschirmsperre einrichten", "Set up a screen lock first"),
-            s.protectHidden) { v -> if (!v) stopProtect() else if (secure) { Guard.unlocked = true; set { it.copy(protectHidden = true) } } }
+            // Beim Antippen frisch prüfen: der angezeigte Stand kann noch der zuletzt gelesene sein
+            s.protectHidden) { v -> if (!v) stopProtect() else if (Guard.secure(ctx)) { Guard.unlocked = true; set { it.copy(protectHidden = true) } } }
     }
     Note(t("„Zuletzt benutzt“ und „Meistgenutzt“ zählen nur Starts über Gimbo Home und bleiben auf diesem Gerät.",
         "“Recently used” and “Most used” only count launches from Gimbo Home and stay on this device."))
@@ -1427,6 +1429,7 @@ private fun LookPage() {
 private object Seen {
     @Volatile var home: Boolean? = null
     @Volatile var access: BooleanArray? = null
+    @Volatile var secure: Boolean? = null
 }
 
 @Composable

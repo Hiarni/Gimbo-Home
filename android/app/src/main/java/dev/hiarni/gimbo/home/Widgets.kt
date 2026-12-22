@@ -271,11 +271,14 @@ object Widgets {
     }
 
     /** IDs, die der Host kennt, aber kein Eintrag mehr nutzt (z. B. nach Abbruch beim Einrichten): freigeben. */
-    fun cleanup(items: List<Item>, keep: Set<Int> = setOf(pendingId(), pinId()) + Store.heldWidgets()) {
-        val used = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + keep
-        shots.keys.retainAll(used)
-        views.keys.retainAll(used)
-        runCatching { host.appWidgetIds }.getOrNull()?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }
+    fun cleanup(items: List<Item>) {
+        val inLayout = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet()
+        // Gehaltene Stände liest es von der Platte, die IDs per Systemaufruf: nicht auf dem Hauptthread
+        kotlin.concurrent.thread(name = "gimbo-widget-cleanup") {
+            val used = inLayout + pendingId() + pinId() + Store.heldWidgets()
+            android.os.Handler(android.os.Looper.getMainLooper()).post { shots.keys.retainAll(used); views.keys.retainAll(used) }
+            runCatching { host.appWidgetIds }.getOrNull()?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }
+        }
     }
 
     /** Nach dem Wiederherstellen: Widgets ohne gültige ID neu verbinden, soweit Android es ohne Rückfrage erlaubt. */

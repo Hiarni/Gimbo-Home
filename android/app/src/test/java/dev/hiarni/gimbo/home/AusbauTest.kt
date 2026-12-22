@@ -721,7 +721,7 @@ class AusbauTest {
     @Test fun einstellungenRueckfaelle() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
         assertTrue(src.contains("if (!isChangingConfigurations) Guard.unlocked = false"))
-        assertTrue(src.contains("remember(tick) { Guard.secure(ctx) }"))
+        assertTrue(src.contains("Guard.secure(ctx) }.also { Seen.secure = it }"))
         assertTrue(src.contains("remember(value, range, step, reset)"))
         assertTrue(src.contains("ACTION_APP_NOTIFICATION_SETTINGS"))
         assertFalse(src.substringAfter("fun rememberSetHome()").substringBefore("\n}\n").contains("openHomeSettings"))
@@ -733,7 +733,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Overlays.kt").contains("Eingeschränkte Einstellungen zulassen"))
         assertTrue(src("Updater.kt").contains("GitHub-Limit erreicht"))
-        assertTrue(src("SettingsActivity.kt").contains("remember(tick) { ContactSearch.allowed(ctx) }"))
+        assertTrue(src("SettingsActivity.kt").contains("ContactSearch.allowed(ctx)"))
         assertTrue(src("Finder.kt").contains("s.searchContacts && runCatching { ContactSearch.allowed"))
     }
 
@@ -756,7 +756,7 @@ class AusbauTest {
     /** Widgets gesicherter Stände vor Umzug/Laden werden nicht freigegeben, solange der Stand da ist. */
     @Test fun widgetsInStaendenGehalten() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Widgets.kt").contains("pinId()) + Store.heldWidgets()"))
+        assertTrue(src("Widgets.kt").contains("pendingId() + pinId() + Store.heldWidgets()"))
         assertTrue(src("Store.kt").substringAfter("fun snapshot(kind: String)").substringBefore("\n    }\n").contains("hold(f.name"))
     }
 
@@ -1003,5 +1003,28 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText()
         assertTrue(src.contains("if (info.userHandle != Apps.myUser) bmp = plain(app.packageManager.getUserBadgedIcon("))
         assertTrue(src.contains("firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.info(it.key)?.getIcon(0) }"))
+    }
+
+    /** Systemabfragen und Widget-Aufräumen nicht auf dem Hauptthread. */
+    @Test fun systemabfragenImHintergrund() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val set = src("SettingsActivity.kt")
+        assertFalse(set.contains("remember(tick) { ContactSearch.allowed(ctx) }"))
+        assertFalse(set.contains("remember(tick) { FileSearch.allowed(ctx) }"))
+        assertFalse(set.contains("remember(tick) { Guard.secure(ctx) }"))
+        assertTrue(src("Widgets.kt").contains("thread(name = \"gimbo-widget-cleanup\")"))
+    }
+
+    /** Ablegen auf vollen Seiten legt keine Seite über das Limit an. */
+    @Test fun ablegenNichtUeberSeitenLimit() {
+        val grid = Grid(2, 2)
+        var id = 0L
+        // Je Seite ein Widget über das ganze Raster: Ablegen darauf kann keinen Ordner bilden
+        val full = (0 until Settings.MAX_PAGES).map { p -> Item(++id, Kind.WIDGET, DESKTOP, p, 0, 0, 2, 2, pkg = "w", cls = "w.W", widget = p) }
+        val dockApp = Item(++id, Kind.APP, DOCK, 0, 0, 0, pkg = "d", cls = "c")
+        val items = full + dockApp
+        val r = Layout.drop(items, dockApp, Target.Cell(Settings.MAX_PAGES - 1, 0, 0), grid, 5)
+        assertTrue(r.none { it.onDesktop && it.page >= Settings.MAX_PAGES })
+        assertEquals(DOCK, r.single { it.id == dockApp.id }.container)
     }
 }
