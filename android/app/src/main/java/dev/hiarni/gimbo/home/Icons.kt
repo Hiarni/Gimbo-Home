@@ -47,8 +47,11 @@ object Icons {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Lazy<IconPacks.Pack?>>): Boolean {
             if (size <= 6) return false
             val s = Store.settings.value
-            if (eldest.key == s.iconPack || eldest.key == s.dockIcons || eldest.key == s.folderIcons) return false
-            return true
+            val used = setOf(s.iconPack, s.dockIcons, s.folderIcons)
+            if (eldest.key !in used) return true
+            // Das älteste ist in Gebrauch: stattdessen das älteste unbenutzte verdrängen (sonst wüchse der Speicher ohne Ende)
+            keys.firstOrNull { it !in used }?.let { remove(it) }
+            return false
         }
     }
 

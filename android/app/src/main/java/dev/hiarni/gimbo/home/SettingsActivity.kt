@@ -945,7 +945,9 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
     val openHidden = rememberUnlock { go("hidden") }
     val stopProtect = rememberUnlock { set { it.copy(protectHidden = false) } }
     Group {
-        Nav(Ic.Hide, title("hidden"), t("${s.hidden.size} ausgeblendet", "${s.hidden.size} hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
+        // Nur installierte zählen (ein deinstallierter Eintrag bleibt gemerkt, damit eine Neuinstallation ausgeblendet bleibt)
+        val hiddenCount = remember(s.hidden, Apps.list.value) { Apps.list.value.count { it.key in s.hidden } }
+        Nav(Ic.Hide, title("hidden"), t("$hiddenCount ausgeblendet", "$hiddenCount hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
         // Neu prüfen bei jeder Rückkehr: die Bildschirmsperre wird oft erst jetzt eingerichtet
         val secure = androidx.compose.runtime.produceState(Seen.secure ?: true, tick) { value = withContext(Dispatchers.IO) { Guard.secure(ctx) }.also { Seen.secure = it } }.value
         Toggle(t("Liste schützen", "Protect the list"),
@@ -1525,7 +1527,12 @@ private fun BackupPage() {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.backupBytes(s0, l0, images = true)) } }.isSuccess
             }
-            Apps.toast(ctx, if (ok) t("Gesichert", "Saved") else t("Speichern fehlgeschlagen", "Saving failed"))
+            val left = Store.imagesLeft
+            Apps.toast(ctx, when {
+                !ok -> t("Speichern fehlgeschlagen", "Saving failed")
+                left > 0 -> t("Gesichert, ohne $left Symbol-Bilder (zu groß)", "Saved, without $left icon images (too large)")
+                else -> t("Gesichert", "Saved")
+            })
         }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1635,6 +1642,9 @@ private fun BackupPage() {
                 if (s.protectHidden) pickFolder() else folder.launch(null)
             }
             Store.folderError.value?.let { Note(t("Ordner nicht beschreibbar: $it", "Folder not writable: $it")) }
+            Store.folderImagesLeft.intValue.takeIf { it > 0 && s.backupFolder.isNotEmpty() }?.let {
+                Note(t("Letzte Sicherung im Ordner ohne $it Symbol-Bilder (zu groß)", "Last folder backup without $it icon images (too large)"))
+            }
             if (s.backupFolder.isNotEmpty()) Nav(Ic.Close, t("Ordner nicht mehr benutzen", "Stop using the folder")) {
                 runCatching { ctx.contentResolver.releasePersistableUriPermission(Uri.parse(s.backupFolder), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
                 set { it.copy(backupFolder = "") }

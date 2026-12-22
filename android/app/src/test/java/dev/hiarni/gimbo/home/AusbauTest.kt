@@ -819,7 +819,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val store = src("Store.kt")
         assertTrue(store.contains("if (only != null) {"))
-        assertTrue(store.contains("if (settings.value.backupFolder == s.backupFolder) folderError.value = err"))
+        assertTrue(store.contains("if (settings.value.backupFolder == s.backupFolder) { folderError.value = err"))
         assertTrue(store.contains("post { Widgets.cleanup() }"))
         assertTrue(Regex("deleteBackup\\(it\\) }[^\\n]*\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
     }
@@ -1132,5 +1132,21 @@ class AusbauTest {
         val scope = src("Finder.kt").substringAfter("fun available(s: Settings)").substringBefore("fun label(")
         assertFalse(scope.contains("allowed("))
         assertTrue(src("HomeActivity.kt").contains("SearchScope.refresh(this)"))
+    }
+
+    /** Sicherung meldet weggelassene Bilder, Bilder kommen atomar zurück, Zählung nur installierter, Widget-Info und Icon-Pakete sparsam. */
+    @Test fun sicherungUndSpeicherSauber() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val store = src("Store.kt")
+        assertTrue(store.contains("imagesLeft = left"))
+        assertTrue(store.contains("imagesLeft = imagesAll"))
+        val restore = store.substringAfter("fun restoreImages(").substringBefore("\n    }\n")
+        assertTrue(restore.contains("tmp.renameTo(f)"))
+        assertFalse(restore.contains("f.writeBytes(b)"))
+        assertTrue(src("SettingsActivity.kt").contains("left > 0 -> t(\"Gesichert, ohne"))
+        assertTrue(src("SettingsActivity.kt").contains("Apps.list.value.count { it.key in s.hidden }"))
+        assertFalse(src("Views.kt").contains("Widgets.generation.intValue, Apps.list.value)"))
+        assertFalse(src("Overlays.kt").contains("Widgets.generation.intValue, Apps.list.value)"))
+        assertTrue(src("Icons.kt").contains("keys.firstOrNull { it !in used }?.let { remove(it) }"))
     }
 }

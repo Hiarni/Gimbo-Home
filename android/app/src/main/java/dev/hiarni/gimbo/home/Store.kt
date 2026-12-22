@@ -28,6 +28,12 @@ object Store {
     val items = mutableStateOf<List<Item>>(emptyList())
     /** Letzter Fehler beim Sichern in den eigenen Ordner, sonst null. */
     val folderError = mutableStateOf<String?>(null)
+    /** Wie viele eigene Symbol-Bilder die letzte Sicherung mit Bildern weglassen musste (zu groß oder über die Grenze). */
+    @Volatile var imagesLeft = 0
+        private set
+    @Volatile private var imagesAll = 0
+    /** Dasselbe für die letzte Sicherung im eigenen Ordner, für den Hinweis in den Einstellungen. */
+    val folderImagesLeft = androidx.compose.runtime.mutableIntStateOf(0)
 
     @android.annotation.SuppressLint("StaticFieldLeak") // Application-Kontext, lebt so lange wie der Prozess
     private lateinit var app: Context
@@ -126,7 +132,8 @@ object Store {
         folderFor = s.backupFolder
         val err = runCatching { toFolder(Uri.parse(s.backupFolder), backupBytes(s, list, images = true)) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
         // Inzwischen anderer oder kein Ordner gewählt: dessen Hinweis nicht mit einem alten Fehler überschreiben
-        Handler(android.os.Looper.getMainLooper()).post { if (settings.value.backupFolder == s.backupFolder) folderError.value = err }
+        val left = if (err == null) imagesLeft else 0
+        Handler(android.os.Looper.getMainLooper()).post { if (settings.value.backupFolder == s.backupFolder) { folderError.value = err; folderImagesLeft.intValue = left } }
     }
 
     /** Schon gemeldet, dass Speichern scheitert (bis es wieder klappt): nicht bei jeder Änderung erneut. */
@@ -171,14 +178,18 @@ object Store {
             val names = (s.icons.values + list.mapNotNull { it.icon }).filter { CustomIcon.valid(it) && it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
             val o = JSONObject()
             var total = 0
+            var left = 0
             for (n in names.sorted()) {
                 val f = File(Icons.customDir, n)
-                if (!f.isFile || f.length() > 512 * 1024 || total + f.length() > MAX_IMAGES) continue
-                val b = runCatching { f.readBytes() }.getOrNull() ?: continue
+                if (!f.isFile) continue
+                if (f.length() > 512 * 1024 || total + f.length() > MAX_IMAGES) { left++; continue }
+                val b = runCatching { f.readBytes() }.getOrNull() ?: run { left++; null } ?: continue
                 total += b.size
                 o.put(n, java.util.Base64.getEncoder().encodeToString(b))
             }
             if (o.length() > 0) put("images", o)
+            imagesLeft = left
+            imagesAll = left + o.length()
         }
     }
 
@@ -211,14 +222,24 @@ object Store {
     /** Zu groß mit Bildern: ohne Bilder (Layout geht vor). Im Hintergrund aufrufen, liest von der Platte. */
     fun backupBytes(s: Settings, list: List<Item>, images: Boolean): ByteArray {
         val full = backupJson(s, list, images).toString(2).toByteArray()
-        return if (full.size <= MAX_FILE - 64 * 1024 || !images) full else backupJson(s, list, false).toString(2).toByteArray()
+        if (full.size <= MAX_FILE - 64 * 1024 || !images) return full
+        imagesLeft = imagesAll
+        return backupJson(s, list, false).toString(2).toByteArray()
     }
 
-    /** Vorhandene gleichen Namens bleiben (Namen sind zufällig und eindeutig). */
+    /**
+     * Vorhandene gleichen Namens bleiben, wenn sie vollständig sind (Namen sind zufällig und eindeutig).
+     * Erst in eine Zwischendatei, dann umbenennen: ein Abbruch hinterlässt kein halbes Bild, das später übersprungen würde.
+     */
     fun restoreImages(images: Map<String, ByteArray>) {
         for ((n, b) in images) {
             val f = File(Icons.customDir, n)
-            if (!f.exists()) runCatching { f.writeBytes(b) }
+            if (f.isFile && f.length() == b.size.toLong()) continue
+            runCatching {
+                val tmp = File(Icons.customDir, "$n.part")
+                tmp.writeBytes(b)
+                if (!tmp.renameTo(f)) { tmp.delete(); error("rename") }
+            }
         }
     }
 

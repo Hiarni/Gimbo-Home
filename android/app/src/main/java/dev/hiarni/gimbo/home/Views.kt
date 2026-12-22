@@ -413,7 +413,9 @@ val LocalWidgetLive = androidx.compose.runtime.staticCompositionLocalOf { true }
 @Composable
 fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Unit = {}, onSetup: () -> Unit) {
     // Systemabfrage: nur neu, wenn sich Widget, Widgets oder Apps ändern (nicht bei jedem Neuzeichnen beim Ziehen)
-    val info = remember(item.widget, Widgets.generation.intValue, Apps.list.value) { Widgets.info(item.widget) }
+    // Nur die Einträge des eigenen Pakets als Schlüssel: ein Update einer anderen App fragt nicht jedes Widget neu ab
+    val own = Apps.list.value.filter { it.pkg == item.pkg }
+    val info = remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }
     if (info == null) {
         Box(
             Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.35f))
