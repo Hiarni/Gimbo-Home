@@ -804,7 +804,7 @@ class AusbauTest {
         val set = src("SettingsActivity.kt")
         assertTrue(set.contains("items(pickableApps().sortedWith("))
         assertTrue(set.contains("val all = Store.settings.value.let { s -> Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) } }"))
-        assertTrue(set.contains("(previewApps() + pickableApps())"))
+        assertTrue(set.contains("(previewApps() + Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) })"))
         assertTrue(set.contains("if (Store.settings.value.protectHidden) save() else export.launch"))
         assertTrue(src("Overlays.kt").contains("!in block }"))
     }
@@ -1171,7 +1171,7 @@ class AusbauTest {
         val guard = src("SettingsActivity.kt").substringAfter("object Guard {").substringBefore("\n}")
         assertTrue(guard.contains("var unlocked by mutableStateOf(false)"))
         assertTrue(src("SettingsActivity.kt").contains("remember(Apps.list.value, Store.items.value, hiddenLocked()) { previewApps() }"))
-        assertTrue(src("SettingsActivity.kt").contains("remember(Apps.list.value, hiddenLocked()) { (previewApps()"))
+        assertTrue(src("SettingsActivity.kt").contains("remember(Apps.list.value, st.hidden, st.protectHidden) {"))
     }
 
     /** Widget-IDs: Neuverbinden ist vor dem Aufräumen geschützt, Platzhalter starten nur einen Ablauf, abgebrochene Anfragen geben ihre ID frei. */
@@ -1674,5 +1674,19 @@ class AusbauTest {
         assertTrue(src("Actions.kt").contains("Chooser.openGuarded(ctx, \"assistant\""))
         assertTrue(src("Finder.kt").contains("s.searchHidden, loaded) {"))
         assertTrue(src("SettingsActivity.kt").contains("s.defaults.filterKeys { Chooser.guarded(it) }"))
+    }
+
+    /** Audit f44f737, 4–8: Vorschau und Zurücksetzen schützen, Optionen nur wo wirksam, Texte passend. */
+    @Test fun einstellungenF44() {
+        val set = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().replace("\r\n", "\n")
+        val preview = set.substringAfter("private fun FolderStylePreview").substringBefore("val items = remember(sample)")
+        assertFalse(preview.contains("pickableApps()"))
+        assertTrue(preview.contains("!(s.protectHidden && it.key in s.hidden)"))
+        assertTrue(set.contains("k.startsWith(\"group:\") || (locked && k in it.hidden)"))
+        val font = set.indexOf("Choice(t(\"Schriftart\", \"Font\")")
+        assertTrue(font in 0 until set.indexOf("if (s.labels || (s.dock && s.dockLabels)) {"))
+        assertTrue(set.contains("val styles = listOf(s.iconPack, if (s.dock) s.dockIcons else \"\", s.folderIcons)"))
+        assertTrue(set.contains("Wischen nach oben oder unten eigens belegen"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("Ein paar kurze Schritte"))
     }
 }

@@ -855,7 +855,7 @@ fun Welcome(state: HomeState) {
                 val intro = @Composable {
                     Text("GIMBO HOME", style = TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 3.sp))
                     Text(t("Willkommen", "Welcome"), color = c.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-                    Text(t("Drei kurze Schritte, alles lässt sich später in den Einstellungen ändern.", "Three quick steps; everything can be changed later in settings."),
+                    Text(t("Ein paar kurze Schritte, alles lässt sich später in den Einstellungen ändern.", "A few quick steps; everything can be changed later in settings."),
                         color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
                 }
                 val steps = @Composable {

@@ -748,11 +748,12 @@ private fun HomePage() {
         Steps(t("Symbolgröße", "Icon size"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
         Toggle(t("Namen anzeigen", "Show labels"), value = s.labels) { v -> set { it.copy(labels = v) } }
         // Gilt auch für die Namen im Dock: dort einstellbar bleiben, wenn nur sie an sind
+        // Schriftart und -stärke gelten auch für App-Übersicht und Ordner: immer einstellbar
+        Choice(t("Schriftart", "Font"), s.labelFont, FONT_NAMES) { v -> set { it.copy(labelFont = v) } }
+        Choice(t("Schriftstärke", "Font weight"), s.labelWeight, WEIGHT_NAMES) { v -> set { it.copy(labelWeight = v) } }
         if (s.labels || (s.dock && s.dockLabels)) {
             Choice(t("Schriftfarbe", "Label colour"), s.labelColor, LABEL_COLOR_NAMES) { v -> set { it.copy(labelColor = v) } }
             Steps(t("Schriftgröße", "Label size"), s.labelSize, 80..130, 5, { "$it %" }) { v -> set { it.copy(labelSize = v) } }
-            Choice(t("Schriftart", "Font"), s.labelFont, FONT_NAMES) { v -> set { it.copy(labelFont = v) } }
-            Choice(t("Schriftstärke", "Font weight"), s.labelWeight, WEIGHT_NAMES) { v -> set { it.copy(labelWeight = v) } }
             Toggle(t("Schatten hinter Namen", "Label shadow"), value = s.labelShadow) { v -> set { it.copy(labelShadow = v) } }
         }
     }
@@ -1148,10 +1149,12 @@ private fun IconsPage(tick: Int) {
         StyleOption(IconStyle.PASTEL, styleLabel(IconStyle.PASTEL), t("Sanfte Farben, jede App in ihrem eigenen Ton", "Soft colours, each app in its own tone"), sample)
         StyleOption(IconStyle.GRAY, styleLabel(IconStyle.GRAY), t("Schwarz, Weiß oder Grau, ganz ohne Farbe", "Black, white or grey, no colour at all"), sample)
     }
-    if (IconStyle.MONO in listOf(s.iconPack, s.dockIcons, s.folderIcons)) Group(t("Farbe von Einfarbig", "Monochrome colour")) {
+    // Der Dock-Stil zählt nur bei sichtbarem Dock
+    val styles = listOf(s.iconPack, if (s.dock) s.dockIcons else "", s.folderIcons)
+    if (IconStyle.MONO in styles) Group(t("Farbe von Einfarbig", "Monochrome colour")) {
         MonoColors(s.monoColor) { v -> set { it.copy(monoColor = v) } }
     }
-    if (IconStyle.GRAY in listOf(s.iconPack, s.dockIcons, s.folderIcons)) Group(t("Ton von Schwarz-Weiß", "Black & white tone")) {
+    if (IconStyle.GRAY in styles) Group(t("Ton von Schwarz-Weiß", "Black & white tone")) {
         BwTones(s.bwTone) { v -> set { it.copy(bwTone = v) } }
     }
     Group(t("Dock und Ordner", "Dock and folders")) {
@@ -1204,7 +1207,7 @@ private fun IconsPage(tick: Int) {
         Note(t("$n Apps mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
             "$n apps with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
         // Entsperrt auch, wenn nur deinstallierte oder ausgeblendete Apps eins haben: sonst ließe es sich hier nie mehr zurücksetzen
-        if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith("group:") })) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") }) }; Icons.refresh(); cleanupCustomIcons() }
+        if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith("group:") })) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") || (locked && k in it.hidden) }) }; Icons.refresh(); cleanupCustomIcons() }
     }
 }
 
@@ -1256,7 +1259,12 @@ private val PreviewKids = listOf(0xFFE5484D, 0xFF2FA36B, 0xFFF08A24, 0xFF8B5CF6,
 
 @Composable
 private fun FolderStylePreview(style: String) {
-    val sample = remember(Apps.list.value, hiddenLocked()) { (previewApps() + pickableApps()).distinctBy { it.key }.take(9) }
+    // Wie [previewApps]: geschützte nie, auch entsperrt nicht (Vorschauen haben keinen Bildschirmschutz)
+    val st = Store.settings.value
+    val sample = remember(Apps.list.value, st.hidden, st.protectHidden) {
+        val s = st
+        (previewApps() + Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) }).distinctBy { it.key }.take(9)
+    }
     val items = remember(sample) {
         listOf(Item(1, Kind.FOLDER, DESKTOP)) + sample.mapIndexed { i, a -> Item(10L + i, Kind.APP, 1, 0, i, 0, pkg = a.pkg, cls = a.cls, user = a.serial) }
     }
@@ -1401,8 +1409,8 @@ private fun GesturesPage() {
         },
             t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(k, null) }
     }
-    Note(t("Auf einzelnen Symbolen lässt sich das Wischen nach oben eigens belegen: lange drücken › Bearbeiten.",
-        "Swipe up can be set per icon: long press › Edit."))
+    Note(t("Auf einzelnen Symbolen lässt sich das Wischen nach oben oder unten eigens belegen: lange drücken › Bearbeiten.",
+        "Swipe up or down can be set per icon: long press › Edit."))
     Note(t("Sperren, Letzte Apps, Screenshot, Ein/Aus-Menü und geteilter Bildschirm brauchen die Bedienungshilfe von Gimbo Home (siehe Berechtigungen). Sie liest keine Inhalte.",
         "Lock, recent apps, screenshot, power menu and split screen need the Gimbo Home accessibility service (see Permissions). It reads no content."))
 }
