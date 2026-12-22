@@ -906,7 +906,9 @@ private fun OrderEditor(state: HomeState, apps: List<AppInfo>, spec: IconSpec, t
     fun done() { save(); state.drawerEdit = false }
     androidx.activity.compose.BackHandler { done() }
     val scroll = rememberScrollState()
-    val rowH = spec.dp + if (s.drawerLabels) 44.dp else 22.dp
+    // In der Liste stehen die Namen immer da (dort gibt es den Schalter nicht): auch hier
+    val names = s.drawerLabels || s.drawerStyle == "list"
+    val rowH = spec.dp + if (names) 44.dp else 22.dp
     val rowPx = with(density) { rowH.toPx() }
     var dragKey by remember { mutableStateOf<String?>(null) }
     var pointer by remember { mutableStateOf(Offset.Zero) }
@@ -991,7 +993,7 @@ private fun OrderEditor(state: HomeState, apps: List<AppInfo>, spec: IconSpec, t
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         IconImage(appIcon(a.pkg, a.cls, a.serial, spec.px), spec, 0)
-                        if (s.drawerLabels) Text(Apps.label(a), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(),
+                        if (names) Text(Apps.label(a), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(),
                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
                     }
                     }

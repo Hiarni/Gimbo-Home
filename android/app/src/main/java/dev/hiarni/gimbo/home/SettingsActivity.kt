@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -388,7 +389,9 @@ private fun Choice(title: String, value: String, options: List<Pair<String, Stri
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = c.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Text(options.firstOrNull { it.first == value }?.second ?: missing ?: Actions.label(value), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        // Ein langer Wert (Verknüpfung, App-Name) nimmt dem Titel nicht die ganze Breite
+        Text(options.firstOrNull { it.first == value }?.second ?: missing ?: Actions.label(value), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).widthIn(max = 180.dp))
     }
     if (open) GimboDialog(
         onDismissRequest = { open = false },
@@ -1188,7 +1191,8 @@ private fun IconsPage(tick: Int) {
         }
         // Paket nicht (mehr) installiert: Original; während die Pakete noch laden, nichts statt des Paketnamens
         val missing = if (packs == null) "" else t("Original (Paket fehlt)", "Original (pack missing)")
-        if (s.dock) Choice(t("Symbolstil im Dock", "Icon style in the dock"), s.dockIcons, area, missing = missing) { v -> set { it.copy(dockIcons = v) } }
+        // Wirkt auch bei ausgeschaltetem Dock in Ordnern, die dort liegen: dann auch hier zeigen
+        if (dockStyled) Choice(t("Symbolstil im Dock", "Icon style in the dock"), s.dockIcons, area, missing = missing) { v -> set { it.copy(dockIcons = v) } }
         Choice(t("Symbolstil in Ordnern", "Icon style in folders"), s.folderIcons, area, missing = missing) { v -> set { it.copy(folderIcons = v) } }
     }
     Group(t("Icon-Pakete", "Icon packs")) {
@@ -1314,7 +1318,8 @@ private fun FolderPlacePreview(s: Settings) {
     val k = w / 400f
     val dockTop = if (s.dock) h - 8 - 24 else 0
     val gridBottom = if (s.dock) dockTop - 14 else h - 22
-    val pw = (if (s.folderWidth == 0) minOf(w * 0.9f, 360 * k + 2 * s.folderMargin * k) else w * s.folderWidth / 100f).roundToInt()
+    // Wie folderSize: mindestens 240 dp breit
+    val pw = (if (s.folderWidth == 0) minOf(w * 0.9f, 360 * k + 2 * s.folderMargin * k) else maxOf(w * s.folderWidth / 100f, 240 * k).coerceAtMost(w.toFloat())).roundToInt()
     val ph = (62 + 2 * s.folderMargin * k).roundToInt()
     val x = folderLeft(s.folderAlign, s.folderX, w * 0.7f, w, pw, 0, 0)
     val y = folderTop(s.folderPos, s.folderY, h * 0.45f, gridBottom.toFloat(), h, ph, 12, 8, dockTop.toFloat())

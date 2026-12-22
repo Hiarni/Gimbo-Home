@@ -368,7 +368,6 @@ fun HomeScreen(state: HomeState) {
         // Handy quer: das Dock wandert an die Seite, sonst bliebe dem Raster kaum Höhe
         val side = s.dock && maxWidth > maxHeight && maxHeight < 480.dp
         state.geo.dockSide = side
-        val labels = s.labels
         WallpaperShade(s)
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -380,11 +379,13 @@ fun HomeScreen(state: HomeState) {
             ) {
                 val cellW = maxWidth / s.grid.cols
                 val cellH = maxHeight / s.grid.rows
+                // Passt unter das kleinste Symbol kein Name (Handy quer mit vielen Reihen): Namen weglassen, statt sie über die Reihe darunter zu legen
+                val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, density.fontScale)) * 0.82f >= 28f
                 state.geo.cellW = with(density) { cellW.toPx() }
                 state.geo.cellH = with(density) { cellH.toPx() }
                 state.geo.unit = s.unit
                 // Symbolgröße nach der sichtbaren Zelle (im Halbraster zwei Rasterzellen)
-                val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols, s.labelSize, density.fontScale) {
+                val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols, s.drawerStyle, s.labelSize, density.fontScale) {
                     iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value, density.fontScale)
                 }
                 SideEffect { state.gridIcon = spec.dp.value }
@@ -453,7 +454,8 @@ fun HomeScreen(state: HomeState) {
 
 private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float, fontScale: Float = 1f): IconSpec {
     val home = minOf(cellWdp * 0.64f, (cellHdp - if (labels) labelReserve(s.labelSize, fontScale) else 0f) * 0.82f, 64f)
-    val drawer = widthDp / s.drawerCols * 0.64f
+    // Gleich groß wie in der Übersicht, deren Spalten sie begrenzen; die Liste hat eine feste Größe, dort zählen die Spalten nicht
+    val drawer = if (s.drawerStyle == "list") Float.MAX_VALUE else widthDp / s.drawerCols * 0.64f
     val dp = (minOf(home, drawer) * s.iconScale / 100f).coerceIn(28f, 96f)
     return IconSpec(dp.dp, (dp * density).roundToInt())
 }
@@ -576,7 +578,7 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
         val grid = state.gridIcon
         // Platz für Namen wie im Raster (wächst mit Namensgröße und Systemschrift), sonst würden sie im Dock abgeschnitten
         val reserve = if (s.dockLabels) labelReserve(s.labelSize, density.fontScale) else 0f
-        val spec = remember(slot, side, grid, s.dockIconScale, s.drawerCols, s.iconScale, s.dockLabels, reserve) {
+        val spec = remember(slot, side, grid, s.dockIconScale, s.drawerCols, s.drawerStyle, s.iconScale, s.dockLabels, reserve) {
             if (side) {
                 // So groß wie die Symbole im Raster, aber nie größer als der Platz
                 val base = if (grid > 0f) grid * 100f / s.iconScale else minOf(slot.value * 0.64f, 56f)
@@ -596,7 +598,8 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
             "float" -> Modifier.shadow(10.dp, shape).clip(shape).background((if (dark) Color(0xFF1C2340) else Color.White).copy(alpha = 0.5f + 0.5f * a))
             "bar" -> Modifier.background(Color.Black.copy(alpha = 0.6f * a))
             "line" -> Modifier.drawBehind {
-                val c = Color.White.copy(alpha = 0.25f + 0.5f * a)
+                // Feste Helligkeit: die Deckkraft ist bei „Linie“ ausgeblendet, sie darf hier nicht unsichtbar mitwirken
+                val c = Color.White.copy(alpha = 0.45f)
                 if (side) drawLine(c, Offset(0f, 24.dp.toPx()), Offset(0f, size.height - 24.dp.toPx()), 1.dp.toPx())
                 else drawLine(c, Offset(24.dp.toPx(), 0f), Offset(size.width - 24.dp.toPx(), 0f), 1.dp.toPx())
             }

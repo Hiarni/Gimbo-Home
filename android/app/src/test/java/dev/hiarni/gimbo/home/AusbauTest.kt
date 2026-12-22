@@ -1222,7 +1222,7 @@ class AusbauTest {
         val st = src("SettingsActivity.kt")
         assertTrue(st.contains("?: missing ?: Actions.label(value)"))
         assertTrue(st.contains("if (packGone) t(\"Original (Paket fehlt)\""))
-        assertTrue(st.contains("if (s.dock) Choice(t(\"Symbolstil im Dock\""))
+        assertTrue(st.contains("if (dockStyled) Choice(t(\"Symbolstil im Dock\""))
         assertTrue(st.contains("if (s.dock) Steps(t(\"Dock\", \"Dock\"), s.dockIconScale"))
         assertTrue(st.contains("if (s.dock) Toggle(t(\"Dock\", \"Dock\"), value = s.dockLabels)"))
         assertTrue(st.contains("if (s.dock) Toggle(t(\"Im Dock\", \"In the dock\"), value = s.badgeDock)"))
@@ -2151,5 +2151,21 @@ class AusbauTest {
         assertTrue(u.contains("main.postDelayed(save, RECORD_DELAY)"))
         assertFalse(u.contains("kotlin.concurrent.thread(name = \"gimbo-usage\") {\n            val o"))
         assertTrue(a.contains("{ Icons.trim(); Widgets.trim(); Usage.flush() }"))
+    }
+
+    @Test fun groessenUndVersteckteEinstellungen() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val h = src("Home.kt")
+        // Spalten der Übersicht begrenzen die Symbole nur im Raster-Stil
+        assertTrue(h.contains("val drawer = if (s.drawerStyle == \"list\") Float.MAX_VALUE else widthDp / s.drawerCols * 0.64f"))
+        // Kein Platz für Namen unter dem kleinsten Symbol: Namen weg statt Überlappen
+        assertTrue(h.contains("val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, density.fontScale)) * 0.82f >= 28f"))
+        // Dock-Linie ohne versteckte Deckkraft
+        assertFalse(h.contains("Color.White.copy(alpha = 0.25f + 0.5f * a)"))
+        val st = src("SettingsActivity.kt")
+        assertTrue(st.contains("maxOf(w * s.folderWidth / 100f, 240 * k)"))
+        assertTrue(st.contains("if (dockStyled) Choice(t(\"Symbolstil im Dock\""))
+        assertTrue(st.contains("modifier = Modifier.padding(start = 12.dp).widthIn(max = 180.dp))"))
+        assertTrue(src("Drawer.kt").contains("val names = s.drawerLabels || s.drawerStyle == \"list\""))
     }
 }
