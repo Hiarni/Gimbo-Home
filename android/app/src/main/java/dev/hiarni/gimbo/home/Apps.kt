@@ -588,7 +588,7 @@ object Usage {
         main.postDelayed(save, 3000)
     }
 
-    /** Sofort speichern, was noch wartet: beim Verlassen kann Android den Prozess beenden, bevor die 3 s um sind. */
+    /** Sofort speichern, was noch wartet: Android kann den Prozess beenden, bevor die Sammelzeit um ist. */
     fun flush() {
         if (!dirty) return
         main.removeCallbacks(save)
