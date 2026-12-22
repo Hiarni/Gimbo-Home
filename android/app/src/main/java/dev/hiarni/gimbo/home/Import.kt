@@ -72,7 +72,9 @@ object LauncherImport {
     private const val MAX_JSON = 4 * 1024 * 1024
 
     /** [resolve] liefert zu (Paket, Klasse oder null, Profil) die startbare Klasse oder null, wenn nicht installiert; [me] = eigenes Profil. */
-    fun convert(rows: List<Row>, me: Long, screens: Map<Long, Int>? = null, half: Boolean = false, resolve: (String, String?, Long) -> String?): Result? {
+    /** [widget] prüft (Paket, Klasse, Profil) gegen die installierten Widget-Anbieter; ohne ihn genügt, dass das Paket eine App hat. */
+    fun convert(rows: List<Row>, me: Long, screens: Map<Long, Int>? = null, half: Boolean = false,
+                widget: ((String, String, Long) -> Boolean)? = null, resolve: (String, String?, Long) -> String?): Result? {
         if (rows.isEmpty()) return null
         var skipped = 0
         var next = 1L
@@ -107,6 +109,9 @@ object LauncherImport {
                 T_APP, T_SHORTCUT -> {
                     if (pkg == null || !NAME.matches(pkg) || pkg == SOURCE) return null
                     val found = resolve(pkg, cls, user) ?: return null
+                    // Alte Verknüpfung auf eine bestimmte Seite einer App (z. B. WLAN-Einstellungen): nur übernehmen, wenn es genau diese gibt,
+                    // sonst öffnete das Symbol unter diesem Namen etwas anderes
+                    if (r.type == T_SHORTCUT && found != cls) return null
                     Item(next++, Kind.APP, container, page, x, y, pkg = pkg, cls = found, user = user,
                         label = r.title?.take(100)?.takeIf { r.type == T_SHORTCUT })
                 }
@@ -143,9 +148,11 @@ object LauncherImport {
                 T_WIDGET -> {
                     val cn = r.provider?.split('/')
                     // Eigene Widgets des Quell-Launchers („#custom-widget-0“, Suchleiste) gibt es nur dort
-                    if (c != DESKTOP || cn == null || cn.size != 2 || !NAME.matches(cn[0]) || cn[0] == SOURCE || cn[1].startsWith('#') ||
-                        resolve(cn[0], null, r.profile ?: me) == null) { skipped++; continue }
+                    if (c != DESKTOP || cn == null || cn.size != 2 || !NAME.matches(cn[0]) || cn[0] == SOURCE || cn[1].startsWith('#')) { skipped++; continue }
                     val cls = if (cn[1].startsWith('.')) cn[0] + cn[1] else cn[1]
+                    // Auch Anbieter ohne Startsymbol (reine Widget-Pakete) zählen
+                    val there = widget?.invoke(cn[0], cls, r.profile ?: me) ?: (resolve(cn[0], null, r.profile ?: me) != null)
+                    if (!there) { skipped++; continue }
                     out += Item(next++, Kind.WIDGET, DESKTOP, page, x, y, r.w.coerceIn(1, 24), r.h.coerceIn(1, 24), pkg = cn[0], cls = cls,
                         user = r.profile ?: me, widget = -1)
                 }
@@ -212,7 +219,7 @@ object LauncherImport {
             }
         }
         val (half, placed) = scaled(raw)
-        val r = convert(rows + placed, me, null, half, resolve) ?: return null
+        val r = convert(rows + placed, me, null, half, resolve = resolve) ?: return null
         // Raster und Dock-Breite stehen im Export; sonst gilt, was convert aus den Plätzen schließt
         val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols && !half } ?: r.cols
         val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows && !half } ?: r.rows
@@ -353,7 +360,8 @@ object LauncherImport {
                     ) to doubleArrayOf(num(iX, 0.0), num(iY, 0.0), num(iW, 1.0), num(iH, 1.0)))
                 }
             }.let(::scaled)
-            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, installed())
+            val providers = runCatching { Widgets.providers().map { "${it.provider.packageName}/${it.provider.className}#${Apps.serial(it.profile)}" }.toSet() }.getOrDefault(emptySet())
+            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, { p, c, u -> "$p/$c#$u" in providers }, installed())
         }
     }
 }

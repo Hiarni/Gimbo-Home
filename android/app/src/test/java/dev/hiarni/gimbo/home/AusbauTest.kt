@@ -898,4 +898,23 @@ class AusbauTest {
         assertTrue(src.contains("Store.update { it.copy(homePage = home, pages = count) }"))
         assertTrue(src.contains("if (x == sent && steps == n) return@collect"))
     }
+
+    /** Umzug: Widgets reiner Widget-Pakete bleiben, alte Verknüpfungen nur bei genau passender Seite. */
+    @Test fun umzugWidgetsUndAlteVerknuepfungen() {
+        fun row(id: Long, type: Int, intent: String?, x: Int, provider: String? = null, title: String? = null) =
+            LauncherImport.Row(id, title, intent, -100, 0, x, 0, 1, 1, type, provider, null, 0)
+        val rows = listOf(
+            row(1, 4, null, 0, provider = "com.akku/.Widget"),
+            row(2, 1, "#Intent;component=com.android.settings/.WifiSettings;end", 1, title = "WLAN"),
+            row(3, 1, "#Intent;component=com.app/.Main;end", 2, title = "Meine App"),
+            row(4, 0, "#Intent;component=com.app/.Main;end", 3),
+        )
+        val apps = mapOf("com.android.settings" to "com.android.settings.Settings", "com.app" to "com.app.Main")
+        val r = LauncherImport.convert(rows, 0, widget = { p, c, _ -> p == "com.akku" && c == "com.akku.Widget" }) { p, c, _ ->
+            apps[p]?.let { main -> if (c == main || c == null) main else main } }!!
+        assertEquals(1, r.items.count { it.kind == Kind.WIDGET && it.pkg == "com.akku" })
+        assertEquals(0, r.items.count { it.label == "WLAN" })
+        assertEquals(1, r.items.count { it.label == "Meine App" })
+        assertEquals(1, r.skipped)
+    }
 }
