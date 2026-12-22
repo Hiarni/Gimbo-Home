@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
     defaults:
       run:
         working-directory: android
@@ -45,13 +44,10 @@ jobs:
           tag="$VERSION"
           # Keine Vorabversionen: sie hätten denselben versionCode wie die fertige Version, die dann nie als Update käme
           [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::Versionsnummer '$tag' passt nicht zum Muster vX.Y.Z (Vorabversionen gibt es nicht)"; exit 1; }
-          base="${BASH_REMATCH[1]}"
           app=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts)
-          [ "${tag#v}" = "$app" ] || [ "$base" = "$app" ] || { echo "::error::Tag $tag passt nicht zur App-Version $app"; exit 1; }
-          pre=false; [[ "$tag" == *-* ]] && pre=true
+          [ "${tag#v}" = "$app" ] || { echo "::error::Tag $tag passt nicht zur App-Version $app"; exit 1; }
           echo "version=$tag" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
-          echo "Version $tag passt zur App $app (Vorabversion: $pre)"
+          echo "Version $tag passt zur App $app"
 
       # Ein Signierschlüssel oder Passwort im Repo stoppt den Bau
       - name: Keine Schluessel im Repo
@@ -122,7 +118,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.android.outputs.version }}
-          PRERELEASE: ${{ needs.android.outputs.prerelease }}
         run: |
           # Notizen aus dem Abschnitt dieser Version in CHANGELOG.md und CHANGELOG.en.md
           $ver = $env:VERSION -replace '^v', ''
@@ -187,8 +182,6 @@ jobs:
             gh release upload "$env:VERSION" @files --clobber
             if ($LASTEXITCODE -eq 0) { gh release edit "$env:VERSION" --notes-file notes.md --draft=true }
           } else {
-            $extra = @()
-            if ($env:PRERELEASE -eq 'true') { $extra += '--prerelease' }
-            gh release create "$env:VERSION" @files --draft --target "${{ github.sha }}" --title "Gimbo Home $env:VERSION" --notes-file notes.md @extra
+            gh release create "$env:VERSION" @files --draft --target "${{ github.sha }}" --title "Gimbo Home $env:VERSION" --notes-file notes.md
           }
           if ($LASTEXITCODE -ne 0) { throw "gh release scheiterte (Exit-Code $LASTEXITCODE)" }

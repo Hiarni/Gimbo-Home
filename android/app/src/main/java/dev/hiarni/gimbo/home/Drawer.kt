@@ -174,7 +174,8 @@ fun drawerGroups(all: List<AppInfo>, s: Settings): List<Pair<String, Set<String>
     val cats = AUTO_GROUPS.map { (c, de, en) -> c to t(de, en) }
     val by = all.filter { it.key !in s.hidden }.groupBy { it.category }
     val auto = cats.mapNotNull { (c, name) -> by[c]?.takeIf { it.size >= 2 }?.let { name to it.map { a -> a.key }.toSet() } }
-    return s.groups + auto.filter { a -> s.groups.none { it.first == a.first } }
+    // Über die Kategorie vergleichen wie groupKey: eine eigene Gruppe „Spiele“ ersetzt nach dem Sprachwechsel auch „Games“
+    return s.groups + auto.filter { a -> s.groups.none { groupKey(it.first) == groupKey(a.first) } }
 }
 
 /** Eigene Reihenfolge: bekannte nach [order], noch nicht einsortierte (neu installiert) A–Z davor oder dahinter. */
@@ -725,7 +726,6 @@ private fun DrawerApp(
     if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(gestures).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(spec.dp)) {
             IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec, badge)
-            if (badge == 0 && app.pkg == BuildConfig.APPLICATION_ID) UpdateDot(spec.dp)
         }
         val fresh = s.drawerNew && Apps.recent(app) && Usage.openedBefore(app)
         Text(highlight(Apps.label(app), state.query), color = text, fontSize = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp).weight(1f, fill = false))
@@ -733,7 +733,6 @@ private fun DrawerApp(
     } else Column(Modifier.fillMaxWidth().padding(vertical = gap).then(gestures), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(spec.dp)) {
             IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec, badge)
-            if (badge == 0 && app.pkg == BuildConfig.APPLICATION_ID) UpdateDot(spec.dp)
         }
         // Neu installiert: kleiner Punkt vor dem Namen, bis die App einmal geöffnet wurde
         val fresh = s.drawerNew && Apps.recent(app) && Usage.openedBefore(app)

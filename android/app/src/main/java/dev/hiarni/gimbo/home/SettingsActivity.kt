@@ -862,7 +862,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             Nav(Ic.Refresh, t("Auf A–Z zurücksetzen", "Reset to A–Z")) { set { it.copy(drawerSort = "az", drawerOrder = emptyList()) } }
         }
         if (s.drawerSort == "az" && s.drawerStyle != "pages") Toggle(t("Buchstabenleiste", "Letter index"), value = s.drawerLetters) { v -> set { it.copy(drawerLetters = v) } }
-        Toggle(t("Überschriften", "Section titles"), t("„Zuletzt benutzt“ und „Alle Apps“ über den Bereichen", "“Recently used” and “All apps” above the sections"), s.drawerHeaders) { v -> set { it.copy(drawerHeaders = v) } }
+        // Im Stil „Seiten“ gibt es den oberen Bereich nicht
+        if (s.drawerStyle != "pages") Toggle(t("Überschriften", "Section titles"), t("„Zuletzt benutzt“ und „Alle Apps“ über den Bereichen", "“Recently used” and “All apps” above the sections"), s.drawerHeaders) { v -> set { it.copy(drawerHeaders = v) } }
     }
     Group(t("Apps oben", "Apps on top")) {
         Toggle(t("Anzeigen", "Show"), t("Deine wichtigsten Apps über der Liste", "Your key apps above the list"), s.drawerRecent) { v -> set { it.copy(drawerRecent = v) } }
@@ -945,7 +946,7 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         val work = remember { Apps.list.value.any { it.user != Apps.myUser } }
         if (s.drawerGroups == "tabs" || s.drawerStyle == "pages" || work) Choice(t("Aussehen der Tabs", "Tab look"), s.drawerTabs, TAB_STYLE_NAMES) { v -> set { it.copy(drawerTabs = v) } }
         if (s.drawerGroups == "folders") {
-            Toggle(t("Apps nur im Ordner", "Apps only in the folder"), t("Sonst stehen sie zusätzlich in der Liste", "Otherwise they also stay in the list"), s.drawerGroupHide) { v ->
+            if (s.drawerStyle != "pages") Toggle(t("Apps nur im Ordner", "Apps only in the folder"), t("Sonst stehen sie zusätzlich in der Liste", "Otherwise they also stay in the list"), s.drawerGroupHide) { v ->
                 set { it.copy(drawerGroupHide = v) }
             }
             if (s.drawerStyle == "pages") Note(t("In der Darstellung „Seiten“ erscheinen Gruppen als Tabs.", "In the “Pages” layout, groups show as tabs."))
@@ -1385,7 +1386,8 @@ private fun AppPick(onPick: (String) -> Unit) {
     if (open) SecureWhileHiddenShown()
     if (open) Column(Modifier.heightIn(max = 320.dp)) {
         LazyColumn {
-            items(pickableApps(), key = { it.key }) { a ->
+            // Nach dem angezeigten (auch eigenen) Namen sortiert, wie in den anderen Auswahllisten
+            items(pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }), key = { it.key }) { a ->
                 Text(Apps.label(a), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(a.key) }.padding(vertical = 9.dp, horizontal = 12.dp))
             }
         }

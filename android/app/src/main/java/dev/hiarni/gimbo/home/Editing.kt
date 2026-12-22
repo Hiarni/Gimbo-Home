@@ -203,7 +203,8 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
             item != null -> Store.edit { l ->
                 l.map {
                     if (it.id != item.id) it
-                    else it.copy(label = label.takeIf { v -> v.isNotEmpty() && v != original }?.take(40), icon = icon,
+                    // Eine Verknüpfung hat keinen ermittelbaren Standardnamen: leer heißt dort „Namen behalten“ statt namenlos
+                    else it.copy(label = if (it.kind == Kind.SHORTCUT && label.isEmpty()) it.label else label.takeIf { v -> v.isNotEmpty() && v != original }?.take(40), icon = icon,
                         swipe = if (it.inFolder) null else swipe, swipeDown = if (it.inFolder) null else swipeDown, cover = folder && cover)
                 }
             }

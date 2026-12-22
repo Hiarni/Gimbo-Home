@@ -802,7 +802,7 @@ class AusbauTest {
     @Test fun geschuetzteAppsUeberall() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val set = src("SettingsActivity.kt")
-        assertTrue(set.contains("items(pickableApps(), key"))
+        assertTrue(set.contains("items(pickableApps().sortedWith("))
         assertTrue(set.contains("val all = pickableApps()"))
         assertTrue(set.contains("(previewApps() + pickableApps())"))
         assertTrue(set.contains("if (Store.settings.value.protectHidden) save() else export.launch"))
@@ -1379,5 +1379,19 @@ class AusbauTest {
         val w = java.io.File("src/main/java/dev/hiarni/gimbo/home/Widgets.kt").readText()
         assertTrue(w.contains("@Synchronized fun pinIds(): Set<Int> = pins().keys"))
         assertTrue(w.contains("now - it in 0..86_400_000L"))
+    }
+
+    /** Kleinere Funde f33a6f9: Verknüpfungsname, Widget-Menü, Gruppen nach Sprachwechsel, Sortierung, Schalter im Stil Seiten, Suche, toter Code. */
+    @Test fun kleinereFundeF33() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        assertTrue(src("Editing.kt").contains("if (it.kind == Kind.SHORTCUT && label.isEmpty()) it.label else"))
+        assertTrue(src("Overlays.kt").contains("remember(item.widget, Widgets.generation.intValue) { Widgets.info(item.widget) }"))
+        assertTrue(src("Drawer.kt").contains("s.groups.none { groupKey(it.first) == groupKey(a.first) }"))
+        assertFalse(src("Drawer.kt").contains("UpdateDot("))
+        assertTrue(src("SettingsActivity.kt").contains("items(pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) })"))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.drawerStyle != \"pages\") Toggle(t(\"Überschriften\""))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.drawerStyle != \"pages\") Toggle(t(\"Apps nur im Ordner\""))
+        assertTrue(src("Finder.kt").contains("\"groups\" to \"gruppen"))
+        assertFalse(java.io.File("../../.github/workflows/build.yml").readText().contains("prerelease"))
     }
 }

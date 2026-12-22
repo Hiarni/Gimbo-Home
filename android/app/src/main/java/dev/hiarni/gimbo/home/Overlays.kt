@@ -174,8 +174,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 val stack = Layout.stack(all, item.id)
                 // Einstellen und aus dem Stapel nehmen gelten dem gerade sichtbaren Widget
                 val shown = stack.getOrNull((state.stackIndex[item.id] ?: 0).coerceIn(0, (stack.size - 1).coerceAtLeast(0))) ?: item
-                val info = Widgets.info(item.widget)
-                val shownInfo = Widgets.info(shown.widget)
+                // Systemabfragen: nicht bei jeder Neuzeichnung des Menüs (Verknüpfungen laden, Marken ändern sich)
+                val info = remember(item.widget, Widgets.generation.intValue) { Widgets.info(item.widget) }
+                val shownInfo = remember(shown.widget, Widgets.generation.intValue) { Widgets.info(shown.widget) }
                 if (!s.lockLayout && info != null && (s.widgetFree || info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE))
                     add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
                 if (!s.lockLayout) add(Entry(Ic.Edit, t("Rand", "Margin")) { close(); state.widgetPad = item.id })

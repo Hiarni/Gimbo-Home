@@ -432,6 +432,7 @@ object OwnSettingsSearch {
         "drawer" to "app-übersicht schublade drawer suche search sortieren sort",
         "icons" to "symbole icons symbolpaket icon pack form shape größe size",
         "folders" to "ordner folder vorschau preview fenster",
+        "groups" to "gruppen groups tabs kategorien categories",
         "gestures" to "gesten gestures wischen swipe doppelt tippen double tap finger",
         "badges" to "benachrichtigungsmarken marken punkte dots badges zahl",
         "look" to "darstellung erscheinungsbild thema theme dunkel dark hell light schrift font",
