@@ -1268,4 +1268,20 @@ class AusbauTest {
         assertTrue(ed.contains("private val secureCount = java.util.WeakHashMap"))
         assertTrue(ed.contains("onDispose { if (on) windows.forEach { secure(it, false) } }"))
     }
+
+    /** Neue Start-Aktivität: Gesten, Knöpfe, Wisch-Aktionen und Starts ziehen mit; pausierte Apps ohne Marke; lange IDs auch im Menü abgelehnt. */
+    @Test fun umschluesselnVollstaendig() {
+        val old = "p/p.Main#0"; val new = "p/p.Main2#0"
+        val s = Settings(doubleTap = Action.APP + old, searchButtons = listOf(Action.ASSISTANT, Action.APP + old), buttonIcons = mapOf(Action.APP + old to "★"))
+            .rekeyed(setOf(old), new)
+        assertEquals(Action.APP + new, s.doubleTap)
+        assertEquals(listOf(Action.ASSISTANT, Action.APP + new), s.searchButtons)
+        assertEquals("★", s.buttonIcons[Action.APP + new])
+        val items = listOf(Item(1, Kind.SHORTCUT, DESKTOP, 0, 0, 0, pkg = "q", shortcut = "x", swipe = Action.APP + old))
+        assertEquals(Action.APP + new, Layout.retarget(items, "p", 0, listOf("p.Main2"), listOf("p.Main")).single().swipe)
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Apps.kt").contains("Usage.rekey(from,"))
+        assertTrue(src("Badges.kt").contains("r.canShowBadge() && !(android.os.Build.VERSION.SDK_INT >= 29 && r.isSuspended)"))
+        assertTrue(src("Overlays.kt").contains("sc.info.id.length <= Layout.MAX_SHORTCUT_ID"))
+    }
 }

@@ -66,8 +66,16 @@ fun Settings.rekeyed(from: Set<String>, to: String): Settings {
     if (from.isEmpty()) return this
     fun <V> moved(m: Map<String, V>): Map<String, V> = (m.filterKeys { it in from }.values.firstOrNull()?.let { mapOf(to to it) } ?: emptyMap()) + m.filterKeys { it !in from }
     fun swap(keys: Set<String>) = if (keys.any { it in from }) keys - from + to else keys
+    // Gesten und Suchleisten-Knöpfe „App öffnen“ samt ihren Knopf-Symbolen
+    val acts = from.map { Action.APP + it }.toSet()
+    val toAct = Action.APP + to
+    fun act(a: String) = if (a in acts) toAct else a
+    val buttons = (buttonIcons.filterKeys { it in acts }.values.firstOrNull()?.let { mapOf(toAct to it) } ?: emptyMap()) + buttonIcons.filterKeys { it !in acts }
     return copy(names = moved(names), icons = moved(icons), hidden = swap(hidden),
-        drawerOrder = drawerOrder.map { if (it in from) to else it }.distinct(), groups = groups.map { (n, k) -> n to swap(k) })
+        drawerOrder = drawerOrder.map { if (it in from) to else it }.distinct(), groups = groups.map { (n, k) -> n to swap(k) },
+        swipeUp = act(swipeUp), swipeDown = act(swipeDown), twoUp = act(twoUp), twoDown = act(twoDown), doubleTap = act(doubleTap),
+        pinch = act(pinch), spread = act(spread), homePress = act(homePress),
+        searchButtons = searchButtons.map(::act).distinct(), drawerSearchButtons = drawerSearchButtons.map(::act).distinct(), buttonIcons = buttons)
 }
 
 data class Settings(

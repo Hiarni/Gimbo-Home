@@ -269,7 +269,8 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                         key = sc.info.id,
                         onTap = { close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third) },
                         onLong = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
-                        canDrag = { !Store.settings.value.lockLayout },
+                        // Längere IDs kürzt das Speichern: die Verknüpfung fände nach einem Neustart ihr Ziel nicht mehr
+                        canDrag = { !Store.settings.value.lockLayout && sc.info.id.length <= Layout.MAX_SHORTCUT_ID },
                         onDragStart = { p, _, _ ->
                             focusManager.clearFocus() // Tastatur weg, sonst verdeckt sie Dock und Ablageziel
                             state.menuDragging = true
@@ -287,6 +288,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                         onRelease = {
                             close()
                             if (Store.settings.value.lockLayout) return@itemGestures
+                            if (sc.info.id.length > Layout.MAX_SHORTCUT_ID) return@itemGestures Apps.toast(ctx, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added"))
                             Store.edit { list ->
                                 val u = Store.settings.value.unit
                                 val (pg, x, y) = Layout.firstFree(list, u, u, Store.settings.value.grid, state.page)

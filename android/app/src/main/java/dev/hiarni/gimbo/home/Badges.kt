@@ -134,7 +134,7 @@ object Badges {
                 val r = Ranking()
                 var changed = false
                 for ((k, x) in items) {
-                    val b = !rankingMap.getRanking(k, r) || r.canShowBadge()
+                    val b = !rankingMap.getRanking(k, r) || visible(r)
                     if (b != x.badge) { x.badge = b; changed = true }
                 }
                 if (changed) schedule()
@@ -168,7 +168,7 @@ object Badges {
                 ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,
                 summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
                 number = n.number,
-                badge = ranking?.getRanking(sbn.key, r) != true || r.canShowBadge(),
+                badge = ranking?.getRanking(sbn.key, r) != true || visible(r),
                 note = if (empty || secret) null else Note(sbn.key, title.take(80), text.take(160), sbn.postTime, n.contentIntent, sbn.isClearable, n.flags and Notification.FLAG_AUTO_CANCEL != 0),
             )
         }
@@ -195,3 +195,7 @@ object Badges {
         }
     }
 }
+
+/** Marke zeigen: der Kanal erlaubt sie und die App ist nicht pausiert (App-Timer, Konzentrationsmodus verstecken ihre Meldungen). */
+private fun visible(r: android.service.notification.NotificationListenerService.Ranking) =
+    r.canShowBadge() && !(android.os.Build.VERSION.SDK_INT >= 29 && r.isSuspended)

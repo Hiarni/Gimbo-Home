@@ -98,8 +98,15 @@ object Layout {
 
     fun retarget(items: List<Item>, pkg: String, user: Long, now: List<String>, before: List<String>): List<Item> {
         val to = retargetTo(now, before) ?: return items
-        if (items.none { it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now }) return items
-        return items.map { if (it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now) it.copy(cls = to) else it }
+        // Wisch-Aktionen „App öffnen“ an beliebigen Einträgen zeigen ebenfalls auf den alten Schlüssel
+        val acts = (before - now.toSet()).map { "${Action.APP}$pkg/$it#$user" }.toSet()
+        val toAct = "${Action.APP}$pkg/$to#$user"
+        fun act(a: String?) = if (a in acts) toAct else a
+        val out = items.map {
+            val moved = if (it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now) it.copy(cls = to) else it
+            if (moved.swipe in acts || moved.swipeDown in acts) moved.copy(swipe = act(moved.swipe), swipeDown = act(moved.swipeDown)) else moved
+        }
+        return if (out == items) items else out
     }
 
     /** Alle Widgets eines Stapels, die Basis zuerst. */

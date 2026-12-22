@@ -131,6 +131,7 @@ object Apps {
         // Eigener Name, eigenes Symbol, Ausblenden, Reihenfolge und Gruppen hängen am Schlüssel: mitnehmen
         val from = (before - now.toSet()).map { "$pkg/$it#$serial" }.toSet()
         Store.update { it.rekeyed(from, "$pkg/$to#$serial") }
+        Usage.rekey(from, "$pkg/$to#$serial")
     }
 
     private val callback = object : LauncherApps.Callback() {
@@ -326,6 +327,17 @@ object Usage {
     fun openedBefore(a: AppInfo) = (data.value[a.key]?.second ?: 0L) < a.installed
 
     /** App ganz deinstalliert: ihre Starts vergessen, eine Neuinstallation fängt bei null an. */
+    /** Starts einer App unter neuem Schlüssel weiterführen (neue Start-Aktivität): Zähler addiert, letzte Nutzung die neuere. */
+    fun rekey(from: Set<String>, to: String) {
+        val old = data.value.filterKeys { it in from }
+        if (old.isEmpty()) return
+        val merged = (old.values + listOfNotNull(data.value[to])).reduce { a, b -> (a.first + b.first) to maxOf(a.second, b.second) }
+        data.value = data.value - from + (to to merged)
+        main.removeCallbacks(save)
+        dirty = true
+        main.postDelayed(save, 3000)
+    }
+
     fun forget(pkg: String, serial: Long) {
         val gone = data.value.keys.filter { it.startsWith("$pkg/") && it.endsWith("#$serial") }
         if (gone.isEmpty()) return
