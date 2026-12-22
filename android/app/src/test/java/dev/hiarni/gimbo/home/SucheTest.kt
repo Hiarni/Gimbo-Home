@@ -155,8 +155,11 @@ class SucheTest {
     @Test fun nummernSindKeineRechnung() {
         assertNull(r("0711-123456"))
         assertNull(r("2024-12-22"))
-        assertNull(r("555-123-4567"))
+        assertNull(r("0664-123-4567"))
+        assertNull(r("2024-3"))
         assertEquals("7", r("10-3"))
         assertEquals("750", r("1000-250"))
+        assertEquals("75", r("100-20-5"))
+        assertEquals("120,000", r("150000-30000"))
     }
 }

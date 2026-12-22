@@ -335,8 +335,14 @@ object Layout {
             val w = if (it.kind == Kind.WIDGET) it.w.coerceAtMost(grid.cols) else grid.unit
             val h = if (it.kind == Kind.WIDGET) it.h.coerceAtMost(grid.rows) else grid.unit
             val own = if (it.onDesktop) it.page.coerceAtLeast(0) else 0
-            val (p, x, y) = firstFree(out, w, h, grid, from[Triple(w, h, own)] ?: own)
-            from[Triple(w, h, own)] = p
+            var found = firstFree(out, w, h, grid, from[Triple(w, h, own)] ?: own)
+            from[Triple(w, h, own)] = found.first
+            // Ab der eigenen Seite bis zur letzten erlaubten kein Platz: vorn suchen, statt eine Seite zu viel anzulegen
+            if (found.first >= Settings.MAX_PAGES && own > 0) {
+                found = firstFree(out, w, h, grid, from[Triple(w, h, 0)] ?: 0)
+                from[Triple(w, h, 0)] = found.first
+            }
+            val (p, x, y) = found
             out = out + it.copy(container = DESKTOP, page = p, x = x, y = y, w = w, h = h)
         }
         return out

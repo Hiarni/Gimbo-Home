@@ -306,16 +306,18 @@ object Widgets {
                 val bound = info(item.widget)
                 if (bound != null && bound.provider.packageName == item.pkg && bound.provider.className == item.cls &&
                     runCatching { Apps.serial(bound.profile) }.getOrNull() == item.user) return@mapNotNull null
-                val user = Apps.user(item.user) ?: return@mapNotNull item.id to -1
-                val p = provider(item.pkg, item.cls, item.user) ?: return@mapNotNull item.id to -1
+                val user = Apps.user(item.user) ?: return@mapNotNull item to -1
+                val p = provider(item.pkg, item.cls, item.user) ?: return@mapNotNull item to -1
                 val optional = Build.VERSION.SDK_INT >= 31 && p.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
-                if (p.configure != null && !optional) return@mapNotNull item.id to -1
+                if (p.configure != null && !optional) return@mapNotNull item to -1
                 val id = host.allocateAppWidgetId()
                 val ok = runCatching { awm.bindAppWidgetIdIfAllowed(id, user, ComponentName(item.pkg, item.cls), null) }.getOrDefault(false)
                 if (!ok) runCatching { host.deleteAppWidgetId(id) }
-                item.id to (if (ok) id else -1)
-            }.toMap()
+                item to (if (ok) id else -1)
+            }.associateBy { it.first.id }
         }
-        if (fresh.isNotEmpty()) Store.edit { list -> list.map { fresh[it.id]?.let { w -> it.copy(widget = w) } ?: it } }
+        // Nur, wo der Eintrag noch derselbe ist (inzwischen erneut geladen: das folgende Aufräumen gibt die ID frei)
+        fun same(a: Item, b: Item) = a.widget == b.widget && a.pkg == b.pkg && a.cls == b.cls && a.user == b.user
+        if (fresh.isNotEmpty()) Store.edit { list -> list.map { cur -> fresh[cur.id]?.takeIf { same(it.first, cur) }?.let { cur.copy(widget = it.second) } ?: cur } }
     }
 }

@@ -1110,7 +1110,7 @@ class AusbauTest {
         assertEquals(5, r.single { it.id == 9L }.x)
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
         assertTrue(src.contains("now.firstOrNull { it.id == p.container }"))
-        assertTrue(src.contains("val shown = if (loop) pages else pager.pageCount"))
+        assertTrue(src.contains("if (pages > 1) PageIndicator(s.indicator, if (loop) pages else pager.pageCount, pager, loop)"))
         assertTrue(src.contains("s.dockCapacity, s.dockPerPage, s.dockSlots)"))
     }
 
@@ -1148,5 +1148,19 @@ class AusbauTest {
         assertFalse(src("Views.kt").contains("Widgets.generation.intValue, Apps.list.value)"))
         assertFalse(src("Overlays.kt").contains("Widgets.generation.intValue, Apps.list.value)"))
         assertTrue(src("Icons.kt").contains("keys.firstOrNull { it !in used }?.let { remove(it) }"))
+    }
+
+    /** Nachprüfung: Rasteränderung legt keine 13. Seite an, Verknüpfungslisten geschützt, Neuverbinden nur am unveränderten Eintrag. */
+    @Test fun nachpruefungRasterSchutzWidgets() {
+        val grid = Grid(2, 2)
+        var id = 0L
+        // Seiten 0..11: Seite 0 hat eine Lücke, alle anderen voll; ein Eintrag von Seite 11 passt nicht mehr ins Raster
+        val full = (0 until Settings.MAX_PAGES).flatMap { p -> (0 until 4).filter { !(p == 0 && it == 3) }.map { c -> Item(++id, Kind.APP, DESKTOP, p, c % 2, c / 2, pkg = "p$p$c", cls = "c") } }
+        val off = Item(++id, Kind.APP, DESKTOP, Settings.MAX_PAGES - 1, 3, 0, pkg = "off", cls = "c")
+        assertEquals(0, Layout.fit(full + off, grid, 5, true).single { it.id == off.id }.page)
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Editing.kt").contains("if (mode != \"\") SecureWhileHiddenShown()"))
+        assertTrue(src("SettingsActivity.kt").substringAfter("private fun ShortcutPick(").substringBefore("private fun AppPick(").contains("SecureWhileHiddenShown()"))
+        assertTrue(src("Widgets.kt").contains("takeIf { same(it.first, cur) }"))
     }
 }

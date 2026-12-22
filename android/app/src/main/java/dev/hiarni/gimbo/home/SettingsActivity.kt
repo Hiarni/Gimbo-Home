@@ -1352,6 +1352,7 @@ private fun ShortcutPick(onPick: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp, horizontal = 12.dp)) {
         Text(t("App-Verknüpfung …", "App shortcut …"), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
+    if (open) SecureWhileHiddenShown()
     if (open) Box(Modifier.padding(horizontal = 12.dp)) { ShortcutList(onPick, Modifier.heightIn(max = 320.dp)) }
 }
 

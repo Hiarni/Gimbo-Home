@@ -394,9 +394,9 @@ fun HomeScreen(state: HomeState) {
                 }
                 ResizeFrame(state, cellW, cellH)
             }
-            // Beim Ziehen hat der Pager eine Seite mehr: die zählt in der Anzeige mit
-            val shown = if (loop) pages else pager.pageCount
-            if (shown > 1) PageIndicator(s.indicator, shown, pager, loop)
+            // Beim Ziehen hat der Pager eine Seite mehr: die zählt in der Anzeige mit;
+            // erscheinen soll sie dafür nicht (bei einer Seite änderte sich sonst mitten im Ziehen die Rasterhöhe)
+            if (pages > 1) PageIndicator(s.indicator, if (loop) pages else pager.pageCount, pager, loop)
             // Über dem Dock: zwischen Seitenanzeige und Dock; steht das Dock quer an der Seite, unten wie „unter dem Dock“
             if (s.searchBar == "dock") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = if (s.dock && !side) 4.dp else 8.dp))
             if (s.dock && !side) Dock(state, items, scope, dockPager, side = false)

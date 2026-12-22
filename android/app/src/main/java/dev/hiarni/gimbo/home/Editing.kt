@@ -509,7 +509,8 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
         onDismissRequest = onDismiss,
         title = { Text(when (mode) { "apps" -> t("App öffnen", "Open app"); "shortcuts" -> t("App-Verknüpfung", "App shortcut"); else -> t("Aktion", "Action") }) },
         text = {
-            if (mode == "apps") SecureWhileHiddenShown()
+            // Apps und Verknüpfungen zeigen entsperrt auch ausgeblendete
+            if (mode != "") SecureWhileHiddenShown()
             if (mode == "shortcuts") ShortcutList(onPick)
             else LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 if (mode == "apps") items(pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }), key = { it.key }) { a ->
