@@ -1332,4 +1332,12 @@ class AusbauTest {
         assertTrue(st.contains("a.key in apps && !(s.protectHidden && a.key in s.hidden)"))
         assertTrue(st.contains("Store.settings.value.protectHidden) \"drawer\" else it"))
     }
+
+    /** Verknüpfungsliste: beim Sperren sofort leer bis zum Neuladen, zu lange IDs nicht wählbar. */
+    @Test fun verknuepfungslisteSauber() {
+        val ed = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText().replace("\r\n", "\n")
+        val f = ed.substringAfter("fun ShortcutList(").substringBefore("val g = groups")
+        assertTrue(f.contains("(null, allowed, locked) {\n        value = null"))
+        assertTrue(f.contains("Apps.allShortcuts().filter { it.id.length <= Layout.MAX_SHORTCUT_ID }"))
+    }
 }

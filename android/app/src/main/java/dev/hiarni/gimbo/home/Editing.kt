@@ -579,11 +579,13 @@ fun ShortcutList(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     // Beim Sperren neu laden: die Liste darf die Verknüpfungen geschützter Apps dann nicht mehr zeigen
     val locked = hiddenLocked()
     val groups by produceState<List<Pair<String, List<android.content.pm.ShortcutInfo>>>?>(null, allowed, locked) {
+        value = null // die alte Liste nicht stehen lassen, bis die neue geladen ist (der Schutz ist beim Sperren sofort aus)
         value = withContext(Dispatchers.IO) {
             val coll = java.text.Collator.getInstance()
             val st = Store.settings.value
             val block = if (locked) hiddenPackages(Apps.list.value.map { it.key }, st.hidden) else emptySet()
-            Apps.allShortcuts().groupBy { it.`package` to Apps.serial(it.userHandle) }.filterKeys { (p, u) -> "$p#$u" !in block }.map { (k, list) ->
+            // Zu lange IDs kürzt das Speichern: die Auswahl täte nichts und wäre nach einem Neustart weg
+            Apps.allShortcuts().filter { it.id.length <= Layout.MAX_SHORTCUT_ID }.groupBy { it.`package` to Apps.serial(it.userHandle) }.filterKeys { (p, u) -> "$p#$u" !in block }.map { (k, list) ->
                 val app = Apps.list.value.firstOrNull { it.pkg == k.first && it.serial == k.second }?.let(Apps::label) ?: k.first
                 app to list.sortedWith(compareBy({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
             }.sortedWith { a, b -> coll.compare(a.first, b.first) }
