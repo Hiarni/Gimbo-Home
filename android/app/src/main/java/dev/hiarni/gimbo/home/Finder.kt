@@ -151,16 +151,17 @@ object Calc {
                 v = if (op == '+') v + d else v - d
             }
         }
-        /** Ob der zuletzt gelesene Summand ohne Mal und Geteilt dasteht. */
+        /** Ob der zuletzt gelesene Summand ohne Mal, Geteilt und Hoch dasteht (in Klammern zählt nicht). */
         private var alone = false
+        private var power = false
         private fun term(): Double {
             var v = factor()
-            var single = true
+            var single = !power
             while (true) when (peek()) { '*' -> { i++; v *= factor(); single = false }; '/' -> { i++; v /= factor(); single = false }; else -> { alone = single; return v } }
         }
         private fun factor(): Double {
             val b = unary()
-            return if (peek() == '^') { i++; Math.pow(b, factor()) } else b
+            return if (peek() == '^') { i++; Math.pow(b, factor()).also { power = true } } else b
         }
         private fun unary(): Double {
             return when (peek()) {
@@ -171,10 +172,11 @@ object Calc {
             }
         }
         private fun atom(): Double {
-            if (peek() == '(') { i++; val v = expr(); require(peek() == ')'); i++; return v }
+            if (peek() == '(') { i++; val v = expr(); require(peek() == ')'); i++; power = false; return v }
             val st = i
             while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
             require(i > st)
+            power = false
             return s.substring(st, i).toDouble()
         }
     }

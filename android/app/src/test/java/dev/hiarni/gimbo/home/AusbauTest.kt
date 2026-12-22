@@ -2570,13 +2570,14 @@ class AusbauTest {
     @Test fun prozentImProduktUndSuchfeld() {
         val de = java.util.Locale.GERMANY
         for ((q, r) in listOf("100+50*10%" to "105", "80+20/10%" to "280", "100-50*10%" to "95", "240+19%" to "285,6", "200-10%" to "180",
-            "100*2+10%" to "220", "100+(5+5)%" to "110", "100+(2*5)%" to "110", "100+10%+50*10%" to "115", "50*10%" to "5", "100+10%*2" to "100,2"))
+            "100*2+10%" to "220", "100+(5+5)%" to "110", "100+(2*5)%" to "110", "100+10%+50*10%" to "115", "50*10%" to "5", "100+10%*2" to "100,2",
+            "100+2^10%" to "101,071773", "100-2^10%" to "98,928227", "100+(2^3)%" to "108", "100+-2^10%" to "98,928227", "2^3+10%" to "8,8"))
             assertEquals(q, r, Calc.eval(q, de)?.second)
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         assertFalse(src("Drawer.kt").contains("rememberTextFieldState"))
         val card = src("Sheets.kt").substringAfter("fun SheetCard(").substringBefore("content = content")
         assertTrue(card.contains(".verticalScroll(rememberScrollState())"))
-        assertTrue(src("Home.kt").contains("semantics { if (hint.isEmpty()) contentDescription = t(\"Suchen\", \"Search\") }"))
+        assertTrue(src("Home.kt").contains("semantics { if (hint.isEmpty() && onButton != null) contentDescription = t(\"Suchen\", \"Search\") }"))
     }
 
     /** Umzug mit halben Zellen: ein Symbol zählt 2 × 2, und das Raster aus dem Export gilt auch dann; nichts rutscht nach vorn. */
