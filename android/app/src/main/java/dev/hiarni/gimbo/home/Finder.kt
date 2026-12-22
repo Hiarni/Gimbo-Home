@@ -51,7 +51,7 @@ import kotlin.math.abs
 object Calc {
     private const val NUM = "(-?\\d+(?:[.,]\\d+)?)"
     private val PERCENT_OF = Regex("^$NUM\\s*%\\s*(?:von|of)\\s*$NUM$")
-    private val CONVERT = Regex("^$NUM\\s*([a-zäöüµ°²/]+\\d?)\\s+(?:in|to|nach|zu|=)\\s+([a-zäöüµ°²/]+\\d?)$")
+    private val CONVERT = Regex("^$NUM\\s*([a-zäöüßµ°²/]+\\d?)\\s+(?:in|to|nach|zu|=)\\s+([a-zäöüßµ°²/]+\\d?)$")
     // Kein „:“: „12:30“ ist eine Uhrzeit, keine Rechnung
     private val EXPR_CHARS = Regex("^[0-9.,+\\-*/^()%\\s×÷x]+$")
 
@@ -62,7 +62,7 @@ object Calc {
         PERCENT_OF.matchEntire(q)?.let { m ->
             val a = num(m.groupValues[1]) ?: return null
             val b = num(m.groupValues[2]) ?: return null
-            return q to format(a / 100 * b, locale)
+            return query.trim() to format(a / 100 * b, locale)
         }
         // Die einzige Einheit mit Leerzeichen
         CONVERT.matchEntire(q.replace("fl oz", "floz"))?.let { m ->
@@ -97,7 +97,8 @@ object Calc {
         val sep = if ('.' in n) '.' else ','
         val parts = n.split(sep)
         return when {
-            sep == group && parts.drop(1).all { it.length == 3 } -> parts.joinToString("")
+            // „0.125“ ist nie eine Tausendergruppe
+            sep == group && parts.drop(1).all { it.length == 3 } && parts[0].any { it != '0' } -> parts.joinToString("")
             parts.size == 2 -> parts[0] + "." + parts[1]
             else -> n
         }
@@ -195,7 +196,7 @@ object SettingsSearch {
         Page("Bluetooth", "Bluetooth", AndroidSettings.ACTION_BLUETOOTH_SETTINGS, "kopfhörer headphones"),
         Page("Netzwerk und Internet", "Network & internet", AndroidSettings.ACTION_WIRELESS_SETTINGS, "mobile daten sim hotspot"),
         Page("Flugmodus", "Airplane mode", AndroidSettings.ACTION_AIRPLANE_MODE_SETTINGS, "flugzeug"),
-        Page("Datennutzung", "Data usage", AndroidSettings.ACTION_DATA_ROAMING_SETTINGS, "roaming mobile daten"),
+        Page("Datennutzung", "Data usage", if (android.os.Build.VERSION.SDK_INT >= 28) AndroidSettings.ACTION_DATA_USAGE_SETTINGS else AndroidSettings.ACTION_DATA_ROAMING_SETTINGS, "roaming mobile daten"),
         Page("NFC", "NFC", AndroidSettings.ACTION_NFC_SETTINGS, "bezahlen pay"),
         Page("Display", "Display", AndroidSettings.ACTION_DISPLAY_SETTINGS, "anzeige helligkeit brightness bildschirm screen dunkel dark"),
         Page("Ton", "Sound", AndroidSettings.ACTION_SOUND_SETTINGS, "lautstärke volume klingelton ringtone vibration"),

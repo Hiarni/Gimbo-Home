@@ -710,7 +710,7 @@ private fun DrawerApp(
             IconImage(appIcon(app.pkg, app.cls, app.serial, spec.px), spec, badge)
             if (badge == 0 && app.pkg == BuildConfig.APPLICATION_ID) UpdateDot(spec.dp)
         }
-        val fresh = s.drawerNew && Apps.recent(app) && app.key !in Usage.data.value
+        val fresh = s.drawerNew && Apps.recent(app) && Usage.openedBefore(app)
         Text(highlight(Apps.label(app), state.query), color = text, fontSize = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp).weight(1f, fill = false))
         if (fresh) Text(t("Neu", "New"), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
     } else Column(Modifier.fillMaxWidth().padding(vertical = gap).then(gestures), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -719,7 +719,7 @@ private fun DrawerApp(
             if (badge == 0 && app.pkg == BuildConfig.APPLICATION_ID) UpdateDot(spec.dp)
         }
         // Neu installiert: kleiner Punkt vor dem Namen, bis die App einmal geöffnet wurde
-        val fresh = s.drawerNew && Apps.recent(app) && app.key !in Usage.data.value
+        val fresh = s.drawerNew && Apps.recent(app) && Usage.openedBefore(app)
         if (labels) Text(
             androidx.compose.ui.text.AnnotatedString(if (fresh) "• " else "") + highlight(Apps.label(app), state.query), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),

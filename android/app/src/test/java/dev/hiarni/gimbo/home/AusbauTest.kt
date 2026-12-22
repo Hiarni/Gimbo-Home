@@ -928,4 +928,18 @@ class AusbauTest {
         assertFalse(set.contains("remember(tick) { Badges.allowed(ctx) }"))
         assertFalse(src("Overlays.kt").contains("remember(tick) { Actions.isDefaultHome(ctx) }"))
     }
+
+    /** Rechner: „0.125“ ist keine Tausendergruppe, „Fuß“ wird erkannt, „% von“ zeigt die Eingabe; „Neu“ nach Neuinstallation, Datennutzung. */
+    @Test fun rechnerNeuUndDatennutzung() {
+        val de = java.util.Locale.GERMANY
+        assertEquals("0.125", Calc.plain("0.125", de))
+        assertEquals("1000", Calc.plain("1.000", de))
+        assertEquals("1", Calc.eval("0.125 * 8", de)?.second)
+        assertNotNull(Calc.eval("5 Fuß in m", de))
+        assertEquals("15 % von 1.299,99", Calc.eval("15 % von 1.299,99", de)?.first)
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Drawer.kt").contains("Apps.recent(app) && Usage.openedBefore(app)"))
+        assertTrue(src("Apps.kt").contains("Usage.forget(pkg, serial)"))
+        assertTrue(src("Finder.kt").contains("ACTION_DATA_USAGE_SETTINGS"))
+    }
 }

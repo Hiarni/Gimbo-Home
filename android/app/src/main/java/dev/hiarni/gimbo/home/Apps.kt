@@ -147,6 +147,7 @@ object Apps {
             if (new.any { it.pkg == pkg && it.serial == serial }) return@reload
             // Neu installiert zählt wieder als neu
             autoAdded.removeAll { it.startsWith("$pkg/") && it.endsWith("#$serial") }
+            Usage.forget(pkg, serial)
             val before = Store.items.value
             Store.edit { items -> items.filter { it.pkg == pkg && it.user == serial && it.kind != Kind.FOLDER }.fold(items) { acc, it -> Layout.removeOne(acc, it.id) } }
             // IDs der weggefallenen Widgets gleich freigeben
@@ -299,6 +300,18 @@ object Usage {
             val now = data.value
             data.value = m + now.mapValues { (k, v) -> m[k]?.let { o -> (o.first + v.first) to maxOf(o.second, v.second) } ?: v }
         }
+    }
+
+    /** Seit der (Neu-)Installation nie geöffnet: ein Start vor der Installation zählt nicht. */
+    fun openedBefore(a: AppInfo) = (data.value[a.key]?.second ?: 0L) < a.installed
+
+    /** App ganz deinstalliert: ihre Starts vergessen, eine Neuinstallation fängt bei null an. */
+    fun forget(pkg: String, serial: Long) {
+        val gone = data.value.keys.filter { it.startsWith("$pkg/") && it.endsWith("#$serial") }
+        if (gone.isEmpty()) return
+        data.value = data.value - gone.toSet()
+        main.removeCallbacks(save)
+        main.postDelayed(save, 3000)
     }
 
     fun record(key: String) {
