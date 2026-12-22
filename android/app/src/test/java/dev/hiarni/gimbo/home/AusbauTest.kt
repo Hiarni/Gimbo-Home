@@ -1689,4 +1689,13 @@ class AusbauTest {
         assertTrue(set.contains("Wischen nach oben oder unten eigens belegen"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("Ein paar kurze Schritte"))
     }
+
+    /** Audit f44f737, 9+10: fehlerhaftes appfilter behält das Gelesene, eigene Sicherung wird nicht beiseitegelegt. */
+    @Test fun iconPaketUndOrdner() {
+        val xml = "<resources>\n<item component=\"ComponentInfo{a.b/.Main}\" drawable=\"ab\" />\n<item component=\"ComponentInfo{c.d/.X}\" drawable=\"a & b\" />\n</resources>"
+        val f = IconPacks.parse(org.kxml2.io.KXmlParser().apply { setInput(java.io.StringReader(xml)) })
+        assertEquals(mapOf("a.b/a.b.Main" to "ab"), f.map)
+        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
+        assertTrue(st.contains("if (headDevice(doc) == device) continue"))
+    }
 }

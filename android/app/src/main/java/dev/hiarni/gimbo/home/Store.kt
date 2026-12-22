@@ -411,6 +411,8 @@ object Store {
         val asides = ArrayList<String>()
         if (adopt) for (n in listOf(name, tmpName)) {
             val (doc, flags) = found[n] ?: continue
+            // Von diesem Gerät geschrieben (Ordner A → B → A): keine fremde Sicherung, nichts beiseitelegen
+            if (headDevice(doc) == device) continue
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date())
             val aside = "Gimbo-Home-Sicherung-" + stamp + (if (n == tmpName) "-neu" else "") + ".json"
             // Umbenennen, sonst kopieren; geht beides nicht, lieber gar nicht sichern als die Datei zu ersetzen

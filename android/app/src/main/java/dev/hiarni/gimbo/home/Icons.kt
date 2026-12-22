@@ -541,25 +541,30 @@ object IconPacks {
         var upon: String? = null
         var scale = 1f
         fun images() = (0 until parser.attributeCount).filter { parser.getAttributeName(it).startsWith("img") }.map { parser.getAttributeValue(it) }.filter { it.isNotBlank() }
-        var ev = parser.eventType
-        while (ev != XmlPullParser.END_DOCUMENT && map.size < 20000) {
-            if (ev == XmlPullParser.START_TAG) when (parser.name) {
-                "item" -> {
-                    val c = component(parser.getAttributeValue(null, "component"))
-                    val d = parser.getAttributeValue(null, "drawable")
-                    if (c != null && !d.isNullOrBlank()) map.putIfAbsent(c, d)
+        // Eine fehlerhafte Stelle (nur in ungeprüften assets/appfilter.xml möglich): das bis dahin Gelesene behalten, nicht das ganze Paket verwerfen
+        try {
+            var ev = parser.eventType
+            while (ev != XmlPullParser.END_DOCUMENT && map.size < 20000) {
+                if (ev == XmlPullParser.START_TAG) when (parser.name) {
+                    "item" -> {
+                        val c = component(parser.getAttributeValue(null, "component"))
+                        val d = parser.getAttributeValue(null, "drawable")
+                        if (c != null && !d.isNullOrBlank()) map.putIfAbsent(c, d)
+                    }
+                    "calendar" -> {
+                        val c = component(parser.getAttributeValue(null, "component"))
+                        val pre = parser.getAttributeValue(null, "prefix")
+                        if (c != null && !pre.isNullOrBlank() && calendars.size < 200) calendars.putIfAbsent(c, pre)
+                    }
+                    "iconback" -> if (backs.isEmpty()) backs += images().take(50)
+                    "iconmask" -> if (mask == null) mask = images().firstOrNull()
+                    "iconupon" -> if (upon == null) upon = images().firstOrNull()
+                    "scale" -> parser.getAttributeValue(null, "factor")?.toFloatOrNull()?.let { if (it in 0.3f..1.2f) scale = it }
                 }
-                "calendar" -> {
-                    val c = component(parser.getAttributeValue(null, "component"))
-                    val pre = parser.getAttributeValue(null, "prefix")
-                    if (c != null && !pre.isNullOrBlank() && calendars.size < 200) calendars.putIfAbsent(c, pre)
-                }
-                "iconback" -> if (backs.isEmpty()) backs += images().take(50)
-                "iconmask" -> if (mask == null) mask = images().firstOrNull()
-                "iconupon" -> if (upon == null) upon = images().firstOrNull()
-                "scale" -> parser.getAttributeValue(null, "factor")?.toFloatOrNull()?.let { if (it in 0.3f..1.2f) scale = it }
+                ev = parser.next()
             }
-            ev = parser.next()
+        } catch (e: org.xmlpull.v1.XmlPullParserException) {
+        } catch (e: java.io.IOException) {
         }
         return Filter(map, calendars, backs, mask, upon, scale)
     }
