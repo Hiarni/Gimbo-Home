@@ -216,10 +216,25 @@ object Widgets {
 
     fun pendingId(): Int = prefs().getInt("pendingWidget", -1)
 
-    /** Widget, das eine andere App gerade anheftet (PinActivity), solange es verbunden/eingerichtet wird. */
-    fun pinId(): Int = prefs().getInt("pinWidget", -1)
-    fun savePin(id: Int) = prefs().edit().putInt("pinWidget", id).apply()
-    fun clearPin() = prefs().edit().remove("pinWidget").apply()
+    /**
+     * Widgets, die andere Apps gerade anheften (PinActivity), solange sie verbunden/eingerichtet werden; je Anfrage eine, damit zwei
+     * gleichzeitige sich nicht verdrängen. Höchstens einen Tag: eine verlassene Anfrage (Prozess beendet) hält ihre ID nicht für immer.
+     */
+    @Synchronized fun pinIds(): Set<Int> = pins().keys
+    @Synchronized fun savePin(id: Int) = writePins(pins() + (id to System.currentTimeMillis()))
+    @Synchronized fun clearPin(id: Int) = writePins(pins() - id)
+
+    private fun pins(): Map<Int, Long> {
+        val now = System.currentTimeMillis()
+        return prefs().getString("pinWidgets", null).orEmpty().split(',').mapNotNull { e ->
+            val (i, at) = e.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+            val id = i.toIntOrNull() ?: return@mapNotNull null
+            val time = at.toLongOrNull()?.takeIf { now - it in 0..86_400_000L } ?: return@mapNotNull null
+            id to time
+        }.toMap()
+    }
+
+    private fun writePins(m: Map<Int, Long>) = prefs().edit().putString("pinWidgets", m.entries.joinToString(",") { "${it.key}:${it.value}" }).remove("pinWidget").apply()
 
     /** Größe in Zellen, wenn das Raster noch nicht gemessen ist (eigene Activity, gleich nach Prozess-Neustart): aus dem Bildschirm geschätzt. */
     fun estimateSpan(ctx: Context, info: AppWidgetProviderInfo, grid: Grid): Pair<Int, Int> {
@@ -288,7 +303,7 @@ object Widgets {
             val known = runCatching { host.appWidgetIds }.getOrNull()
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 // Erst hier entscheiden: ein inzwischen eingerichtetes oder abgelegtes Widget zählt so schon mit
-                val used = Store.items.value.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + pendingId() + pinId() + held +
+                val used = Store.items.value.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + pendingId() + pinIds() + held +
                     synchronized(binding) { binding.toSet() }
                 shots.keys.retainAll(used)
                 views.keys.retainAll(used)

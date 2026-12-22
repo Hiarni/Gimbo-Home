@@ -16,21 +16,24 @@ import androidx.compose.material3.Text
 class PinActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val req = runCatching { Apps.la.getPinItemRequest(intent) }.getOrNull()
-        if (req == null || !req.isValid) {
+        // Die Anfrage kommt über einen Binder der anfragenden App: was sie liefert oder wirft, darf den Startbildschirm nicht beenden
+        val req = runCatching { Apps.la.getPinItemRequest(intent)?.takeIf { it.isValid } }.getOrNull()
+        val resumed = savedInstanceState?.getInt(KEY_ID, -1) ?: -1
+        val name = req?.let { r -> runCatching {
+            when (r.requestType) {
+                LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> r.shortcutInfo?.let { (it.shortLabel ?: it.longLabel)?.toString() }
+                else -> r.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)
+            }.orEmpty()
+        }.getOrNull() }
+        if (req == null || name == null) {
             // Anfrage inzwischen ungültig: eine schon belegte Widget-ID wieder freigeben
-            savedInstanceState?.getInt(KEY_ID, -1)?.takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) }; if (Widgets.pinId() == it) Widgets.clearPin() }
+            if (resumed >= 0) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed) }
             return finish()
         }
-        val name = when (req.requestType) {
-            LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> req.shortcutInfo?.let { (it.shortLabel ?: it.longLabel)?.toString() }
-            else -> req.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)
-        }.orEmpty()
         // Neu erzeugt (Drehen, Hell/Dunkel, Prozess beendet), während Verbinden oder Einrichten offen war: dort weitermachen
-        val resumed = savedInstanceState?.getInt(KEY_ID, -1) ?: -1
         if (resumed >= 0) {
-            val info = req.getAppWidgetProviderInfo(this)
-            if (info == null) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; if (Widgets.pinId() == resumed) Widgets.clearPin(); return finish() }
+            val info = runCatching { req.getAppWidgetProviderInfo(this) }.getOrNull()
+            if (info == null) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed); return finish() }
             widget = Triple(req, info, resumed)
         }
         setContent {
@@ -40,7 +43,7 @@ class PinActivity : ComponentActivity() {
                     onDismissRequest = { finish() },
                     title = { Text(t("Zum Startbildschirm hinzufügen?", "Add to home screen?")) },
                     text = { Text(name) },
-                    confirmButton = { DialogButton(t("Hinzufügen", "Add"), onClick = { asking = false; if (accept(req)) finish() }) },
+                    confirmButton = { DialogButton(t("Hinzufügen", "Add"), onClick = { asking = false; if (runCatching { accept(req) }.getOrElse { release(); true }) finish() }) },
                     dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { finish() }) },
                 )
             }
@@ -66,8 +69,6 @@ class PinActivity : ComponentActivity() {
         val info = req.getAppWidgetProviderInfo(this) ?: return true
         val id = Widgets.host.allocateAppWidgetId()
         widget = Triple(req, info, id)
-        // Eine liegengelassene frühere Anfrage (Home während der Einrichtung) gibt ihre ID frei; sie legt danach nichts mehr ab
-        Widgets.pinId().takeIf { it >= 0 && it != id }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) } }
         Widgets.savePin(id) // vor dem Aufräumen beim Start des Startbildschirms schützen
         // Android verbindet angefragte Widgets nicht selbst: erst verbinden (notfalls mit Rückfrage), dann annehmen
         val ok = runCatching { Widgets.awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, req.getExtras()) }.getOrDefault(false)
@@ -99,10 +100,10 @@ class PinActivity : ComponentActivity() {
     private fun place() {
         val (req, info, id) = widget ?: return finish()
         widget = null
-        // Inzwischen von einer neueren Anfrage abgelöst: deren ID ist geschützt, diese schon freigegeben
-        if (Widgets.pinId() != id) return finish()
-        Widgets.clearPin()
-        if (!req.isValid || !runCatching { req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }) }.getOrDefault(false)) {
+        // Länger als einen Tag offen: der Schutz ist abgelaufen, die ID womöglich schon aufgeräumt
+        if (id !in Widgets.pinIds()) return finish()
+        Widgets.clearPin(id)
+        if (!runCatching { req.isValid }.getOrDefault(false) || !runCatching { req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }) }.getOrDefault(false)) {
             runCatching { Widgets.host.deleteAppWidgetId(id) }
             return finish()
         }
@@ -122,12 +123,12 @@ class PinActivity : ComponentActivity() {
         finish()
     }
 
-    /** Eigene ID freigeben; den Schutz nur aufheben, solange er noch dieser Anfrage gilt. */
+    /** Eigene ID freigeben und ihren Schutz aufheben (andere Anfragen behalten ihren). */
     private fun release() {
         val id = widget?.third ?: return
         widget = null
         runCatching { Widgets.host.deleteAppWidgetId(id) }
-        if (Widgets.pinId() == id) Widgets.clearPin()
+        Widgets.clearPin(id)
     }
 
     override fun onDestroy() {

@@ -757,7 +757,7 @@ class AusbauTest {
     /** Widgets gesicherter Stände vor Umzug/Laden werden nicht freigegeben, solange der Stand da ist. */
     @Test fun widgetsInStaendenGehalten() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Widgets.kt").contains("pendingId() + pinId() + held"))
+        assertTrue(src("Widgets.kt").contains("pendingId() + pinIds() + held"))
         assertTrue(src("Store.kt").substringAfter("fun snapshot(kind: String)").substringBefore("\n    }\n").contains("hold(f.name"))
     }
 
@@ -1186,7 +1186,7 @@ class AusbauTest {
         assertTrue(src("HomeActivity.kt").contains("withContext(Dispatchers.IO) { Widgets.loadPending() }"))
         val pin = src("PinActivity.kt")
         assertTrue(pin.contains("override fun onDestroy()"))
-        assertTrue(pin.contains("if (Widgets.pinId() != id) return finish()"))
+        assertTrue(pin.contains("if (id !in Widgets.pinIds()) return finish()"))
     }
 
     /** Neue Start-Aktivität: Einträge folgen ihr; lange Verknüpfungs-IDs werden abgelehnt; App-Starts werden beim Verlassen gespeichert. */
@@ -1368,5 +1368,16 @@ class AusbauTest {
         assertTrue(f.contains("return toFolder(folder, bytes)"))
         assertTrue(f.indexOf("if (asides.isNotEmpty()) Notice.show") < f.indexOf("var old = found[name]"))
         assertFalse(st.contains("kept?.let"))
+    }
+
+    /** Anheften: fremde Anfrage kann den Startbildschirm nicht beenden; je Anfrage ein Platz mit Ablaufzeit, keine verdrängt die andere. */
+    @Test fun anheftenRobust() {
+        val pin = java.io.File("src/main/java/dev/hiarni/gimbo/home/PinActivity.kt").readText()
+        assertTrue(pin.contains("runCatching { Apps.la.getPinItemRequest(intent)?.takeIf { it.isValid } }"))
+        assertTrue(pin.contains("runCatching { accept(req) }.getOrElse { release(); true }"))
+        assertFalse(pin.contains("Widgets.pinId()"))
+        val w = java.io.File("src/main/java/dev/hiarni/gimbo/home/Widgets.kt").readText()
+        assertTrue(w.contains("@Synchronized fun pinIds(): Set<Int> = pins().keys"))
+        assertTrue(w.contains("now - it in 0..86_400_000L"))
     }
 }
