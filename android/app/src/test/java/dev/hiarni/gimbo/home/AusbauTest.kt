@@ -580,10 +580,13 @@ class AusbauTest {
 
     @Test fun ziehenHaeltAusgangsseite() {
         // Ohne Endlos: von Seite 0 bis zur neuen Seite (Index = Seitenzahl) bleibt Seite 0 im Fenster
-        for (pages in 1..12) assertTrue(keptPages(loop = false, dragging = true, pages = pages) >= pages)
-        // Endlos: beim Ziehen bleibt eine ganze Runde aufgebaut, und jede Seite hat um die Mitte genau eine echte Kopie
+        for (pages in 1..12) assertTrue(keptPages(loop = false, pages = pages) >= pages)
+        // Endlos: die Ausgangsseite bleibt im Fenster, wie weit man sich auch entfernt; jede Seite hat um die Mitte genau eine echte Kopie
         for (pages in 2..12) {
-            assertTrue(keptPages(loop = true, dragging = true, pages = pages) >= pages)
+            for (away in 0..pages * 3) assertTrue(keptPages(loop = true, pages = pages, away = away) >= away)
+            // Das Anheben allein baut keine Seite zusätzlich auf
+            assertEquals(keptPages(loop = true, pages = pages), keptPages(loop = true, pages = pages, away = 0))
+            assertTrue(keptPages(loop = true, pages = pages) < pages)
             val c = pages * 500
             for (left in listOf(false, true)) {
                 val live = (c - pages..c + pages).filter { isLiveCopy(it, c, pages, left) }

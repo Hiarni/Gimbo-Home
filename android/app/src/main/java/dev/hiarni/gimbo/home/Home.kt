@@ -127,8 +127,12 @@ internal fun loopFold(current: Int, dir: Int, start: Int, pages: Int): Int =
 /** Faktor für endloses Blättern (so weit kommt niemand). */
 const val LOOP = 1000
 
-/** Seiten, die neben der sichtbaren aufgebaut bleiben: ohne Endlos alle, beim Ziehen samt der neuen Seite (die Ausgangsseite darf nie wegfallen). */
-internal fun keptPages(loop: Boolean, dragging: Boolean, pages: Int) = if (loop) (if (dragging) pages else maxOf(1, pages / 2)) else pages
+/**
+ * Seiten, die neben der sichtbaren aufgebaut bleiben: ohne Endlos alle (beim Ziehen samt der neuen Seite). Endlos jede Seite einmal um die
+ * sichtbare; beim Ziehen so viele mehr, wie man sich von der Ausgangsseite entfernt hat ([away]): die darf nie wegfallen, sonst bricht das
+ * Ziehen ab. Nicht gleich alle Seiten: das Anheben baute sonst jede Seite ein zweites Mal auf, samt Bildern aller Widgets.
+ */
+internal fun keptPages(loop: Boolean, pages: Int, away: Int = 0) = if (loop) maxOf(1, pages / 2, away) else pages
 
 /** Endlos: welche Kopie einer Seite das echte Widget bekommt (jede Seite genau einmal um [center]). Beim Blättern nach links
  *  ([leftward]) liegt das Fenster links, damit die Seite, die gerade hereinkommt, ihr echtes Widget zeigt und nicht ein altes Bild. */
@@ -401,7 +405,8 @@ fun HomeScreen(state: HomeState) {
                 val leftward by remember(pager) {
                     derivedStateOf { if (state.drag == null) (pager.currentPageOffsetFraction < 0f).also { frozen[1] = if (it) 1 else 0 } else frozen[1] == 1 }
                 }
-                HorizontalPager(pager, beyondViewportPageCount = keptPages(loop, dragging, pages), key = { it }, modifier = Modifier.fillMaxSize()) { index ->
+                val away by remember(pager) { derivedStateOf { if (state.drag == null) 0 else kotlin.math.abs(pager.currentPage - frozen[0]) } }
+                HorizontalPager(pager, beyondViewportPageCount = keptPages(loop, pages, away), key = { it }, modifier = Modifier.fillMaxSize()) { index ->
                     val page = if (loop) index % pages else index
                     val live = !loop || isLiveCopy(index, center, pages, leftward)
                     androidx.compose.runtime.CompositionLocalProvider(LocalWidgetLive provides live) {
