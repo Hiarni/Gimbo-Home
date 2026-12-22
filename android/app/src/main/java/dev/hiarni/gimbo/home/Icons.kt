@@ -212,14 +212,17 @@ object Icons {
         if (pkg.isNotEmpty() && (pkg == s.iconPack || pkg == s.dockIcons || pkg == s.folderIcons)) { clear(); return }
         // Auch alles, was das Symbol dieser App nur übernommen hat („app:…“)
         // und Apps mit einem einzelnen Symbol aus diesem Icon-Paket („pack:<Paket>:…“)
-        val borrowers = Store.settings.value.icons.filterValues { it.startsWith("app:$pkg/") || it.startsWith("pack:$pkg:") }.keys
+        val borrowed = { v: String? -> v != null && (v.startsWith("app:$pkg/") || v.startsWith("pack:$pkg:")) }
+        val borrowers = Store.settings.value.icons.filterValues(borrowed).keys
+        // Ebenso eigene Symbole direkt an Ordnern und Verknüpfungen (ihr Bild hält die Ansicht selbst, nicht nur der Speicher)
+        val onItems = Store.items.value.any { borrowed(it.icon) }
         cache.snapshot().keys.filter { k ->
             // „pack:<Paket>:“: einzelne Symbole, die aus diesem Icon-Paket gewählt wurden
             k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
         }.map { cache.remove(it) }.let { removed ->
             // Nichts davon im Speicher und keine App dieses Pakets zu sehen: nichts neu zu zeichnen
             // Auch bei Symbolen, die nur geborgt sind (aus diesem Icon-Paket, das selbst kein Startsymbol hat): ihr Bild kann noch angezeigt sein
-            if (removed.isNotEmpty() || borrowers.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++
+            if (removed.isNotEmpty() || borrowers.isNotEmpty() || onItems || Apps.list.value.any { it.pkg == pkg }) generation.intValue++
         }
     }
 

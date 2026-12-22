@@ -847,7 +847,7 @@ class AusbauTest {
     @Test fun symboleAktuell() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val icons = src("Icons.kt")
-        assertTrue(icons.contains("it.startsWith(\"pack:\$pkg:\") }.keys"))
+        assertTrue(icons.contains("v.startsWith(\"pack:\$pkg:\")) }"))
         assertTrue(icons.contains("getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources)"))
         assertTrue(icons.contains("\"system:\${mask"))
         assertTrue(icons.contains("if (mask.isNotEmpty() && m != mask) refresh()"))
@@ -2097,7 +2097,7 @@ class AusbauTest {
         // Verknüpfungsnamen je Paket: eine Chat-App macht nicht alle ungültig
         assertTrue(apps.contains("scVersions.merge(pkg, 1, Int::plus)"))
         assertTrue(src("Actions.kt").contains("private fun labelStamp(pkg: String) = (Apps.shortcutVersion(pkg)"))
-        assertTrue(src("Icons.kt").contains("if (removed.isNotEmpty() || borrowers.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++"))
+        assertTrue(src("Icons.kt").contains("if (removed.isNotEmpty() || borrowers.isNotEmpty() || onItems || Apps.list.value.any { it.pkg == pkg }) generation.intValue++"))
         // Widget-Info nicht bei jedem Drehen neu abfragen
         assertFalse(src("Views.kt").contains("remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }"))
     }
@@ -2220,5 +2220,19 @@ class AusbauTest {
         val o = src("Overlays.kt")
         assertTrue(o.contains("val opened = androidx.compose.runtime.remember(asked) { Store.loads.intValue }"))
         assertTrue(o.contains("asked?.takeIf { Store.loads.intValue == opened }"))
+    }
+
+    @Test fun sammelzeitVorschauUndGeborgtesSymbol() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        // Eine Folge von App-Starts verschiebt das Speichern nicht immer weiter
+        val apps = src("Apps.kt")
+        val rec = apps.substringAfter("fun record(key: String)").substringBefore("fun recent(")
+        assertFalse(rec.contains("removeCallbacks(save)"))
+        assertTrue(rec.contains("if (dirty) return"))
+        // Vorschau der Ordnerbreite rechnet mit der echten Bildschirmbreite
+        assertTrue(src("SettingsActivity.kt").contains("val k = w / androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp"))
+        assertFalse(src("SettingsActivity.kt").contains("val k = w / 400f"))
+        // Geborgte Symbole direkt an Elementen frischen sich nach dem Update ihres Pakets auf
+        assertTrue(src("Icons.kt").contains("val onItems = Store.items.value.any { borrowed(it.icon) }"))
     }
 }

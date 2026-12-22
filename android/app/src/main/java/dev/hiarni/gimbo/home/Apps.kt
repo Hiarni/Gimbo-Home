@@ -599,7 +599,8 @@ object Usage {
     fun record(key: String) {
         val cur = data.value[key]
         data.value = data.value + (key to ((cur?.first ?: 0) + 1 to System.currentTimeMillis()))
-        main.removeCallbacks(save)
+        // Wartet schon ein Speichern, nimmt es diesen Start mit: nicht neu stellen, sonst verschöbe jede Folge von Starts es immer weiter
+        if (dirty) return
         dirty = true
         main.postDelayed(save, RECORD_DELAY)
     }
