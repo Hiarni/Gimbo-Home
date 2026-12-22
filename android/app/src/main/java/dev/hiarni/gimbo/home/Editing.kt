@@ -835,8 +835,9 @@ fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit
     val sel = remember(selected) { selected.distinct() }
     // Geschützte ausgeblendete Apps zeigt nur die entsperrte Liste, auch schon gewählte nicht; die Aufrufer behalten sie
     val all = Apps.list.value.let { l -> if (hiddenLocked()) l.filter { it.key !in s.hidden } else l }
-    var chosen by remember { mutableStateOf(sel.filter { k -> all.any { it.key == k } }) }
-    var query by remember { mutableStateOf("") }
+    // Auswahl und Suche überstehen das Drehen der Einstellungen
+    var chosen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(sel.filter { k -> all.any { it.key == k } }) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     // Reihenfolge beim Öffnen festhalten, damit beim Anhaken nichts springt
     val ordered = remember(all) {
         val byKey = all.associateBy { it.key }

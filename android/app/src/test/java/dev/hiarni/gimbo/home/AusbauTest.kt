@@ -724,7 +724,7 @@ class AusbauTest {
     /** Einstellungen: Drehen sperrt nicht, Sperre/Regler/Updates folgen dem echten Stand, Rückfallwege führen irgendwohin. */
     @Test fun einstellungenRueckfaelle() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
-        assertTrue(src.contains("if (!isChangingConfigurations) Guard.unlocked = false"))
+        assertTrue(src.substringAfter("override fun onStop()").substringBefore("\n/**").contains(Regex("""if \(!isChangingConfigurations\) \{[^}]*Guard\.unlocked = false""")))
         assertTrue(src.contains("Guard.secure(ctx) }.also { Seen.secure = it }"))
         assertTrue(src.contains("remember(value, range, step, reset)"))
         assertTrue(src.contains("ACTION_APP_NOTIFICATION_SETTINGS"))
@@ -1330,7 +1330,7 @@ class AusbauTest {
     /** Schutz: Umzug nur entsperrt, Gruppenzahl ohne geschützte Apps, Suchtreffer „Ausgeblendete Apps“ führt zum Entsperr-Eintrag. */
     @Test fun schutzBeiUmzugUndGruppen() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
-        assertTrue(st.contains("LaunchedEffect(foreign) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
+        assertTrue(st.contains("LaunchedEffect(foreign, BackupHold.again.intValue) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
         assertTrue(st.contains("if (!Store.settings.value.protectHidden || Guard.unlocked) foreign?.let { r ->"))
         assertTrue(st.contains("a.key in apps && !(s.protectHidden && a.key in s.hidden)"))
         assertTrue(st.contains("Store.settings.value.protectHidden) \"drawer\" else it"))
@@ -2324,7 +2324,7 @@ class AusbauTest {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
         assertTrue(st.contains("runCatching { legacy.launch(i) }.onFailure { no.value() }"))
         assertFalse(st.contains("if (got != null && Store.settings.value.protectHidden) unlockImport()"))
-        assertTrue(st.contains("LaunchedEffect(foreign) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
+        assertTrue(st.contains("LaunchedEffect(foreign, BackupHold.again.intValue) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
         assertTrue(st.contains("it.isChangingConfigurations || it.isDestroyed } != true) foreign = null"))
         assertTrue(st.contains("Store.restore(data, onboarded = Store.settings.value.onboarded)"))
     }
@@ -2431,5 +2431,20 @@ class AusbauTest {
         val dr = src("Drawer.kt")
         assertTrue(dr.contains(".focusRequester(focus).semantics { contentDescription = SearchScope.hint(only) }"))
         assertTrue(dr.contains("fillMaxHeight(0.8f).clearAndSetSemantics { }"))
+    }
+
+    /** Umzug-Rückfrage kommt nach dem Verlassen wieder, Zurücksetzen fragt nach, Auswahl übersteht das Drehen, Abbruch gibt Bilder frei. */
+    @Test fun einstellungenRueckfragen() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText().replace("\r\n", "\n") }
+        val st = src("SettingsActivity.kt")
+        assertTrue(st.contains("if (Guard.unlocked && BackupHold.foreign.value != null) BackupHold.relock = true\n            Guard.unlocked = false"))
+        assertTrue(st.contains("LaunchedEffect(foreign, BackupHold.again.intValue)"))
+        // Dieselbe Datei liefert ein gleiches Ergebnis: ohne Leeren davor bliebe eine neue Wahl stumm
+        assertTrue(st.contains("foreign = null\n        reading = true"))
+        assertFalse(st.contains("onDismissRequest = { pending = null },"))
+        assertFalse(st.contains("""t("Alle zurücksetzen", "Reset all")) { set"""))
+        assertFalse(st.contains("""t("Auf A–Z zurücksetzen", "Reset to A–Z")) { set"""))
+        assertTrue(st.contains("var editing by androidx.compose.runtime.saveable.rememberSaveable"))
+        assertTrue(src("Editing.kt").contains("var chosen by androidx.compose.runtime.saveable.rememberSaveable"))
     }
 }

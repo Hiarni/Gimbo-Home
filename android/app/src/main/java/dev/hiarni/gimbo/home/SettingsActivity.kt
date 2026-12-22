@@ -157,6 +157,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed.intValue++
+        if (BackupHold.relock) { BackupHold.relock = false; BackupHold.again.intValue++ }
         Badges.ensure(this)
     }
 
@@ -164,7 +165,11 @@ class SettingsActivity : ComponentActivity() {
         super.onStop()
         Store.flush()
         // Drehen, Hell/Dunkel, geteilter Bildschirm: kein Verlassen, die Liste bleibt offen
-        if (!isChangingConfigurations) Guard.unlocked = false
+        if (!isChangingConfigurations) {
+            // Offene Rückfrage zum Umzug: sie verschwindet mit dem Sperren, bei der Rückkehr wieder nach dem Entsperren fragen
+            if (Guard.unlocked && BackupHold.foreign.value != null) BackupHold.relock = true
+            Guard.unlocked = false
+        }
     }
 }
 
@@ -188,9 +193,12 @@ private object BackupHold {
     val pendingImages = mutableStateOf<Map<String, ByteArray>>(emptyMap())
     val foreign = mutableStateOf<LauncherImport.Result?>(null)
     val reading = mutableStateOf(false)
+    /** Die Rückfrage zum Umzug war offen, als die Einstellungen verlassen wurden; [again] steigt bei der Rückkehr. */
+    var relock = false
+    val again = mutableIntStateOf(0)
     /** Steigt beim Schließen der Einstellungen: ein danach erst fertiges Lesen bringt keinen alten Dialog mehr (nur im Hauptthread). */
     var gen = 0
-    fun clear() { gen++; pending.value = null; pendingImages.value = emptyMap(); foreign.value = null; reading.value = false }
+    fun clear() { gen++; pending.value = null; pendingImages.value = emptyMap(); foreign.value = null; reading.value = false; relock = false }
 }
 
 private object RestoreHold {
@@ -891,7 +899,12 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         }
         if (s.drawerSort == "custom") {
             Toggle(t("Neue Apps oben", "New apps on top"), t("Sonst kommen sie ans Ende", "Otherwise they go to the end"), s.drawerNewTop) { v -> set { it.copy(drawerNewTop = v) } }
-            Nav(Ic.Refresh, t("Auf A–Z zurücksetzen", "Reset to A–Z")) { set { it.copy(drawerSort = "az", drawerOrder = emptyList()) } }
+            var asking by remember { mutableStateOf(false) }
+            Nav(Ic.Refresh, t("Auf A–Z zurücksetzen", "Reset to A–Z")) { asking = true }
+            if (asking) ResetDialog(t("Auf A–Z zurücksetzen?", "Reset to A–Z?"),
+                t("Deine eigene Reihenfolge geht dabei verloren.", "Your own order will be lost."), { asking = false }) {
+                set { it.copy(drawerSort = "az", drawerOrder = emptyList()) }
+            }
         }
         if (s.drawerSort == "az" && s.drawerStyle != "pages") Toggle(t("Buchstabenleiste", "Letter index"), value = s.drawerLetters) { v -> set { it.copy(drawerLetters = v) } }
         // Im Stil „Seiten“ gibt es den oberen Bereich nicht
@@ -1016,11 +1029,22 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         "“Recently used” and “Most used” only count launches from Gimbo Home and stay on this device."))
 }
 
+/** Rückfrage vor dem Zurücksetzen: die Zeile liegt in einer Liste, ein Fehltipp beim Scrollen löschte sonst alles. */
+@Composable
+private fun ResetDialog(title: String, text: String, onClose: () -> Unit, onReset: () -> Unit) = GimboDialog(
+    onDismissRequest = onClose,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = { DialogButton(t("Zurücksetzen", "Reset"), onClick = { onClose(); onReset() }) },
+    dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = onClose) },
+)
+
 @Composable
 private fun GroupsPage() {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
-    var editing by remember { mutableStateOf<String?>(null) }
+    // Übersteht das Drehen samt Auswahl (AppSelectDialog)
+    var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf<String?>(null) }
     Note(t("Gruppen erscheinen als Tabs oben in der App-Übersicht oder als Ordner darin (App-Übersicht › Gruppen zeigen als). Eine App kann in mehreren Gruppen sein. Zuordnen geht auch per langem Druck auf eine App › Gruppen.",
@@ -1248,7 +1272,14 @@ private fun IconsPage(tick: Int) {
         Note(t("${amount(n, "App", "Apps")} mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
             "${amount(n, "app", "apps")} with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
         // Entsperrt auch, wenn nur deinstallierte oder ausgeblendete Apps eins haben: sonst ließe es sich hier nie mehr zurücksetzen
-        if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith("group:") })) Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") || (locked && k in it.hidden) }) }; Icons.refresh(); cleanupCustomIcons() }
+        if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith("group:") })) {
+            var asking by remember { mutableStateOf(false) }
+            Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { asking = true }
+            if (asking) ResetDialog(t("Alle eigenen Symbole zurücksetzen?", "Reset all custom icons?"),
+                t("Die Apps bekommen wieder ihr normales Symbol, auch die mit eigenen Bildern.", "Apps get their normal icon back, including those with your own images."), { asking = false }) {
+                set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") || (locked && k in it.hidden) }) }; Icons.refresh(); cleanupCustomIcons()
+            }
+        }
     }
 }
 
@@ -1693,9 +1724,11 @@ private fun BackupPage() {
         if ((ctx as? android.app.Activity)?.let { it.isChangingConfigurations || it.isDestroyed } != true) foreign = null
     }) { }
     // Aus der Oberfläche fragen, nicht aus dem Lesevorgang: der überdauert ein Drehen und hielte die Abfrage der alten Oberfläche fest
-    LaunchedEffect(foreign) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }
+    LaunchedEffect(foreign, BackupHold.again.intValue) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
+        // Dieselbe Datei noch einmal: das gleiche Ergebnis löste sonst keine neue Rückfrage aus
+        foreign = null
         reading = true
         val g = BackupHold.gen
         RestoreScope.launch {
@@ -1859,7 +1892,8 @@ private fun BackupPage() {
     val unlockRestore = rememberUnlock(onCancel = { RestoreHold.take() }, onOk = restoreNow)
     pending?.let { data ->
         GimboDialog(
-            onDismissRequest = { pending = null },
+            // Auch die Bilder loslassen: sie blieben sonst im Speicher, solange die Einstellungen offen sind
+            onDismissRequest = { pending = null; pendingImages = emptyMap() },
             title = { Text(t("Sicherung übernehmen?", "Restore backup?")) },
             text = { Text(t("Startbildschirm und Einstellungen werden ersetzt (${amount(data.second.size, "Eintrag", "Einträge")}). Widgets verbinden sich neu, wo Android es erlaubt; sonst zeigen sie „Widget einrichten“.",
                 "Home screen and settings will be replaced (${amount(data.second.size, "item", "items")}). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
@@ -1869,7 +1903,7 @@ private fun BackupPage() {
                 pendingImages = emptyMap()
                 if (Store.settings.value.protectHidden) unlockRestore() else restoreNow()
             }) },
-            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { pending = null }) },
+            dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { pending = null; pendingImages = emptyMap() }) },
         )
     }
 }
