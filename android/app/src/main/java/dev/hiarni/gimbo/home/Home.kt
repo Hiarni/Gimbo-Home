@@ -751,29 +751,19 @@ fun SearchButtonFace(b: String, icons: Map<String, String>, tint: Color, size: D
     else Icon(Actions.icon(b), label, tint = tint, modifier = Modifier.size(size))
 }
 
-/** Heutiges Datum, kurz („So., 21. Dez.“); wechselt um Mitternacht von selbst. */
+/**
+ * Steigt, wenn sich das Datum geändert haben kann: Tageswechsel, Uhrzeit oder Zeitzone (Empfänger der HomeActivity, nur solange sie
+ * sichtbar ist) und jede Rückkehr. Kein eigener Empfänger, der auch im Hintergrund bei jedem Einschalten des Bildschirms weckt.
+ */
+val dayTick = androidx.compose.runtime.mutableIntStateOf(0)
+
+/** Heutiges Datum, kurz („So., 21. Dez.“). */
 @Composable
 private fun todayText(): String {
     fun now() = java.text.SimpleDateFormat(t("EE, d. MMM", "EEE, MMM d"), java.util.Locale.getDefault()).format(java.util.Date())
-    val ctx = LocalContext.current
-    val text by androidx.compose.runtime.produceState(now()) {
-        // Die Wartezeit steht im Tiefschlaf still: Datum, Uhrzeit, Zeitzone und Sprache meldet das System eigens
-        val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { value = now() } }
-        val f = android.content.IntentFilter().apply {
-            addAction(android.content.Intent.ACTION_DATE_CHANGED); addAction(android.content.Intent.ACTION_TIME_CHANGED)
-            addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED); addAction(android.content.Intent.ACTION_LOCALE_CHANGED)
-            addAction(android.content.Intent.ACTION_SCREEN_ON)
-        }
-        androidx.core.content.ContextCompat.registerReceiver(ctx, r, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
-        try {
-            while (true) {
-                val c = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 1) }
-                kotlinx.coroutines.delay(c.timeInMillis - System.currentTimeMillis())
-                value = now()
-            }
-        } finally { runCatching { ctx.unregisterReceiver(r) } }
-    }
-    return text
+    val tick = dayTick.intValue
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    return remember(tick, conf) { now() }
 }
 
 /** Aussehen der Suchleiste; auch für die Vorschau in den Einstellungen. */

@@ -477,7 +477,9 @@ object Apps {
         return runCatching { la.pinShortcuts(pkg, ids.toList(), user) }.isSuccess
     }
 
-    private var pinned: Map<Pair<String, Long>, Set<String>>? = null
+    @Volatile private var pinned: Map<Pair<String, Long>, Set<String>>? = null
+    /** Hat Android die angehefteten Verknüpfungen schon angenommen (sonst: noch nicht Standard oder noch nie abgeglichen)? */
+    val pinsAccepted get() = pinned != null
 
     /** Nach jeder Änderung (Geste gewählt, Sicherung geladen …): Pakete, deren Satz sich geändert hat, neu melden; beim ersten Mal alle. */
     // Läuft vom Startbildschirm und nach Laden/Umzug aus den Einstellungen, beide im Hintergrund: nie gleichzeitig
@@ -521,10 +523,17 @@ object Usage {
     val data = mutableStateOf<Map<String, Pair<Int, Long>>>(emptyMap())
     private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     @Volatile private var dirty = false
+    /** Ein Thread für alle Schreibvorgänge statt eines neuen je App-Start. */
+    private val writer by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    /**
+     * Ein App-Start schreibt nicht gleich: sonst schriebe jeder Start (mit fsync) die ganze Datei. Gesammelt wird bis zu 10 Minuten;
+     * gefährdet ist der Prozess erst, wenn Android Speicher zurückfordert, dann wird sofort gespeichert ([HomeApp.onTrimMemory]).
+     */
+    private const val RECORD_DELAY = 10 * 60_000L
     private val save = Runnable {
         dirty = false
         val snap = data.value
-        kotlin.concurrent.thread(name = "gimbo-usage") {
+        writer.execute {
             val o = org.json.JSONObject()
             for ((k, v) in snap) o.put(k, org.json.JSONArray().put(v.first).put(v.second))
             writeSynced(java.io.File(Apps.context.filesDir, "usage.json"), o.toString().toByteArray())
@@ -591,7 +600,7 @@ object Usage {
         data.value = data.value + (key to ((cur?.first ?: 0) + 1 to System.currentTimeMillis()))
         main.removeCallbacks(save)
         dirty = true
-        main.postDelayed(save, 3000)
+        main.postDelayed(save, RECORD_DELAY)
     }
 
     fun recent(n: Int): List<String> = data.value.entries.sortedByDescending { it.value.second }.take(n).map { it.key }

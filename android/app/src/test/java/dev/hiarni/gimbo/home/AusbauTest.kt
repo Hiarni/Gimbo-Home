@@ -780,7 +780,7 @@ class AusbauTest {
     /** Datum folgt Systemmeldungen, Startbildschirm fest links-nach-rechts, Größe-Ändern mit aktueller Zellgröße. */
     @Test fun datumRichtungGriffe() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Home.kt").substringAfter("private fun todayText()").substringBefore("\n}\n").contains("ACTION_DATE_CHANGED"))
+        assertTrue(src("HomeActivity.kt").contains("{ Icons.checkDay(); dayTick.intValue++ }"))
         assertTrue(src("HomeActivity.kt").contains("LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr"))
         assertTrue(src("Overlays.kt").contains("horizontal, vertical, cw, ch)"))
     }
@@ -850,7 +850,7 @@ class AusbauTest {
         assertTrue(icons.contains("it.startsWith(\"pack:\$pkg:\") }.keys"))
         assertTrue(icons.contains("getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources)"))
         assertTrue(icons.contains("\"system:\${mask"))
-        assertTrue(icons.contains("if (s.shape == \"system\" && mask.isNotEmpty() && m != mask) refresh()"))
+        assertTrue(icons.contains("if (mask.isNotEmpty() && m != mask) refresh()"))
         assertTrue(src("Editing.kt").contains("app != null && s.icons[app.key] != null -> IconImage("))
     }
 
@@ -1203,7 +1203,7 @@ class AusbauTest {
         assertSame(items, Layout.retarget(items, "p", 0, emptyList(), listOf("p.Old")))
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
         assertTrue(src("PinActivity.kt").contains("info.id.length > Layout.MAX_SHORTCUT_ID"))
-        assertTrue(src("HomeActivity.kt").contains("Store.flush()\n        Usage.flush()"))
+        assertTrue(src("HomeActivity.kt").contains("Usage.flush() }"))
     }
 
     /** Übersicht: neue Suche und Reiter beginnen oben, ein verwaister Ordner schließt, der Editor baut nur Sichtbares, die Leiste folgt der Liste. */
@@ -1980,7 +1980,7 @@ class AusbauTest {
         assertTrue(o.contains("val leaveDrawer = {"))
         assertEquals(2, Regex("leaveDrawer\\(\\)").findAll(o).count())
         assertTrue(src("Badges.kt").contains("pi.send(ctx, 0, null, null, null, null, reveal?.toBundle())"))
-        assertTrue(src("HomeActivity.kt").contains("{ Icons.trim(); Widgets.trim() }"))
+        assertTrue(src("HomeActivity.kt").contains("{ Icons.trim(); Widgets.trim(); Usage.flush() }"))
     }
 
     @Test fun folgefehlerSucheSchutzUndArabisch() {
@@ -2131,5 +2131,25 @@ class AusbauTest {
         assertTrue(s.contains("rememberUnlock(onCancel = { RestoreHold.take() }, onOk = restoreNow)"))
         assertTrue(s.contains("override fun onAuthenticationError(code: Int, msg: CharSequence?) { runCatching { no.value() } }"))
         assertTrue(s.contains("{ BackupHold.clear(); RestoreHold.take() }"))
+    }
+
+    @Test fun wenigerArbeitImHintergrund() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val a = src("HomeActivity.kt")
+        // Pin-Abgleich nicht bei jeder Rückkehr, ein Thread statt zweier
+        assertTrue(a.contains("if (!Apps.pinsAccepted || now - pinsAt > 120_000) { pinsAt = now; pinCheck.intValue++ }"))
+        assertTrue(a.contains("pinTargets(Store.settings.value, Store.items.value) to pinCheck.intValue }"))
+        assertFalse(a.contains("thread(name = \"gimbo-search-access\")"))
+        // Maske nur bei Form „Wie System“ ausmessen
+        assertTrue(src("Icons.kt").contains("if (s.shape != \"system\") { mask = \"\"; return }"))
+        // Datum ohne eigenen Empfänger, der im Hintergrund weckt
+        val h = src("Home.kt")
+        assertFalse(h.contains("ACTION_SCREEN_ON"))
+        assertTrue(h.contains("return remember(tick, conf) { now() }"))
+        // Nutzung: gesammelt, ein Schreib-Thread, gespeichert bei Speicherdruck
+        val u = src("Apps.kt")
+        assertTrue(u.contains("main.postDelayed(save, RECORD_DELAY)"))
+        assertFalse(u.contains("kotlin.concurrent.thread(name = \"gimbo-usage\") {\n            val o"))
+        assertTrue(a.contains("{ Icons.trim(); Widgets.trim(); Usage.flush() }"))
     }
 }

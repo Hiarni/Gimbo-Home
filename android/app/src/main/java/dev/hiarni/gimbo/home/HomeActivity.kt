@@ -51,7 +51,7 @@ class HomeApp : Application() {
         super.onTrimMemory(level)
         // Im Hintergrund Speicher abgeben; die Symbole sind schnell neu gerendert
         @Suppress("DEPRECATION")
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) { Icons.trim(); Widgets.trim() }
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) { Icons.trim(); Widgets.trim(); Usage.flush() }
     }
 }
 
@@ -146,7 +146,7 @@ class HomeActivity : ComponentActivity() {
             // Verknüpfungen aus Gesten, Knöpfen und vom Startbildschirm angeheftet halten (nur bei Änderung, im Hintergrund)
             LaunchedEffect(Unit) {
                 // Auch bei jeder Rückkehr: vielleicht gerade als Standard gewählt oder Arbeitsprofil wieder an; gemeldet wird nur, was fehlt
-                androidx.compose.runtime.snapshotFlow { pinTargets(Store.settings.value, Store.items.value) to state.resumed }
+                androidx.compose.runtime.snapshotFlow { pinTargets(Store.settings.value, Store.items.value) to pinCheck.intValue }
                     // Erst nach dem Schreiben abheften: eine dabei entstehende Tagessicherung hält die Verknüpfung dann noch fest
                     .distinctUntilChanged().collect { (t, _) -> Store.written(); withContext(Dispatchers.IO) { Apps.syncAllPins(t) } }
             }
@@ -207,20 +207,32 @@ class HomeActivity : ComponentActivity() {
         androidx.core.content.ContextCompat.registerReceiver(this, dayChange, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
+    private val pinCheck = androidx.compose.runtime.mutableIntStateOf(0)
+    private var pinsAt = 0L
+
     private val dayChange = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context, i: android.content.Intent) { Icons.checkDay() }
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) { Icons.checkDay(); dayTick.intValue++ }
     }
 
     override fun onResume() {
         super.onResume()
         state.resumed++
+        dayTick.intValue++
+        // Angeheftete Verknüpfungen abgleichen: solange Android sie noch nicht annahm (eben Standard geworden) bei jeder Rückkehr,
+        // sonst höchstens alle 2 Minuten (Arbeitsprofil wieder an); Änderungen am Startbildschirm gleicht der Abgleich ohnehin sofort ab
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!Apps.pinsAccepted || now - pinsAt > 120_000) { pinsAt = now; pinCheck.intValue++ }
         Badges.ensure(this)
         Icons.checkDay()
         checkNews()
-        thread(name = "gimbo-search-access") { SearchScope.refresh(this) }
-        if (Store.settings.value.updates) thread(name = "gimbo-update") {
-            Updater.checkIfDue(this)
-            (Updater.state as? UpdateState.Available)?.let { notifyUpdate(it.info) }
+        // Ein Thread für beides statt zweier neuer bei jeder Rückkehr
+        val updates = Store.settings.value.updates
+        thread(name = "gimbo-resume") {
+            SearchScope.refresh(this)
+            if (updates) {
+                Updater.checkIfDue(this)
+                (Updater.state as? UpdateState.Available)?.let { notifyUpdate(it.info) }
+            }
         }
     }
 
@@ -232,7 +244,6 @@ class HomeActivity : ComponentActivity() {
         // Ein unsichtbares Menü (Verknüpfung wurde herausgezogen) nicht zurücklassen
         if (state.menuDragging) { state.menu = null; state.menuDragging = false }
         Store.flush()
-        Usage.flush()
     }
 
     override fun onDestroy() {

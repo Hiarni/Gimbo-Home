@@ -81,9 +81,11 @@ object Icons {
         val s = Store.settings.value
         if (day != -1 && d != day && listOf(s.iconPack, s.dockIcons, s.folderIcons).any { loadedPack(it)?.hasCalendars == true }) refresh()
         day = d
-        // „Wie System“: hat der Nutzer die Symbolform im System geändert, alle App-Symbole neu zeichnen
+        // „Wie System“: hat der Nutzer die Symbolform im System geändert, alle App-Symbole neu zeichnen. Nur dann die Maske ausmessen
+        // (bei jeder Rückkehr auf dem Hauptthread); bei anderer Form vergessen, ein Wechsel der Form zeichnet ohnehin neu
+        if (s.shape != "system") { mask = ""; return }
         val m = maskPrint()
-        if (s.shape == "system" && mask.isNotEmpty() && m != mask) refresh()
+        if (mask.isNotEmpty() && m != mask) refresh()
         mask = m
     }
 
