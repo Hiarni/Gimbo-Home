@@ -112,6 +112,8 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val item = m.item
     val app = m.app
     val close = { state.menu = null; state.menuDragging = false }
+    // Etwas aus dem Menü in der Übersicht geöffnet: danach zu wie beim Antippen einer App (zurück stünde sonst die alte Suche da)
+    val leaveDrawer = { if (state.drawer > 0f) scope.launch { kotlinx.coroutines.delay(350); state.drawer = 0f; state.query = "" } }
     // App oder Eintrag inzwischen weg (z. B. von außen deinstalliert): Menü zu, sonst legte es noch ein totes Symbol ab
     // Nach dem Laden einer Sicherung kann dieselbe Nummer ein anderes Element sein: dann ebenfalls zu
     val gone = (app != null && Apps.list.value.none { it.key == app.key }) || (item != null && Store.items.value.none { Layout.same(it, item) })
@@ -273,7 +275,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 for (sc in shortcuts) Row(
                     Modifier.fillMaxWidth().itemGestures(
                         key = sc.info.id,
-                        onTap = { b -> close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third, b.toAndroidRect()) },
+                        onTap = { b -> close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third, b.toAndroidRect()); leaveDrawer() },
                         onLong = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
                         // Längere IDs kürzt das Speichern: die Verknüpfung fände nach einem Neustart ihr Ziel nicht mehr
                         canDrag = { !Store.settings.value.lockLayout && sc.info.id.length <= Layout.MAX_SHORTCUT_ID },
@@ -331,7 +333,11 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     val at = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
                     Row(
                     Modifier.fillMaxWidth().onGloballyPositioned { at[0] = it.boundsInRoot() }
-                        .clickable { close(); if (!Badges.open(ctx, n)) target?.let { (p, cl, u) -> Apps.launch(ctx, p, cl, u, at[0]?.toAndroidRect()) } }
+                        .clickable {
+                            close()
+                            if (!Badges.open(ctx, n, at[0]?.toAndroidRect())) target?.let { (p, cl, u) -> Apps.launch(ctx, p, cl, u, at[0]?.toAndroidRect()) }
+                            leaveDrawer()
+                        }
                         .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

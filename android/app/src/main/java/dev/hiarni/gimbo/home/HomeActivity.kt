@@ -51,7 +51,7 @@ class HomeApp : Application() {
         super.onTrimMemory(level)
         // Im Hintergrund Speicher abgeben; die Symbole sind schnell neu gerendert
         @Suppress("DEPRECATION")
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) Icons.trim()
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) { Icons.trim(); Widgets.trim() }
     }
 }
 

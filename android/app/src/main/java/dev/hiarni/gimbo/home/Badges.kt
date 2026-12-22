@@ -26,16 +26,20 @@ object Badges {
     data class Note(val key: String, val title: String, val text: String, val time: Long, val intent: android.app.PendingIntent?, val clearable: Boolean, val autoCancel: Boolean)
 
     /** Meldung öffnen wie aus der Leiste; „automatisch schließen“ wertet Android nur beim eigenen Antippen aus, also hier selbst. */
-    fun open(ctx: Context, n: Note): Boolean {
+    fun open(ctx: Context, n: Note, bounds: android.graphics.Rect? = null): Boolean {
         val pi = n.intent ?: return false
         val ok = runCatching {
+            // Aus der Zeile heraus aufziehen wie beim Öffnen einer App (wenn eingeschaltet)
+            val view = (ctx as? android.app.Activity)?.window?.decorView
+            val reveal = if (bounds != null && view != null && Store.settings.value.launchAnim)
+                android.app.ActivityOptions.makeClipRevealAnimation(view, bounds.left, bounds.top, bounds.width(), bounds.height()) else null
             if (android.os.Build.VERSION.SDK_INT >= 34) {
                 // Der Launcher ist beim Antippen sichtbar: mehr Recht als „wenn sichtbar“ braucht es nicht
                 val mode = if (android.os.Build.VERSION.SDK_INT >= 36) android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
                     else @Suppress("DEPRECATION") android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                val o = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode)
+                val o = (reveal ?: android.app.ActivityOptions.makeBasic()).setPendingIntentBackgroundActivityStartMode(mode)
                 pi.send(ctx, 0, null, null, null, null, o.toBundle())
-            } else pi.send()
+            } else pi.send(ctx, 0, null, null, null, null, reveal?.toBundle())
             true
         }.getOrDefault(false)
         if (ok && n.autoCancel && n.clearable) dismiss(n)

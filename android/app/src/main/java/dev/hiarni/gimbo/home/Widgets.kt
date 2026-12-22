@@ -56,6 +56,12 @@ object Widgets {
     /** Steigt, wenn alle Widgets neu aufgebaut werden müssen (Hell/Dunkel, Sprache, Dichte, Drehen). */
     val generation = androidx.compose.runtime.mutableIntStateOf(0)
 
+    /** Im Hintergrund bei Speicherdruck: die Bilder (bis 2 MB je Widget) entstehen beim nächsten Gebrauch neu. */
+    fun trim() {
+        shots.clear()
+        shotAt.clear()
+    }
+
     /** Nach einer solchen Änderung: Ansichten verwerfen, damit Android sie mit den passenden Ressourcen neu aufbaut. */
     fun reinflate() {
         views.clear()
