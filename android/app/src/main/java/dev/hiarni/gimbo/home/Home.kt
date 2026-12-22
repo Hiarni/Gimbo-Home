@@ -228,7 +228,8 @@ fun seedLayout(seed: Seed, items: List<Item>, s: Settings): List<Item> {
 @Composable
 fun HomeScreen(state: HomeState) {
     // Hier statt im Dock: beim Drehen wechselt das Dock seinen Platz (unten/Seite) und behielte sonst seine Seite nicht
-    val dockPager = rememberPagerState { Store.settings.value.dockPages }
+    // Seite des Docks behalten, wenn der Startbildschirm neu entsteht (andere Systemsprache)
+    val dockPager = rememberPagerState(initialPage = state.dockPage) { Store.settings.value.dockPages }
     val s = Store.settings.value
     val items = Store.items.value
     val ctx = LocalContext.current
@@ -270,11 +271,15 @@ fun HomeScreen(state: HomeState) {
         Store.update { it.copy(seeded = true) }
     }
     // Neu entstandene Seiten (Ziehen an den Rand, neue Apps) merken, damit sie auch leer bestehen bleiben
+    val keepWas = remember { booleanArrayOf(s.keepEmptyPages) }
     LaunchedEffect(used, s.keepEmptyPages) {
         val cur = Store.settings.value
         if (cur.keepEmptyPages && used > cur.pages) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }
-        // Eben ausgeschaltet: vorhandene leere Seiten gleich entfernen, nicht erst bei der nächsten Änderung (ändert nichts, wenn keine leer ist)
-        if (!cur.keepEmptyPages) Store.edit { tidyPages(it) }
+        // Eben ausgeschaltet: vorhandene leere Seiten gleich entfernen; nur beim Umschalten, sonst verschwände eine eben angelegte leere Seite
+        // beim ersten Verschieben. Danach ändert sich „used“ und dieser Block gleicht die Seitenzahl an.
+        val switchedOff = keepWas[0] && !cur.keepEmptyPages
+        keepWas[0] = cur.keepEmptyPages
+        if (switchedOff) { Store.edit { tidyPages(it) }; return@LaunchedEffect }
         // Startseite mit begrenzen: sonst zeigte sie auf eine Seite, die es nicht mehr gibt
         if (!cur.keepEmptyPages && cur.pages != used.coerceAtMost(Settings.MAX_PAGES))
             Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES), homePage = it.homePage.coerceIn(0, used.coerceIn(1, Settings.MAX_PAGES) - 1)) }
@@ -282,7 +287,8 @@ fun HomeScreen(state: HomeState) {
 
     // Home-Taste, während der Startbildschirm vorne ist
     LaunchedEffect(state.homePresses) {
-        if (state.homePresses == 0) return@LaunchedEffect
+        if (state.homePresses == state.homeHandled) return@LaunchedEffect
+        state.homeHandled = state.homePresses
         when {
             state.busy -> { state.closeOverlays(); if (state.drawer > 0f) state.closeDrawer(scope) }
             s.homePress == Action.NONE -> pager.animateScrollToPage(state.indexOf(s.homePage.coerceIn(0, pages - 1)))

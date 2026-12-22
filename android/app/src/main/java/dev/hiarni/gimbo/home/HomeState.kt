@@ -104,6 +104,8 @@ class HomeState {
     var focusSearch by mutableIntStateOf(0)
     /** Steigt bei jedem Druck auf die Home-Taste, während der Startbildschirm schon vorne ist. */
     var homePresses by mutableIntStateOf(0)
+    /** Zuletzt ausgeführter Druck: baut sich der Startbildschirm neu auf (andere Sprache), läuft die Aktion nicht noch einmal. */
+    var homeHandled = 0
     /** Steigt bei jedem onResume: Berechtigungen und Standard-Launcher neu prüfen. */
     var resumed by mutableIntStateOf(0)
     val geo = Geometry()

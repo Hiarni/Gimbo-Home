@@ -258,7 +258,13 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         Line(Ic.Star, t("Gimbo-Symbol wählen", "Pick a Gimbo icon")) { glyphPick = true }
                         if (hasPacks == true) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
                         Line(Ic.Apps, t("Symbol einer anderen App", "Another app's icon")) { appPick = true }
-                        Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) { runCatching { ImagePick.start(ctx); image.launch("image/*") } }
+                        Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) {
+                            // Keine Bildauswahl auf dem Gerät: sagen, und kein Merker, der später „ging verloren“ meldet
+                            runCatching { ImagePick.start(ctx); image.launch("image/*") }.onFailure {
+                                ImagePick.done(ctx)
+                                android.widget.Toast.makeText(ctx, t("Keine App zur Bildauswahl gefunden", "No app to pick an image found"), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
                         if (hasPacks == false) Line(Ic.Download, t("Icon-Paket holen (Play Store)", "Get an icon pack (Play Store)")) { openPackStore(ctx) }
                         if (icon != null && !(folder && Layout.COLOR.matches(icon!!))) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
                     }

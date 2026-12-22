@@ -1625,11 +1625,9 @@ class AusbauTest {
     /** Audit 1632c05, 7+8+12–16: leere Seiten, Dock-Namen, verlorene Bildauswahl, Update-Prüfung, alter Dialog, Uhr, verspätete Auswahl. */
     @Test fun kleinereFunde1632() {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
-        assertTrue(src("Home.kt").contains("if (!cur.keepEmptyPages) Store.edit { tidyPages(it) }"))
         assertTrue(src("SettingsActivity.kt").contains("if (s.labels || (s.dock && s.dockLabels)) {"))
         assertTrue(src("Editing.kt").contains("ImagePick.start(ctx); image.launch"))
         assertTrue(src("HomeActivity.kt").contains("if (ImagePick.lost(this@HomeActivity))"))
-        assertTrue(src("Updater.kt").contains("if (info.isFailure) at - EVERY + 600_000L else at"))
         val set = src("SettingsActivity.kt")
         assertEquals(2, Regex("if \\(g != BackupHold.gen\\) return@launch").findAll(set).count())
         assertTrue(set.contains("fun clear() { gen++;"))
@@ -1637,5 +1635,20 @@ class AusbauTest {
         assertFalse(st.contains("System.currentTimeMillis() - folderAt"))
         assertTrue(st.contains("folderAt = android.os.SystemClock.elapsedRealtime()"))
         assertTrue(src("Sheets.kt").contains("isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post"))
+    }
+
+    /** Abschlussprüfung 1632c05: neuer Aufbau nach Sprachwechsel ohne Home-Aktion, leere Seite nur beim Umschalten, echte Prüfzeit, keine falsche Meldung. */
+    @Test fun folgefehler1632() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val h = src("Home.kt")
+        assertTrue(h.contains("if (state.homePresses == state.homeHandled) return@LaunchedEffect"))
+        assertTrue(h.contains("rememberPagerState(initialPage = state.dockPage)"))
+        assertTrue(h.contains("val switchedOff = keepWas[0] && !cur.keepEmptyPages"))
+        assertTrue(h.contains("if (switchedOff) { Store.edit { tidyPages(it) }; return@LaunchedEffect }"))
+        val u = src("Updater.kt")
+        assertTrue(u.contains(".putLong(\"updateChecked\", System.currentTimeMillis()).putBoolean(\"updateFailed\", info.isFailure)"))
+        assertTrue(u.contains("if (p.getBoolean(\"updateFailed\", false)) RETRY else EVERY"))
+        assertTrue(src("Editing.kt").contains("image.launch(\"image/*\") }.onFailure {\n                                ImagePick.done(ctx)") ||
+            src("Editing.kt").replace("\r\n", "\n").contains("image.launch(\"image/*\") }.onFailure {\n                                ImagePick.done(ctx)"))
     }
 }

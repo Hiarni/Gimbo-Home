@@ -37,6 +37,7 @@ sealed interface UpdateState {
 object Updater {
     private const val API = "https://api.github.com/repos/Hiarni/Gimbo-Home/releases/latest"
     private const val EVERY = 3 * 60 * 60 * 1000L
+    private const val RETRY = 10 * 60 * 1000L
     private const val ACTION = "dev.hiarni.gimbo.home.UPDATE"
 
     /** Öffentlicher Release-Schlüssel (ECDSA P-256). Nie austauschen: sonst nimmt die App kein Update mehr an. */
@@ -59,7 +60,8 @@ object Updater {
     fun checkIfDue(ctx: Context) {
         val p = ctx.getSharedPreferences("home", Context.MODE_PRIVATE)
         val age = System.currentTimeMillis() - p.getLong("updateChecked", 0)
-        if (age in 0 until EVERY && state != UpdateState.Idle) return // nach einem Neustart der App einmal fragen, sonst alle 3 Stunden
+        val every = if (p.getBoolean("updateFailed", false)) RETRY else EVERY
+        if (age in 0 until every && state != UpdateState.Idle) return // nach einem Neustart der App einmal fragen, sonst alle 3 Stunden
         check(ctx)
     }
 
@@ -84,8 +86,8 @@ object Updater {
         state = UpdateState.Checking
         val info = runCatching { latest() }
         // Fehlgeschlagen (etwa gleich nach dem Aufwachen, noch ohne Netz): in 10 Minuten wieder, nicht erst in 3 Stunden
-        val at = System.currentTimeMillis()
-        ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putLong("updateChecked", if (info.isFailure) at - EVERY + 600_000L else at).apply()
+        ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit()
+            .putLong("updateChecked", System.currentTimeMillis()).putBoolean("updateFailed", info.isFailure).apply()
         state = when {
             info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(
                 // GitHub begrenzt Anfragen je IP (oft geteilt im Mobilfunk): das ist keine fehlende Verbindung
