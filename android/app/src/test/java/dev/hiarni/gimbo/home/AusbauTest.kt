@@ -808,7 +808,7 @@ class AusbauTest {
         assertTrue(set.contains("items(pickableApps().sortedWith("))
         assertTrue(set.contains("val all = Store.settings.value.let { s -> Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) } }"))
         assertTrue(set.contains("(previewApps() + Apps.list.value.filter { !(s.protectHidden && it.key in s.hidden) })"))
-        assertTrue(set.contains("if (Store.settings.value.protectHidden) save() else export.launch"))
+        assertTrue(set.contains("if (Store.settings.value.protectHidden) save() else opening(ctx) { export.launch"))
         assertTrue(src("Overlays.kt").contains("!in block }"))
     }
 
@@ -869,7 +869,7 @@ class AusbauTest {
     /** Ordnerwahl verlangt Entsperren, offene Suche folgt dem Schutz, leere Reiter verschwinden. */
     @Test fun schutzAuchOrdnerSucheReiter() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("SettingsActivity.kt").contains("if (s.protectHidden) pickFolder() else folder.launch(null)"))
+        assertTrue(src("SettingsActivity.kt").contains("if (s.protectHidden) pickFolder() else opening(ctx) { folder.launch(null) }"))
         assertTrue(src("Finder.kt").contains("s.searchFiles, s.hidden, s.protectHidden, s.searchHidden, loaded)"))
         val drawer = src("Drawer.kt")
         assertTrue(drawer.contains("it.user != Apps.myUser && it.key !in s.hidden"))
@@ -2548,5 +2548,15 @@ class AusbauTest {
         assertTrue(src("Home.kt").contains("state.drag = Drag(item, grab, size, false, spec)"))
         assertTrue(src("Overlays.kt").contains("state.drag = Drag(k, grab, size, false, spec)"))
         assertTrue(src("Home.kt").substringAfter("val d = state.drag ?: return").contains("val spec = d.icon ?: remember("))
+    }
+
+    /** Die Erklärung zum Benachrichtigungszugriff stimmt: Titel und Text zeigt das Menü. Fremde Apps öffnen stürzt nie ab. */
+    @Test fun ehrlicherHinweisUndFehlendeApps() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        for (f in listOf("SettingsActivity.kt", "Overlays.kt")) for (w in listOf("weder gelesen", "nichts gelesen", "never read", "nothing read")) assertFalse(f, src(f).contains(w))
+        val open = Regex("""\b(gallery|export|import|other|folder)\.launch\(|\buri\.openUri\(""")
+        val lines = src("SettingsActivity.kt").lines().filter { open.containsMatchIn(it) }
+        assertEquals(9, lines.size)
+        for (l in lines) assertTrue(l.trim(), open.findAll(l).all { l.substring(0, it.range.first).endsWith("opening(ctx) { ") })
     }
 }

@@ -909,7 +909,7 @@ fun Welcome(state: HomeState) {
                     Step(Ic.Home, t("Als Startbildschirm festlegen", "Set as home screen"), t("Damit die Home-Taste hierher führt", "So the home button leads here"), home) {
                         setHome()
                     }
-                    Step(Ic.Bell, t("Benachrichtigungsmarken", "Notification dots"), t("Zeigt Punkte an Apps mit neuen Meldungen; nur gezählt, nichts gelesen oder gespeichert", "Shows dots on apps with new notifications; only counted, nothing read or stored"), badges) {
+                    Step(Ic.Bell, t("Benachrichtigungsmarken", "Notification dots"), t("Zeigt Punkte an Apps mit neuen Meldungen und deren Text im Menü des Symbols; nichts wird gespeichert oder gesendet", "Shows dots on apps with new notifications and their text in the icon's menu; nothing is stored or sent"), badges) {
                         Actions.openNotificationAccess(ctx)
                     }
                     // Ab Android 13 bei Apps aus dem Browser ausgegraut: wie in den Einstellungen sagen, wo man es freigibt

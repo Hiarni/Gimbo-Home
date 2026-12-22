@@ -260,6 +260,11 @@ fun rememberUnlock(onCancel: () -> Unit = {}, onOk: () -> Unit): () -> Unit {
 
 private fun set(f: (Settings) -> Settings) = Store.update(f)
 
+/** Fremde App öffnen (Bildauswahl, Dateien, Browser): fehlt sie oder ist sie deaktiviert, wirft Android; dann sagen statt abstürzen. */
+private inline fun opening(ctx: android.content.Context, open: () -> Unit) {
+    runCatching(open).onFailure { noApp(ctx) }
+}
+
 /** [isHome] nur für die README-Bilder (dort gibt es keine Rollen). */
 @Composable
 internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClose: () -> Unit) {
@@ -1093,7 +1098,7 @@ private fun WallpaperPage() {
     Group {
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { setWallpaper(ctx, uri) } }
-        Nav(Ic.Image, t("Foto aus der Galerie", "Photo from gallery"), t("Zuschneiden und als Hintergrund setzen", "Crop and set as wallpaper")) { gallery.launch("image/*") }
+        Nav(Ic.Image, t("Foto aus der Galerie", "Photo from gallery"), t("Zuschneiden und als Hintergrund setzen", "Crop and set as wallpaper")) { opening(ctx) { gallery.launch("image/*") } }
         Nav(Ic.Wallpaper, t("Hintergrundbild wählen", "Choose wallpaper"), t("Designs oder Live-Hintergründe", "Themes or live wallpapers")) {
             Chooser.open(ctx, Chooser.WALLPAPER, t("Hintergrundbild", "Wallpaper"), Intent(Intent.ACTION_SET_WALLPAPER))
         }
@@ -1566,8 +1571,8 @@ private fun BadgesPage(tick: Int) {
     }
     if (s.badges != "off" && allowed == false) RestrictedHint()
     Note(t(
-        "Gimbo Home zählt nur, welche Apps Meldungen haben. Inhalte werden weder gelesen noch gespeichert oder gesendet. Was eine App in den System-Einstellungen ohne „App-Symbol-Marke“ eingestellt hat, zählt nicht mit, ebenso laufende Dienste wie Musik oder Navigation.",
-        "Gimbo Home only counts which apps have notifications. Content is never read, stored or sent. Channels set to hide the app icon badge in system settings don't count, nor do ongoing services like music or navigation.",
+        "Gimbo Home zählt, welche Apps Meldungen haben, und zeigt Titel und Text der letzten im Menü des Symbols. Beides bleibt im Arbeitsspeicher, nichts wird gespeichert oder gesendet. Was eine App in den System-Einstellungen ohne „App-Symbol-Marke“ eingestellt hat, zählt nicht mit, ebenso laufende Dienste wie Musik oder Navigation.",
+        "Gimbo Home counts which apps have notifications and shows the title and text of the latest ones in the icon's menu. Both stay in memory, nothing is stored or sent. Channels set to hide the app icon badge in system settings don't count, nor do ongoing services like music or navigation.",
     ))
 }
 
@@ -1763,20 +1768,20 @@ private fun BackupPage() {
         Store.flush()
     }
     // Die Datei enthält die Liste ausgeblendeter Apps: bei geschützter Liste erst entsperren, wie beim Laden
-    val save = rememberUnlock { export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json") }
+    val save = rememberUnlock { opening(ctx) { export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json") } }
     Group(t("Von Hand", "Manual")) {
         Nav(Ic.Upload, t("Sicherung speichern", "Save backup"), t("Startbildschirm, alle Einstellungen und eigene Symbole in eine Datei", "Home screen, all settings and custom icons to a file")) {
-            if (Store.settings.value.protectHidden) save() else export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json")
+            if (Store.settings.value.protectHidden) save() else opening(ctx) { export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json") }
         }
         Nav(Ic.Download, t("Sicherung laden", "Load backup"), t("Ersetzt Startbildschirm und Einstellungen", "Replaces home screen and settings")) {
-            import.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+            opening(ctx) { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
         }
     }
     Group(t("Umzug", "Move over")) {
         Nav(Ic.Home, t("Aus anderem Launcher übernehmen", "Import from another launcher"),
             if (reading) t("Wird gelesen …", "Reading …")
             else t("Sicherung oder Layout-Export eines anderen Launchers", "Backup or layout export from another launcher")) {
-            if (!reading) other.launch(arrayOf("*/*"))
+            if (!reading) opening(ctx) { other.launch(arrayOf("*/*")) }
         }
     }
     // Gesperrt (noch nicht entsperrt oder inzwischen verlassen) keine Rückfrage: weder die Zahlen noch „Übernehmen“ ohne Entsperren
@@ -1819,14 +1824,14 @@ private fun BackupPage() {
         )
     }
     // Die Ordner-Sicherung enthält die Liste ausgeblendeter Apps wie „Sicherung speichern“: bei geschützter Liste erst entsperren
-    val pickFolder = rememberUnlock { folder.launch(null) }
+    val pickFolder = rememberUnlock { opening(ctx) { folder.launch(null) } }
     Group(t("Automatisch", "Automatic")) {
         Toggle(t("Tägliche Sicherung", "Daily backup"), t("Hebt den Stand der letzten 7 Tage auf", "Keeps the state of the last 7 days"), s.autoBackup) { v -> set { it.copy(autoBackup = v) } }
         if (s.autoBackup) {
             Nav(Ic.Folder, t("Zusätzlich in einen Ordner", "Also to a folder"),
                 if (s.backupFolder.isEmpty()) t("Übersteht auch eine Neuinstallation", "Survives a reinstall too")
                 else Uri.parse(s.backupFolder).lastPathSegment?.substringAfterLast(':')?.ifEmpty { null } ?: t("Ordner gewählt", "Folder chosen")) {
-                if (s.protectHidden) pickFolder() else folder.launch(null)
+                if (s.protectHidden) pickFolder() else opening(ctx) { folder.launch(null) }
             }
             Store.folderError.value?.let { Note(t("Ordner nicht beschreibbar: $it", "Folder not writable: $it")) }
             Store.folderImagesLeft.intValue.takeIf { it > 0 && s.backupFolder.isNotEmpty() }?.let {
@@ -1990,9 +1995,9 @@ private fun AboutPage(go: (String) -> Unit) {
     WhatsNew()
     Group {
         Nav(Ic.History, t("Alle Änderungen auf GitHub", "All changes on GitHub")) {
-            uri.openUri("https://github.com/Hiarni/Gimbo-Home/blob/main/" + t("CHANGELOG.md", "CHANGELOG.en.md"))
+            opening(ctx) { uri.openUri("https://github.com/Hiarni/Gimbo-Home/blob/main/" + t("CHANGELOG.md", "CHANGELOG.en.md")) }
         }
-        Nav(Ic.Code, "GitHub", "github.com/Hiarni/Gimbo-Home") { uri.openUri("https://github.com/Hiarni/Gimbo-Home") }
+        Nav(Ic.Code, "GitHub", "github.com/Hiarni/Gimbo-Home") { opening(ctx) { uri.openUri("https://github.com/Hiarni/Gimbo-Home") } }
         Nav(Ic.Info, title("licenses"), "GPL-3.0 · Apache-2.0") { go("licenses") }
     }
     Note(t("Updates sind mit dem Gimbo-Schlüssel signiert; ohne gültige Signatur installiert Gimbo Home nichts. Gefragt wird nur GitHub, ohne Konto und ohne Daten über dich.",
