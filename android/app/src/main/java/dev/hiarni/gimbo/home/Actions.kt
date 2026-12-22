@@ -50,7 +50,11 @@ object Actions {
         a == Action.CALENDAR -> t("Kalender", "Calendar")
         a == Action.STORE -> t("App-Store", "App store")
         a == Action.BROWSER -> t("Browser", "Browser")
-        a.startsWith(Action.APP) -> a.removePrefix(Action.APP).let { key -> Apps.list.value.firstOrNull { it.key == key }?.let(Apps::label) ?: t("App", "App") }
+        // Gesperrt keine geschützte App beim Namen nennen (Gesten, Knöpfe, Wischgesten je Symbol in den Einstellungen)
+        a.startsWith(Action.APP) -> a.removePrefix(Action.APP).let { key ->
+            if (hiddenLocked() && key in Store.settings.value.hidden) t("Geschützte App", "Protected app")
+            else Apps.list.value.firstOrNull { it.key == key }?.let(Apps::label) ?: t("App", "App")
+        }
         a.startsWith(Action.SHORTCUT) -> shortcutLabel(a)
         else -> a
     }

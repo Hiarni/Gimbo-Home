@@ -1821,4 +1821,9 @@ class AusbauTest {
         val long = d.substringAfter("private fun DrawerApp(").substringAfter("onLong = { b ->").substringBefore("canDrag")
         assertTrue(long.contains("focusManager.clearFocus()"))
     }
+
+    @Test fun gesperrtKeinNameInAktionen() {
+        val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Actions.kt").readText()
+        assertTrue(a.contains("if (hiddenLocked() && key in Store.settings.value.hidden) t(\"Geschützte App\", \"Protected app\")"))
+    }
 }
