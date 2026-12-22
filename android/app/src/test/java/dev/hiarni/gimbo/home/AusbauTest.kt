@@ -1747,4 +1747,17 @@ class AusbauTest {
         assertTrue(ed.substringAfter("fun cleanupCustomIcons()").substringBefore("\n}").contains("Store.flush {"))
         assertFalse(ed.contains("thread(name = \"gimbo-icons\")"))
     }
+
+    @Test fun willkommenUndUmzug() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val w = src("Overlays.kt").substringAfter("fun Welcome(").substringBefore("\nprivate fun Step(")
+        assertTrue(w.contains("val setHome = rememberSetHome { state.resumed++ }"))
+        assertFalse(w.contains("Actions.openHomeSettings(ctx)"))
+        assertTrue(w.contains("ACTION_APP_NOTIFICATION_SETTINGS"))
+        assertTrue(w.contains("asked[0] = System.currentTimeMillis(); notify.launch"))
+        assertTrue(w.contains("Eingeschränkte Einstellungen zulassen"))
+        assertTrue(src("SettingsActivity.kt").contains("seeded = true) to r.items, onboarded = cur.onboarded)"))
+        assertTrue(src("Store.kt").contains("onboarded = onboarded)"))
+        assertTrue(src("Import.kt").contains("while (Apps.list.value.isEmpty() && waited < 5000)"))
+    }
 }

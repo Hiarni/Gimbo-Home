@@ -1550,12 +1550,13 @@ private fun AccessPage(tick: Int) {
 
 /** Rollen-Abfrage braucht startActivityForResult (mit NEW_TASK schließt sie sofort); nach zweimaligem Ablehnen zeigt Android sie nicht mehr. */
 @Composable
-private fun rememberSetHome(): () -> Unit {
+internal fun rememberSetHome(then: () -> Unit = {}): () -> Unit {
     val ctx = LocalContext.current
     val started = remember { longArrayOf(0L) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         // Nur wenn Android die Abfrage gar nicht gezeigt hat (kommt sofort zurück); wer bewusst ablehnt, bleibt hier.
         if (Build.VERSION.SDK_INT >= 29 && !Actions.isDefaultHome(ctx) && System.currentTimeMillis() - started[0] < 700) Actions.switchHome(ctx)
+        then()
     }
     // Ohne passende Systemseite (manche Geräte mit Android 8/9): die Rückfallkette über Standard-Apps und Einstellungen
     return { started[0] = System.currentTimeMillis(); runCatching { launcher.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.switchHome(ctx) } }
@@ -1706,7 +1707,8 @@ private fun BackupPage() {
                     val pre = Apps.staleRefs()
                     Store.restore(cur.copy(cols = r.cols, rows = r.rows, subgrid = r.subgrid, dock = dockUsed || cur.dock,
                         dockSlots = if (dockUsed) r.dockSlots else cur.dockSlots, dockRows = if (dockUsed) 1 else cur.dockRows,
-                        dockPages = if (dockUsed) 1 else cur.dockPages) to r.items)
+                        // Übernommen zählt als eingerichtet (keine Grundausstattung darüber); die Begrüßung mit den Rechten kommt trotzdem
+                        dockPages = if (dockUsed) 1 else cur.dockPages, seeded = true) to r.items, onboarded = cur.onboarded)
                     Apps.reconcile(pre); Widgets.rebind(); Widgets.cleanup()
                     pinNow()
                     list = withContext(Dispatchers.IO) { Store.autoBackups() }

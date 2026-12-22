@@ -374,9 +374,9 @@ object Store {
     fun readBackup(f: File): String? = read(f)
 
     /** Widgets verbindet danach [Widgets.rebind] neu. */
-    fun restore(data: Pair<Settings, List<Item>>) {
+    fun restore(data: Pair<Settings, List<Item>>, onboarded: Boolean = true) {
         val cur = settings.value
-        settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = true)
+        settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = onboarded)
         items.value = Layout.fit(data.second, data.first.grid, data.first.dockCapacity)
         save()
     }

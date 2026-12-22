@@ -841,8 +841,15 @@ fun Welcome(state: HomeState) {
     var notified by remember(tick) {
         mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
     }
-    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notified = it }
-    val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { state.resumed++ }
+    val asked = remember { longArrayOf(0L) }
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        notified = ok
+        // Zweimal abgelehnt: Android fragt nicht mehr und antwortet sofort; dann die Benachrichtigungs-Einstellungen der App (wie in den Einstellungen)
+        if (!ok && System.currentTimeMillis() - asked[0] < 700)
+            Actions.open(ctx, Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+    }
+    // Dieselbe Rückfallkette wie in den Einstellungen: nach „Nicht mehr fragen“ oder ohne Systemseite (Android 8/9) die Auswahl über die Einstellungen
+    val setHome = rememberSetHome { state.resumed++ }
     HomeTheme {
         val c = MaterialTheme.colorScheme
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.BottomCenter) {
@@ -860,13 +867,18 @@ fun Welcome(state: HomeState) {
                 }
                 val steps = @Composable {
                     Step(Ic.Home, t("Als Startbildschirm festlegen", "Set as home screen"), t("Damit die Home-Taste hierher führt", "So the home button leads here"), home) {
-                        runCatching { role.launch(Actions.homeRoleIntent(ctx)) }.onFailure { Actions.openHomeSettings(ctx) }
+                        setHome()
                     }
                     Step(Ic.Bell, t("Benachrichtigungsmarken", "Notification dots"), t("Zeigt Punkte an Apps mit neuen Meldungen; nur gezählt, nichts gelesen oder gespeichert", "Shows dots on apps with new notifications; only counted, nothing read or stored"), badges) {
                         Actions.openNotificationAccess(ctx)
                     }
+                    // Ab Android 13 bei Apps aus dem Browser ausgegraut: wie in den Einstellungen sagen, wo man es freigibt
+                    if (Build.VERSION.SDK_INT >= 33 && !badges) Text(
+                        t("Ausgegraut? App-Info › ⋮ › „Eingeschränkte Einstellungen zulassen“", "Greyed out? App info › ⋮ › “Allow restricted settings”"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 4.dp),
+                    )
                     if (Build.VERSION.SDK_INT >= 33) Step(Ic.Download, t("Hinweis auf Updates", "Update notices"), t("Eine Meldung, wenn eine neue Version bereitsteht", "A notification when a new version is ready"), notified) {
-                        notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        asked[0] = System.currentTimeMillis(); notify.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
                 val go = @Composable {

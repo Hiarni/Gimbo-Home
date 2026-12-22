@@ -249,6 +249,10 @@ object LauncherImport {
 
     /** Startbare Klasse einer installierten App (die gesuchte, sonst die erste des Pakets) oder null. */
     private fun installed(): (String, String?, Long) -> String? {
+        // Gleich nach einem Neustart des Prozesses (Android beendete Gimbo während der Dateiauswahl) läuft der erste App-Scan noch:
+        // kurz warten, sonst fände der Umzug keine einzige App. Läuft im Hintergrund.
+        var waited = 0
+        while (Apps.list.value.isEmpty() && waited < 5000) { Thread.sleep(100); waited += 100 }
         val apps = Apps.list.value
         return { pkg, cls, user ->
             val mine = apps.filter { it.pkg == pkg && it.serial == user }
