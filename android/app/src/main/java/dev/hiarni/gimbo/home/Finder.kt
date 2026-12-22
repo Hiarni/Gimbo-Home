@@ -278,7 +278,8 @@ object ContactSearch {
 
 /** Verknüpfungen aller Apps; einmal geladen, solange die Suche offen ist (höchstens eine halbe Minute alt). */
 object ShortcutSearch {
-    class Hit(val pkg: String, val id: String, val serial: Long, val label: String, val app: String)
+    /** [cls]: Aktivität, zu der die Verknüpfung gehört (null: unbekannt); [app]: Name der App zum Anzeigen. */
+    class Hit(val pkg: String, val id: String, val serial: Long, val label: String, val cls: String?, val app: String = "")
 
     @Volatile private var cache: Pair<Long, List<Hit>>? = null
     @Volatile private var stampOf = 0L
@@ -289,14 +290,16 @@ object ShortcutSearch {
         // Gilt höchstens 30 s und nur, solange sich weder Verknüpfungen noch Apps geändert haben
         val stamp = Apps.shortcutsVersion.intValue.toLong() * 31 + System.identityHashCode(Apps.list.value)
         val all = cache?.takeIf { now - it.first < 30_000 && stampOf == stamp }?.second ?: Apps.allShortcuts(pinned = true).map { sc ->
-            val serial = Apps.serial(sc.userHandle)
-            val app = Apps.list.value.firstOrNull { it.pkg == sc.`package` && it.serial == serial }?.let(Apps::label) ?: sc.`package`
-            Hit(sc.`package`, sc.id, serial, sc.shortLabel.toString(), app)
+            Hit(sc.`package`, sc.id, Apps.serial(sc.userHandle), sc.shortLabel.toString(), sc.activity?.className)
         }.also { cache = now to it; stampOf = stamp }
         // Verknüpfungen ausgeblendeter Apps nur, wenn die Suche Ausgeblendete finden darf (nie bei geschützter Liste)
         val s = Store.settings.value
         val block = if (s.searchHidden && !s.protectHidden) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
-        return Search.filter(all.filter { "${it.pkg}#${it.serial}" !in block }, query) { it.label }.take(max)
+        // Auch einzeln geschützte Startsymbole eines Pakets, das noch andere hat: deren eigene Verknüpfungen bleiben weg
+        val own = if (block.isEmpty()) emptySet() else s.hidden
+        return Search.filter(all.filter { "${it.pkg}#${it.serial}" !in block && "${it.pkg}/${it.cls}#${it.serial}" !in own }, query) { it.label }.take(max)
+            // Name erst jetzt: er hängt an der Sperre (gesperrt nie der eines geschützten Eintrags)
+            .map { Hit(it.pkg, it.id, it.serial, it.label, it.cls, Apps.entryOf(it.pkg, it.serial, it.cls)?.let(Apps::label) ?: it.pkg) }
     }
 }
 
@@ -574,7 +577,7 @@ private fun SearchSections(query: String, found: Found, pages: List<SettingsSear
                 val img = shortcutIcon(h.pkg, h.id, h.serial, small)
                 val at = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
                 // Kleines App-Symbol unten rechts: man sieht gleich, zu welcher App die Verknüpfung gehört
-                val app = Apps.list.value.firstOrNull { it.pkg == h.pkg && it.serial == h.serial }
+                val app = Apps.entryOf(h.pkg, h.serial, h.cls)
                 val appImg = app?.let { appIcon(it.pkg, it.cls, it.serial, badge) }
                 ExtraRow(Ic.Link, highlight(h.label, query), h.app, text, image = img?.let { i -> {
                     Box(Modifier.size(36.dp)) {

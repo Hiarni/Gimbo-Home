@@ -618,7 +618,7 @@ fun WidgetPicker(state: HomeState) {
                 val pkg = list[0].provider.packageName
                 val serial = Apps.serial(list[0].profile)
                 val work = list[0].profile != Apps.myUser
-                val name = Apps.list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.label(it) }
+                val name = Apps.entryOf(pkg, serial)?.let { Apps.label(it) }
                     ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
                 val names = list.associateWith { it.loadLabel(pm).orEmpty() }
                 Group(if (work) name + " · " + t("Arbeit", "Work") else name, key, list.sortedWith(compareBy(java.text.Collator.getInstance()) { names[it] }), names)

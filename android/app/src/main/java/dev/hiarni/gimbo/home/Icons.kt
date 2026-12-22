@@ -258,7 +258,7 @@ object Icons {
             cache.get(key) ?: runCatching {
                 val info = Apps.pinned(pkg, id, serial) ?: return@runCatching null
                 val d = Apps.la.getShortcutIconDrawable(info, app.resources.displayMetrics.densityDpi)
-                    ?: Apps.list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.info(it.key)?.getIcon(0) } ?: return@runCatching null
+                    ?: Apps.entryOf(pkg, serial)?.let { Apps.info(it.key)?.getIcon(0) } ?: return@runCatching null
                 val s = Store.settings.value
                 var bmp = if (IconStyle.builtIn(style)) IconStyle.render(d, px, s.shape, style, dk) else shaped(d, px, s.shape)
                 // Android liefert Verknüpfungs-Symbole ohne Profil-Abzeichen: wie bei Apps den Koffer ergänzen

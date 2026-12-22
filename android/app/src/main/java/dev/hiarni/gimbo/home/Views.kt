@@ -280,7 +280,7 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
                 Box(Modifier.size(spec.dp)) {
                     IconImage(ic, spec, badge)
                     // Kleines App-Symbol unten rechts (wie Pixel) kennzeichnet eine Verknüpfung
-                    val owner = Apps.list.value.firstOrNull { it.pkg == item.pkg && it.serial == item.user }
+                    val owner = Apps.entryOf(item.pkg, item.user)
                     if (owner != null && item.icon == null) appIcon(owner.pkg, owner.cls, owner.serial, spec.px)?.let {
                         Image(it.bitmap, null, Modifier.size(spec.dp * 0.38f).align(Alignment.BottomEnd))
                     }

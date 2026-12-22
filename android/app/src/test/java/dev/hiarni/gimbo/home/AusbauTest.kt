@@ -1003,7 +1003,7 @@ class AusbauTest {
     @Test fun verknuepfungMitAbzeichen() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText()
         assertTrue(src.contains("if (info.userHandle != Apps.myUser) bmp = plain(app.packageManager.getUserBadgedIcon("))
-        assertTrue(src.contains("firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.info(it.key)?.getIcon(0) }"))
+        assertTrue(src.contains("Apps.entryOf(pkg, serial)?.let { Apps.info(it.key)?.getIcon(0) }"))
     }
 
     /** Systemabfragen und Widget-Aufräumen nicht auf dem Hauptthread. */
@@ -1119,7 +1119,7 @@ class AusbauTest {
     @Test fun widgetAuswahlNachProfil() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText()
         assertTrue(src.contains("groupBy { \"\${it.provider.packageName}#\${Apps.serial(it.profile)}\" }"))
-        assertTrue(src.contains("it.pkg == pkg && it.serial == serial"))
+        assertTrue(src.contains("Apps.entryOf(pkg, serial)?.let { Apps.label(it) }"))
         assertTrue(src.contains("items(list, key = { it.key }) { g ->"))
     }
 
@@ -1877,5 +1877,18 @@ class AusbauTest {
         val daily = st.substringAfter("private fun dailyBackup()").substringBefore("\n    }\n")
         assertTrue(daily.contains("hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })"))
         assertTrue(daily.contains("holdPins(f.name, pinTargets(s, list))"))
+    }
+
+    @Test fun schutzBeiMehrerenStartsymbolen() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val a = src("Apps.kt")
+        assertTrue(a.contains("fun entryOf(pkg: String, serial: Long, cls: String? = null): AppInfo?"))
+        assertTrue(a.contains("val hidden = if (hiddenLocked()) Store.settings.value.hidden else emptySet()"))
+        val f = src("Finder.kt")
+        assertTrue(f.contains("\"\${it.pkg}/\${it.cls}#\${it.serial}\" !in own"))
+        assertTrue(f.contains("val app = Apps.entryOf(h.pkg, h.serial, h.cls)"))
+        // Keine Paket-Suche mehr, die den ersten (womöglich geschützten) Eintrag nimmt
+        for (n in listOf("Finder.kt", "Overlays.kt", "Views.kt", "Icons.kt"))
+            assertFalse(n, Regex("firstOrNull \\{ it.pkg == [a-z.]+pkg && it.serial == [a-z.]+ \\}").containsMatchIn(src(n)))
     }
 }

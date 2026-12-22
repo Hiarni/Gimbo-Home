@@ -201,6 +201,16 @@ object Apps {
         }
     }
 
+    /**
+     * Eintrag eines Pakets zum Anzeigen (Name, kleines Symbol): bevorzugt die Aktivität [cls]. Gesperrt nie ein geschützter Eintrag;
+     * hat das Paket mehrere Startsymbole und ist nur eines geschützt, dann ein anderes (sonst stünde Name oder Symbol des geschützten da).
+     */
+    fun entryOf(pkg: String, serial: Long, cls: String? = null): AppInfo? {
+        val hidden = if (hiddenLocked()) Store.settings.value.hidden else emptySet()
+        val all = list.value.filter { it.pkg == pkg && it.serial == serial && it.key !in hidden }
+        return all.firstOrNull { it.cls == cls } ?: all.firstOrNull()
+    }
+
     /** Nach dem Laden einer Sicherung (Hauptthread): Apps, die sie kennt, die hier aber fehlen, kommen beim Installieren nicht auf den Startbildschirm. */
     fun markRestored() {
         val installed = list.value.mapTo(HashSet()) { it.key }
