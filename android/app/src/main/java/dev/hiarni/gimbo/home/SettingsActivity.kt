@@ -75,6 +75,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -108,7 +112,12 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             val dark = isDark()
             androidx.compose.runtime.SideEffect { Icons.setDark(dark) }
-            HomeTheme { SettingsUi(start, resumed.intValue) { finish() }; ChooserHost(); NoticeHost(24.dp) }
+            // Wie der Startbildschirm immer links nach rechts: die Texte gibt es nur auf Deutsch und Englisch, gespiegelt zeigten die Pfeile falsch herum
+            HomeTheme {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                    SettingsUi(start, resumed.intValue) { finish() }; ChooserHost(); NoticeHost(24.dp)
+                }
+            }
         }
         if (savedInstanceState == null) installFrom(intent)
     }
@@ -336,12 +345,14 @@ private fun Nav(icon: ImageVector, title: String, sub: String? = null, onClick: 
 @Composable
 private fun Toggle(title: String, sub: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Eine Zeile als Schalter (Bildschirmleser: Name und an/aus zusammen); der Schalter selbst zeigt nur an
+    Row(Modifier.fillMaxWidth().toggleable(value, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
+        .padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = c.onSurface, fontSize = 16.sp)
             if (sub != null) Text(sub, color = c.onSurfaceVariant, fontSize = 13.sp)
         }
-        HomeSwitch(value, onChange)
+        HomeSwitch(value)
     }
 }
 
@@ -360,6 +371,8 @@ private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, for
         }
         Slider(
             st, { st.value = it },
+            // Bildschirmleser: Name und angezeigter Wert statt Prozent des Bereichs
+            modifier = Modifier.semantics { contentDescription = title; stateDescription = format((st.value / step).roundToInt() * step) },
             onValueChangeFinished = { onChange((st.value / step).roundToInt() * step); reset++ },
             colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
         )

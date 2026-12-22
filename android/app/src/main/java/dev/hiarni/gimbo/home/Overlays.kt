@@ -578,6 +578,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                                     onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(k, grab, size, false) },
                                     onDrag = { state.pointer.value = it },
                                     onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
+                                    label = if (s.folderLabels) null else itemLabel(k),
                                 ),
                                 style = TextStyle(color = text, fontSize = 12.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), textAlign = TextAlign.Center),
                             )

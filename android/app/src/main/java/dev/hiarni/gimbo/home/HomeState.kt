@@ -1,5 +1,9 @@
 package dev.hiarni.gimbo.home
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -226,6 +230,8 @@ fun Modifier.itemGestures(
     onDragEnd: (cancelled: Boolean) -> Unit,
     /** Lange gedrückt und losgelassen, ohne zu ziehen. */
     onRelease: (() -> Unit)? = null,
+    /** Name für Bildschirmleser, wenn kein Text darunter steht (Dock, Symbole ohne Namen). */
+    label: String? = null,
 ): Modifier = composed {
     val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // Immer die neuesten Rückrufe (z. B. umbenannter Ordner), ohne die laufende Geste neu zu starten
@@ -236,7 +242,14 @@ fun Modifier.itemGestures(
     val move by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onDragEnd)
     val release by rememberUpdatedState(onRelease)
-    onGloballyPositioned { holder[0] = it }.pointerInput(key) {
+    onGloballyPositioned { holder[0] = it }
+        // Bildschirmleser (TalkBack): ein Element mit Namen, Öffnen und Menü als Aktionen (die Gesten unten sind reine Berührung)
+        .semantics(mergeDescendants = true) {
+            if (label != null) contentDescription = label
+            onClick { holder[0]?.takeIf { it.isAttached }?.let { tap(it.boundsInRoot()) }; true }
+            onLongClick { holder[0]?.takeIf { it.isAttached }?.let { long(it.boundsInRoot()) }; true }
+        }
+        .pointerInput(key) {
         awaitEachGesture {
             val down = awaitFirstDown()
             val multi = { Touch.multiAt >= down.uptimeMillis }

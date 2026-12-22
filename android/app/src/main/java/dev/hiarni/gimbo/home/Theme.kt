@@ -2,7 +2,6 @@ package dev.hiarni.gimbo.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -143,12 +142,12 @@ fun Orb(icon: ImageVector, size: androidx.compose.ui.unit.Dp = 40.dp, tint: Colo
 
 /** An in der Akzentfarbe, aus als Umriss. */
 @Composable
-fun HomeSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+fun HomeSwitch(on: Boolean) {
     val c = MaterialTheme.colorScheme
     Box(
         Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(99.dp))
             .then(if (on) Modifier.background(c.primary) else Modifier.border(1.5.dp, c.onSurfaceVariant, RoundedCornerShape(99.dp)))
-            .toggleable(on, onValueChange = onChange).padding(horizontal = if (on) 4.dp else 6.dp),
+            .padding(horizontal = if (on) 4.dp else 6.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
     ) { Box(Modifier.size(if (on) 20.dp else 14.dp).clip(CircleShape).background(if (on) c.onPrimary else c.onSurfaceVariant)) }
 }

@@ -1779,4 +1779,24 @@ class AusbauTest {
         assertFalse(d.contains("val counts = Badges.counts.value"))
         assertEquals(2, Regex("derivedStateOf \\{ if \\(!?on\\)").findAll(d).count())
     }
+
+    @Test fun bedienungshilfenUndDarstellung() {
+        // Platz für Namen: wie bisher 22 dp, mit großer Schrift mehr
+        assertEquals(22f, labelReserve(100, 1f), 1e-4f)
+        assertTrue(labelReserve(100, 2f) > 32f)
+        assertTrue(labelReserve(130, 1f) > 22f)
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val hs = src("HomeState.kt")
+        assertTrue(hs.contains(".semantics(mergeDescendants = true) {"))
+        assertTrue(hs.contains("onLongClick { holder[0]?.takeIf { it.isAttached }?.let { long(it.boundsInRoot()) }; true }"))
+        assertTrue(src("Home.kt").contains("label = if (labels) null else itemLabel(item),"))
+        assertTrue(src("Drawer.kt").contains("label = if (list || Store.settings.value.drawerLabels) null else Apps.label(app),"))
+        assertTrue(src("Overlays.kt").contains("label = if (s.folderLabels) null else itemLabel(k),"))
+        val set = src("SettingsActivity.kt")
+        assertTrue(set.contains("toggleable(value, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)"))
+        assertTrue(set.contains("stateDescription = format("))
+        assertTrue(set.contains("LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr"))
+        assertFalse(src("Theme.kt").contains(".toggleable("))
+        assertTrue(src("Home.kt").contains("bars.getRight(this, dir)"))
+    }
 }

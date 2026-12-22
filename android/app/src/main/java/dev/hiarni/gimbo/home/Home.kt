@@ -366,7 +366,9 @@ fun HomeScreen(state: HomeState) {
                 state.geo.cellH = with(density) { cellH.toPx() }
                 state.geo.unit = s.unit
                 // Symbolgröße nach der sichtbaren Zelle (im Halbraster zwei Rasterzellen)
-                val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols) { iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value) }
+                val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols, s.labelSize, density.fontScale) {
+                    iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value, density.fontScale)
+                }
                 SideEffect { state.gridIcon = spec.dp.value }
                 // Alle Seiten bleiben aufgebaut (wie Launcher3): Widgets weiter Seiten bleiben aktuell und die Seitenübersicht hat ihr Bild.
                 // Endlos: jede Seite einmal um die aktuelle herum; eine doppelt erfasste zeigt nur das Bild ihrer Widgets.
@@ -431,8 +433,8 @@ fun HomeScreen(state: HomeState) {
     }
 }
 
-private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float): IconSpec {
-    val home = minOf(cellWdp * 0.64f, (cellHdp - if (labels) 22f else 0f) * 0.82f, 64f)
+private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float, fontScale: Float = 1f): IconSpec {
+    val home = minOf(cellWdp * 0.64f, (cellHdp - if (labels) labelReserve(s.labelSize, fontScale) else 0f) * 0.82f, 64f)
     val drawer = widthDp / s.drawerCols * 0.64f
     val dp = (minOf(home, drawer) * s.iconScale / 100f).coerceIn(28f, 96f)
     return IconSpec(dp.dp, (dp * density).roundToInt())
@@ -526,6 +528,7 @@ private fun Cell(
             onDragStart = { p, grab, size -> state.menu = null; state.pointer.value = p; state.drag = Drag(item, grab, size, false) },
             onDrag = { state.pointer.value = it },
             onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled) },
+            label = if (labels) null else itemLabel(item),
         ),
         badges = !item.inDock || s.badgeDock,
     )
@@ -834,9 +837,19 @@ private fun androidx.compose.foundation.layout.BoxScope.WallpaperShade(s: Settin
     if (s.scrimBottom) Box(Modifier.fillMaxWidth().height(240.dp).align(Alignment.BottomCenter)
         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
     if (s.navShade) {
-        val nav = with(androidx.compose.ui.platform.LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+        // Die Knöpfe sind dabei immer weiß: auch eine seitliche Leiste (quer, drei Knöpfe) bekommt ihren Schatten
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val bars = WindowInsets.navigationBars
+        val nav = with(d) { bars.getBottom(this).toDp() }
+        val left = with(d) { bars.getLeft(this, dir).toDp() }
+        val right = with(d) { bars.getRight(this, dir).toDp() }
         if (nav > 0.dp) Box(Modifier.fillMaxWidth().height(nav + 28.dp).align(Alignment.BottomCenter)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)))))
+        if (left > 0.dp) Box(Modifier.fillMaxHeight().width(left + 28.dp).align(Alignment.CenterStart)
+            .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent))))
+        if (right > 0.dp) Box(Modifier.fillMaxHeight().width(right + 28.dp).align(Alignment.CenterEnd)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)))))
     }
 }
 
@@ -1026,7 +1039,7 @@ private fun Ghost(state: HomeState, items: List<Item>) {
             } else {
                 val spec = remember(d.size, s.iconScale) {
                     val g = state.geo
-                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, s.labels, s, density.density, g.width / density.density)
+                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, s.labels, s, density.density, g.width / density.density, density.fontScale)
                 }
                 // Stil und Marken wie an der Stelle, von der es kommt (Dock, Ordner): sonst wechselt das Symbol beim Ziehen sein Aussehen
                 androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides areaStyle(d.item, items, s)) {
@@ -1190,3 +1203,6 @@ internal fun wallX(pos: Float, n: Int): Float = when {
     pos < 0f -> (-pos).coerceIn(0f, 1f)
     else -> pos / (n - 1)
 }
+
+/** Platz für den Namen unter einem Symbol (dp): wächst mit Namensgröße und Systemschrift, sonst würde der Name abgeschnitten. Mindestens wie bisher 22. */
+internal fun labelReserve(labelSize: Int, fontScale: Float): Float = maxOf(22f, 12f * labelSize / 100f * fontScale * 1.35f + 4f)

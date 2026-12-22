@@ -486,6 +486,7 @@ private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: C
         key = "group:$name", onTap = { onOpen(bounds) },
         onLong = { b -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.menu = Menu(b, group = name) },
         canDrag = { false }, onDragStart = { _, _, _ -> }, onDrag = { }, onDragEnd = { },
+        label = if (list || s.drawerLabels) null else name,
     )
     if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(gestures).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -747,6 +748,7 @@ private fun DrawerApp(
         },
         onDrag = { state.pointer.value = it },
         onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled); state.query = "" },
+        label = if (list || Store.settings.value.drawerLabels) null else Apps.label(app),
     )
     if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(gestures).padding(horizontal = 10.dp, vertical = gap / 2 + 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(spec.dp)) {
