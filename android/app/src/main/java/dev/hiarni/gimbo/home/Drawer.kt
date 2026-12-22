@@ -477,8 +477,9 @@ private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: C
     val icon = s.icons[groupKey(name)]
     val (folder, kids) = remember(name, apps, icon) { groupFolder(name, apps, icon) }
     // Summe aller Apps der Gruppe wie bei Ordnern des Startbildschirms: steht eine App nur im Ordner, sähe man ihre Meldung sonst nirgends
-    val counts = Badges.counts.value
-    val badge = if (s.badges == "off" || !s.badgeDrawer || !s.badgeFolders) 0 else apps.map { Badges.key(it.pkg, it.serial) }.distinct().sumOf { counts[it] ?: 0 }
+    // Nur diese Kachel beobachtet ihre Zahl: eine neue Meldung baut nicht alle sichtbaren Kacheln neu auf
+    val on = s.badges != "off" && s.badgeDrawer && s.badgeFolders
+    val badge by remember(apps, on) { derivedStateOf { if (!on) 0 else apps.map { Badges.key(it.pkg, it.serial) }.distinct().sumOf { Badges.counts.value[it] ?: 0 } } }
     var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val face = @Composable { Box(Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }) { FolderIcon(folder, kids, spec, badge) } }
     val gestures = Modifier.itemGestures(
@@ -718,9 +719,10 @@ private fun DrawerApp(
 ) {
     val ctx = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val counts = Badges.counts.value
     val s = Store.settings.value
-    val badge = if (s.badges == "off" || !s.badgeDrawer) 0 else counts[Badges.key(app.pkg, app.serial)] ?: 0
+    // Nur diese Kachel beobachtet ihre Zahl (wie auf dem Startbildschirm)
+    val on = s.badges != "off" && s.badgeDrawer
+    val badge by remember(app.pkg, app.serial, on) { derivedStateOf { if (on) Badges.counts.value[Badges.key(app.pkg, app.serial)] ?: 0 else 0 } }
     val gestures = Modifier.itemGestures(
         key = app.key,
         onTap = { b ->

@@ -68,6 +68,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toAndroidRect
+import androidx.compose.runtime.key
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
@@ -270,7 +272,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 for (sc in shortcuts) Row(
                     Modifier.fillMaxWidth().itemGestures(
                         key = sc.info.id,
-                        onTap = { close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third) },
+                        onTap = { b -> close(); Apps.startShortcut(ctx, sc.info.`package`, sc.info.id, target!!.third, b.toAndroidRect()) },
                         onLong = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
                         // Längere IDs kürzt das Speichern: die Verknüpfung fände nach einem Neustart ihr Ziel nicht mehr
                         canDrag = { !Store.settings.value.lockLayout && sc.info.id.length <= Layout.MAX_SHORTCUT_ID },
@@ -323,8 +325,12 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 }
                 // Neueste Benachrichtigungen der App: antippen öffnet, ✕ entfernt (wie in der Leiste)
                 val notes = if (s.badges == "off") emptyList() else target?.let { (p, _, u) -> Badges.recent.value[Badges.key(p, u)] }.orEmpty()
-                for (n in notes) Row(
-                    Modifier.fillMaxWidth().clickable { close(); if (!Badges.open(ctx, n)) target?.let { (p, cl, u) -> Apps.launch(ctx, p, cl, u) } }
+                for (n in notes) key(n) {
+                    // Lage der Zeile: öffnet die App ersatzweise, zieht sie von hier auf
+                    val at = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+                    Row(
+                    Modifier.fillMaxWidth().onGloballyPositioned { at[0] = it.boundsInRoot() }
+                        .clickable { close(); if (!Badges.open(ctx, n)) target?.let { (p, cl, u) -> Apps.launch(ctx, p, cl, u, at[0]?.toAndroidRect()) } }
                         .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -334,6 +340,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     }
                     if (n.clearable) Icon(Ic.Close, t("Entfernen", "Dismiss"), tint = c.onSurfaceVariant,
                         modifier = Modifier.clip(CircleShape).clickable { Badges.dismiss(n) }.padding(8.dp).size(18.dp))
+                }
                 }
                 if (notes.isNotEmpty()) HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
                 for (e in entries) Row(

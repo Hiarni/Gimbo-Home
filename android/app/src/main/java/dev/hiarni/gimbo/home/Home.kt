@@ -307,7 +307,7 @@ fun HomeScreen(state: HomeState) {
         snapshotFlow { (if (loop) pager.currentPage % pages else pager.currentPage) + pager.currentPageOffsetFraction }.collect { pos ->
             val token = view.windowToken ?: return@collect
             val n = pages
-            val x = if (!s.wallpaperScroll || n <= 1) 0.5f else (pos / (n - 1)).coerceIn(0f, 1f)
+            val x = if (!s.wallpaperScroll) 0.5f else wallX(pos, n)
             // Nur bei einer Änderung zum System schicken (ohne Mitbewegen bliebe es sonst bei jedem Bild derselbe Wert)
             if (x == sent && steps == n) return@collect
             runCatching {
@@ -672,7 +672,8 @@ private fun PageIndicator(style: String, pages: Int, pager: androidx.compose.fou
             Box(Modifier.size(width = (pages * 22).coerceAtMost(220).dp, height = 3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))
                 .drawBehind {
                     val seg = size.width / pages
-                    val pos = (real() + pager.currentPageOffsetFraction).coerceIn(0f, pages - 1f)
+                    // Endlos: zwischen letzter und erster Seite gleichmäßig zurück statt stehen und springen (wie das Hintergrundbild)
+                    val pos = if (pages <= 1) 0f else wallX(real() + pager.currentPageOffsetFraction, pages) * (pages - 1)
                     drawRoundRect(Color.White.copy(alpha = 0.95f), Offset(pos * seg, 0f), androidx.compose.ui.geometry.Size(seg, size.height),
                         androidx.compose.ui.geometry.CornerRadius(size.height / 2))
                 })
@@ -1177,4 +1178,15 @@ private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: 
             Actions.run(ctx, if (up) s.swipeUp else s.swipeDown, state.ui(scope))
         }
     }
+}
+
+/**
+ * Lage des Hintergrundbilds (0 bis 1) bei Seite [pos] von [n]. Endlos blättern bringt Werte über n-1 oder unter 0 (Übergang
+ * letzte ↔ erste Seite): dort gleichmäßig zurücklaufen, statt erst stillzustehen und dann um die ganze Breite zu springen.
+ */
+internal fun wallX(pos: Float, n: Int): Float = when {
+    n <= 1 -> 0.5f
+    pos > n - 1 -> (n - pos).coerceIn(0f, 1f)
+    pos < 0f -> (-pos).coerceIn(0f, 1f)
+    else -> pos / (n - 1)
 }

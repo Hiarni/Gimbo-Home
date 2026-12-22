@@ -33,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toAndroidRect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -569,6 +572,7 @@ private fun SearchSections(query: String, found: Found, pages: List<SettingsSear
         if (found.shortcuts.isNotEmpty()) Section(t("Verknüpfungen", "Shortcuts"), text) {
             for (h in found.shortcuts) key(h.pkg, h.id, h.serial) {
                 val img = shortcutIcon(h.pkg, h.id, h.serial, small)
+                val at = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
                 // Kleines App-Symbol unten rechts: man sieht gleich, zu welcher App die Verknüpfung gehört
                 val app = Apps.list.value.firstOrNull { it.pkg == h.pkg && it.serial == h.serial }
                 val appImg = app?.let { appIcon(it.pkg, it.cls, it.serial, badge) }
@@ -577,8 +581,9 @@ private fun SearchSections(query: String, found: Found, pages: List<SettingsSear
                         IconImage(i, IconSpec(36.dp, small))
                         if (appImg != null) Box(Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 3.dp)) { IconImage(appImg, IconSpec(18.dp, badge)) }
                     }
-                } }) {
-                    Apps.startShortcut(ctx, h.pkg, h.id, h.serial); state.closeDrawer(scope)
+                } }, onBounds = { at[0] = it }) {
+                    // Von der Zeile aus aufziehen wie Apps aus der Übersicht
+                    Apps.startShortcut(ctx, h.pkg, h.id, h.serial, at[0]?.toAndroidRect()); state.closeDrawer(scope)
                 }
             }
         }
@@ -642,9 +647,10 @@ private fun Section(title: String, text: Color, content: @Composable () -> Unit)
 private fun storeSearch(q: String) = Intent(Intent.ACTION_VIEW, ("market://search?q=" + Uri.encode(q) + "&c=apps").toUri())
 
 @Composable
-internal fun ExtraRow(icon: ImageVector, title: androidx.compose.ui.text.AnnotatedString, sub: String?, text: Color, initial: Char? = null, image: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+internal fun ExtraRow(icon: ImageVector, title: androidx.compose.ui.text.AnnotatedString, sub: String?, text: Color, initial: Char? = null, image: (@Composable () -> Unit)? = null, onBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().then(if (onBounds != null) Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) } else Modifier)
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (image != null) Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { image() }

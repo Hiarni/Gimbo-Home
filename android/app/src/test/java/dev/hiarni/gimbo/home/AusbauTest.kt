@@ -1593,7 +1593,7 @@ class AusbauTest {
         assertTrue(d.contains("Modifier.folderPlace(s, groupAt, 0f)"))
         assertTrue(d.contains("val inCols = folderColumns(sorted.size, s, full)"))
         assertTrue(d.contains("if (s.drawerLabels) Text(name, color = text, fontSize = 12.sp"))
-        assertTrue(d.contains("!s.badgeFolders) 0 else apps.map { Badges.key(it.pkg, it.serial) }"))
+        assertTrue(d.contains("s.badgeDrawer && s.badgeFolders") && d.contains("if (!on) 0 else apps.map { Badges.key(it.pkg, it.serial) }"))
         assertTrue(d.contains("val base = if (grid > 0f) grid * 100f / s.iconScale else spec.dp.value"))
         assertFalse(d.contains("FolderIcon(folder, kids, spec, 0)"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("val outer = Modifier.folderOuter(s, full, sheet, cols > 4)"))
@@ -1759,5 +1759,24 @@ class AusbauTest {
         assertTrue(src("SettingsActivity.kt").contains("seeded = true) to r.items, onboarded = cur.onboarded)"))
         assertTrue(src("Store.kt").contains("onboarded = onboarded)"))
         assertTrue(src("Import.kt").contains("while (Apps.list.value.isEmpty() && waited < 5000)"))
+    }
+
+    @Test fun blaetternProfilAnimationMarken() {
+        // 3 Seiten endlos: letzte → erste läuft gleichmäßig zurück, ohne Sprung in der Mitte
+        assertEquals(1f, wallX(2f, 3), 1e-4f)
+        assertEquals(0.5f, wallX(2.5f, 3), 1e-4f)
+        assertEquals(0.5f, wallX(-0.5f, 3), 1e-4f)
+        assertEquals(0f, wallX(0f, 3), 1e-4f)
+        assertEquals(0.5f, wallX(1f, 3), 1e-4f)
+        assertEquals(0.5f, wallX(0f, 1), 1e-4f)
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Apps.kt").contains("um.requestQuietModeEnabled(false, user)"))
+        val o = src("Overlays.kt")
+        assertTrue(o.contains("target!!.third, b.toAndroidRect())"))
+        assertTrue(o.contains("Apps.launch(ctx, p, cl, u, at[0]?.toAndroidRect())"))
+        assertTrue(src("Finder.kt").contains("Apps.startShortcut(ctx, h.pkg, h.id, h.serial, at[0]?.toAndroidRect())"))
+        val d = src("Drawer.kt")
+        assertFalse(d.contains("val counts = Badges.counts.value"))
+        assertEquals(2, Regex("derivedStateOf \\{ if \\(!?on\\)").findAll(d).count())
     }
 }

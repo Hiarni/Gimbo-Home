@@ -465,7 +465,13 @@ object Apps {
         try {
             la.startShortcut(pkg, id, bounds, reveal(ctx, bounds), user)
         } catch (e: Exception) {
-            toast(ctx, t("Verknüpfung nicht verfügbar", "Shortcut not available"))
+            // Arbeitsprofil pausiert: wie bei Arbeits-Apps anbieten, es einzuschalten (ab Android 9 darf das der Startbildschirm)
+            val paused = user != myUser && runCatching { um.isQuietModeEnabled(user) }.getOrDefault(false)
+            when {
+                paused && android.os.Build.VERSION.SDK_INT >= 28 && runCatching { um.requestQuietModeEnabled(false, user) }.isSuccess -> Unit
+                paused -> toast(ctx, t("Arbeitsprofil ist pausiert", "Work profile is paused"))
+                else -> toast(ctx, t("Verknüpfung nicht verfügbar", "Shortcut not available"))
+            }
         }
     }
 
