@@ -1016,7 +1016,10 @@ private fun Ghost(state: HomeState, items: List<Item>) {
                     val g = state.geo
                     iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, s.labels, s, density.density, g.width / density.density)
                 }
-                ItemFace(d.item, items, spec, label = false, modifier = Modifier.fillMaxSize())
+                // Stil und Marken wie an der Stelle, von der es kommt (Dock, Ordner): sonst wechselt das Symbol beim Ziehen sein Aussehen
+                androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides areaStyle(d.item, items, s)) {
+                    ItemFace(d.item, items, spec, label = false, modifier = Modifier.fillMaxSize(), badges = !d.item.inDock || s.badgeDock)
+                }
             }
         }
     }

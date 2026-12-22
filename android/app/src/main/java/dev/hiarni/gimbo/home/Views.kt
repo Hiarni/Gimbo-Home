@@ -257,6 +257,13 @@ fun ActionIcon(item: Item, spec: IconSpec) {
     }
 }
 
+/** Symbolstil des Bereichs, in dem [item] liegt, wie ihn Dock und Ordnerfenster setzen (für Kopien außerhalb: gezogenes Symbol, Bearbeiten). */
+fun areaStyle(item: Item, items: List<Item>, s: Settings = Store.settings.value): String = when {
+    item.inDock -> s.dockIcons
+    item.inFolder -> s.folderIcons.ifEmpty { if (items.firstOrNull { it.id == item.container }?.inDock == true) s.dockIcons else "" }
+    else -> ""
+}
+
 /** Symbol mit Beschriftung für App, Verknüpfung, Aktion oder Ordner. */
 @Composable
 fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modifier: Modifier = Modifier, style: TextStyle? = null, badges: Boolean = true) {

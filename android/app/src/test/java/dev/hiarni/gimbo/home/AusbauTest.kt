@@ -1596,4 +1596,21 @@ class AusbauTest {
         assertFalse(d.contains("FolderIcon(folder, kids, spec, 0)"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("val outer = folderOuter(s, full, sheet, cols > 4)"))
     }
+
+    /** Audit 1632c05, 3+9: gezogenes Symbol und Vorschau im Bearbeiten-Dialog im Stil ihres Bereichs (Dock, Ordner). */
+    @Test fun stilDesBereichs() {
+        val f = Item(1, Kind.FOLDER, DOCK, x = 0)
+        val inF = Item(2, Kind.APP, 1, pkg = "com.a", cls = "A")
+        val inDock = Item(3, Kind.APP, DOCK, x = 1, pkg = "com.b", cls = "B")
+        val home = Item(4, Kind.APP, DESKTOP, pkg = "com.c", cls = "C")
+        val all = listOf(f, inF, inDock, home)
+        val s = Settings(dockIcons = "gimbo:mono")
+        assertEquals("gimbo:mono", areaStyle(inDock, all, s))
+        assertEquals("gimbo:mono", areaStyle(inF, all, s))
+        assertEquals("", areaStyle(home, all, s))
+        assertEquals("gimbo:pastel", areaStyle(inF, all, s.copy(folderIcons = "gimbo:pastel")))
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Home.kt").contains("LocalIconStyle provides areaStyle(d.item, items, s)"))
+        assertTrue(src("Editing.kt").contains("Icons.previewWith(IconStyle.resolve(area, s.iconPack)"))
+    }
 }

@@ -222,16 +222,20 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Vorschau im Stil des Bereichs (Dock, Ordner), wie das Symbol dort aussieht
+                        val area = item?.let { areaStyle(it, Store.items.value, s) }.orEmpty()
+                        androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides area) {
                         when {
                             group != null -> groupFolder(group, groupApps, icon).let { (f, kids) -> FolderIcon(f, kids, spec, 0) }
                             folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
                             icon != null -> IconImage(customIcon(icon, px), spec)
                             // Eben „Standard-Symbol“ gewählt, gespeichert ist aber ein eigenes: das Symbol ohne das eigene zeigen
                             app != null && s.icons[app.key] != null -> IconImage(androidx.compose.runtime.produceState<Icon?>(null, app.key) {
-                                value = Icons.previewWith(s.iconPack, app.pkg, app.cls, app.serial, px) }.value, spec)
-                            app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px)) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
+                                value = Icons.previewWith(IconStyle.resolve(area, s.iconPack), app.pkg, app.cls, app.serial, px) }.value, spec)
+                            app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px, area.ifEmpty { null })) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
                             item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
                             item != null -> IconImage(shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px), spec)
+                        }
                         }
                         OutlinedTextField(name, { name = it.take(if (group != null) 30 else 40) }, singleLine = true, enabled = renamable, label = { Text(t("Name", "Name")) },
                             modifier = Modifier.padding(start = 14.dp))
