@@ -881,4 +881,9 @@ class AusbauTest {
         assertFalse(store.contains("leftover?.first"))
         assertTrue(src("Widgets.kt").contains("if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) }"))
     }
+
+    /** Geänderte Darstellung (Abzeichen bei eigenem Symbol) löst die alten Bilder auf der Platte ab. */
+    @Test fun symbolBilderNeu() {
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText().contains("private const val RENDER = 4"))
+    }
 }
