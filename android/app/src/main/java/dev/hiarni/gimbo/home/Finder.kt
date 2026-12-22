@@ -480,7 +480,8 @@ fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.co
     val own = remember(query, s.searchOwn, only) { if (s.searchOwn && wants(SearchScope.SETTINGS)) OwnSettingsSearch.find(query, if (many) 8 else 2) else emptyList() }
     val density = androidx.compose.ui.platform.LocalDensity.current
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
-    val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles) {
+    // Auch Ausblenden und Schützen gehören dazu: sonst blieben Verknüpfungen einer eben geschützten App stehen
+    val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles, s.hidden, s.protectHidden, s.searchHidden) {
         // Anderer Filter: alte Abschnitte gleich weg, nicht erst nach der neuen Suche
         if (value.scope != only) value = Found(scope = only)
         delay(150) // erst wenn das Tippen kurz ruht

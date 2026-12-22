@@ -227,10 +227,11 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val all = Apps.list.value
     val usage = Usage.data.value
     var tab by remember { mutableStateOf("") }
-    val hasWork = remember(all) { all.any { it.user != Apps.myUser } }
+    // Reiter nur mit mindestens einer App, die darin auch erscheint (sonst verriete ein leerer Reiter eine geschützte Gruppe)
+    val hasWork = remember(all, s.hidden) { all.any { it.user != Apps.myUser && it.key !in s.hidden } }
     val folders = s.drawerGroups == "folders" && s.drawerStyle != "pages"
     val groups = remember(all, s.groups, s.drawerAutoGroups, s.hidden) { drawerGroups(all, s) }
-    val groupTabs = if (folders) emptyList() else groups
+    val groupTabs = if (folders) emptyList() else groups.filter { (_, keys) -> all.any { it.key in keys && (it.key !in s.hidden || !s.protectHidden) } }
     val tabs = buildList { if (groupTabs.isNotEmpty() || hasWork) { add("" to t("Alle", "All")); groupTabs.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")) } }
     var openGroup by remember { mutableStateOf<String?>(null) }
     // Zurück schließt zuerst einen offenen Ordner, erst dann die App-Übersicht

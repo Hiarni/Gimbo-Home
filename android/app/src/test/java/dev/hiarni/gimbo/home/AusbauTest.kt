@@ -861,4 +861,14 @@ class AusbauTest {
         assertEquals(0.4f, pageShift(0.4f), 0f)
         assertEquals(-0.7f, pageShift(-0.7f), 0f)
     }
+
+    /** Ordnerwahl verlangt Entsperren, offene Suche folgt dem Schutz, leere Reiter verschwinden. */
+    @Test fun schutzAuchOrdnerSucheReiter() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("SettingsActivity.kt").contains("if (s.protectHidden) pickFolder() else folder.launch(null)"))
+        assertTrue(src("Finder.kt").contains("s.searchFiles, s.hidden, s.protectHidden, s.searchHidden)"))
+        val drawer = src("Drawer.kt")
+        assertTrue(drawer.contains("it.user != Apps.myUser && it.key !in s.hidden"))
+        assertTrue(drawer.contains("groups.filter { (_, keys) -> all.any { it.key in keys"))
+    }
 }

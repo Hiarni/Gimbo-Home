@@ -1577,12 +1577,16 @@ private fun BackupPage() {
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { foreign = null }) },
         )
     }
+    // Die Ordner-Sicherung enthält die Liste ausgeblendeter Apps wie „Sicherung speichern“: bei geschützter Liste erst entsperren
+    val pickFolder = rememberUnlock { folder.launch(null) }
     Group(t("Automatisch", "Automatic")) {
         Toggle(t("Tägliche Sicherung", "Daily backup"), t("Hebt den Stand der letzten 7 Tage auf", "Keeps the state of the last 7 days"), s.autoBackup) { v -> set { it.copy(autoBackup = v) } }
         if (s.autoBackup) {
             Nav(Ic.Folder, t("Zusätzlich in einen Ordner", "Also to a folder"),
                 if (s.backupFolder.isEmpty()) t("Übersteht auch eine Neuinstallation", "Survives a reinstall too")
-                else Uri.parse(s.backupFolder).lastPathSegment?.substringAfterLast(':')?.ifEmpty { null } ?: t("Ordner gewählt", "Folder chosen")) { folder.launch(null) }
+                else Uri.parse(s.backupFolder).lastPathSegment?.substringAfterLast(':')?.ifEmpty { null } ?: t("Ordner gewählt", "Folder chosen")) {
+                if (s.protectHidden) pickFolder() else folder.launch(null)
+            }
             Store.folderError.value?.let { Note(t("Ordner nicht beschreibbar: $it", "Folder not writable: $it")) }
             if (s.backupFolder.isNotEmpty()) Nav(Ic.Close, t("Ordner nicht mehr benutzen", "Stop using the folder")) {
                 runCatching { ctx.contentResolver.releasePersistableUriPermission(Uri.parse(s.backupFolder), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
