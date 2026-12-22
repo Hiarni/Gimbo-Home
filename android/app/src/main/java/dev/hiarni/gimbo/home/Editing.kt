@@ -79,7 +79,8 @@ fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatchi
     (cr.openInputStream(uri) ?: return null).use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
-    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 192) sample *= 2
+    // Auch die lange Seite begrenzen: ein Streifen von 300 × 40.000 Pixeln würde sonst voll gelesen
+    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 192 || maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
     val src = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
     val turn = runCatching {
         when (cr.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }) {
@@ -224,7 +225,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                             item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
                             item != null -> IconImage(shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px), spec)
                         }
-                        OutlinedTextField(name, { name = it.take(40) }, singleLine = true, enabled = renamable, label = { Text(t("Name", "Name")) },
+                        OutlinedTextField(name, { name = it.take(if (group != null) 30 else 40) }, singleLine = true, enabled = renamable, label = { Text(t("Name", "Name")) },
                             modifier = Modifier.padding(start = 14.dp))
                     }
                     if (folder) {

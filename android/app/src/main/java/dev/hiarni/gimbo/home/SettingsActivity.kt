@@ -362,12 +362,12 @@ private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, for
 }
 
 @Composable
-private fun Choice(title: String, value: String, options: List<Pair<String, String>>, extra: (@Composable (close: () -> Unit) -> Unit)? = null, onChange: (String) -> Unit) {
+private fun Choice(title: String, value: String, options: List<Pair<String, String>>, extra: (@Composable (close: () -> Unit) -> Unit)? = null, missing: String? = null, onChange: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = c.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Text(options.firstOrNull { it.first == value }?.second ?: Actions.label(value), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(options.firstOrNull { it.first == value }?.second ?: missing ?: Actions.label(value), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
     if (open) GimboDialog(
         onDismissRequest = { open = false },
@@ -416,7 +416,11 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
         Nav(Ic.Dock, title("dock"), if (s.dock) label(DOCK_NAMES, s.dockStyle) + " · " + t("${s.dockCapacity} Plätze", "${s.dockCapacity} slots") else t("Aus", "Off")) { go("dock") }
         Nav(Ic.Apps, title("drawer"), label(DRAWER_NAMES, s.drawerStyle) + " · " + label(SORT_NAMES, s.drawerSort)) { go("drawer") }
         Nav(Ic.Folder, title("folders"), label(FOLDER_NAMES, s.folderStyle) + " · " + label(FOLDER_OPEN_NAMES, s.folderOpen)) { go("folders") }
-        Nav(Ic.Palette, title("icons"), styleLabel(s.iconPack)) { go("icons") }
+        // Deinstalliertes oder von einem anderen Gerät mitgebrachtes Paket: es gelten die Original-Symbole
+        val packGone = androidx.compose.runtime.produceState(false, s.iconPack, tick) {
+            value = s.iconPack.isNotEmpty() && !IconStyle.builtIn(s.iconPack) && withContext(Dispatchers.IO) { runCatching { ctx.packageManager.getPackageInfo(s.iconPack, 0) }.isFailure }
+        }.value
+        Nav(Ic.Palette, title("icons"), if (packGone) t("Original (Paket fehlt)", "Original (pack missing)") else styleLabel(s.iconPack)) { go("icons") }
         Nav(Ic.Gesture, title("gestures"), Actions.label(s.swipeUp) + " · " + Actions.label(s.doubleTap)) { go("gestures") }
         Nav(Ic.Bell, title("badges"), badgeLabel(s.badges) + if (s.badges != "off") " · " + label(BADGE_COLOR_NAMES, s.badgeColor) else "") { go("badges") }
         Nav(Ic.Wallpaper, title("wallpaper"), if (s.dim > 0) t("Abgedunkelt ${s.dim} %", "Dimmed ${s.dim} %") else t("Bild, Abdunkeln, Verläufe", "Image, dim, shades")) { go("wallpaper") }
@@ -886,9 +890,15 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             s.searchHidden && !s.protectHidden) { v -> if (!s.protectHidden) set { it.copy(searchHidden = v) } }
         Toggle(t("App-Verknüpfungen", "App shortcuts"), t("Etwa „Neuer privater Tab“ oder angeheftete Webseiten", "E.g. “New private tab” or pinned web pages"), s.searchShortcuts) { v -> set { it.copy(searchShortcuts = v) } }
         Toggle(t("Ordner", "Folders"), t("Ordner des Startbildschirms nach Namen", "Home screen folders by name"), s.searchFolders) { v -> set { it.copy(searchFolders = v) } }
+        // Zweimal abgelehnt: Android fragt nicht mehr und antwortet sofort; dann die App-Info, wo es sich erlauben lässt
+        val asked = remember { longArrayOf(0L) }
+        fun denied(msg: String) {
+            if (System.currentTimeMillis() - asked[0] < 700) Actions.open(ctx, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+            Apps.toast(ctx, msg)
+        }
         val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) set { it.copy(searchContacts = true) }
-            else Apps.toast(ctx, t("Zugriff auf Kontakte unter App-Info › Berechtigungen erlauben", "Allow contacts under App info › Permissions"))
+            else denied(t("Zugriff auf Kontakte unter App-Info › Berechtigungen erlauben", "Allow contacts under App info › Permissions"))
         }
         // Systemabfragen im Hintergrund; bis zur Antwort kein „Zugriff fehlt“
         val contactsOk = androidx.compose.runtime.produceState(true, tick) { value = withContext(Dispatchers.IO) { ContactSearch.allowed(ctx) } }.value
@@ -897,12 +907,12 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
             else t("Braucht Zugriff auf Kontakte; nichts verlässt das Gerät", "Needs contacts access; nothing leaves the device"),
             s.searchContacts) { v ->
             if (!v) set { it.copy(searchContacts = false) }
-            else if (ContactSearch.allowed(ctx)) set { it.copy(searchContacts = true) } else contacts.launch(android.Manifest.permission.READ_CONTACTS)
+            else if (ContactSearch.allowed(ctx)) set { it.copy(searchContacts = true) } else { asked[0] = System.currentTimeMillis(); contacts.launch(android.Manifest.permission.READ_CONTACTS) }
         }
         val filesOk = androidx.compose.runtime.produceState(true, tick) { value = withContext(Dispatchers.IO) { FileSearch.allowed(ctx) } }.value
         val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) set { it.copy(searchFiles = true) }
-            else Apps.toast(ctx, t("Zugriff auf Speicher unter App-Info › Berechtigungen erlauben", "Allow storage under App info › Permissions"))
+            else denied(t("Zugriff auf Speicher unter App-Info › Berechtigungen erlauben", "Allow storage under App info › Permissions"))
         }
         Toggle(t("Dateien", "Files"),
             if (s.searchFiles && !filesOk) t("Zugriff fehlt: zweimal antippen und „Zugriff auf alle Dateien“ erlauben", "Access missing: tap twice and allow “All files access”")
@@ -916,7 +926,7 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
                     set { it.copy(searchFiles = true) }
                     if (!Actions.open(ctx, FileSearch.settingsIntent(ctx))) Actions.open(ctx, Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
                 }
-                else -> storage.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                else -> { asked[0] = System.currentTimeMillis(); storage.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) }
             }
         }
         Toggle(t("Einstellungen von Gimbo Home", "Gimbo Home settings"), t("Etwa „Dock“ oder „Gesten“ direkt öffnen", "Open e.g. “Dock” or “Gestures” directly"), s.searchOwn) { v -> set { it.copy(searchOwn = v) } }
@@ -1125,8 +1135,10 @@ private fun IconsPage(tick: Int) {
             for (k in IconStyle.ALL) add(k to styleLabel(k))
             packs?.let { addAll(it) }
         }
-        Choice(t("Symbolstil im Dock", "Icon style in the dock"), s.dockIcons, area) { v -> set { it.copy(dockIcons = v) } }
-        Choice(t("Symbolstil in Ordnern", "Icon style in folders"), s.folderIcons, area) { v -> set { it.copy(folderIcons = v) } }
+        // Paket nicht (mehr) installiert: Original; während die Pakete noch laden, nichts statt des Paketnamens
+        val missing = if (packs == null) "" else t("Original (Paket fehlt)", "Original (pack missing)")
+        if (s.dock) Choice(t("Symbolstil im Dock", "Icon style in the dock"), s.dockIcons, area, missing = missing) { v -> set { it.copy(dockIcons = v) } }
+        Choice(t("Symbolstil in Ordnern", "Icon style in folders"), s.folderIcons, area, missing = missing) { v -> set { it.copy(folderIcons = v) } }
     }
     Group(t("Icon-Pakete", "Icon packs")) {
         val list = packs
@@ -1150,13 +1162,13 @@ private fun IconsPage(tick: Int) {
             set { it.copy(iconScale = v, dockIconScale = v, folderIconScale = v, drawerIconScale = v) }
         }
         Steps(t("Startbildschirm", "Home screen"), s.iconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(iconScale = v) } }
-        Steps(t("Dock", "Dock"), s.dockIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(dockIconScale = v) } }
+        if (s.dock) Steps(t("Dock", "Dock"), s.dockIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(dockIconScale = v) } }
         Steps(t("Ordner", "Folders"), s.folderIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(folderIconScale = v) } }
         Steps(t("App-Übersicht", "App drawer"), s.drawerIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(drawerIconScale = v) } }
     }
     Group(t("Namen", "Labels")) {
         Toggle(t("Startbildschirm", "Home screen"), value = s.labels) { v -> set { it.copy(labels = v) } }
-        Toggle(t("Dock", "Dock"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
+        if (s.dock) Toggle(t("Dock", "Dock"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
         Toggle(t("Ordner", "Folders"), value = s.folderLabels) { v -> set { it.copy(folderLabels = v) } }
         Toggle(t("App-Übersicht", "App drawer"), t("In der Liste stehen die Namen immer da", "The list view always shows names"), s.drawerLabels) { v -> set { it.copy(drawerLabels = v) } }
     }
@@ -1402,7 +1414,7 @@ private fun BadgesPage(tick: Int) {
         }
     }
     if (s.badges != "off") Group(t("Wo", "Where")) {
-        Toggle(t("Im Dock", "In the dock"), value = s.badgeDock) { v -> set { it.copy(badgeDock = v) } }
+        if (s.dock) Toggle(t("Im Dock", "In the dock"), value = s.badgeDock) { v -> set { it.copy(badgeDock = v) } }
         Toggle(t("In der App-Übersicht", "In the drawer"), value = s.badgeDrawer) { v -> set { it.copy(badgeDrawer = v) } }
         Toggle(t("An Ordnern", "On folders"), t("Summe der Apps im Ordner", "Sum of the apps inside"), s.badgeFolders) { v -> set { it.copy(badgeFolders = v) } }
     }

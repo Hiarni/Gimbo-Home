@@ -1215,4 +1215,21 @@ class AusbauTest {
         assertTrue(d.contains("if (i / cols in visible || k == dragKey)"))
         assertFalse(d.contains("sortedBy { if (it.first == '#') ' ' else it.first }"))
     }
+
+    /** Einstellungen: fehlendes Icon-Paket benannt, Dock-Optionen nur mit Dock, abgelehnter Zugriff führt zur App-Info; Bearbeiten: Bild und Gruppenname begrenzt. */
+    @Test fun einstellungenUndBearbeitenGrenzen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val st = src("SettingsActivity.kt")
+        assertTrue(st.contains("?: missing ?: Actions.label(value)"))
+        assertTrue(st.contains("if (packGone) t(\"Original (Paket fehlt)\""))
+        assertTrue(st.contains("if (s.dock) Choice(t(\"Symbolstil im Dock\""))
+        assertTrue(st.contains("if (s.dock) Steps(t(\"Dock\", \"Dock\"), s.dockIconScale"))
+        assertTrue(st.contains("if (s.dock) Toggle(t(\"Dock\", \"Dock\"), value = s.dockLabels)"))
+        assertTrue(st.contains("if (s.dock) Toggle(t(\"Im Dock\", \"In the dock\"), value = s.badgeDock)"))
+        assertTrue(st.contains("else denied(t(\"Zugriff auf Kontakte"))
+        assertTrue(st.contains("else denied(t(\"Zugriff auf Speicher"))
+        val ed = src("Editing.kt")
+        assertTrue(ed.contains("maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048"))
+        assertTrue(ed.contains("name = it.take(if (group != null) 30 else 40)"))
+    }
 }
