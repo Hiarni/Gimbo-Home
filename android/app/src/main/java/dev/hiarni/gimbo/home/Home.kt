@@ -372,7 +372,7 @@ fun HomeScreen(state: HomeState) {
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             val barPad = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth(s.searchWidth / 100f)
-            if (s.searchBar == "top") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            if (s.searchBar == "top") ResizeGuard(state) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 8.dp)) }
             BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = (6 + s.marginX).dp, vertical = (4 + s.marginY).dp)
                     .onGloballyPositioned { state.geo.grid = it.boundsInRoot() },
@@ -432,11 +432,11 @@ fun HomeScreen(state: HomeState) {
             // erscheinen soll sie dafür nicht (bei einer Seite änderte sich sonst mitten im Ziehen die Rasterhöhe)
             if (pages > 1) PageIndicator(s.indicator, if (loop) pages else pager.pageCount, pager, loop)
             // Über dem Dock: zwischen Seitenanzeige und Dock; steht das Dock quer an der Seite, unten wie „unter dem Dock“
-            if (s.searchBar == "dock") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = if (s.dock && !side) 4.dp else 8.dp))
-            if (s.dock && !side) Dock(state, items, scope, dockPager, side = false)
-            if (s.searchBar == "bottom") SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            if (s.searchBar == "dock") ResizeGuard(state) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = if (s.dock && !side) 4.dp else 8.dp)) }
+            if (s.dock && !side) ResizeGuard(state) { Dock(state, items, scope, dockPager, side = false) }
+            if (s.searchBar == "bottom") ResizeGuard(state) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) }
         }
-        if (side) Dock(state, items, scope, dockPager, side = true)
+        if (side) ResizeGuard(state) { Dock(state, items, scope, dockPager, side = true) }
         }
 
         DropBar(state)
@@ -508,11 +508,18 @@ private fun Cell(
         val shown = stack[idx]
         if (s.stackAuto > 0 && item.page == state.page) {
             val lifecycle = (ctx as? androidx.activity.ComponentActivity)?.lifecycle
-            LaunchedEffect(item.id, stack.size, s.stackAuto, lifecycle) {
+            // idx: nach jedem Wechsel (auch Antippen der Punkte) beginnt die Wartezeit neu
+            LaunchedEffect(item.id, stack.size, s.stackAuto, lifecycle, idx) {
                 // Nur solange der Startbildschirm sichtbar ist (sonst kein Wecken im Hintergrund)
                 lifecycle?.let { lc -> lc.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    val period = s.stackAuto * 1000L
+                    var wait = period
                     while (true) {
-                        delay(s.stackAuto * 1000L)
+                        delay(wait)
+                        // Eben ein Widget berührt (Liste gescrollt, gedrückt): erst eine volle Runde danach weiter, nie unter dem Finger
+                        wait = period - (android.os.SystemClock.uptimeMillis() - Widgets.touchedAt)
+                        if (wait > 0) continue
+                        wait = period
                         if (state.drag == null && state.menu == null) state.stackIndex[item.id] = ((state.stackIndex[item.id] ?: 0) + 1) % stack.size
                     }
                 } }
@@ -1113,10 +1120,24 @@ fun itemAt(state: HomeState, p: Offset): Item? {
     return Layout.at(items, state.page, ((p.x - g.grid.left) / g.cellW).toInt(), ((p.y - g.grid.top) / g.cellH).toInt())
 }
 
+/**
+ * Während „Größe ändern“: Dock und Suchleisten liegen außerhalb des Rasters, wo der Rahmen Tipps abfängt.
+ * Ein Tipp dort schließt den Rahmen, statt eine App zu starten oder ein Menü über dem Rahmen zu öffnen.
+ */
+@Composable
+private fun ResizeGuard(state: HomeState, content: @Composable () -> Unit) {
+    Box {
+        content()
+        if (state.resize != null) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { state.resize = null } })
+    }
+}
+
 /** Wischen nach oben/unten und zwei Finger; was Seitenwechsel, Symbole oder Widgets verbrauchen, bleibt bei ihnen. Die Schublade folgt dem Finger. */
 private fun Modifier.homeGestures(state: HomeState, scope: CoroutineScope, ctx: Context): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        // Fährt die Übersicht gerade zu: sofort zu, die neue Geste gilt (sonst ginge ein schnelles Wischen danach verloren)
+        state.stopClosing()
         if (state.busy) return@awaitEachGesture
         val s = Store.settings.value
         val slop = viewConfiguration.touchSlop

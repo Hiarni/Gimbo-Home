@@ -2235,4 +2235,19 @@ class AusbauTest {
         // Geborgte Symbole direkt an Elementen frischen sich nach dem Update ihres Pakets auf
         assertTrue(src("Icons.kt").contains("val onItems = Store.items.value.any { borrowed(it.icon) }"))
     }
+
+    @Test fun stapelWischenUndGroesseRahmen() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val home = src("Home.kt")
+        // Stapel: neue Wartezeit nach jedem Wechsel, nicht unter dem Finger
+        assertTrue(home.contains("LaunchedEffect(item.id, stack.size, s.stackAuto, lifecycle, idx)"))
+        assertTrue(home.contains("wait = period - (android.os.SystemClock.uptimeMillis() - Widgets.touchedAt)"))
+        assertTrue(src("Widgets.kt").contains("touchedAt = ev.eventTime"))
+        // Schublade fährt zu: die nächste Geste gilt
+        val g = home.substringAfter("private fun Modifier.homeGestures")
+        assertTrue(g.indexOf("state.stopClosing()") in 0 until g.indexOf("if (state.busy) return@awaitEachGesture"))
+        assertTrue(src("HomeState.kt").contains("closing = target == 0f"))
+        // Größe ändern: Dock und Suchleisten bedienen nichts, ein Tipp schließt den Rahmen
+        assertEquals(5, Regex("ResizeGuard\\(state\\) \\{ (SearchBar|Dock)\\(").findAll(home).count())
+    }
 }

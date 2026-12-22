@@ -55,6 +55,9 @@ object Widgets {
     /** Zeit des letzten Aufsetzens auf einer scrollbaren Liste in einem Widget: dann scrollt die Liste statt der Wischgeste. */
     @Volatile var scrollDownAt = -1L
 
+    /** Letzte Berührung eines Widgets (Uhrzeit seit Start): ein Stapel schaltet nicht weiter, solange man ihn bedient. */
+    @Volatile var touchedAt = -1L
+
     /** Steigt, wenn alle Widgets neu aufgebaut werden müssen (Hell/Dunkel, Sprache, Dichte, Drehen). */
     val generation = androidx.compose.runtime.mutableIntStateOf(0)
 
@@ -130,11 +133,12 @@ object Widgets {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY; downAt = ev.downTime; pressed = false; dragging = false
+                    touchedAt = ev.eventTime
                     scrollDownAt = if (scrollsAt(this, ev.x, ev.y)) ev.eventTime else -1L
                     removeCallbacks(longPress)
                     postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
-                MotionEvent.ACTION_MOVE -> if (!pressed && hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress)
+                MotionEvent.ACTION_MOVE -> { touchedAt = ev.eventTime; if (!pressed && hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress) }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(longPress)
             }
             return pressed

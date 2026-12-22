@@ -166,14 +166,27 @@ class HomeState {
     /** Schublade zu Ende auf- oder zuschieben, mit Schwung aus [velocity] (px/s, negativ = nach oben). */
     fun settle(scope: CoroutineScope, target: Float, velocity: Float = 0f) {
         anim?.cancel()
+        closing = target == 0f
         anim = scope.launch {
             val a = Animatable(drawer)
             a.animateTo(target, spring(dampingRatio = 1f, stiffness = 600f), initialVelocity = -velocity / geo.height) { drawer = value }
+            closing = false
             if (target == 0f) query = ""
         }
     }
 
+    /** Fährt die Schublade gerade zu: gleich ganz zu (eine neue Geste auf dem Startbildschirm beginnt). */
+    private var closing = false
+    fun stopClosing() {
+        if (!closing) return
+        anim?.cancel()
+        closing = false
+        drawer = 0f
+        query = ""
+    }
+
     fun dragDrawer(dy: Float) {
+        closing = false
         anim?.cancel()
         drawer = (drawer - dy / geo.height).coerceIn(0f, 1f)
     }
