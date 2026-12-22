@@ -53,6 +53,8 @@ class PinActivity : ComponentActivity() {
         val s = Store.settings.value
         if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
             val info = req.shortcutInfo ?: return true
+            // Längere IDs kürzt das Speichern: nach einem Neustart fände die Verknüpfung ihr Ziel nicht mehr
+            if (info.id.length > Layout.MAX_SHORTCUT_ID) { Apps.toast(this, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added")); return true }
             if (!runCatching { req.accept() }.getOrDefault(false)) return true
             Store.edit { list ->
                 val (pg, x, y) = Layout.firstFree(list, s.unit, s.unit, s.grid)

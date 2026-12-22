@@ -86,6 +86,18 @@ object Layout {
     // Widget-Stapel: Basis auf dem Startbildschirm (Platz, Größe, Rand) plus Widgets mit container = ID der Basis,
     // [x] = Reihenfolge; sichtbar ist jeweils eins.
     const val MAX_STACK = 8
+    /** Längste Verknüpfungs-ID, die gespeichert wird (fromJson kürzt darauf; längere nimmt das Anheften nicht an). */
+    const val MAX_SHORTCUT_ID = 512
+
+    /**
+     * App-Einträge eines Pakets, deren Aktivität es nicht mehr gibt, auf die erste verbliebene umstellen.
+     * Ohne verbliebene (deinstalliert, Profil pausiert) bleibt alles, wie es ist.
+     */
+    fun retarget(items: List<Item>, pkg: String, user: Long, now: List<String>): List<Item> {
+        val to = now.firstOrNull() ?: return items
+        if (items.none { it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now }) return items
+        return items.map { if (it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now) it.copy(cls = to) else it }
+    }
 
     /** Alle Widgets eines Stapels, die Basis zuerst. */
     fun stack(items: List<Item>, baseId: Long): List<Item> {
@@ -397,7 +409,7 @@ object Layout {
                 w = o.optInt("w", 1).coerceIn(1, 24), h = o.optInt("h", 1).coerceIn(1, 24),
                 pkg = o.optString("pkg").take(256), cls = o.optString("cls").take(512), user = o.optLong("u", 0),
                 label = if (o.has("label")) o.optString("label").take(100) else null,
-                shortcut = if (o.has("sc")) o.optString("sc").take(512) else null,
+                shortcut = if (o.has("sc")) o.optString("sc").take(Layout.MAX_SHORTCUT_ID) else null,
                 widget = o.optInt("wid", -1).takeIf { w -> w >= 0 && wids.add(w) } ?: -1,
                 icon = o.optString("icon").takeIf { v -> (kind == Kind.FOLDER && COLOR.matches(v)) || CustomIcon.valid(v) },
                 swipe = o.optString("swipe").takeIf { v -> validSwipe(v, kind) },

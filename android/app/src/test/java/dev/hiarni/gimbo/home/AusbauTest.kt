@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -1186,5 +1187,22 @@ class AusbauTest {
         val pin = src("PinActivity.kt")
         assertTrue(pin.contains("override fun onDestroy()"))
         assertTrue(pin.contains("if (Widgets.pinId() != id) return finish()"))
+    }
+
+    /** Neue Start-Aktivität: Einträge folgen ihr; lange Verknüpfungs-IDs werden abgelehnt; App-Starts werden beim Verlassen gespeichert. */
+    @Test fun startAktivitaetUndStarts() {
+        val items = listOf(
+            Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "p", cls = "p.Old", user = 0),
+            Item(2, Kind.APP, DESKTOP, 0, 1, 0, pkg = "p", cls = "p.Other", user = 0),
+            Item(3, Kind.APP, DESKTOP, 0, 2, 0, pkg = "p", cls = "p.Old", user = 10),
+        )
+        val out = Layout.retarget(items, "p", 0, listOf("p.New", "p.Other"))
+        assertEquals("p.New", out[0].cls)
+        assertEquals("p.Other", out[1].cls)
+        assertEquals("p.Old", out[2].cls) // anderes Profil
+        assertSame(items, Layout.retarget(items, "p", 0, emptyList()))
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        assertTrue(src("PinActivity.kt").contains("info.id.length > Layout.MAX_SHORTCUT_ID"))
+        assertTrue(src("HomeActivity.kt").contains("Store.flush()\n        Usage.flush()"))
     }
 }

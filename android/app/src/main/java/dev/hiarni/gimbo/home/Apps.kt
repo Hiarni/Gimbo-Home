@@ -120,9 +120,16 @@ object Apps {
         }
     }
 
+    /** Neue Start-Aktivität (Symbolwechsel per Alias, umbenannt im Update): Einträge zeigen auf die neue statt leer zu bleiben. */
+    private fun retarget(pkg: String, user: UserHandle, new: List<AppInfo>) {
+        val serial = serial(user)
+        Store.edit { Layout.retarget(it, pkg, serial, new.filter { a -> a.pkg == pkg && a.serial == serial }.map { a -> a.cls }) }
+    }
+
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageAdded(pkg: String, user: UserHandle) = reload { old, new ->
             Icons.forget(pkg)
+            retarget(pkg, user, new)
             if (!Store.settings.value.autoAdd || user != myUser) return@reload
             // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
             // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
@@ -159,7 +166,7 @@ object Apps {
             freeRemovedWidgets(before)
         }
 
-        override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, _ -> Icons.forget(pkg) }
+        override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, new -> Icons.forget(pkg); retarget(pkg, user, new) }
         override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = reload { _, _ -> pkgs.forEach(Icons::forget) }
@@ -281,7 +288,9 @@ object Usage {
     /** Schlüssel zu (Anzahl, zuletzt in ms). */
     val data = mutableStateOf<Map<String, Pair<Int, Long>>>(emptyMap())
     private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    @Volatile private var dirty = false
     private val save = Runnable {
+        dirty = false
         val snap = data.value
         kotlin.concurrent.thread(name = "gimbo-usage") {
             val o = org.json.JSONObject()
@@ -315,13 +324,22 @@ object Usage {
         if (gone.isEmpty()) return
         data.value = data.value - gone.toSet()
         main.removeCallbacks(save)
+        dirty = true
         main.postDelayed(save, 3000)
+    }
+
+    /** Sofort speichern, was noch wartet: beim Verlassen kann Android den Prozess beenden, bevor die 3 s um sind. */
+    fun flush() {
+        if (!dirty) return
+        main.removeCallbacks(save)
+        save.run()
     }
 
     fun record(key: String) {
         val cur = data.value[key]
         data.value = data.value + (key to ((cur?.first ?: 0) + 1 to System.currentTimeMillis()))
         main.removeCallbacks(save)
+        dirty = true
         main.postDelayed(save, 3000)
     }
 
