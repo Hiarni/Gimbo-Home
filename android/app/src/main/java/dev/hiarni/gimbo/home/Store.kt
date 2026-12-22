@@ -298,6 +298,10 @@ object Store {
 
     private fun prefs() = app.getSharedPreferences("home", Context.MODE_PRIVATE)
 
+    /** Apps, die eine geladene Sicherung kannte, die aber nicht installiert waren ([Apps.markRestored]). */
+    @Synchronized fun restoredApps(): Set<String> = runCatching { prefs().getStringSet("restoredApps", null)?.toSet() }.getOrNull().orEmpty()
+    @Synchronized fun setRestoredApps(keys: Set<String>) { prefs().edit().putStringSet("restoredApps", HashSet(keys)).apply() }
+
     /** Widgets der Stände vor Umzug/Laden bleiben bei Android verbunden, solange der Stand da ist: Zurücknehmen bringt sie samt Einrichtung zurück. */
     @Synchronized fun heldWidgets(): Set<Int> {
         val o = runCatching { JSONObject(prefs().getString("heldWidgets", null) ?: "{}") }.getOrDefault(JSONObject())

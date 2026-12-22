@@ -179,10 +179,13 @@ object Apps {
         // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
         // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
         // Ausgeblendete bleiben weg, auch nach einer Neuinstallation (der Schlüssel bleibt ausgeblendet): sonst stünde eine geschützte offen da.
-        // Ebenso Apps, die die Einstellungen schon kennen (eigener Name, Gruppe, Reihenfolge …, etwa aus einer Sicherung):
-        // die hatten auf dem alten Handy auch keinen Platz auf dem Startbildschirm
-        val known = Store.settings.value.appKeys()
-        val added = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded).filterNot { it.key in known }
+        // Ebenso Apps, die eine geladene Sicherung kannte, die aber fehlten (eigener Name, Gruppe …): die hatten auf dem alten Handy
+        // keinen Platz auf dem Startbildschirm. Nur einmal: deinstalliert und neu installiert zählt sie wieder als neu
+        val hidden = Store.settings.value.hidden
+        val restored = Store.restoredApps()
+        val fresh = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded)
+        if (fresh.any { it.key in restored }) Store.setRestoredApps(restored - fresh.mapTo(HashSet()) { it.key })
+        val added = fresh.filterNot { it.key in hidden || it.key in restored }
         autoAdded += added.map { it.key }
         if (added.isEmpty()) return
         Store.edit { items ->
@@ -196,6 +199,12 @@ object Apps {
             }
             out
         }
+    }
+
+    /** Nach dem Laden einer Sicherung (Hauptthread): Apps, die sie kennt, die hier aber fehlen, kommen beim Installieren nicht auf den Startbildschirm. */
+    fun markRestored() {
+        val installed = list.value.mapTo(HashSet()) { it.key }
+        Store.setRestoredApps(restoredMissing(Store.settings.value.appKeys(), installed))
     }
 
     /** Paket ist weg (deinstalliert oder deaktiviert): Einträge, Reihenfolge und Zähler aufräumen. Nur im Hauptthread. */
@@ -599,3 +608,7 @@ internal fun catchUpPackages(before: Set<String>, now: Set<String>, me: Long): P
 /** Zwei Sätze angehefteter Verknüpfungen je Paket und Profil vereinen. */
 internal fun mergePins(a: Map<Pair<String, Long>, Set<String>>, b: Map<Pair<String, Long>, Set<String>>): Map<Pair<String, Long>, Set<String>> =
     if (b.isEmpty()) a else (a.keys + b.keys).associateWith { a[it].orEmpty() + b[it].orEmpty() }
+
+/** App-Schlüssel (Paket/Klasse#Profil) aus [keys], die nicht installiert sind; Gruppen- und andere Schlüssel zählen nicht. */
+internal fun restoredMissing(keys: Set<String>, installed: Set<String>): Set<String> =
+    keys.filterTo(HashSet()) { '/' in it && '#' in it && !it.startsWith("group:") && it !in installed }

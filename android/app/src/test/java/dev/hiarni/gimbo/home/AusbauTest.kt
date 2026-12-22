@@ -1404,7 +1404,7 @@ class AusbauTest {
     /** Automatisch hinzufügen lässt ausgeblendete Apps weg, auch nach einer Neuinstallation. */
     @Test fun autoAddOhneAusgeblendete() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
-        assertTrue(a.contains("autoAdded).filterNot { it.key in known }"))
+        assertTrue(a.contains("val added = fresh.filterNot { it.key in hidden || it.key in restored }"))
         // „known“ sind die Schlüssel der Einstellungen, ausgeblendete gehören dazu
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Settings.kt").readText().contains("addAll(hidden)"))
     }
@@ -1731,7 +1731,7 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
         assertTrue(src.contains("if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)"))
         assertTrue(src.contains("if (gone(pkg, myUser, pkg in external)) dropPackage(pkg, me, new)"))
-        assertTrue(src.contains(".filterNot { it.key in known }"))
+        assertTrue(src.contains(".filterNot { it.key in hidden || it.key in restored }"))
         assertTrue(src.contains("filter { it != me && user(it) == null }"))
     }
 
@@ -1825,5 +1825,15 @@ class AusbauTest {
     @Test fun gesperrtKeinNameInAktionen() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Actions.kt").readText()
         assertTrue(a.contains("if (hiddenLocked() && key in Store.settings.value.hidden) t(\"Geschützte App\", \"Protected app\")"))
+    }
+
+    @Test fun neuinstallierteAppWiederHinzu() {
+        val got = restoredMissing(setOf("a/A#0", "b/B#0", "group:Spiele", "c/C#10"), setOf("a/A#0"))
+        assertEquals(setOf("b/B#0", "c/C#10"), got)
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val a = src("Apps.kt")
+        assertFalse(a.contains("val known = Store.settings.value.appKeys()"))
+        assertTrue(a.contains("Store.setRestoredApps(restored - fresh.mapTo(HashSet()) { it.key })"))
+        assertTrue(src("SettingsActivity.kt").contains("Apps.reconcile(pre); Apps.markRestored();"))
     }
 }
