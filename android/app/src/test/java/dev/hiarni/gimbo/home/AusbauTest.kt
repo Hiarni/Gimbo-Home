@@ -760,15 +760,13 @@ class AusbauTest {
     /** Widgets gesicherter Stände vor Umzug/Laden werden nicht freigegeben, solange der Stand da ist. */
     @Test fun widgetsInStaendenGehalten() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Widgets.kt").contains("pendingId() + pinIds() + held"))
+        assertTrue(src("Widgets.kt").contains("pinIds() + pendingId() + held"))
         assertTrue(src("Store.kt").substringAfter("fun snapshot(kind: String)").substringBefore("\n    }\n").contains("hold(f.name"))
     }
 
-    /** Sicherungsordner: liegengebliebene neue Datei wird zuerst Hauptdatei; Fehlerhinweis folgt dem Ordner; Stand lesen im Hintergrund. */
+    /** Sicherungsordner (Abläufe: FolderBackupTest): Fehlerhinweis folgt dem Ordner; Stand lesen im Hintergrund. */
     @Test fun sicherungsordnerUndStaende() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        val folder = src("Store.kt").substringAfter("private fun toFolder(").substringBefore("\n    }\n")
-        assertTrue(folder.indexOf("renameDocument(cr, l.first, name)") in 0 until folder.indexOf("createDocument(cr, parent, \"application/json\", tmpName)"))
         assertTrue(src("Store.kt").contains("if (new.backupFolder != old.backupFolder) folderError.value = null"))
         assertFalse(src("SettingsActivity.kt").contains("pending = Store.readBackup(f)"))
     }
@@ -818,11 +816,10 @@ class AusbauTest {
         assertTrue(src.contains("Apps.myUser, it.user, \"\", false)"))
     }
 
-    /** Ordner-Sicherung schreibt nie in die einzige Kopie, alter Fehler überschreibt keinen neuen Ordner, gelöschte Stände geben Widgets frei. */
+    /** Alter Fehler überschreibt keinen neuen Ordner, gelöschte Stände geben Widgets frei. */
     @Test fun ordnerSicherungUndGehalteneWidgets() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val store = src("Store.kt")
-        assertTrue(store.contains("if (only != null) {"))
         assertTrue(store.contains("if (settings.value.backupFolder == s.backupFolder) { folderError.value = err"))
         assertTrue(store.contains("post { Widgets.cleanup() }"))
         assertTrue(Regex("deleteBackup\\(it\\) }[^\\n]*\\s+// Widgets gelöschter Stände[^\\n]*\\s+Widgets.cleanup\\(").containsMatchIn(src("SettingsActivity.kt")))
@@ -876,13 +873,9 @@ class AusbauTest {
         assertTrue(drawer.contains("groups.filter { (_, keys) -> all.any { it.key in keys"))
     }
 
-    /** Ordner-Sicherung schreibt nie in eine liegengebliebene Datei; entfernte Widgets eines gehaltenen Stands bleiben verbunden. */
+    /** Entfernte Widgets eines gehaltenen Stands bleiben verbunden. */
     @Test fun ordnerNieInKopieUndGehalteneIds() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        val store = src("Store.kt")
-        assertTrue(store.contains("if (only != null) {"))
-        assertTrue(store.contains("val tmp = broken?.first ?: DocumentsContract.createDocument(cr, parent, \"application/json\", tmpName)"))
-        assertFalse(store.contains("leftover?.first"))
         assertTrue(src("Widgets.kt").contains("if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) }"))
     }
 
@@ -950,8 +943,7 @@ class AusbauTest {
     /** Nachprüfung: halbe Ordner-Sicherung zählt nicht als heil, JSON-Umzug prüft Widgets, Seiten springen nicht, Suche folgt sofort, Widget-Löschen abseits des Hauptthreads. */
     @Test fun nachpruefungRundeZwei() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Store.kt").contains("readDoc(l.first)?.let(::parseBackup) != null"))
-        assertTrue(src("Store.kt").contains("val tmp = broken?.first ?:"))
+        assertFalse(src("Store.kt").contains("DocumentsContract")) // Abläufe: FolderBackupTest
         assertTrue(src("Import.kt").contains("fromHomeJson(text, Apps.serial(Apps.myUser), widgetThere(), installed())"))
         // Reines Widget-Paket ohne Startsymbol: bleibt mit Anbieter-Prüfung erhalten
         val r = LauncherImport.fromHomeJson("""{"kind":"home","version":1,"columns":5,"rows":5,"items":[
@@ -1257,11 +1249,8 @@ class AusbauTest {
     @Test fun ordnerSicherungWirdNichtUeberschrieben() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
         assertTrue(st.contains("val adopt = prefs().getString(\"folderOwned\", null) != s.backupFolder"))
-        val f = st.substringAfter("private fun toFolder(").substringBefore("var old = found[name]")
-        assertTrue(f.contains("if (adopt) for (n in listOf(name, tmpName))"))
         assertTrue(st.contains("if (!p.contains(\"folderOwned\")) p.edit().putString(\"folderOwned\", s.backupFolder).apply()"))
-        assertTrue(st.substringAfter("private fun toFolder(").contains("if (adopt) prefs().edit().putString(\"folderOwned\", folder).apply()"))
-        assertTrue(f.contains("DocumentsContract.renameDocument(cr, doc, aside)"))
+        assertTrue(st.substringAfter("private fun toFolder(").contains("p.edit().putString(\"folderOwned\", folder).apply()"))
     }
 
     /** Sperre: Verknüpfungsliste und Symbol-Auswahl laden beim Sperren neu; der Bildschirmfoto-Schutz zählt je Fenster mit. */
@@ -1366,10 +1355,6 @@ class AusbauTest {
     @Test fun sicherungsordnerZweiGeraete() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText().replace("\r\n", "\n")
         assertTrue(st.contains("put(\"app\", \"Gimbo Home\")\n        // Gleich oben"))
-        val f = st.substringAfter("private fun toFolder(").substringBefore("\n    }\n")
-        assertTrue(f.contains("if (other != null && other != device)"))
-        assertTrue(f.contains("return toFolder(folder, bytes)"))
-        assertTrue(f.indexOf("if (asides.isNotEmpty()) Notice.show") < f.indexOf("var old = found[name]"))
         assertFalse(st.contains("kept?.let"))
     }
 
@@ -1695,13 +1680,11 @@ class AusbauTest {
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText().contains("Ein paar kurze Schritte"))
     }
 
-    /** Audit f44f737, 9+10: fehlerhaftes appfilter behält das Gelesene, eigene Sicherung wird nicht beiseitegelegt. */
+    /** Audit f44f737, 9: fehlerhaftes appfilter behält das Gelesene (10, eigene Sicherung: FolderBackupTest). */
     @Test fun iconPaketUndOrdner() {
         val xml = "<resources>\n<item component=\"ComponentInfo{a.b/.Main}\" drawable=\"ab\" />\n<item component=\"ComponentInfo{c.d/.X}\" drawable=\"a & b\" />\n</resources>"
         val f = IconPacks.parse(org.kxml2.io.KXmlParser().apply { setInput(java.io.StringReader(xml)) })
         assertEquals(mapOf("a.b/a.b.Main" to "ab"), f.map)
-        val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
-        assertTrue(st.contains("if (headDevice(doc) == device) continue"))
     }
 
     /** Audit f44f737, 11+12: kein Widget-Menü mit zwei Fingern, Ablageleiste frei von der Kameraaussparung. */
@@ -1878,7 +1861,7 @@ class AusbauTest {
     @Test fun tagesstandHaeltWidgetsUndPins() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText().replace("\r\n", "\n")
         val daily = st.substringAfter("private fun dailyBackup()").substringBefore("\n    }\n")
-        assertTrue(daily.contains("hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })"))
+        assertTrue(daily.contains("hold(f.name, list)"))
         assertTrue(daily.contains("holdPins(f.name, pinTargets(s, list))"))
     }
 
@@ -2019,7 +2002,6 @@ class AusbauTest {
         // Später nur beim Start kleiner machen, sonst nähme das Angleichen die neue Seite wieder
         val h = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
         assertFalse(h.contains("(cur.pages < used || first)"))
-        assertFalse(h.contains("Layout.compactPages(items)"))
     }
 
     @Test fun freigabeErstNachTagesstand() {

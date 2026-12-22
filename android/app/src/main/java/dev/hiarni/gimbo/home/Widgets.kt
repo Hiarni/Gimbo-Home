@@ -365,6 +365,9 @@ object Widgets {
     /** IDs, die [rebind] gerade verbindet und noch nicht gespeichert hat: das Aufräumen lässt sie stehen. */
     private val binding = java.util.Collections.synchronizedSet(HashSet<Int>())
 
+    /** Was nicht freigegeben werden darf: Widgets der Einträge und alles [held] (Stände, laufendes Anheften, Einrichten, Verbinden). */
+    internal fun usedIds(items: List<Item>, held: Set<Int>): Set<Int> = items.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + held
+
     /** IDs, die der Host kennt, aber kein Eintrag mehr nutzt (z. B. nach Abbruch beim Einrichten): freigeben. */
     fun cleanup() {
         // Gehaltene Stände liest es von der Platte, die IDs per Systemaufruf: nicht auf dem Hauptthread. Erst nach dem anstehenden
@@ -374,8 +377,7 @@ object Widgets {
             val known = runCatching { host.appWidgetIds }.getOrNull()
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 // Erst hier entscheiden: ein inzwischen eingerichtetes oder abgelegtes Widget zählt so schon mit
-                val used = Store.items.value.filter { it.kind == Kind.WIDGET }.map { it.widget }.toSet() + pendingId() + pinIds() + held +
-                    synchronized(binding) { binding.toSet() }
+                val used = usedIds(Store.items.value, pinIds() + pendingId() + held + synchronized(binding) { binding.toSet() })
                 shots.keys.retainAll(used)
                 views.keys.retainAll(used)
                 known?.filter { it !in used }?.forEach { runCatching { host.deleteAppWidgetId(it) } }

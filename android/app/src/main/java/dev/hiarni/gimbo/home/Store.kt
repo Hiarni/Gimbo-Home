@@ -1,10 +1,8 @@
 package dev.hiarni.gimbo.home
 
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
-import android.provider.DocumentsContract
 import android.util.AtomicFile
 import androidx.compose.runtime.mutableStateOf
 import org.json.JSONObject
@@ -286,7 +284,7 @@ object Store {
             runCatching { mark.writeText(day) }
             // Wie beim Snapshot: Widgets und angeheftete Verknüpfungen dieses Stands nicht freigeben, sonst kämen sie beim Zurückgehen
             // als „Widget einrichten“ oder totes Symbol wieder (Android löscht freigegebene endgültig)
-            hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })
+            hold(f.name, list)
             holdPins(f.name, pinTargets(s, list))
         }
         // Ausgedünnte Stände geben ihre gehaltenen Widgets gleich frei (sonst erst beim nächsten Start). Nur dann: cleanup schreibt
@@ -304,7 +302,7 @@ object Store {
         while (f.exists()) f = File(backups, "auto-$stamp-${n++}-$kind.json")
         val ok = runCatching { atomic(f, backupJson(s, list).toString(), warn = false) }.getOrDefault(false)
         if (ok) {
-            hold(f.name, list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget })
+            hold(f.name, list)
             // Ebenso die angehefteten Verknüpfungen: Android löscht freigegebene endgültig (etwa eine Web-Verknüpfung), Zurücknehmen brächte sie tot zurück
             holdPins(f.name, pinTargets(s, list))
         }
@@ -320,16 +318,28 @@ object Store {
 
     /** Widgets der Stände vor Umzug/Laden bleiben bei Android verbunden, solange der Stand da ist: Zurücknehmen bringt sie samt Einrichtung zurück. */
     @Synchronized fun heldWidgets(): Set<Int> {
-        val o = runCatching { JSONObject(prefs().getString("heldWidgets", null) ?: "{}") }.getOrDefault(JSONObject())
+        val (ids, left) = heldIn(prefs().getString("heldWidgets", null)) { File(backups, it).exists() }
+        if (left != null) prefs().edit().putString("heldWidgets", left).apply()
+        return ids
+    }
+
+    /** Widgets, die ein noch vorhandener Stand hält; dazu der gekürzte Eintrag, wenn Stände inzwischen weg sind (sonst null). */
+    internal fun heldIn(json: String?, exists: (String) -> Boolean): Pair<Set<Int>, String?> {
+        val o = runCatching { JSONObject(json ?: "{}") }.getOrDefault(JSONObject())
         val out = HashSet<Int>()
         var changed = false
         for (k in o.keys().asSequence().toList()) {
-            if (!File(backups, k).exists()) { o.remove(k); changed = true; continue }
+            if (!exists(k)) { o.remove(k); changed = true; continue }
             val a = o.optJSONArray(k) ?: continue
             for (i in 0 until a.length()) a.optInt(i, -1).takeIf { it >= 0 }?.let(out::add)
         }
-        if (changed) prefs().edit().putString("heldWidgets", o.toString()).apply()
-        return out
+        return out to if (changed) o.toString() else null
+    }
+
+    /** Derselbe Eintrag, in dem der Stand [name] seine Widgets hält. */
+    internal fun withHeld(json: String?, name: String, list: List<Item>): String {
+        val ids = list.filter { it.kind == Kind.WIDGET && it.widget >= 0 }.map { it.widget }
+        return runCatching { JSONObject(json ?: "{}") }.getOrDefault(JSONObject()).apply { if (ids.isNotEmpty()) put(name, org.json.JSONArray(ids)) }.toString()
     }
 
     /** Verknüpfungen, auf die ein noch vorhandener Stand vor Laden/Umzug verweist: bleiben angeheftet, damit Zurücknehmen sie zurückbringt. */
@@ -354,11 +364,8 @@ object Store {
         prefs().edit().putString("heldPins", o.put(name, a).toString()).apply()
     }
 
-    @Synchronized private fun hold(name: String, ids: List<Int>) {
-        if (ids.isEmpty()) return
-        val o = runCatching { JSONObject(prefs().getString("heldWidgets", null) ?: "{}") }.getOrDefault(JSONObject())
-        prefs().edit().putString("heldWidgets", o.put(name, org.json.JSONArray(ids)).toString()).apply()
-    }
+    @Synchronized private fun hold(name: String, list: List<Item>) =
+        prefs().edit().putString("heldWidgets", withHeld(prefs().getString("heldWidgets", null), name, list)).apply()
 
     /** true: etwas gelöscht. */
     private fun pruneBackups(): Boolean = surplus(autoBackups().map { it.name }).count { File(backups, it).delete() } > 0
@@ -416,117 +423,23 @@ object Store {
         save()
     }
 
-    /** Datei aus dem gewählten Ordner lesen, höchstens [MAX_FILE]; null, wenn größer oder nicht lesbar. */
-    private fun readDoc(uri: Uri): String? = app.contentResolver.openInputStream(uri)?.use { input ->
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(64 * 1024)
-        while (out.size() <= MAX_FILE) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
-        if (out.size() > MAX_FILE) null else out.toByteArray().decodeToString()
-    }
-
-    /** Erst eine neue Datei ganz schreiben, dann die alte ersetzen: bricht das Schreiben ab (Speicher voll, Netz weg),
-     *  bleibt die letzte gute Sicherung heil. Kann der Anbieter nicht umbenennen, wird die alte erst nach geglücktem Probeschreiben überschrieben. */
     /** Zufällige Kennung dieser Installation (neu nach einer Neuinstallation). */
     private val device by lazy { prefs().getString("device", null) ?: java.util.UUID.randomUUID().toString().also { prefs().edit().putString("device", it).apply() } }
 
-    /** Kennung aus dem Kopf einer Sicherung (steht gleich oben), ohne die ganze Datei zu lesen; null bei älteren Sicherungen. */
-    private fun headDevice(doc: Uri): String? = runCatching {
-        app.contentResolver.openInputStream(doc)?.use { input ->
-            val b = ByteArray(2048)
-            var n = 0
-            while (n < b.size) { val r = input.read(b, n, b.size - n); if (r < 0) break; n += r }
-            Regex("\"device\"\\s*:\\s*\"([0-9a-f-]{8,64})\"").find(String(b, 0, n))?.groupValues?.get(1)
-        }
-    }.getOrNull()
-
-    /**
-     * [adopt]: erstes Schreiben in diesen Ordner; eine vorgefundene Sicherung wird beiseitegelegt. Schreibt danach eine andere Installation
-     * (zweites Gerät) in die Hauptdatei, schreibt diese hier in eine eigene Datei, statt jene zu ersetzen oder bei jedem Mal beiseitezulegen.
-     */
-    private fun toFolder(folder: String, bytes: ByteArray, adopt: Boolean = false) {
-        val tree = Uri.parse(folder)
-        val cr = app.contentResolver
-        if (adopt) prefs().edit().remove("folderFile").apply()
-        val own = prefs().getString("folderFile", null)?.takeIf { prefs().getString("folderFileFor", null) == folder }
-        val name = own ?: "Gimbo-Home-Sicherung.json"
-        val tmpName = name.removeSuffix(".json") + ".neu.json"
-        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val found = HashMap<String, Pair<Uri, Int>>()
-        val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_FLAGS)
-        cr.query(children, cols, null, null, null)?.use { c ->
-            while (c.moveToNext()) {
-                val n = c.getString(1)
-                if (n == name || n == tmpName) found[n] = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)) to c.getInt(2)
-            }
-        }
-        if (own == null && !adopt) found[name]?.let { (doc, _) ->
-            val other = headDevice(doc)
-            if (other != null && other != device) {
-                val mine = "Gimbo-Home-Sicherung-" + device.take(8) + ".json"
-                prefs().edit().putString("folderFile", mine).putString("folderFileFor", folder).apply()
+    /** In den eigenen Ordner schreiben, siehe [FolderBackup]. [adopt]: erstes Schreiben in diesen Ordner. */
+    private fun toFolder(folder: String, bytes: ByteArray, adopt: Boolean) {
+        val p = prefs()
+        if (adopt) p.edit().remove("folderFile").apply()
+        val own = p.getString("folderFile", null)?.takeIf { p.getString("folderFileFor", null) == folder }
+        FolderBackup(SafDir(app, folder), device,
+            ownName = { mine ->
+                p.edit().putString("folderFile", mine).putString("folderFileFor", folder).apply()
                 Notice.show(app, t("Im Ordner liegt die Sicherung eines anderen Geräts: diese hier heißt jetzt „$mine“", "The folder holds another device's backup: this one is now called “$mine”"))
-                return toFolder(folder, bytes)
-            }
-        }
-        val asides = ArrayList<String>()
-        if (adopt) for (n in listOf(name, tmpName)) {
-            val (doc, flags) = found[n] ?: continue
-            // Von diesem Gerät geschrieben (Ordner A → B → A): keine fremde Sicherung, nichts beiseitelegen
-            if (headDevice(doc) == device) continue
-            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date())
-            val aside = "Gimbo-Home-Sicherung-" + stamp + (if (n == tmpName) "-neu" else "") + ".json"
-            // Umbenennen, sonst kopieren; geht beides nicht, lieber gar nicht sichern als die Datei zu ersetzen
-            val renamed = flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0 && runCatching { DocumentsContract.renameDocument(cr, doc, aside) }.getOrNull() != null
-            if (renamed) found.remove(n)
-            else {
-                val text = readDoc(doc) ?: error("read")
-                val copy = DocumentsContract.createDocument(cr, parent, "application/json", aside) ?: error("createDocument")
-                cr.openOutputStream(copy, "wt")?.use { it.write(text.toByteArray()) } ?: error("openOutputStream")
-            }
-            asides += aside
-        }
-        // Gleich jetzt als eigen merken und melden: scheitert das Schreiben danach, legt der nächste Versuch keine weitere Kopie an
-        if (adopt) prefs().edit().putString("folderOwned", folder).apply()
-        if (asides.isNotEmpty()) Notice.show(app, t("Vorhandene Sicherung im Ordner behalten als „${asides.joinToString("“, „")}“", "Existing backup in the folder kept as “${asides.joinToString("”, “")}”"))
-        var old = found[name]
-        var leftover = found[tmpName]
-        // Vom letzten Mal liegt nur die neue Datei (dort scheiterte das Umbenennen): erst zur Hauptdatei machen, nie leeren
-        if (old == null && leftover != null && leftover.second and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0) {
-            val l = leftover
-            runCatching { DocumentsContract.renameDocument(cr, l.first, name) }.getOrNull()?.let { old = it to l.second; leftover = null }
-        }
-        // Nur eine lesbare, vollständige Sicherung zählt als heil; eine halb geschriebene (Abbruch beim Schreiben) wird zur Arbeitsdatei
-        val broken = leftover?.takeUnless { l -> runCatching { readDoc(l.first)?.let(::parseBackup) != null }.getOrDefault(false) }
-        val only = leftover.takeIf { broken == null }
-        if (only != null) {
-            // Die liegengebliebene neue Datei ist vollständig und vielleicht die einzige heile Kopie (die Hauptdatei fehlt
-            // oder ist halb überschrieben): nie hineinschreiben. Die Hauptdatei schreiben, erst wenn sie ganz ist, die andere entfernen
-            val made = old == null
-            val main = old?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
-            val failed = runCatching { cr.openOutputStream(main, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
-            if (failed != null) { if (made) runCatching { DocumentsContract.deleteDocument(cr, main) }; throw failed }
-            // Kann der Anbieter nicht löschen, die Datei wenigstens auffrischen, damit sie keinen alten Stand behält
-            if (!runCatching { DocumentsContract.deleteDocument(cr, only.first) }.getOrDefault(false))
-                runCatching { cr.openOutputStream(only.first, "wt")?.use { it.write(bytes) } }
-            return
-        }
-        val tmp = broken?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
-        val failed = runCatching { cr.openOutputStream(tmp, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
-        if (failed != null) { runCatching { DocumentsContract.deleteDocument(cr, tmp) }; throw failed }
-        // Flags der neuen Datei erst jetzt abfragen (eben angelegt: nicht in der Liste)
-        val flags = cr.query(tmp, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } ?: 0
-        val prev = old
-        val canSwap = flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0 &&
-            (prev == null || prev.second and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0)
-        if (canSwap && (prev == null || runCatching { DocumentsContract.deleteDocument(cr, prev.first) }.getOrDefault(false))) {
-            // Scheitert nur das Umbenennen, liegt die ganze Sicherung in der neuen Datei und wird beim nächsten Mal übernommen
-            DocumentsContract.renameDocument(cr, tmp, name) ?: error("renameDocument")
-            return
-        }
-        // Ohne Umbenennen: der Platz hat eben gereicht, also die alte Datei überschreiben und die neue wieder entfernen
-        val target = prev?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
-        cr.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: error("openOutputStream")
-        runCatching { DocumentsContract.deleteDocument(cr, tmp) }
+            },
+            adopted = { asides ->
+                p.edit().putString("folderOwned", folder).apply()
+                if (asides.isNotEmpty()) Notice.show(app, t("Vorhandene Sicherung im Ordner behalten als „${asides.joinToString("“, „")}“", "Existing backup in the folder kept as “${asides.joinToString("”, “")}”"))
+            },
+        ).save(bytes, own.takeIf { !adopt }, adopt)
     }
 }
