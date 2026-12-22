@@ -179,7 +179,9 @@ object Apps {
             if (!Store.settings.value.autoAdd || user != myUser) return@reload
             // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
             // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
-            val added = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded)
+            // Ausgeblendete bleiben weg, auch nach einer Neuinstallation (der Schlüssel bleibt ausgeblendet): sonst stünde eine geschützte offen da
+            val hidden = Store.settings.value.hidden
+            val added = freshApps(new, pkg, serial(user), System.currentTimeMillis(), autoAdded).filterNot { it.key in hidden }
             autoAdded += added.map { it.key }
             if (old.isEmpty() || added.isEmpty()) return@reload
             Store.edit { items ->

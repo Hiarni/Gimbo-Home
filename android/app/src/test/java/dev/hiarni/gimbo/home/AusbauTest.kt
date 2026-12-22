@@ -1400,4 +1400,10 @@ class AusbauTest {
         val set = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
         assertTrue(set.contains("AuthenticationResult?) { Guard.unlocked = true; runCatching { ok.value() } }"))
     }
+
+    /** Automatisch hinzufügen lässt ausgeblendete Apps weg, auch nach einer Neuinstallation. */
+    @Test fun autoAddOhneAusgeblendete() {
+        val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue(a.contains("autoAdded).filterNot { it.key in hidden }"))
+    }
 }
