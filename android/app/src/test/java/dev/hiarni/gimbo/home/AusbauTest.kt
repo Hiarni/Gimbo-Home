@@ -1076,4 +1076,20 @@ class AusbauTest {
         assertFalse(Regex("\\n\\s+list = Store.autoBackups\\(\\)").containsMatchIn(backup))
         assertFalse(src("HomeActivity.kt").contains("Widgets.providers().firstOrNull"))
     }
+
+    /** Umzug: Dock-Plätze aus dem JSON-Export ohne Lücken (auch mit Halbraster), höchstens 12 Seiten. */
+    @Test fun umzugDockUndSeitenzahl() {
+        fun app(p: String, col: Double, kind: String = "dock", page: Int = 0) =
+            """{"placement":{"kind":"$kind","page":$page,"column":$col,"row":0},"content":{"kind":"app","app":{"component":"$p/$p.Main","profile":"personal"}}}"""
+        val dock = (0..3).joinToString(",") { app("com.d$it", it.toDouble()) }
+        val r = LauncherImport.fromHomeJson("""{"kind":"home","version":1,"items":[$dock,${app("com.h", 1.5, "page")}]}""", 0) { _, c, _ -> c }!!
+        assertEquals(listOf(0, 1, 2, 3), (0..3).map { i -> r.items.single { it.pkg == "com.d$i" }.x })
+        assertEquals(4, r.dockSlots.coerceAtMost(4))
+        val single = LauncherImport.fromHomeJson("""{"kind":"home","version":1,"items":[${app("com.e", 3.0)},${app("com.h", 0.0, "page")}]}""", 0) { _, c, _ -> c }!!
+        assertEquals(3, single.items.single { it.pkg == "com.e" }.x)
+        val pages = (0 until Settings.MAX_PAGES + 3).joinToString(",") { app("com.p$it", 0.0, "page", it) }
+        val many = LauncherImport.fromHomeJson("""{"kind":"home","version":1,"items":[$pages]}""", 0) { _, c, _ -> c }!!
+        assertEquals(Settings.MAX_PAGES - 1, many.items.maxOf { it.page })
+        assertEquals(3, many.skipped)
+    }
 }

@@ -82,7 +82,8 @@ object LauncherImport {
         // Seiten: nach der Reihenfolge der Bildschirme (eigene Tabelle, sonst aufsteigende IDs)
         val desktopScreens = rows.filter { it.container == L_DESKTOP }.map { it.screen }.distinct()
             .sortedWith(compareBy({ screens?.get(it) ?: Int.MAX_VALUE }, { it }))
-        val pageOf = desktopScreens.mapIndexed { i, s -> s to i }.toMap()
+        // Mehr Seiten als erlaubt: der Überhang zählt als nicht übernommen (die Apps bleiben in der Übersicht)
+        val pageOf = desktopScreens.take(Settings.MAX_PAGES).mapIndexed { i, s -> s to i }.toMap()
         // Dock: Launcher3 führt den Platz als Rang in screen (= cellX), andere den Platz in cellX und die Dock-Seite in screen
         val allSeat = rows.filter { it.container == L_HOTSEAT }
         // Erkennbar daran, dass sich mehrere Einträge eine Dock-Seite teilen (bei Launcher3 hat jeder Platz seinen Rang)
@@ -95,7 +96,7 @@ object LauncherImport {
         hotseat.forEachIndexed { i, r -> slotOf[r.id] = if (gapless) i else ranks[i].toInt() }
 
         fun place(r: Row): Triple<Long, Int, Pair<Int, Int>>? = when (r.container) {
-            L_DESKTOP -> Triple(DESKTOP, pageOf[r.screen] ?: 0, r.x.coerceAtLeast(0) to r.y.coerceAtLeast(0))
+            L_DESKTOP -> pageOf[r.screen]?.let { Triple(DESKTOP, it, r.x.coerceAtLeast(0) to r.y.coerceAtLeast(0)) }
             L_HOTSEAT -> slotOf[r.id]?.let { Triple(DOCK, 0, it to 0) }
             else -> null
         }
@@ -197,7 +198,8 @@ object LauncherImport {
             val c = e.optJSONObject("content") ?: run { skipped++; null } ?: continue
             val dock = p.optString("kind") == "dock"
             val container = if (dock) L_HOTSEAT else L_DESKTOP
-            val page = p.optInt("page", 0).coerceIn(0, 50).toLong()
+            // Dock: der Platz steht wie bei Launcher3 als Rang in screen (die Spalte), unabhängig vom Halbraster
+            val page = if (dock) num(p, "column", "x", d = 0.0).toLong().coerceIn(0, 50) else p.optInt("page", 0).coerceIn(0, 50).toLong()
             val pos = doubleArrayOf(num(p, "column", "x", d = 0.0), if (dock) 0.0 else num(p, "row", "y", d = 0.0),
                 num(p, "columnSpan", "spanX", "width", d = 1.0), num(p, "rowSpan", "spanY", "height", d = 1.0))
             val rowId = id++
@@ -229,9 +231,10 @@ object LauncherImport {
 
     /** Plätze aus Kommazahlen [x, y, w, h]: steht irgendwo eine halbe Zelle (1.5), zählt alles in halben Zellen. */
     internal fun scaled(raw: List<Pair<Row, DoubleArray>>): Pair<Boolean, List<Row>> {
-        val half = raw.any { (_, v) -> v.any { d -> d % 1.0 != 0.0 } }
-        val f = if (half) 2.0 else 1.0
+        // Halbe Zellen zählen nur auf den Seiten: das Dock hat ganze Plätze
+        val half = raw.any { (r, v) -> r.container != L_HOTSEAT && v.any { d -> d % 1.0 != 0.0 } }
         return half to raw.map { (r, v) ->
+            val f = if (half && r.container != L_HOTSEAT) 2.0 else 1.0
             r.copy(x = (v[0] * f).toInt().coerceIn(0, 50), y = (v[1] * f).toInt().coerceIn(0, 50),
                 w = (v[2] * f).toInt().coerceIn(1, 24), h = (v[3] * f).toInt().coerceIn(1, 24))
         }
