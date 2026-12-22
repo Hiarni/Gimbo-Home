@@ -40,9 +40,11 @@ internal class FolderBackup(
     /** Der Ordner gehört jetzt zu dieser Installation; mit den Namen der beiseitegelegten Sicherungen. */
     private val adopted: (List<String>) -> Unit,
 ) {
-    private fun deviceOf(doc: BackupDir.Doc): String? = runCatching {
-        dir.head(doc)?.let { Regex("\"device\"\\s*:\\s*\"([0-9a-f-]{8,64})\"").find(it)?.groupValues?.get(1) }
-    }.getOrNull()
+    /** null: keine Kennung darin (ältere Fassung, halbe Datei). Nicht lesbar wirft: das heißt nicht „gehört niemandem“. */
+    private fun deviceOf(doc: BackupDir.Doc): String? =
+        Regex("\"device\"\\s*:\\s*\"([0-9a-f-]{8,64})\"").find(dir.head(doc) ?: error("read"))?.groupValues?.get(1)
+
+    private fun whole(doc: BackupDir.Doc) = dir.read(doc)?.let(Store::parseBackup) != null
 
     /**
      * [adopt]: erstes Schreiben in diesen Ordner; eine vorgefundene Sicherung wird beiseitegelegt. Schreibt danach eine andere Installation
@@ -52,19 +54,17 @@ internal class FolderBackup(
         val name = own ?: MAIN
         val tmpName = name.removeSuffix(".json") + ".neu.json"
         val found = HashMap(dir.find(setOf(name, tmpName)))
-        if (own == null && !adopt) found[name]?.let { doc ->
-            val other = deviceOf(doc)
-            if (other != null && other != device) {
-                val mine = "Gimbo-Home-Sicherung-" + device.take(8) + ".json"
-                ownName(mine)
-                return save(bytes, mine, false)
-            }
+        // Auch die neue Datei: scheiterte beim anderen Gerät nur das Umbenennen, ist sie dessen einzige Sicherung
+        if (own == null && !adopt && found.values.any { doc -> deviceOf(doc).let { it != null && it != device } }) {
+            val mine = "Gimbo-Home-Sicherung-" + device.take(8) + ".json"
+            ownName(mine)
+            return save(bytes, mine, false)
         }
         val asides = ArrayList<String>()
         if (adopt) for (n in listOf(name, tmpName)) {
             val doc = found[n] ?: continue
             // Von diesem Gerät geschrieben (Ordner A → B → A): keine fremde Sicherung, nichts beiseitelegen
-            if (deviceOf(doc) == device) continue
+            if (runCatching { deviceOf(doc) }.getOrNull() == device) continue
             val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date())
             val aside = "Gimbo-Home-Sicherung-" + stamp + (if (n == tmpName) "-neu" else "") + ".json"
             // Umbenennen, sonst kopieren; geht beides nicht, lieber gar nicht sichern als die Datei zu ersetzen
@@ -83,7 +83,8 @@ internal class FolderBackup(
         if (old == null && leftover != null && leftover.canRename)
             runCatching { dir.rename(leftover!!, name) }.getOrNull()?.let { old = it; leftover = null }
         // Nur eine lesbare, vollständige Sicherung zählt als heil; eine halb geschriebene (Abbruch beim Schreiben) wird zur Arbeitsdatei
-        val broken = leftover?.takeUnless { l -> runCatching { dir.read(l)?.let(Store::parseBackup) != null }.getOrDefault(false) }
+        // Lässt sie sich gerade nicht lesen, entscheidet die Hauptdatei: ist die heil, darf in die neue geschrieben werden, sonst nicht
+        val broken = leftover?.takeUnless { l -> runCatching { whole(l) }.getOrElse { old?.let { !whole(it) } ?: true } }
         val only = leftover.takeIf { broken == null }
         if (only != null) {
             // Die liegengebliebene neue Datei ist vollständig und vielleicht die einzige heile Kopie (die Hauptdatei fehlt

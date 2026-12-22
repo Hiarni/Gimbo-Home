@@ -1765,7 +1765,7 @@ private fun BackupPage() {
             ctx.contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
         set { it.copy(backupFolder = uri.toString()) }
-        Store.flush()
+        Store.folderPicked()
     }
     // Die Datei enthält die Liste ausgeblendeter Apps: bei geschützter Liste erst entsperren, wie beim Laden
     val save = rememberUnlock { opening(ctx) { export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json") } }

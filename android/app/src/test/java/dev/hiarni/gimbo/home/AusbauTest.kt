@@ -2604,4 +2604,12 @@ class AusbauTest {
         val w = LauncherImport.fromHomeJson("""{"kind":"home","items":[${app("com.a", 0.5, 0.0)},{"placement":{"kind":"grid","page":0,"column":0,"row":1,"columnSpan":4,"rowSpan":2},"content":{"kind":"widget","provider":"com.w/.Uhr"}}]}""", 0, null, all)!!
         assertEquals(listOf(4, 3), listOf(w.cols, w.rows))
     }
+
+    /** Ordner-Sicherung: nach einem Fehler von selbst erneut, nach jeder Ordnerwahl sofort (auch bei demselben Ordner). */
+    @Test fun ordnerSicherungErneutVersuchen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        assertTrue(src("Store.kt").substringAfter("private fun writeFolder(").substringBefore("\n    }\n").contains("if (err != null) folderIo.postDelayed(folderLater, 3_600_000L)"))
+        assertTrue(src("Store.kt").contains("io.post { written = null; folderIo.post { folderFor = \"\" } }\n        flush()"))
+        assertTrue(src("SettingsActivity.kt").contains("set { it.copy(backupFolder = uri.toString()) }\n        Store.folderPicked()"))
+    }
 }

@@ -113,6 +113,13 @@ object Store {
     private var folderAt = -3_600_000L // Gerätelaufzeit; so geht die erste Sicherung gleich hinaus
     private var folderFor = ""
 
+    /** Ordner gewählt, auch derselbe noch einmal (etwa weil die Freigabe weg war): gleich hineinschreiben, ohne Stundenfrist und auch ohne Änderung. */
+    fun folderPicked() {
+        folderError.value = null
+        io.post { written = null; folderIo.post { folderFor = "" } }
+        flush()
+    }
+
     /** Zuletzt geschriebener Stand (nur im Schreib-Thread benutzt): Unverändertes nicht erneut schreiben. */
     private var written: Pair<Settings, List<Item>>? = null
 
@@ -157,6 +164,8 @@ object Store {
         // Inzwischen anderer oder kein Ordner gewählt: dessen Hinweis nicht mit einem alten Fehler überschreiben
         if (err != null) left = 0
         Handler(android.os.Looper.getMainLooper()).post { if (settings.value.backupFolder == s.backupFolder) { folderError.value = err; folderImagesLeft.intValue = left } }
+        // Gescheitert (Netz weg, Anbieter fort): in einer Stunde erneut, auch wenn sich bis dahin nichts ändert
+        if (err != null) folderIo.postDelayed(folderLater, 3_600_000L)
     }
 
     /** Schon gemeldet, dass Speichern scheitert (bis es wieder klappt): nicht bei jeder Änderung erneut. */

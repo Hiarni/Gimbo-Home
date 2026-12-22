@@ -20,6 +20,11 @@ class FolderBackupTest {
         var failAt = -1
         var stay = false
         var steps = 0
+        /** Ab dem wievielten Lesen es scheitert, und wie oft hintereinander. */
+        var readFail = -1
+        var readFails = 1
+        private var reads = 0
+        private fun canRead() { val n = reads++; if (readFail in 0..n && n < readFail + readFails) throw IOException("read") }
         private var next = 0
         private fun step(): Boolean { val n = steps++; return failAt >= 0 && (n == failAt || (stay && n > failAt)) }
         fun put(name: String, b: ByteArray) { files["${next++}"] = name to b }
@@ -49,8 +54,8 @@ class FolderBackupTest {
             if (step()) { files[doc.id] = n to bytes.copyOf(bytes.size / 2); throw IOException("write") }
             files[doc.id] = n to bytes
         }
-        override fun read(doc: BackupDir.Doc) = files.getValue(doc.id).second.decodeToString()
-        override fun head(doc: BackupDir.Doc) = files.getValue(doc.id).second.decodeToString().take(2048)
+        override fun read(doc: BackupDir.Doc): String { canRead(); return files.getValue(doc.id).second.decodeToString() }
+        override fun head(doc: BackupDir.Doc): String { canRead(); return files.getValue(doc.id).second.decodeToString().take(2048) }
     }
 
     /** Merkt sich wie der Store, wem der Ordner gehört und unter welchem Namen geschrieben wird. */
@@ -99,6 +104,39 @@ class FolderBackupTest {
             runs++
         }
         assertEquals(4 * 5 * 2 * 13, runs)
+    }
+
+    /** Dazu scheitert auch das Lesen, einmal oder durchgehend: „nicht lesbar“ gilt nie als kaputt oder herrenlos. */
+    @Test fun lesefehlerKostetKeineSicherung() {
+        val old = backup(me, "alt"); val new = backup(me, "neu"); val later = backup(me, "später"); val theirs = backup(other, "fremd")
+        val half = old.copyOf(old.size / 2)
+        val starts = listOf(listOf(main to old), listOf(main to old, tmp to half), listOf(tmp to old), listOf(main to half, tmp to old), listOf(main to theirs), listOf(tmp to theirs))
+        for ((r, d) in kinds) for (start in starts) for (stay in listOf(false, true)) for (at in -1..10) for (rf in 0..4) for (n in listOf(1, 99)) {
+            val dir = Fake(r, d); start.forEach { (f, b) -> dir.put(f, b) }
+            val p = Phone(dir, owned = true)
+            dir.failAt = at; dir.stay = stay; dir.readFail = rf; dir.readFails = n
+            p.save(new)
+            val case = "rename=$r delete=$d start=${start.map { it.first }} at=$at stay=$stay read=$rf×$n"
+            val foreign = start.any { it.second === theirs }
+            assertTrue(case, if (foreign) dir.whole(theirs) else dir.whole(old) || dir.whole(new))
+            dir.failAt = -1; dir.readFail = -1
+            assertTrue(case, p.save(later).isSuccess)
+            assertTrue(case, dir.whole(later))
+            if (foreign) assertTrue(case, dir.whole(theirs))
+        }
+    }
+
+    /** Zweites Gerät, dessen letztes Umbenennen scheiterte: seine Sicherung liegt nur als neue Datei da und bleibt; danach findet es sie wieder. */
+    @Test fun zweitesGeraetNurNeueDatei() {
+        for ((r, d) in kinds) {
+            val dir = Fake(r, d); val theirs = backup(other, "fremd"); dir.put(tmp, theirs)
+            val p = Phone(dir, owned = true)
+            assertTrue(p.save(backup(me, "1")).isSuccess)
+            assertTrue(dir.whole(theirs))
+            assertEquals(backup(me, "1").decodeToString(), dir.text(p.own!!))
+            FolderBackup(dir, other, { }, { }).save(backup(other, "fremd 2"), null, false)
+            assertEquals(backup(other, "fremd 2").decodeToString(), dir.text(main))
+        }
     }
 
     /** Neuinstallation: die vorgefundene Sicherung bleibt bei jedem Abbruch ganz erhalten, auch über weitere Läufe. */
