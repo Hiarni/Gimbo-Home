@@ -877,7 +877,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val store = src("Store.kt")
         assertTrue(store.contains("if (only != null) {"))
-        assertTrue(store.contains("val tmp = DocumentsContract.createDocument(cr, parent, \"application/json\", tmpName)"))
+        assertTrue(store.contains("val tmp = broken?.first ?: DocumentsContract.createDocument(cr, parent, \"application/json\", tmpName)"))
         assertFalse(store.contains("leftover?.first"))
         assertTrue(src("Widgets.kt").contains("if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) }"))
     }
@@ -941,5 +941,23 @@ class AusbauTest {
         assertTrue(src("Drawer.kt").contains("Apps.recent(app) && Usage.openedBefore(app)"))
         assertTrue(src("Apps.kt").contains("Usage.forget(pkg, serial)"))
         assertTrue(src("Finder.kt").contains("ACTION_DATA_USAGE_SETTINGS"))
+    }
+
+    /** Nachprüfung: halbe Ordner-Sicherung zählt nicht als heil, JSON-Umzug prüft Widgets, Seiten springen nicht, Suche folgt sofort, Widget-Löschen abseits des Hauptthreads. */
+    @Test fun nachpruefungRundeZwei() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Store.kt").contains("readDoc(l.first)?.let(::parseBackup) != null"))
+        assertTrue(src("Store.kt").contains("val tmp = broken?.first ?:"))
+        assertTrue(src("Import.kt").contains("fromHomeJson(text, Apps.serial(Apps.myUser), widgetThere(), installed())"))
+        // Reines Widget-Paket ohne Startsymbol: bleibt mit Anbieter-Prüfung erhalten
+        val r = LauncherImport.fromHomeJson("""{"kind":"home","version":1,"columns":5,"rows":5,"items":[
+            {"placement":{"kind":"page","page":0,"column":0,"row":0,"columnSpan":2,"rowSpan":2},"content":{"kind":"widget","provider":"com.akku/com.akku.Widget"}},
+            {"placement":{"kind":"page","page":0,"column":3,"row":0},"content":{"kind":"app","app":{"component":"com.a/com.a.Main","profile":"personal"}}}]}""",
+            0, { p, c, _ -> p == "com.akku" && c == "com.akku.Widget" }) { p, c, _ -> if (p == "com.a") c ?: "com.a.Main" else null }!!
+        assertEquals(1, r.items.count { it.kind == Kind.WIDGET && it.pkg == "com.akku" })
+        assertTrue(src("SettingsActivity.kt").contains("Seen.access = it; Seen.home = it[0]"))
+        assertTrue(src("SettingsActivity.kt").contains("produceState(Seen.access?.get(1), tick)"))
+        assertTrue(src("Finder.kt").contains("Verknüpfungen dieser Apps sofort weg"))
+        assertTrue(src("Widgets.kt").contains("thread(name = \"gimbo-widget-delete\")"))
     }
 }

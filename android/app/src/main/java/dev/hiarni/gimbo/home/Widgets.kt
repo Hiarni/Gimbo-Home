@@ -177,7 +177,8 @@ object Widgets {
         shots.remove(id)
         shotAt.remove(id)
         // Hält ein Stand vor Umzug/Laden die ID, bleibt sie verbunden (Zurücknehmen bringt das Widget samt Einrichtung zurück); frei gibt sie dann [cleanup]
-        if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) }
+        // Liest die gehaltenen Stände von der Platte: nicht auf dem Hauptthread
+        kotlin.concurrent.thread(name = "gimbo-widget-delete") { if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) } }
     }
 
     /** Bild für die Seitenübersicht und Doppel beim endlosen Blättern: frisch aus der Ansicht, sonst das zuletzt gemachte. */

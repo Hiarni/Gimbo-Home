@@ -485,6 +485,11 @@ fun SearchExtras(query: String, text: Color, state: HomeState, scope: kotlinx.co
     val found by produceState(Found(), query, only, s.searchContacts, s.searchShortcuts, s.searchFolders, s.searchFiles, s.hidden, s.protectHidden, s.searchHidden) {
         // Anderer Filter: alte Abschnitte gleich weg, nicht erst nach der neuen Suche
         if (value.scope != only) value = Found(scope = only)
+        // Eben ausgeblendet oder geschützt: Verknüpfungen dieser Apps sofort weg, nicht erst nach der neuen Suche
+        val block = if (s.searchHidden && !s.protectHidden) emptySet() else hiddenPackages(Apps.list.value.map { it.key }, s.hidden)
+        if (value.shortcuts.any { "${it.pkg}#${it.serial}" in block }) value = value.let { v ->
+            Found(v.scope, v.store, v.folders, v.shortcuts.filter { "${it.pkg}#${it.serial}" !in block }, v.contacts, v.files)
+        }
         delay(150) // erst wenn das Tippen kurz ruht
         val items = Store.items.value
         val max = if (many) 30 else 0

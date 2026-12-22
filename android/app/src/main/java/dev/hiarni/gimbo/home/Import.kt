@@ -176,7 +176,7 @@ object LauncherImport {
      * Layout-Export (`{"kind":"home",…}`): wird in Zeilen wie aus der Datenbank übersetzt. Vertrauensgrenze wie dort;
      * Arbeitsprofil und unbekannte Inhalte fallen weg und werden gezählt.
      */
-    fun fromHomeJson(text: String, me: Long, resolve: (String, String?, Long) -> String?): Result? = runCatching {
+    fun fromHomeJson(text: String, me: Long, widget: ((String, String, Long) -> Boolean)? = null, resolve: (String, String?, Long) -> String?): Result? = runCatching {
         if (text.length > MAX_JSON) return null
         val o = org.json.JSONObject(text)
         if (o.optString("kind") != "home") return null
@@ -219,7 +219,7 @@ object LauncherImport {
             }
         }
         val (half, placed) = scaled(raw)
-        val r = convert(rows + placed, me, null, half, resolve = resolve) ?: return null
+        val r = convert(rows + placed, me, null, half, widget, resolve) ?: return null
         // Raster und Dock-Breite stehen im Export; sonst gilt, was convert aus den Plätzen schließt
         val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols && !half } ?: r.cols
         val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows && !half } ?: r.rows
@@ -235,6 +235,12 @@ object LauncherImport {
             r.copy(x = (v[0] * f).toInt().coerceIn(0, 50), y = (v[1] * f).toInt().coerceIn(0, 50),
                 w = (v[2] * f).toInt().coerceIn(1, 24), h = (v[3] * f).toInt().coerceIn(1, 24))
         }
+    }
+
+    /** Gibt es diesen Widget-Anbieter (Paket, Klasse, Profil)? Auch reine Widget-Pakete ohne Startsymbol zählen. */
+    private fun widgetThere(): (String, String, Long) -> Boolean {
+        val providers = runCatching { Widgets.providers().map { "${it.provider.packageName}/${it.provider.className}#${Apps.serial(it.profile)}" }.toSet() }.getOrDefault(emptySet())
+        return { p, c, u -> "$p/$c#$u" in providers }
     }
 
     /** Startbare Klasse einer installierten App (die gesuchte, sonst die erste des Pakets) oder null. */
@@ -266,7 +272,7 @@ object LauncherImport {
                     while (out.size() <= MAX_JSON) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
                     if (out.size() > MAX_JSON) null else out.toByteArray().decodeToString().removePrefix("\uFEFF")
                 } ?: return null
-                return fromHomeJson(text, Apps.serial(Apps.myUser), installed())
+                return fromHomeJson(text, Apps.serial(Apps.myUser), widgetThere(), installed())
             } else if (String(head, Charsets.ISO_8859_1).startsWith("SQLite format 3")) {
                 val f = File(work, "db0.db")
                 if (ctx.contentResolver.openInputStream(uri)?.use { copy(it, f) } == true) dbs += "launcher.db" to f
@@ -360,8 +366,7 @@ object LauncherImport {
                     ) to doubleArrayOf(num(iX, 0.0), num(iY, 0.0), num(iW, 1.0), num(iH, 1.0)))
                 }
             }.let(::scaled)
-            val providers = runCatching { Widgets.providers().map { "${it.provider.packageName}/${it.provider.className}#${Apps.serial(it.profile)}" }.toSet() }.getOrDefault(emptySet())
-            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, { p, c, u -> "$p/$c#$u" in providers }, installed())
+            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, widgetThere(), installed())
         }
     }
 }

@@ -318,6 +318,14 @@ object Store {
         save()
     }
 
+    /** Datei aus dem gewählten Ordner lesen, höchstens [MAX_FILE]; null, wenn größer oder nicht lesbar. */
+    private fun readDoc(uri: Uri): String? = app.contentResolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (out.size() <= MAX_FILE) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+        if (out.size() > MAX_FILE) null else out.toByteArray().decodeToString()
+    }
+
     /** Erst eine neue Datei ganz schreiben, dann die alte ersetzen: bricht das Schreiben ab (Speicher voll, Netz weg),
      *  bleibt die letzte gute Sicherung heil. Kann der Anbieter nicht umbenennen, wird die alte erst nach geglücktem Probeschreiben überschrieben. */
     private fun toFolder(tree: Uri, bytes: ByteArray) {
@@ -341,7 +349,9 @@ object Store {
             val l = leftover
             runCatching { DocumentsContract.renameDocument(cr, l.first, name) }.getOrNull()?.let { old = it to l.second; leftover = null }
         }
-        val only = leftover
+        // Nur eine lesbare, vollständige Sicherung zählt als heil; eine halb geschriebene (Abbruch beim Schreiben) wird zur Arbeitsdatei
+        val broken = leftover?.takeUnless { l -> runCatching { readDoc(l.first)?.let(::parseBackup) != null }.getOrDefault(false) }
+        val only = leftover.takeIf { broken == null }
         if (only != null) {
             // Die liegengebliebene neue Datei ist vollständig und vielleicht die einzige heile Kopie (die Hauptdatei fehlt
             // oder ist halb überschrieben): nie hineinschreiben. Die Hauptdatei schreiben, erst wenn sie ganz ist, die andere entfernen
@@ -349,10 +359,12 @@ object Store {
             val main = old?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", name) ?: error("createDocument")
             val failed = runCatching { cr.openOutputStream(main, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
             if (failed != null) { if (made) runCatching { DocumentsContract.deleteDocument(cr, main) }; throw failed }
-            runCatching { DocumentsContract.deleteDocument(cr, only.first) }
+            // Kann der Anbieter nicht löschen, die Datei wenigstens auffrischen, damit sie keinen alten Stand behält
+            if (!runCatching { DocumentsContract.deleteDocument(cr, only.first) }.getOrDefault(false))
+                runCatching { cr.openOutputStream(only.first, "wt")?.use { it.write(bytes) } }
             return
         }
-        val tmp = DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
+        val tmp = broken?.first ?: DocumentsContract.createDocument(cr, parent, "application/json", tmpName) ?: error("createDocument")
         val failed = runCatching { cr.openOutputStream(tmp, "wt")?.use { it.write(bytes) } ?: error("openOutputStream") }.exceptionOrNull()
         if (failed != null) { runCatching { DocumentsContract.deleteDocument(cr, tmp) }; throw failed }
         // Flags der neuen Datei erst jetzt abfragen (eben angelegt: nicht in der Liste)

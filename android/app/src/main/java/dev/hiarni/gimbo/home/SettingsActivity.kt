@@ -1339,7 +1339,7 @@ private fun BadgesPage(tick: Int) {
     val ctx = LocalContext.current
     val s = Store.settings.value
     // null = wird noch gelesen (im Hintergrund): dann weder „erlaubt“ noch der Hinweis auf eingeschränkte Einstellungen
-    val allowed = androidx.compose.runtime.produceState<Boolean?>(null, tick) { value = withContext(Dispatchers.IO) { Badges.allowed(ctx) } }.value
+    val allowed = androidx.compose.runtime.produceState(Seen.access?.get(1), tick) { value = withContext(Dispatchers.IO) { Badges.allowed(ctx) } }.value
     // Vorschau der Marke, wie gerade eingestellt
     if (s.badges != "off") Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(110.dp).clip(RoundedCornerShape(24.dp)).background(Wall), contentAlignment = Alignment.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -1366,7 +1366,7 @@ private fun BadgesPage(tick: Int) {
         Toggle(t("In der App-Übersicht", "In the drawer"), value = s.badgeDrawer) { v -> set { it.copy(badgeDrawer = v) } }
         Toggle(t("An Ordnern", "On folders"), t("Summe der Apps im Ordner", "Sum of the apps inside"), s.badgeFolders) { v -> set { it.copy(badgeFolders = v) } }
     }
-    if (s.badges != "off") Group(t("Zugriff", "Access")) {
+    if (s.badges != "off" && allowed != null) Group(t("Zugriff", "Access")) {
         if (allowed == true) Note(if (Badges.connected.value) t("Erlaubt und verbunden.", "Allowed and connected.") else t("Erlaubt, verbindet gerade …", "Allowed, connecting …"))
         else if (allowed == false) Nav(Ic.Bell, t("Zugriff auf Benachrichtigungen erlauben", "Allow notification access"), t("Nötig für die Marken", "Needed for the dots")) { Actions.openNotificationAccess(ctx) }
     }
@@ -1399,7 +1399,7 @@ private fun AccessPage(tick: Int) {
     // Systemabfragen im Hintergrund; bei der Rückkehr bleibt der alte Stand sichtbar, bis der neue da ist
     // Ohne bekannten Stand nichts zeigen statt kurz „An“; danach bleibt der letzte Stand bis zum neuen stehen
     val got = androidx.compose.runtime.produceState(Seen.access, tick) {
-        value = withContext(Dispatchers.IO) { booleanArrayOf(Actions.isDefaultHome(ctx), Badges.allowed(ctx), Actions.accessibilityOn(ctx), Actions.ignoresBattery(ctx)) }.also { Seen.access = it }
+        value = withContext(Dispatchers.IO) { booleanArrayOf(Actions.isDefaultHome(ctx), Badges.allowed(ctx), Actions.accessibilityOn(ctx), Actions.ignoresBattery(ctx)) }.also { Seen.access = it; Seen.home = it[0] }
     }.value ?: return
     val home = got[0]; val badges = got[1]; val access = got[2]; val battery = got[3]
     var notify by remember(tick) { mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
