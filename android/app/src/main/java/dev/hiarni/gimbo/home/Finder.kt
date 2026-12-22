@@ -146,14 +146,18 @@ object Calc {
                 if (op != '+' && op != '-') return v
                 i++
                 val r = term()
-                val pct = s.substring(0, i).trimEnd().endsWith('%')
+                // Nur eine Prozentzahl allein: in „100+50*10%“ gehört das Prozent zum Produkt (105, nicht 600)
+                val pct = alone && s.substring(0, i).trimEnd().endsWith('%')
                 val d = if (pct) v * r else r
                 v = if (op == '+') v + d else v - d
             }
         }
+        /** Ob der zuletzt gelesene Summand ohne Mal und Geteilt dasteht. */
+        private var alone = false
         private fun term(): Double {
             var v = factor()
-            while (true) when (peek()) { '*' -> { i++; v *= factor() }; '/' -> { i++; v /= factor() }; else -> return v }
+            var single = true
+            while (true) when (peek()) { '*' -> { i++; v *= factor(); single = false }; '/' -> { i++; v /= factor(); single = false }; else -> { alone = single; return v } }
         }
         private fun factor(): Double {
             val b = unary()

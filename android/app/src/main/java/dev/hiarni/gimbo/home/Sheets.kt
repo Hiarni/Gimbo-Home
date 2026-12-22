@@ -147,7 +147,7 @@ fun GimboSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
         val none = remember { MutableInteractionSource() }
         val bottom = with(density) { (outside - WindowInsets.navigationBars.getBottom(density)).coerceAtLeast(0).toDp() }
         Box(Modifier.fillMaxSize().clickable(none, null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
-            SheetCard(Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(bottom = bottom).padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { }, content)
+            SheetCard(Modifier.windowInsetsPadding(WindowInsets.safeBars).padding(bottom = bottom).padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { }, content)
         }
     }
 }
@@ -156,7 +156,9 @@ fun GimboSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
 fun SheetCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(
-        modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Round).background(c.surface).border(1.dp, c.outlineVariant, Round).padding(20.dp),
+        modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Round).background(c.surface).border(1.dp, c.outlineVariant, Round)
+            // Querformat, große Schrift: die Knöpfe unten bleiben erreichbar
+            .verticalScroll(rememberScrollState()).padding(20.dp),
         content = content,
     )
 }

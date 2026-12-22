@@ -17,7 +17,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
@@ -592,7 +592,8 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
         Box(Modifier.weight(1f)) {
             if (state.query.isEmpty() && (s.drawerSearchHint || only != SearchScope.ALL)) Text(SearchScope.hint(only), color = ink, fontSize = font, maxLines = 1,
                 modifier = Modifier.clearAndSetSemantics { }) // der Name steht am Feld selbst
-            val field = rememberTextFieldState(state.query)
+            // Nicht über das Prozessende hinaus gemerkt: die Suche selbst ist es auch nicht, sonst stünde der alte Text wieder da
+            val field = remember { TextFieldState(state.query) }
             // Beide Richtungen abgleichen: Tippen setzt die Suche, Schließen der Übersicht leert das Feld
             LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (it != state.query) state.query = it } }
             LaunchedEffect(state.query) { if (field.text.toString() != state.query) field.setTextAndPlaceCursorAtEnd(state.query) }

@@ -2,6 +2,7 @@ package dev.hiarni.gimbo.home
 
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -847,7 +848,9 @@ fun SearchBarFace(
             look.web -> t("Apps und Web durchsuchen", "Search apps and web")
             else -> t("Apps durchsuchen", "Search apps")
         }
-        Text(hint, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // Ohne Hinweistext hätte die Leiste für Bildschirmleser keinen Namen
+        Text(hint, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { if (hint.isEmpty()) contentDescription = t("Suchen", "Search") })
         if (look.date == "end") Text(todayText(), style = textStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, modifier = Modifier.padding(start = height / 4))
         for (b in buttons) {
             // Ganze Höhe als Trefferfläche, das Zeichen bleibt klein
