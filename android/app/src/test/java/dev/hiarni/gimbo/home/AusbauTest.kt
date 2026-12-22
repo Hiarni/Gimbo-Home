@@ -1113,4 +1113,12 @@ class AusbauTest {
         assertTrue(src.contains("val shown = if (loop) pages else pager.pageCount"))
         assertTrue(src.contains("s.dockCapacity, s.dockPerPage, s.dockSlots)"))
     }
+
+    /** Widget-Auswahl: je App und Profil eine Reihe, Name wie in der Übersicht, Arbeitsprofil gekennzeichnet. */
+    @Test fun widgetAuswahlNachProfil() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText()
+        assertTrue(src.contains("groupBy { \"\${it.provider.packageName}#\${Apps.serial(it.profile)}\" }"))
+        assertTrue(src.contains("it.pkg == pkg && it.serial == serial"))
+        assertTrue(src.contains("items(list, key = { it.key }) { g ->"))
+    }
 }

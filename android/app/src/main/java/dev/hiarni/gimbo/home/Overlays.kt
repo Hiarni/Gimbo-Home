@@ -570,7 +570,8 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
     }
 }
 
-private class Group(val label: String, val pkg: String, val list: List<AppWidgetProviderInfo>)
+/** [key]: Paket und Profil. */
+private class Group(val label: String, val key: String, val list: List<AppWidgetProviderInfo>)
 
 @Composable
 fun WidgetPicker(state: HomeState) {
@@ -589,9 +590,14 @@ fun WidgetPicker(state: HomeState) {
             // Widgets, die ihr Anbieter nur zum Anheften aus der eigenen App gedacht hat, gehören nicht in die Liste
             Widgets.providers().filter { Build.VERSION.SDK_INT < 28 || it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER == 0 }
                 .filter { "${it.provider.packageName}#${Apps.serial(it.profile)}" !in block }
-                .groupBy { it.provider.packageName }.map { (pkg, list) ->
-                val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-                Group(label, pkg, list.sortedWith(compareBy(java.text.Collator.getInstance()) { it.loadLabel(pm) }))
+                // Je App und Profil eine Reihe; der Name wie in der Übersicht, Widgets aus dem Arbeitsprofil gekennzeichnet
+                .groupBy { "${it.provider.packageName}#${Apps.serial(it.profile)}" }.map { (key, list) ->
+                val pkg = list[0].provider.packageName
+                val serial = Apps.serial(list[0].profile)
+                val work = list[0].profile != Apps.myUser
+                val name = Apps.list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.let { Apps.label(it) }
+                    ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+                Group(if (work) name + " · " + t("Arbeit", "Work") else name, key, list.sortedWith(compareBy(java.text.Collator.getInstance()) { it.loadLabel(pm) }))
             }.sortedWith(compareBy(java.text.Collator.getInstance()) { it.label })
         }
     }
@@ -619,7 +625,7 @@ fun WidgetPicker(state: HomeState) {
                             color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
-                items(list, key = { it.pkg }) { g ->
+                items(list, key = { it.key }) { g ->
                     Text(g.label, color = c.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = side, top = 18.dp, bottom = 8.dp))
                     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = side - 6.dp)) {
                         items(g.list, key = { it.provider.flattenToString() + it.profile.hashCode() }) { info ->
