@@ -96,14 +96,19 @@ object Layout {
      */
     fun retargetTo(now: List<String>, before: List<String>): String? = (now - before.toSet()).singleOrNull()
 
-    fun retarget(items: List<Item>, pkg: String, user: Long, now: List<String>, before: List<String>): List<Item> {
+    /** [before]: was zuvor startbar war oder noch irgendwo gespeichert ist; alt ist davon, was jetzt fehlt. [borrowed] wie bei rekeyed. */
+    fun retarget(items: List<Item>, pkg: String, user: Long, now: List<String>, before: List<String>, borrowed: Boolean = false): List<Item> {
         val to = retargetTo(now, before) ?: return items
         // Wisch-Aktionen „App öffnen“ an beliebigen Einträgen zeigen ebenfalls auf den alten Schlüssel
-        val acts = (before - now.toSet()).map { "${Action.APP}$pkg/$it#$user" }.toSet()
+        // Dieselbe Menge alter Klassen für Einträge, Wisch-Aktionen und geliehene Symbole (wie in rekeyed)
+        val stale = (before - now.toSet()).toSet()
+        val acts = stale.map { "${Action.APP}$pkg/$it#$user" }.toSet()
         val toAct = "${Action.APP}$pkg/$to#$user"
         fun act(a: String?) = if (a in acts) toAct else a
+        val lent = if (borrowed) stale.map { "app:$pkg/$it" }.toSet() else emptySet()
         val out = items.map {
-            val moved = if (it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls !in now) it.copy(cls = to) else it
+            var moved = if (it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls in stale) it.copy(cls = to) else it
+            if (moved.icon in lent) moved = moved.copy(icon = "app:$pkg/$to")
             if (moved.swipe in acts || moved.swipeDown in acts) moved.copy(swipe = act(moved.swipe), swipeDown = act(moved.swipeDown)) else moved
         }
         return if (out == items) items else out

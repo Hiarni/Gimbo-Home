@@ -113,31 +113,69 @@ object Apps {
         infos = map
         stamps = st
         loaded = true
+        // Zuletzt bekannte Start-Aktivitäten, auch über einen Neustart hinweg: ein Wechsel, während Gimbo Home nicht lief, wird so beim Start erkannt
+        val before = known ?: runCatching { knownFile.takeIf { it.isFile }?.readLines()?.toSet() }.getOrNull()
+        val nowKeys = st.keys.toSet()
+        known = nowKeys
+        if (nowKeys != before) runCatching { val tmp = java.io.File(knownFile.path + ".tmp"); tmp.writeText(nowKeys.joinToString("\n")); tmp.renameTo(knownFile) }
         main.post {
             val old = list.value
             list.value = sorted
+            // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
+            if (before != null) retargetChanged(before, nowKeys)
             then?.invoke(old, sorted)
         }
     }
 
-    /** Neue Start-Aktivität (Symbolwechsel per Alias, umbenannt im Update): Einträge zeigen auf die neue statt leer zu bleiben. */
-    private fun retarget(pkg: String, user: UserHandle, old: List<AppInfo>, new: List<AppInfo>) {
-        val serial = serial(user)
-        fun classes(l: List<AppInfo>) = l.filter { a -> a.pkg == pkg && a.serial == serial }.map { a -> a.cls }
-        val now = classes(new)
-        val before = classes(old)
-        val to = Layout.retargetTo(now, before) ?: return
-        Store.edit { Layout.retarget(it, pkg, serial, now, before) }
-        // Eigener Name, eigenes Symbol, Ausblenden, Reihenfolge und Gruppen hängen am Schlüssel: mitnehmen
-        val from = (before - now.toSet()).map { "$pkg/$it#$serial" }.toSet()
-        Store.update { it.rekeyed(from, "$pkg/$to#$serial") }
+    @Volatile private var known: Set<String>? = null
+    private val knownFile by lazy { java.io.File(app.filesDir, "apps-known.txt") }
+
+    /** Je Paket und Profil, deren Start-Aktivitäten sich geändert haben: Einträge und Einstellungen umschlüsseln. */
+    private fun retargetChanged(before: Set<String>, now: Set<String>) {
+        fun byApp(keys: Set<String>) = keys.groupBy({ it.substringBefore('/') to it.substringAfterLast('#') }) { it.substringAfter('/').substringBeforeLast('#') }
+        val b = byApp(before)
+        val n = byApp(now)
+        for ((app, cls) in n) if (b[app]?.toSet() != cls.toSet()) app.second.toLongOrNull()?.let { retarget(app.first, it, cls, b[app].orEmpty()) }
+    }
+
+    /**
+     * Neue Start-Aktivität (Symbolwechsel per Alias, umbenannt im Update): Einträge und Einstellungen zeigen auf die neue statt leer zu bleiben.
+     * Alt ist, was zuvor startbar war oder noch irgendwo gespeichert ist: so klappt es auch, wenn Android den Wechsel in zwei Meldungen schickt.
+     */
+    private fun retarget(pkg: String, serial: Long, now: List<String>, before: List<String>) {
+        val old = (before + referenced(pkg, serial)).distinct()
+        val to = Layout.retargetTo(now, old) ?: return
+        val from = (old - now.toSet()).map { "$pkg/$it#$serial" }.toSet()
+        if (from.isEmpty()) return
+        // „Symbol einer anderen App“ gilt nur fürs eigene Profil
+        val mine = serial == serial(myUser)
+        Store.edit { Layout.retarget(it, pkg, serial, now, old, mine) }
+        // Eigener Name, eigenes Symbol, Ausblenden, Reihenfolge, Gruppen, Gesten und Knöpfe hängen am Schlüssel: mitnehmen
+        Store.update { it.rekeyed(from, "$pkg/$to#$serial", mine) }
         Usage.rekey(from, "$pkg/$to#$serial")
+    }
+
+    /** Klassen einer App, auf die Startbildschirm, Einstellungen oder Zähler noch zeigen. */
+    private fun referenced(pkg: String, serial: Long): Set<String> {
+        val head = "$pkg/"
+        val tail = "#$serial"
+        fun cls(key: String?) = key?.takeIf { it.startsWith(head) && it.endsWith(tail) }?.removePrefix(head)?.removeSuffix(tail)
+        val s = Store.settings.value
+        val out = HashSet<String>()
+        for (it in Store.items.value) {
+            if (it.kind == Kind.APP && it.pkg == pkg && it.user == serial) out += it.cls
+            listOf(it.swipe, it.swipeDown).forEach { a -> cls(a?.removePrefix(Action.APP))?.let(out::add) }
+        }
+        s.appKeys().forEach { k -> cls(k)?.let(out::add) }
+        Usage.data.value.keys.forEach { k -> cls(k)?.let(out::add) }
+        if (serial == serial(myUser)) (s.icons.values + Store.items.value.mapNotNull { it.icon })
+            .forEach { v -> v.removePrefix("app:").takeIf { v.startsWith("app:$pkg/") }?.removePrefix(head)?.let(out::add) }
+        return out
     }
 
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageAdded(pkg: String, user: UserHandle) = reload { old, new ->
             Icons.forget(pkg)
-            retarget(pkg, user, old, new)
             if (!Store.settings.value.autoAdd || user != myUser) return@reload
             // Nur wirklich neue Apps auf den Startbildschirm, nicht nach einem Update oder Wiederherstellen;
             // neu heißt frisch installiert: die alte Liste kann die App schon enthalten (zwei Installationen kurz nacheinander)
@@ -174,7 +212,7 @@ object Apps {
             freeRemovedWidgets(before)
         }
 
-        override fun onPackageChanged(pkg: String, user: UserHandle) = reload { old, new -> Icons.forget(pkg); retarget(pkg, user, old, new) }
+        override fun onPackageChanged(pkg: String, user: UserHandle) = reload { _, _ -> Icons.forget(pkg) }
         override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = reload { _, _ -> pkgs.forEach(Icons::forget) }

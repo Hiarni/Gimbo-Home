@@ -1340,4 +1340,22 @@ class AusbauTest {
         assertTrue(f.contains("(null, allowed, locked) {\n        value = null"))
         assertTrue(f.contains("Apps.allShortcuts().filter { it.id.length <= Layout.MAX_SHORTCUT_ID }"))
     }
+
+    /** Umschlüsseln: alte Klassen aus Gemerktem und Gespeichertem, gleiche Regel für Einträge, Wisch-Aktionen und geliehene Symbole. */
+    @Test fun umschluesselnAuchNachNeustart() {
+        // Zweite Meldung eines Alias-Wechsels: vorher nichts startbar, gespeichert ist noch die alte Klasse
+        val items = listOf(Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "p", cls = "p.A1"), Item(2, Kind.SHORTCUT, DESKTOP, 0, 1, 0, pkg = "q", shortcut = "x", icon = "app:p/p.A1"))
+        val out = Layout.retarget(items, "p", 0, listOf("p.A2"), listOf("p.A1"), borrowed = true)
+        assertEquals("p.A2", out[0].cls)
+        assertEquals("app:p/p.A2", out[1].icon)
+        // Ein Eintrag einer Klasse, die nicht als alt gilt, bleibt
+        val other = listOf(Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "p", cls = "p.B"))
+        assertSame(other, Layout.retarget(other, "p", 0, listOf("p.A2"), listOf("p.A1")))
+        val s = Settings(icons = mapOf("q/q.M#0" to "app:p/p.A1")).rekeyed(setOf("p/p.A1#0"), "p/p.A2#0", borrowed = true)
+        assertEquals("app:p/p.A2", s.icons["q/q.M#0"])
+        assertTrue(Settings(doubleTap = Action.APP + "p/p.A1#0").appKeys().contains("p/p.A1#0"))
+        val apps = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue(apps.contains("val old = (before + referenced(pkg, serial)).distinct()"))
+        assertTrue(apps.contains("if (before != null) retargetChanged(before, nowKeys)"))
+    }
 }

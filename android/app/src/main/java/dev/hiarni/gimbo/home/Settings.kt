@@ -61,8 +61,18 @@ fun pinTargets(s: Settings, items: List<Item>): Map<Pair<String, Long>, Set<Stri
 fun hiddenPackages(appKeys: List<String>, hidden: Set<String>): Set<String> =
     if (hidden.isEmpty()) emptySet() else appKeys.groupBy { it.substringBefore('/') + "#" + it.substringAfterLast('#') }.filterValues { l -> l.all { it in hidden } }.keys
 
-/** Schlüssel einer App umbenennen (neue Start-Aktivität); was schon unter dem neuen Schlüssel steht, bleibt. */
-fun Settings.rekeyed(from: Set<String>, to: String): Settings {
+/** Alle App-Schlüssel („Paket/Klasse#Profil“), auf die die Einstellungen zeigen (Namen, Symbole, Ausblenden, Reihenfolge, Gruppen, Gesten, Knöpfe). */
+fun Settings.appKeys(): Set<String> = buildSet {
+    addAll(names.keys); addAll(icons.keys); addAll(hidden); addAll(drawerOrder); groups.forEach { addAll(it.second) }
+    for (a in listOf(swipeUp, swipeDown, twoUp, twoDown, doubleTap, pinch, spread, homePress) + searchButtons + drawerSearchButtons + buttonIcons.keys)
+        if (a.startsWith(Action.APP)) add(a.removePrefix(Action.APP))
+}
+
+/**
+ * Schlüssel einer App umbenennen (neue Start-Aktivität); was schon unter dem neuen Schlüssel steht, bleibt.
+ * [borrowed]: auch „Symbol einer anderen App“ (app:Paket/Klasse, gilt nur fürs eigene Profil) umschreiben.
+ */
+fun Settings.rekeyed(from: Set<String>, to: String, borrowed: Boolean = false): Settings {
     if (from.isEmpty()) return this
     fun <V> moved(m: Map<String, V>): Map<String, V> = (m.filterKeys { it in from }.values.firstOrNull()?.let { mapOf(to to it) } ?: emptyMap()) + m.filterKeys { it !in from }
     fun swap(keys: Set<String>) = if (keys.any { it in from }) keys - from + to else keys
@@ -71,7 +81,9 @@ fun Settings.rekeyed(from: Set<String>, to: String): Settings {
     val toAct = Action.APP + to
     fun act(a: String) = if (a in acts) toAct else a
     val buttons = (buttonIcons.filterKeys { it in acts }.values.firstOrNull()?.let { mapOf(toAct to it) } ?: emptyMap()) + buttonIcons.filterKeys { it !in acts }
-    return copy(names = moved(names), icons = moved(icons), hidden = swap(hidden),
+    val lent = if (borrowed) from.map { "app:" + it.substringBefore('#') }.toSet() else emptySet()
+    val lentTo = "app:" + to.substringBefore('#')
+    return copy(names = moved(names), icons = moved(icons).mapValues { (_, v) -> if (v in lent) lentTo else v }, hidden = swap(hidden),
         drawerOrder = drawerOrder.map { if (it in from) to else it }.distinct(), groups = groups.map { (n, k) -> n to swap(k) },
         swipeUp = act(swipeUp), swipeDown = act(swipeDown), twoUp = act(twoUp), twoDown = act(twoDown), doubleTap = act(doubleTap),
         pinch = act(pinch), spread = act(spread), homePress = act(homePress),
