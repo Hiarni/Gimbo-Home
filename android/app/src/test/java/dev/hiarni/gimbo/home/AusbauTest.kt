@@ -1613,4 +1613,12 @@ class AusbauTest {
         assertTrue(src("Home.kt").contains("LocalIconStyle provides areaStyle(d.item, items, s)"))
         assertTrue(src("Editing.kt").contains("Icons.previewWith(IconStyle.resolve(area, s.iconPack)"))
     }
+
+    /** Audit 1632c05, 6+11: Widgets neu bei Schrift und Bildschirmgröße, Startbildschirm neu bei anderer Sprache. */
+    @Test fun systemWechsel() {
+        val h = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText()
+        assertTrue(h.contains("ActivityInfo.CONFIG_FONT_SCALE or android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE"))
+        assertTrue(h.contains("CONFIG_FONT_WEIGHT_ADJUSTMENT else 0)"))
+        assertTrue(h.contains("key(androidx.compose.ui.platform.LocalConfiguration.current.locales) { HomeScreen(state) }"))
+    }
 }

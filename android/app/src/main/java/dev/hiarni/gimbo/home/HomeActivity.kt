@@ -144,7 +144,10 @@ class HomeActivity : ComponentActivity() {
             }
             // Raster, Ziehen und Griffe rechnen vom linken Rand: bei Sprachen mit Rechts-nach-links-Schrift nicht spiegeln
             HomeTheme(dark) {
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) { HomeScreen(state) }
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                    // Neue Systemsprache: alles neu aufbauen, sonst blieben übersprungene Texte (Aktionsnamen, „Ordner“, Suchhinweis) in der alten
+                    androidx.compose.runtime.key(androidx.compose.ui.platform.LocalConfiguration.current.locales) { HomeScreen(state) }
+                }
             }
         }
     }
@@ -235,10 +238,13 @@ class HomeActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         orientation(Store.settings.value.rotate)
-        // Widgets haben eigene Ressourcen je Hell/Dunkel, Sprache, Dichte und Lage: die bleiben sonst beim alten Stand
+        // Widgets haben eigene Ressourcen je Hell/Dunkel, Sprache, Dichte, Lage, Schrift und Bildschirmgröße (Aufklappen): die bleiben sonst beim alten Stand
         val diff = lastConfig?.diff(newConfig) ?: 0
         val mask = android.content.pm.ActivityInfo.CONFIG_UI_MODE or android.content.pm.ActivityInfo.CONFIG_LOCALE or
-            android.content.pm.ActivityInfo.CONFIG_DENSITY or android.content.pm.ActivityInfo.CONFIG_ORIENTATION
+            android.content.pm.ActivityInfo.CONFIG_DENSITY or android.content.pm.ActivityInfo.CONFIG_ORIENTATION or
+            android.content.pm.ActivityInfo.CONFIG_FONT_SCALE or android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+            (if (Build.VERSION.SDK_INT >= 31) android.content.pm.ActivityInfo.CONFIG_FONT_WEIGHT_ADJUSTMENT else 0)
         if (diff and mask != 0) Widgets.reinflate()
         // Namen und Sortierung der Apps hängen an der Sprache
         if (diff and android.content.pm.ActivityInfo.CONFIG_LOCALE != 0) Apps.reload()
