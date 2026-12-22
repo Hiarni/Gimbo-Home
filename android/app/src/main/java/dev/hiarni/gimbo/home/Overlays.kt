@@ -114,7 +114,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val app = m.app
     val close = { state.menu = null; state.menuDragging = false }
     // Etwas aus dem Menü in der Übersicht geöffnet: danach zu wie beim Antippen einer App (zurück stünde sonst die alte Suche da)
-    val leaveDrawer = { if (state.drawer > 0f) scope.launch { kotlinx.coroutines.delay(350); state.drawer = 0f; state.query = "" } }
+    val leaveDrawer = { if (state.drawer > 0f) scope.launch { kotlinx.coroutines.delay(350); state.shutDrawer(); state.query = "" } }
     // App oder Eintrag inzwischen weg (z. B. von außen deinstalliert): Menü zu, sonst legte es noch ein totes Symbol ab
     // Nach dem Laden einer Sicherung kann dieselbe Nummer ein anderes Element sein: dann ebenfalls zu
     val gone = (app != null && Apps.list.value.none { it.key == app.key }) || (item != null && Store.items.value.none { Layout.same(it, item) })
@@ -290,7 +290,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                             val cw = g.cellW * g.unit
                             val ch = g.cellH * g.unit
                             state.drag = Drag(pinned(sc), Offset(cw / 2f, ch / 2f), IntSize(cw.roundToInt(), ch.roundToInt()), true)
-                            state.drawer = 0f
+                            state.shutDrawer()
                         },
                         onDrag = { state.pointer.value = it },
                         onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled); close(); state.query = "" },
@@ -808,6 +808,10 @@ private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
 @Composable
 fun Dialogs(state: HomeState) {
     val ctx = LocalContext.current
+    // Inzwischen eine Sicherung geladen: Nummern können andere Elemente meinen, also alles Offene zu (Menü, Größe-Rahmen, Bearbeiten …)
+    val loads = Store.loads.intValue
+    val seen = androidx.compose.runtime.remember { intArrayOf(loads) }
+    androidx.compose.runtime.LaunchedEffect(loads) { if (seen[0] != loads) { seen[0] = loads; state.closeOverlays() } }
     HomeTheme {
         state.edit?.let { e -> EditDialog(e) { state.edit = null } }
         ChooserHost()

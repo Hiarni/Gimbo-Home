@@ -2447,4 +2447,24 @@ class AusbauTest {
         assertTrue(st.contains("var editing by androidx.compose.runtime.saveable.rememberSaveable"))
         assertTrue(src("Editing.kt").contains("var chosen by androidx.compose.runtime.saveable.rememberSaveable"))
     }
+
+    /** Übersicht sofort zu: eine noch laufende Öffnen-Bewegung zieht sie nicht wieder auf; nach dem Laden einer Sicherung ist alles Offene zu. */
+    @Test fun uebersichtBleibtZuUndFensterNachLaden() {
+        val clock = androidx.compose.runtime.BroadcastFrameClock()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined + clock)
+        val st = HomeState()
+        st.settle(scope, 1f)
+        for (i in 0..5L) clock.sendFrame(i * 16_000_000L)
+        assertTrue("läuft", st.drawer > 0f && st.drawer < 1f)
+        st.shutDrawer()
+        for (i in 6..40L) clock.sendFrame(i * 16_000_000L)
+        assertEquals(0f, st.drawer, 0f)
+        val dir = java.io.File("src/main/java/dev/hiarni/gimbo/home")
+        // Nirgends mehr nur die Lage setzen, ohne die Bewegung zu beenden
+        for (f in listOf("HomeActivity.kt", "Overlays.kt", "Drawer.kt", "Home.kt")) assertFalse(f, java.io.File(dir, f).readText().contains("state.drawer = 0f"))
+        assertTrue(java.io.File(dir, "Overlays.kt").readText().contains("if (seen[0] != loads) { seen[0] = loads; state.closeOverlays() }"))
+        val ha = java.io.File(dir, "HomeActivity.kt").readText()
+        assertTrue(ha.contains("if (p.stackOn >= 0 && !p.stale)"))
+        assertTrue(ha.contains("if (p.stale) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return }"))
+    }
 }

@@ -63,7 +63,11 @@ class HomeActivity : ComponentActivity() {
      *  Compose, die lifecycleScope allein nicht hat (sonst Absturz „MonotonicFrameClock is not available“). */
     private val uiScope by lazy { kotlinx.coroutines.CoroutineScope(lifecycleScope.coroutineContext + androidx.compose.ui.platform.AndroidUiDispatcher.Main) }
     /** Widget, das gerade verbunden oder eingerichtet wird; [replace] = Platzhalter, der es bekommt. */
-    private class Pending(val id: Int, val info: AppWidgetProviderInfo, val page: Int, val replace: Long = -1, val stackOn: Long = -1)
+    private class Pending(val id: Int, val info: AppWidgetProviderInfo, val page: Int, val replace: Long = -1, val stackOn: Long = -1) {
+        private val loads = Store.loads.intValue
+        /** Inzwischen eine Sicherung geladen: [replace] und [stackOn] können andere Elemente meinen. */
+        val stale get() = Store.loads.intValue != loads
+    }
     private var pending: Pending? = null
 
     private fun wallpaperIsLight(): Boolean {
@@ -187,7 +191,7 @@ class HomeActivity : ComponentActivity() {
             // Auch die Fenster, die nicht am Startbildschirm hängen
             Chooser.ask.value = null
             Actions.needAccessibility.value = false
-            state.drawer = 0f
+            state.shutDrawer()
             state.query = ""
             state.searchScope = ""
         }
@@ -324,11 +328,12 @@ class HomeActivity : ComponentActivity() {
         pending = null
         Widgets.clearPending()
         if (p.replace >= 0) {
+            if (p.stale) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return }
             Store.edit { list -> list.map { if (it.id == p.replace) it.copy(widget = p.id) else it } }
             return
         }
         // Auf einen Stapel legen: gleicher Platz und gleiche Größe wie die Basis
-        if (p.stackOn >= 0) {
+        if (p.stackOn >= 0 && !p.stale) {
             var added = -1
             Store.edit { list ->
                 val base = list.firstOrNull { it.id == p.stackOn && it.kind == Kind.WIDGET && it.onDesktop && !it.isSearchBar }

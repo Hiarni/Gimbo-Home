@@ -779,7 +779,7 @@ private fun DrawerApp(
         onTap = { b ->
             Apps.launch(ctx, app.pkg, app.cls, app.serial, android.graphics.Rect(b.left.roundToInt(), b.top.roundToInt(), b.right.roundToInt(), b.bottom.roundToInt()))
             // Erst nach dem Start zuklappen, damit die Öffnen-Animation von hier ausgeht
-            scope.launch { kotlinx.coroutines.delay(350); state.drawer = 0f; state.query = "" }
+            scope.launch { kotlinx.coroutines.delay(350); state.shutDrawer(); state.query = "" }
         },
         onLong = { b ->
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -799,7 +799,7 @@ private fun DrawerApp(
                 Offset(cw / 2f, ch / 2f) to androidx.compose.ui.unit.IntSize(cw.roundToInt(), ch.roundToInt())
             }
             state.drag = Drag(Item(Layout.DRAG_ID, Kind.APP, pkg = app.pkg, cls = app.cls, user = app.serial), g0, s0, true)
-            state.drawer = 0f
+            state.shutDrawer()
         },
         onDrag = { state.pointer.value = it },
         onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled); state.query = "" },

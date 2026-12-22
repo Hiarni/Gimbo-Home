@@ -179,10 +179,15 @@ class HomeState {
     private var closing = false
     fun stopClosing() {
         if (!closing) return
+        shutDrawer()
+        query = ""
+    }
+
+    /** Schublade sofort zu; eine laufende Bewegung zöge sie sonst wieder auf. */
+    fun shutDrawer() {
         anim?.cancel()
         closing = false
         drawer = 0f
-        query = ""
     }
 
     fun dragDrawer(dy: Float) {
