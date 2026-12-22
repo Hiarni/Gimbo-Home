@@ -22,10 +22,13 @@ class PinActivity : ComponentActivity() {
         val name = req?.let { r -> runCatching {
             when (r.requestType) {
                 LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> r.shortcutInfo?.let { (it.shortLabel ?: it.longLabel)?.toString() }
-                else -> r.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)
+                else -> r.getAppWidgetProviderInfo(this)?.let { i -> Widgets.provider(i.provider.packageName, i.provider.className, Apps.serial(i.profile)) }?.loadLabel(packageManager)
             }.orEmpty()
         }.getOrNull() }
-        if (req == null || name == null) {
+        // Gesperrt nichts von geschützten ausgeblendeten Apps annehmen (wie in der Widget-Auswahl); ein Widget heißt wie beim System
+        // eingetragen, nicht wie in der Anfrage (die könnte eine fremde App gefälscht haben)
+        val blocked = req != null && hiddenLocked() && runCatching { protectedTarget(req) }.getOrDefault(true)
+        if (req == null || name == null || blocked) {
             // Anfrage inzwischen ungültig: eine schon belegte Widget-ID wieder freigeben
             if (resumed >= 0) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed) }
             return finish()
@@ -47,6 +50,20 @@ class PinActivity : ComponentActivity() {
                     dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { finish() }) },
                 )
             }
+        }
+    }
+
+    /** Gehört die Anfrage zu einer geschützten ausgeblendeten App (ganzes Paket oder, bei einer Verknüpfung, ihr Startsymbol)? */
+    private fun protectedTarget(req: LauncherApps.PinItemRequest): Boolean {
+        val hidden = Store.settings.value.hidden
+        val block = hiddenPackages(Apps.list.value.map { it.key }, hidden)
+        return if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
+            val sc = req.shortcutInfo ?: return true
+            val serial = Apps.serial(sc.userHandle)
+            "${sc.`package`}#$serial" in block || "${sc.`package`}/${sc.activity?.className}#$serial" in hidden
+        } else {
+            val info = req.getAppWidgetProviderInfo(this) ?: return true
+            "${info.provider.packageName}#${Apps.serial(info.profile)}" in block
         }
     }
 

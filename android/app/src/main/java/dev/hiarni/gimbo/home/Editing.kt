@@ -615,8 +615,12 @@ fun ShortcutList(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
             val st = Store.settings.value
             val block = if (locked) hiddenPackages(Apps.list.value.map { it.key }, st.hidden) else emptySet()
             // Zu lange IDs kürzt das Speichern: die Auswahl täte nichts und wäre nach einem Neustart weg
-            Apps.allShortcuts().filter { it.id.length <= Layout.MAX_SHORTCUT_ID }.groupBy { it.`package` to Apps.serial(it.userHandle) }.filterKeys { (p, u) -> "$p#$u" !in block }.map { (k, list) ->
-                val app = Apps.list.value.firstOrNull { it.pkg == k.first && it.serial == k.second }?.let(Apps::label) ?: k.first
+            // Auch einzeln geschützte Startsymbole eines Pakets, das noch andere hat: deren Verknüpfungen bleiben weg, der Name ist der eines anderen
+            val own = if (locked) st.hidden else emptySet()
+            Apps.allShortcuts().filter { it.id.length <= Layout.MAX_SHORTCUT_ID }
+                .filter { "${it.`package`}/${it.activity?.className}#${Apps.serial(it.userHandle)}" !in own }
+                .groupBy { it.`package` to Apps.serial(it.userHandle) }.filterKeys { (p, u) -> "$p#$u" !in block }.map { (k, list) ->
+                val app = Apps.entryOf(k.first, k.second)?.let(Apps::label) ?: k.first
                 app to list.sortedWith(compareBy({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
             }.sortedWith { a, b -> coll.compare(a.first, b.first) }
         }

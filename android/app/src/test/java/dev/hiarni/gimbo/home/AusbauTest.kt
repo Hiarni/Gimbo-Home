@@ -2046,4 +2046,18 @@ class AusbauTest {
         val f = Item(7, Kind.FOLDER, DESKTOP, 0, 0, 0, label = "Spiele")
         assertFalse(Layout.same(Item(7, Kind.APP, DESKTOP, 0, 0, 0, pkg = "a", cls = "a.M"), f))
     }
+
+    @Test fun schutzVerknuepfungslisteUndAnheften() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val e = src("Editing.kt")
+        assertTrue(e.contains("val own = if (locked) st.hidden else emptySet()"))
+        assertTrue(e.contains("val app = Apps.entryOf(k.first, k.second)?.let(Apps::label) ?: k.first"))
+        val a = src("Actions.kt")
+        assertTrue(a.contains("val app = Apps.entryOf(pkg, serial)?.let(Apps::label)"))
+        assertTrue(a.contains("* 2 + if (hiddenLocked()) 1 else 0"))
+        val p = src("PinActivity.kt")
+        assertTrue(p.contains("if (req == null || name == null || blocked)"))
+        assertTrue(p.contains("Widgets.provider(i.provider.packageName, i.provider.className, Apps.serial(i.profile))"))
+        assertFalse(p.contains("r.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)"))
+    }
 }
