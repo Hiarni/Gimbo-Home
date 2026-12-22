@@ -1330,7 +1330,7 @@ class AusbauTest {
     /** Schutz: Umzug nur entsperrt, Gruppenzahl ohne geschützte Apps, Suchtreffer „Ausgeblendete Apps“ führt zum Entsperr-Eintrag. */
     @Test fun schutzBeiUmzugUndGruppen() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
-        assertTrue(st.contains("LaunchedEffect(foreign, BackupHold.again.intValue) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
+        assertTrue(st.contains("if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) { if (front()) unlockImport()"))
         assertTrue(st.contains("if (!Store.settings.value.protectHidden || Guard.unlocked) foreign?.let { r ->"))
         assertTrue(st.contains("a.key in apps && !(s.protectHidden && a.key in s.hidden)"))
         assertTrue(st.contains("Store.settings.value.protectHidden) \"drawer\" else it"))
@@ -2324,8 +2324,8 @@ class AusbauTest {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
         assertTrue(st.contains("runCatching { legacy.launch(i) }.onFailure { no.value() }"))
         assertFalse(st.contains("if (got != null && Store.settings.value.protectHidden) unlockImport()"))
-        assertTrue(st.contains("LaunchedEffect(foreign, BackupHold.again.intValue) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }"))
-        assertTrue(st.contains("it.isChangingConfigurations || it.isDestroyed } != true) foreign = null"))
+        assertTrue(st.contains("if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) { if (front()) unlockImport()"))
+        assertTrue(st.contains("if (!turning()) scope.launch {"))
         assertTrue(st.contains("Store.restore(data, onboarded = Store.settings.value.onboarded)"))
     }
 
@@ -2426,10 +2426,10 @@ class AusbauTest {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText().replace("\r\n", "\n") }
         val sh = src("Sheets.kt")
         assertTrue(sh.substringAfter("fun NoticeHost(").substringBefore("fun NoticePill(").contains(".imePadding().padding(bottom = bottom)"))
-        assertTrue(sh.contains("if (hosts > 0 && !spoken) text.value"))
+        assertTrue(sh.contains("if (hosts > 0 && !spoken && !covered()) text.value"))
         assertTrue(sh.contains(".semantics { selected = on }\n                    .clickable(onClickLabel = "))
         val dr = src("Drawer.kt")
-        assertTrue(dr.contains(".focusRequester(focus).semantics { contentDescription = SearchScope.hint(only) }"))
+        assertTrue(dr.contains(".semantics { if (state.query.isEmpty()) contentDescription = SearchScope.hint(only) }"))
         assertTrue(dr.contains("fillMaxHeight(0.8f).clearAndSetSemantics { }"))
     }
 
@@ -2462,10 +2462,12 @@ class AusbauTest {
         val dir = java.io.File("src/main/java/dev/hiarni/gimbo/home")
         // Nirgends mehr nur die Lage setzen, ohne die Bewegung zu beenden
         for (f in listOf("HomeActivity.kt", "Overlays.kt", "Drawer.kt", "Home.kt")) assertFalse(f, java.io.File(dir, f).readText().contains("state.drawer = 0f"))
-        assertTrue(java.io.File(dir, "Overlays.kt").readText().contains("if (seen[0] != loads) { seen[0] = loads; state.closeOverlays() }"))
         val ha = java.io.File(dir, "HomeActivity.kt").readText()
         assertTrue(ha.contains("if (p.stackOn >= 0 && !p.stale)"))
-        assertTrue(ha.contains("if (p.stale) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return }"))
+        assertTrue(ha.contains("if (p.replace >= 0 && !p.stale)"))
+        // Gleich beim Laden, nicht erst bei der Rückkehr zum Startbildschirm
+        assertTrue(ha.contains("snapshotFlow { Store.loads.intValue }.drop(1).collect { state.closeOverlays() }"))
+        assertTrue(java.io.File(dir, "Store.kt").readText().contains("runCatching { Widgets.forgetTarget() }"))
     }
 
     /** Höchstens 12 Seiten, auf jedem Weg: sind alle voll, wird nichts abgelegt statt eine 13. Seite angelegt. */
@@ -2497,7 +2499,13 @@ class AusbauTest {
         val snaps = (10..13).map { "auto-2026-11-$it-090000-import.json" }.sortedDescending()
         val bad = "auto-2027-06-01-090000-load.json"
         val out = Store.surplus(Store.newestFirst(snaps + bad, now), now)
-        assertEquals(setOf(snaps.last(), bad), out.toSet())
+        // Kein echter Stand muss wegen des falschen gehen; über der Höchstzahl geht der falsche zuerst
+        assertEquals(listOf(snaps.last()), out)
+        val ten = (0..9).map { "auto-2026-12-20-10000$it-load.json" }.sortedDescending()
+        assertEquals(listOf(bad), Store.surplus(Store.newestFirst(ten + bad, now), now))
+        // Auch wenn die falsch datierten überwiegen: die heutige bleibt, eine falsche geht
+        val ahead = (1..7).map { "auto-2027-01-0$it.json" }.sortedDescending()
+        assertEquals(listOf("auto-2027-01-01.json"), Store.surplus(Store.newestFirst(ahead + "auto-2026-12-21.json", now), now))
         // Morgen (andere Zeitzone) ist noch kein Fehler
         assertEquals("auto-2026-12-22.json", Store.newestFirst(days + "auto-2026-12-22.json", now).first())
         // Uhr auf 1970 (Akku leer): kein echter Stand vor Umzug geht verloren
@@ -2516,5 +2524,21 @@ class AusbauTest {
         val pin = src("PinActivity.kt")
         assertTrue(pin.indexOf("req.accept() }") < pin.indexOf("?.takeIf { it.isPinned }") && pin.indexOf("?.takeIf { it.isPinned }") < pin.indexOf("Kind.SHORTCUT, DESKTOP"))
         assertTrue(src("Finder.kt").contains("it.app == it.pkg || Apps.entryOf(it.pkg, it.serial, it.cls) != null"))
+    }
+
+    /** Folgefehler der Abschlussprüfung d77e263: Auswahl eines anderen Ordners, Suchtext bei TalkBack, Tastatur vor Android 11, verlassene Abfrage. */
+    @Test fun folgefehlerD77e263() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText().replace("\r\n", "\n") }
+        // Startbildschirm: die Haken einer beendeten Auswahl dürfen nicht im nächsten Ordner landen
+        val o = src("Overlays.kt").substringAfter("LocalSaveableStateRegistry provides null) {").substringBefore("\n        }\n")
+        assertTrue(o.contains("FolderAppsDialog(") && o.contains("GroupAppsDialog("))
+        assertTrue(src("Drawer.kt").contains("if (state.query.isEmpty()) contentDescription = SearchScope.hint(only)"))
+        assertTrue(src("Sheets.kt").contains("if (hosts > 0 && !spoken && !covered())"))
+        val s = src("SettingsActivity.kt")
+        // Verlassen während der Abfrage: Datei behalten; nie aus dem Hintergrund fragen
+        assertTrue(s.contains("{ if (front()) foreign = null else BackupHold.relock = true }"))
+        assertTrue(s.contains("{ if (front()) unlockImport() else BackupHold.relock = true }"))
+        assertTrue(src("HomeActivity.kt").contains("val from = if (p.stale) 0 else p.page"))
+        assertTrue(src("Widgets.kt").contains("remove(\"pendingStack\").remove(\"pendingPage\").apply()"))
     }
 }

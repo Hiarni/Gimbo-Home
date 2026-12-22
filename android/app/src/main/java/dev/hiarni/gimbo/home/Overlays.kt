@@ -814,10 +814,6 @@ private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
 @Composable
 fun Dialogs(state: HomeState) {
     val ctx = LocalContext.current
-    // Inzwischen eine Sicherung geladen: Nummern können andere Elemente meinen, also alles Offene zu (Menü, Größe-Rahmen, Bearbeiten …)
-    val loads = Store.loads.intValue
-    val seen = androidx.compose.runtime.remember { intArrayOf(loads) }
-    androidx.compose.runtime.LaunchedEffect(loads) { if (seen[0] != loads) { seen[0] = loads; state.closeOverlays() } }
     HomeTheme {
         state.edit?.let { e -> EditDialog(e) { state.edit = null } }
         ChooserHost()
@@ -826,8 +822,12 @@ fun Dialogs(state: HomeState) {
         NoticeHost(if (low) 24.dp else 120.dp)
         NewsHost(if (low) 80.dp else 176.dp)
         state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
-        stillThere(state.pickFolder) { state.pickFolder = null }?.let { f -> FolderAppsDialog(f.id) { state.pickFolder = null } }
-        state.pickGroup?.let { g -> GroupAppsDialog(g) { state.pickGroup = null } }
+        // Hier nichts über das Fenster hinaus merken: wird der Startbildschirm beendet, ist die Auswahl zu, und ihre Haken
+        // tauchten sonst beim nächsten Ordner auf (in den Einstellungen bleibt sie beim Drehen offen und behält sie)
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides null) {
+            stillThere(state.pickFolder) { state.pickFolder = null }?.let { f -> FolderAppsDialog(f.id) { state.pickFolder = null } }
+            state.pickGroup?.let { g -> GroupAppsDialog(g) { state.pickGroup = null } }
+        }
         stillThere(state.widgetPad) { state.widgetPad = null }?.let { w -> WidgetPadDialog(w.id) { state.widgetPad = null } }
         // Ein Ordner nimmt beim Entfernen seinen ganzen Inhalt mit: wie beim Entfernen einer Seite erst fragen
         stillThere(state.removeFolder) { state.removeFolder = null }?.let { f ->

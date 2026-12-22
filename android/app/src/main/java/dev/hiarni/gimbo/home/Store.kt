@@ -372,23 +372,15 @@ object Store {
         val (snaps, days) = names.partition(::isSnapshot)
         val since = now - KEEP * 24L * 3600 * 1000
         val fmt = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT)
-        val wrong = misdated(names, now)
-        val young = { n: String -> n !in wrong && runCatching { fmt.parse(n.substring(5, 22))!!.time >= since }.getOrDefault(false) }
+        val young = { n: String -> runCatching { fmt.parse(n.substring(5, 22))!!.time >= since }.getOrDefault(false) }
         val keep = snaps.filterIndexed { i, n -> i < KEEP_SNAPSHOTS || (i < MAX_SNAPSHOTS && young(n)) }.toSet()
         return days.drop(KEEP) + snaps.filter { it !in keep }
     }
 
-    /** Stände mit Datum in der Zukunft: entstanden, als die Uhr falsch ging. Sind es die meisten, geht eher die Uhr jetzt nach (Akku leer): dann keine. */
-    private fun misdated(names: List<String>, now: Long): Set<String> {
-        val limit = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now + 24L * 3600 * 1000))
-        val wrong = names.filterTo(HashSet()) { it.length >= 15 && it.substring(5, 15) > limit }
-        return if (wrong.size * 2 > names.size) emptySet() else wrong
-    }
-
-    /** Neueste zuerst; falsch datierte ([misdated]) ans Ende, sonst stünden sie für immer vorn und verdrängten echte. */
+    /** Neueste zuerst; Stände mit Datum in der Zukunft (entstanden, als die Uhr vorging) ans Ende, sonst stünden sie für immer vorn und verdrängten echte. */
     internal fun newestFirst(names: List<String>, now: Long = System.currentTimeMillis()): List<String> {
-        val wrong = misdated(names, now)
-        return names.sortedWith(compareBy<String> { it in wrong }.thenByDescending { it })
+        val limit = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now + 24L * 3600 * 1000))
+        return names.sortedWith(compareBy<String> { it.length >= 15 && it.substring(5, 15) > limit }.thenByDescending { it })
     }
 
     /** Nur eigene automatische Sicherungen in [backups]; true, wenn sie danach weg ist. */
@@ -417,6 +409,7 @@ object Store {
 
     fun restore(data: Pair<Settings, List<Item>>, onboarded: Boolean = true) {
         loads.intValue++
+        runCatching { Widgets.forgetTarget() }
         val cur = settings.value
         settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = onboarded)
         items.value = Layout.fit(data.second, data.first.grid, data.first.dockCapacity)

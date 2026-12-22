@@ -1721,11 +1721,21 @@ private fun BackupPage() {
     // Lesen entsperren (die Dateiauswahl sperrt wieder, eine Abfrage davor hielte nicht bis zur Rückfrage)
     // Abgebrochen: die Datei vergessen, sonst stünde die Rückfrage nach einem späteren Entsperren plötzlich da. Nicht beim Drehen,
     // dort bricht Android die Abfrage der alten Oberfläche ab und die neue fragt gleich wieder
+    val turning = { (ctx as? android.app.Activity)?.let { it.isChangingConfigurations || it.isDestroyed } == true }
+    val front = { (ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) != false }
     val unlockImport = rememberUnlock(onCancel = {
-        if ((ctx as? android.app.Activity)?.let { it.isChangingConfigurations || it.isDestroyed } != true) foreign = null
+        // Auch wer die App während der Abfrage verlässt, gilt für Android als „abgebrochen“, und das kommt oft noch vor onPause an:
+        // kurz warten. Dann im Hintergrund: Datei behalten und bei der Rückkehr wieder fragen
+        if (!turning()) scope.launch {
+            kotlinx.coroutines.delay(600)
+            if (!turning() && !Guard.unlocked && foreign != null) { if (front()) foreign = null else BackupHold.relock = true }
+        }
     }) { }
     // Aus der Oberfläche fragen, nicht aus dem Lesevorgang: der überdauert ein Drehen und hielte die Abfrage der alten Oberfläche fest
-    LaunchedEffect(foreign, BackupHold.again.intValue) { if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) unlockImport() }
+    LaunchedEffect(foreign, BackupHold.again.intValue) {
+        // Erst im Vordergrund: im Hintergrund bricht Android die Abfrage gleich wieder ab
+        if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) { if (front()) unlockImport() else BackupHold.relock = true }
+    }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         // Dieselbe Datei noch einmal: das gleiche Ergebnis löste sonst keine neue Rückfrage aus

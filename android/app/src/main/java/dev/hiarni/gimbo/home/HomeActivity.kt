@@ -32,6 +32,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
@@ -81,6 +82,9 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lastConfig = Configuration(resources.configuration)
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        // Sicherung geladen: Nummern können andere Elemente meinen, also alles Offene zu (Menü, Größe-Rahmen, Bearbeiten …). Sofort, auch im
+        // Hintergrund: erst bei der Rückkehr träfe es, was der Nutzer dann gerade öffnet („Reihenfolge ändern“ aus den Einstellungen)
+        lifecycleScope.launch { androidx.compose.runtime.snapshotFlow { Store.loads.intValue }.drop(1).collect { state.closeOverlays() } }
         state.addWidget = { info, page ->
             val on = state.stackOn ?: -1L
             state.stackOn = null
@@ -327,8 +331,8 @@ class HomeActivity : ComponentActivity() {
         val p = pending ?: return
         pending = null
         Widgets.clearPending()
-        if (p.replace >= 0) {
-            if (p.stale) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return }
+        // Inzwischen eine Sicherung geladen: wie ein neues Widget ablegen
+        if (p.replace >= 0 && !p.stale) {
             Store.edit { list -> list.map { if (it.id == p.replace) it.copy(widget = p.id) else it } }
             return
         }
@@ -353,13 +357,15 @@ class HomeActivity : ComponentActivity() {
         val d = resources.displayMetrics.density
         // Gleich nach einem Prozess-Neustart ist das Raster noch nicht gemessen: dann aus dem Bildschirm schätzen
         val (w, h) = if (state.geo.cellW <= 1f) Widgets.estimateSpan(this, p.info, s.grid) else Widgets.span(p.info, state.geo.cellW / d, state.geo.cellH / d, d, s.grid)
-        var page = p.page
-        if (Layout.freeSpot(Store.items.value, w, h, s.grid, p.page) == null) {
+        // Seite des alten Layouts gibt es nach dem Laden vielleicht nicht mehr: dann von vorn suchen
+        val from = if (p.stale) 0 else p.page
+        var page = from
+        if (Layout.freeSpot(Store.items.value, w, h, s.grid, from) == null) {
             runCatching { Widgets.host.deleteAppWidgetId(p.id) }
             return Apps.toast(this, t("Kein Platz", "No room"))
         }
         Store.edit { list ->
-            val (pg, x, y) = Layout.freeSpot(list, w, h, s.grid, p.page) ?: return@edit list
+            val (pg, x, y) = Layout.freeSpot(list, w, h, s.grid, from) ?: return@edit list
             page = pg
             list + Item(Layout.nextId(list), Kind.WIDGET, DESKTOP, pg, x, y, w, h, pkg = p.info.provider.packageName,
                 cls = p.info.provider.className, user = Apps.serial(p.info.profile), widget = p.id)

@@ -317,6 +317,9 @@ object Widgets {
     fun clearPending() = prefs().edit().remove("pendingWidget").remove("pendingProvider").remove("pendingUser").remove("pendingPage")
         .remove("pendingReplace").remove("pendingStack").apply()
 
+    /** Sicherung geladen: Platzhalter, Stapel und Seite des Vorhabens können andere Elemente meinen (auch nach einem Neustart des Prozesses). */
+    fun forgetTarget() = prefs().edit().remove("pendingReplace").remove("pendingStack").remove("pendingPage").apply()
+
     /** Stapel des gesicherten Vorhabens (-1 = keiner). */
     fun pendingStack(): Long = prefs().getLong("pendingStack", -1)
 

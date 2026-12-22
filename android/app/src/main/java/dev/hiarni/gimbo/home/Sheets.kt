@@ -171,7 +171,10 @@ object Notice {
         val app = ctx.applicationContext
         // Mit TalkBack den Toast: den liest Android von selbst vor, die eigene Leiste nicht
         val spoken = app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
-        main.post { if (hosts > 0 && !spoken) text.value = s to SystemClock.uptimeMillis() else Toast.makeText(app, s, Toast.LENGTH_SHORT).show() }
+        // Vor Android 11 kennt der Startbildschirm die Höhe der Tastatur nicht: ist sie offen, läge die Leiste dahinter
+        fun covered() = android.os.Build.VERSION.SDK_INT < 30 &&
+            app.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.isAcceptingText == true
+        main.post { if (hosts > 0 && !spoken && !covered()) text.value = s to SystemClock.uptimeMillis() else Toast.makeText(app, s, Toast.LENGTH_SHORT).show() }
     }
 }
 

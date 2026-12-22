@@ -612,7 +612,9 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
                         else -> shown.firstOrNull()?.let(onFirst) ?: run { if (s.searchWeb && only == SearchScope.ALL) webSearch(ctx, state.query) }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = SearchScope.hint(only) },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                    // Nur leer: sonst läse TalkBack den Hinweis statt des getippten Textes
+                    .semantics { if (state.query.isEmpty()) contentDescription = SearchScope.hint(only) },
             )
         }
         // Alle Knöpfe gleich groß, gleiche Farbe und gleicher Abstand; beim Tippen bleiben nur Leeren und der Filter.
