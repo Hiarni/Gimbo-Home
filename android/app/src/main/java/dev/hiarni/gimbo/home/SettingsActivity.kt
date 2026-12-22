@@ -196,7 +196,7 @@ private fun pinNow() {
 
 /** Entsperren mit Fingerabdruck, Gesicht oder PIN des Geräts; ohne Bildschirmsperre gibt es nichts zu schützen. */
 object Guard {
-    // Beobachtet: offene Dialoge und Vorschauen bauen sich beim Sperren sofort ohne die geschÃ¼tzten Apps neu auf
+    // Beobachtet: offene Dialoge und Vorschauen bauen sich beim Sperren sofort ohne die geschützten Apps neu auf
     var unlocked by mutableStateOf(false)
 
     fun secure(ctx: android.content.Context) = runCatching { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }.getOrDefault(false)
