@@ -1258,4 +1258,14 @@ class AusbauTest {
         assertTrue(f.contains("if (adopt) for (n in listOf(name, tmpName))"))
         assertTrue(f.contains("DocumentsContract.renameDocument(cr, doc, aside)"))
     }
+
+    /** Sperre: Verknüpfungsliste und Symbol-Auswahl laden beim Sperren neu; der Bildschirmfoto-Schutz zählt je Fenster mit. */
+    @Test fun sperreUeberallUndSchutzGezaehlt() {
+        val ed = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText()
+        assertTrue(ed.contains("val apps = remember(hiddenLocked()) { pickableApps()"))
+        assertTrue(ed.contains("(null, allowed, locked)"))
+        assertFalse(ed.contains("st.protectHidden && !Guard.unlocked"))
+        assertTrue(ed.contains("private val secureCount = java.util.WeakHashMap"))
+        assertTrue(ed.contains("onDispose { if (on) windows.forEach { secure(it, false) } }"))
+    }
 }

@@ -396,7 +396,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
     // Wie alle Auswahllisten: geschützte ausgeblendete Apps nur entsperrt
-    val apps = remember { pickableApps().filter { it.user == Apps.myUser }.sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }) }
+    val apps = remember(hiddenLocked()) { pickableApps().filter { it.user == Apps.myUser }.sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }) }
     var query by remember { mutableStateOf("") }
     val px = (44 * density.density).roundToInt()
     val spec = IconSpec(44.dp, px)
@@ -548,9 +548,18 @@ internal fun SecureWhileHiddenShown(on: Boolean = Store.settings.value.let { it.
     val dialog = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
     androidx.compose.runtime.DisposableEffect(on, activity, dialog) {
         val windows = listOfNotNull(activity, dialog)
-        if (on) windows.forEach { it.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
-        onDispose { if (on) windows.forEach { it.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) } }
+        if (on) windows.forEach { secure(it, true) }
+        onDispose { if (on) windows.forEach { secure(it, false) } }
     }
+}
+
+/** Wie viele Listen je Fenster den Schutz brauchen: erst wenn die letzte zuklappt, darf er weg (nur Hauptthread). */
+private val secureCount = java.util.WeakHashMap<android.view.Window, Int>()
+
+private fun secure(w: android.view.Window, on: Boolean) {
+    val n = (secureCount[w] ?: 0) + if (on) 1 else -1
+    if (n > 0) { secureCount[w] = n; w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    else { secureCount.remove(w); w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
 }
 
 /** Verknüpfungen aller Apps (z. B. „Neuer privater Tab“), nach App geordnet; antippen wählt sie als Aktion. */
@@ -560,11 +569,13 @@ fun ShortcutList(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val allowed = remember { Apps.canShortcuts() }
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
-    val groups by produceState<List<Pair<String, List<android.content.pm.ShortcutInfo>>>?>(null, allowed) {
+    // Beim Sperren neu laden: die Liste darf die Verknüpfungen geschützter Apps dann nicht mehr zeigen
+    val locked = hiddenLocked()
+    val groups by produceState<List<Pair<String, List<android.content.pm.ShortcutInfo>>>?>(null, allowed, locked) {
         value = withContext(Dispatchers.IO) {
             val coll = java.text.Collator.getInstance()
             val st = Store.settings.value
-            val block = if (st.protectHidden && !Guard.unlocked) hiddenPackages(Apps.list.value.map { it.key }, st.hidden) else emptySet()
+            val block = if (locked) hiddenPackages(Apps.list.value.map { it.key }, st.hidden) else emptySet()
             Apps.allShortcuts().groupBy { it.`package` to Apps.serial(it.userHandle) }.filterKeys { (p, u) -> "$p#$u" !in block }.map { (k, list) ->
                 val app = Apps.list.value.firstOrNull { it.pkg == k.first && it.serial == k.second }?.let(Apps::label) ?: k.first
                 app to list.sortedWith(compareBy({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
