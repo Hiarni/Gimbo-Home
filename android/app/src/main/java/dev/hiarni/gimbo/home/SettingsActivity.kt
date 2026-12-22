@@ -764,7 +764,8 @@ private fun HomePage() {
         // Schriftart und -stärke gelten auch für App-Übersicht und Ordner: immer einstellbar
         Choice(t("Schriftart", "Font"), s.labelFont, FONT_NAMES) { v -> set { it.copy(labelFont = v) } }
         Choice(t("Schriftstärke", "Font weight"), s.labelWeight, WEIGHT_NAMES) { v -> set { it.copy(labelWeight = v) } }
-        if (s.labels || (s.dock && s.dockLabels)) {
+        // Auch für die Seitenzahl („1 / 3“): sie nutzt Farbe, Größe und Schatten der Namen
+        if (s.labels || (s.dock && s.dockLabels) || s.indicator == "number") {
             Choice(t("Schriftfarbe", "Label colour"), s.labelColor, LABEL_COLOR_NAMES) { v -> set { it.copy(labelColor = v) } }
             Steps(t("Schriftgröße", "Label size"), s.labelSize, 80..130, 5, { "$it %" }) { v -> set { it.copy(labelSize = v) } }
             Toggle(t("Schatten hinter Namen", "Label shadow"), value = s.labelShadow) { v -> set { it.copy(labelShadow = v) } }
@@ -850,8 +851,8 @@ private fun DockPage() {
             Toggle(t("Namen anzeigen", "Show labels"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
         }
     }
-    Note(t("Ordner und Aktionen (z. B. App-Übersicht) lassen sich auch ins Dock legen. Ohne Dock rücken seine Apps auf den Startbildschirm.",
-        "Folders and actions (e.g. app drawer) can go into the dock too. Without a dock its apps move to the home screen."))
+    Note(t("Ordner und Aktionen (z. B. App-Übersicht) lassen sich auch ins Dock legen. Ohne Dock sind seine Einträge ausgeblendet und kommen beim Einschalten zurück.",
+        "Folders and actions (e.g. app drawer) can go into the dock too. Without a dock its entries are hidden and come back when you turn it on."))
 }
 
 @Composable
@@ -983,7 +984,8 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
     }
     Group(t("Neue Apps und Kategorien", "New apps and categories")) {
         // Der Punkt steht vor dem Namen: ohne Namen gäbe es nichts zu sehen
-        if (s.drawerStyle == "list" || s.drawerLabels) Toggle(t("Neue Apps kennzeichnen", "Mark new apps"), t("Ein Punkt vor dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "A dot before the name until you open it from Gimbo Home (3 days at most)"), s.drawerNew) { v -> set { it.copy(drawerNew = v) } }
+        if (s.drawerStyle == "list" || s.drawerLabels) Toggle(t("Neue Apps kennzeichnen", "Mark new apps"), if (s.drawerStyle == "list") t("„Neu“ hinter dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "“New” after the name until you open it from Gimbo Home (3 days at most)")
+            else t("Ein Punkt vor dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "A dot before the name until you open it from Gimbo Home (3 days at most)"), s.drawerNew) { v -> set { it.copy(drawerNew = v) } }
         Toggle(t("Automatische Gruppen", "Automatic groups"), t("Spiele, Fotos, Musik … nach der Angabe der App selbst", "Games, photos, music … as the app itself declares"), s.drawerAutoGroups) { v -> set { it.copy(drawerAutoGroups = v) } }
     }
     val openHidden = rememberUnlock { go("hidden") }
@@ -1622,7 +1624,7 @@ private fun BackupPage() {
             }
             Apps.toast(ctx, when {
                 !ok -> t("Speichern fehlgeschlagen", "Saving failed")
-                left > 0 -> t("Gesichert, ohne $left Symbol-Bilder (zu groß)", "Saved, without $left icon images (too large)")
+                left > 0 -> t("Gesichert, ohne $left Symbol-Bilder (zu groß oder fehlen)", "Saved, without $left icon images (too large or missing)")
                 else -> t("Gesichert", "Saved")
             })
         }
@@ -1652,6 +1654,9 @@ private fun BackupPage() {
     // Umzug aus einem anderen Launcher: gelesen im Hintergrund, übernommen erst nach Rückfrage
     var foreign by BackupHold.foreign
     var reading by BackupHold.reading
+    // Die Rückfrage verrät, welche Apps installiert sind, und legt sie auf den Startbildschirm: bei geschützter Liste erst nach dem
+    // Lesen entsperren (die Dateiauswahl sperrt wieder, eine Abfrage davor hielte nicht bis zur Rückfrage)
+    val unlockImport = rememberUnlock { }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         reading = true
@@ -1663,9 +1668,9 @@ private fun BackupPage() {
             foreign = got ?: run {
                 Apps.toast(ctx, t("Kein Startbildschirm in der Datei gefunden", "No home screen found in the file")); null
             }
+            if (got != null && Store.settings.value.protectHidden) unlockImport()
         }
     }
-    val pickOther = rememberUnlock { other.launch(arrayOf("*/*")) }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -1691,11 +1696,11 @@ private fun BackupPage() {
         Nav(Ic.Home, t("Aus anderem Launcher übernehmen", "Import from another launcher"),
             if (reading) t("Wird gelesen …", "Reading …")
             else t("Sicherung oder Layout-Export eines anderen Launchers", "Backup or layout export from another launcher")) {
-            // Wie Sichern und Laden: die Rückfrage verrät, welche Apps installiert sind, und legt sie auf den Startbildschirm
-            if (!reading) { if (Store.settings.value.protectHidden) pickOther() else other.launch(arrayOf("*/*")) }
+            if (!reading) other.launch(arrayOf("*/*"))
         }
     }
-    foreign?.let { r ->
+    // Gesperrt (noch nicht entsperrt oder inzwischen verlassen) keine Rückfrage: weder die Zahlen noch „Übernehmen“ ohne Entsperren
+    if (!Store.settings.value.protectHidden || Guard.unlocked) foreign?.let { r ->
         GimboDialog(
             onDismissRequest = { foreign = null },
             title = { Text(t("Startbildschirm übernehmen?", "Import home screen?")) },
@@ -1743,7 +1748,7 @@ private fun BackupPage() {
             }
             Store.folderError.value?.let { Note(t("Ordner nicht beschreibbar: $it", "Folder not writable: $it")) }
             Store.folderImagesLeft.intValue.takeIf { it > 0 && s.backupFolder.isNotEmpty() }?.let {
-                Note(t("Letzte Sicherung im Ordner ohne $it Symbol-Bilder (zu groß)", "Last folder backup without $it icon images (too large)"))
+                Note(t("Letzte Sicherung im Ordner ohne $it Symbol-Bilder (zu groß oder fehlen)", "Last folder backup without $it icon images (too large or missing)"))
             }
             if (s.backupFolder.isNotEmpty()) Nav(Ic.Close, t("Ordner nicht mehr benutzen", "Stop using the folder")) {
                 runCatching { ctx.contentResolver.releasePersistableUriPermission(Uri.parse(s.backupFolder), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
