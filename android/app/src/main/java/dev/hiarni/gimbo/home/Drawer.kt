@@ -98,6 +98,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectable
@@ -588,7 +590,8 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
             Spacer(Modifier.width(10.dp))
         }
         Box(Modifier.weight(1f)) {
-            if (state.query.isEmpty() && (s.drawerSearchHint || only != SearchScope.ALL)) Text(SearchScope.hint(only), color = ink, fontSize = font, maxLines = 1)
+            if (state.query.isEmpty() && (s.drawerSearchHint || only != SearchScope.ALL)) Text(SearchScope.hint(only), color = ink, fontSize = font, maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics { }) // der Name steht am Feld selbst
             val field = rememberTextFieldState(state.query)
             // Beide Richtungen abgleichen: Tippen setzt die Suche, Schließen der Übersicht leert das Feld
             LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (it != state.query) state.query = it } }
@@ -609,7 +612,7 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
                         else -> shown.firstOrNull()?.let(onFirst) ?: run { if (s.searchWeb && only == SearchScope.ALL) webSearch(ctx, state.query) }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = SearchScope.hint(only) },
             )
         }
         // Alle Knöpfe gleich groß, gleiche Farbe und gleicher Abstand; beim Tippen bleiben nur Leeren und der Filter.
@@ -844,7 +847,8 @@ private fun Letters(
         }
     }
     Column(
-        modifier.width(24.dp).fillMaxHeight(0.8f)
+        // TalkBack hielte an jedem Buchstaben, bedienen ließen sie sich dort nicht
+        modifier.width(24.dp).fillMaxHeight(0.8f).clearAndSetSemantics { }
             .onSizeChanged { h = it.height.toFloat() }
             .pointerInput(first) {
                 detectVerticalDragGestures(onDragStart = { jump(it.y) }, onDragEnd = { active = null }, onDragCancel = { active = null }) { ch, _ -> jump(ch.position.y) }

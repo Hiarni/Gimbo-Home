@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,6 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -166,7 +169,9 @@ object Notice {
 
     fun show(ctx: Context, s: String) {
         val app = ctx.applicationContext
-        main.post { if (hosts > 0) text.value = s to SystemClock.uptimeMillis() else Toast.makeText(app, s, Toast.LENGTH_SHORT).show() }
+        // Mit TalkBack den Toast: den liest Android von selbst vor, die eigene Leiste nicht
+        val spoken = app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        main.post { if (hosts > 0 && !spoken) text.value = s to SystemClock.uptimeMillis() else Toast.makeText(app, s, Toast.LENGTH_SHORT).show() }
     }
 }
 
@@ -188,7 +193,9 @@ fun NoticeHost(bottom: Dp) {
     var last by remember { mutableStateOf("") }
     if (n != null) last = n.first
     LaunchedEffect(n) { if (n != null) { delay(2600 - (SystemClock.uptimeMillis() - n.second)); if (Notice.text.value === n) Notice.text.value = null } }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+        // Über der Tastatur: in der Suche läge der Hinweis sonst dahinter
+        .imePadding().padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(n != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) { NoticePill(last) }
     }
 }
@@ -394,7 +401,8 @@ fun ChooserContent(title: String, options: List<Chooser.Option>, initial: Int = 
             Column(
                 Modifier.weight(1f).clip(tile).background(if (on) c.primaryContainer else c.surfaceVariant.copy(alpha = 0.5f))
                     .border(if (on) 1.5.dp else 1.dp, if (on) c.primary else c.outlineVariant, tile)
-                    .clickable { if (on) onOnce(o) else sel = i }.padding(vertical = 14.dp, horizontal = 6.dp),
+                    .semantics { selected = on }
+                    .clickable(onClickLabel = if (on) t("Nur einmal öffnen", "Open just once") else t("Auswählen", "Select")) { if (on) onOnce(o) else sel = i }.padding(vertical = 14.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (o.icon != null) Image(o.icon, null, Modifier.size(40.dp)) else Box(Modifier.size(40.dp))

@@ -2420,4 +2420,16 @@ class AusbauTest {
         assertTrue(src("IconStyle.kt").contains("""when (color) { "mint" -> 0.48f; "sand" -> 0.52f; "slate" -> 0.46f; else -> 0.66f }"""))
         assertTrue(src("Icons.kt").contains("private const val RENDER = 5"))
     }
+
+    /** Hinweise über der Tastatur und für TalkBack hörbar; Auswahl, Suchfeld und Buchstabenleiste mit TalkBack. */
+    @Test fun hinweiseUndTalkBack() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText().replace("\r\n", "\n") }
+        val sh = src("Sheets.kt")
+        assertTrue(sh.substringAfter("fun NoticeHost(").substringBefore("fun NoticePill(").contains(".imePadding().padding(bottom = bottom)"))
+        assertTrue(sh.contains("if (hosts > 0 && !spoken) text.value"))
+        assertTrue(sh.contains(".semantics { selected = on }\n                    .clickable(onClickLabel = "))
+        val dr = src("Drawer.kt")
+        assertTrue(dr.contains(".focusRequester(focus).semantics { contentDescription = SearchScope.hint(only) }"))
+        assertTrue(dr.contains("fillMaxHeight(0.8f).clearAndSetSemantics { }"))
+    }
 }
