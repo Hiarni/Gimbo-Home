@@ -978,7 +978,7 @@ class AusbauTest {
         assertTrue(s.homePage < s.pages)
         assertTrue(s.stackAuto in Settings.STACK_TICKS)
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Home.kt").contains("homePage = it.homePage.coerceIn(0, used.coerceIn(1, Settings.MAX_PAGES) - 1)"))
+        assertTrue(src("Home.kt").contains("else if (cur.homePage !in 0 until cur.pages) Store.update { it.copy(homePage = it.homePage.coerceIn(0, (it.pages - 1).coerceAtLeast(0))) }"))
         assertTrue(src("Editing.kt").contains("s.homePage == p -> p.coerceAtMost(pages - 2).coerceAtLeast(0)"))
         assertTrue(src("SettingsActivity.kt").contains("if (s.keepEmptyPages) Steps(t(\"Anzahl\""))
         assertTrue(src("SettingsActivity.kt").contains("addSearchBar(s.homePage.coerceIn(0,"))
@@ -1645,8 +1645,8 @@ class AusbauTest {
         val h = src("Home.kt")
         assertTrue(h.contains("if (state.homePresses == state.homeHandled) return@LaunchedEffect"))
         assertTrue(h.contains("rememberPagerState(initialPage = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { state.dockPage })"))
-        assertTrue(h.contains("val switchedOff = keepWas[0] && !cur.keepEmptyPages"))
-        assertTrue(h.contains("if (switchedOff) { Store.edit { tidyPages(it, all = true) }; return@LaunchedEffect }"))
+        assertFalse(h.contains("val switchedOff = keepWas[0] && !cur.keepEmptyPages"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().contains("if (!v) Store.edit { tidyPages(it, all = true) }"))
         val u = src("Updater.kt")
         assertTrue(u.contains(".putLong(\"updateChecked\", System.currentTimeMillis()).putBoolean(\"updateFailed\", info.isFailure)"))
         assertTrue(u.contains("if (p.getBoolean(\"updateFailed\", false)) RETRY else EVERY"))
@@ -2015,7 +2015,7 @@ class AusbauTest {
         assertEquals(1, tidiedPages(listOf(0, 1), listOf(0, 1), 3, 2, all = true).home)
         // Später nur beim Start kleiner machen, sonst nähme das Angleichen die neue Seite wieder
         val h = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
-        assertTrue(h.contains("(cur.pages < used || first)"))
+        assertFalse(h.contains("(cur.pages < used || first)"))
         assertFalse(h.contains("Layout.compactPages(items)"))
     }
 
@@ -2040,7 +2040,8 @@ class AusbauTest {
     @Test fun ordnerRueckfrageGenauDieser() {
         val o = java.io.File("src/main/java/dev/hiarni/gimbo/home/Overlays.kt").readText()
         assertTrue(o.contains("Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label }"))
-        assertTrue(o.contains("if (asked != null && folder == null) state.removeFolder = null"))
+        assertTrue(o.contains("if (asked != null && found == null) close()"))
+        assertTrue(o.contains("stillThere(state.removeFolder) { state.removeFolder = null }?.let { f ->"))
         assertFalse(o.contains("state.removeFolder?.let { id -> Store.items.value.firstOrNull { it.id == id } }"))
         // Nach dem Laden einer Sicherung: gleiche Nummer, aber ein Symbol, kein Ordner
         val f = Item(7, Kind.FOLDER, DESKTOP, 0, 0, 0, label = "Spiele")
@@ -2101,5 +2102,21 @@ class AusbauTest {
         assertTrue(src("Icons.kt").contains("if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) generation.intValue++"))
         // Widget-Info nicht bei jedem Drehen neu abfragen
         assertFalse(src("Views.kt").contains("remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }"))
+    }
+
+    @Test fun leereSeiteUeberstehtNeustartUndDialogeAmElement() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val home = src("Home.kt")
+        // Beim Start keine Seiten mehr kürzen: eine mit „+“ angelegte leere Seite bleibt, bis etwas darauf lag
+        assertFalse(home.contains("(cur.pages < used || first)"))
+        assertTrue(home.contains("if (used > cur.pages) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }"))
+        // Ausschalten räumt dort auf, wo geschaltet wird
+        assertTrue(src("SettingsActivity.kt").contains("if (!v) Store.edit { tidyPages(it, all = true) }"))
+        // „Apps auswählen“ und „Rand“ hängen am ganzen Element, nicht nur an der Nummer
+        val o = src("Overlays.kt")
+        assertTrue(o.contains("stillThere(state.pickFolder) { state.pickFolder = null }?.let { f -> FolderAppsDialog(f.id)"))
+        assertTrue(o.contains("stillThere(state.widgetPad) { state.widgetPad = null }?.let { w -> WidgetPadDialog(w.id)"))
+        val st = src("HomeState.kt")
+        assertTrue(st.contains("var widgetPad by mutableStateOf<Item?>(null)") && st.contains("var pickFolder by mutableStateOf<Item?>(null)"))
     }
 }

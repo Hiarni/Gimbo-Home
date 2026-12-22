@@ -184,7 +184,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 val shownInfo = remember(shown.widget, Widgets.generation.intValue) { Widgets.info(shown.widget) }
                 if (!s.lockLayout && info != null && (s.widgetFree || info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE))
                     add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
-                if (!s.lockLayout) add(Entry(Ic.Edit, t("Rand", "Margin")) { close(); state.widgetPad = item.id })
+                if (!s.lockLayout) add(Entry(Ic.Edit, t("Rand", "Margin")) { close(); state.widgetPad = item })
                 if (Build.VERSION.SDK_INT >= 28 && shownInfo?.configure != null && shownInfo.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
                     add(Entry(Ic.Settings, t("Widget einstellen", "Widget settings")) { close(); state.reconfigure(shown) })
                 if (!s.lockLayout && stack.size < Layout.MAX_STACK) add(Entry(Ic.Widgets, t("Widget darüberlegen", "Stack a widget")) {
@@ -203,7 +203,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
             }
             item?.kind == Kind.FOLDER -> {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
-                if (!s.lockLayout) add(Entry(Ic.Plus, t("Apps auswählen", "Select apps")) { close(); state.pickFolder = item.id })
+                if (!s.lockLayout) add(Entry(Ic.Plus, t("Apps auswählen", "Select apps")) { close(); state.pickFolder = item })
                 if (!s.lockLayout) add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
                     close(); Store.edit { tidyPages(Layout.unfold(it, item.id, s.grid, state.page)) }
                 })
@@ -229,7 +229,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 } else if (!s.lockLayout) {
                     add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
                     // Lang drücken im offenen Ordner: auch von hier aus die Apps des Ordners wählen
-                    if (item!!.inFolder) add(Entry(Ic.Plus, t("Apps im Ordner auswählen", "Select apps in folder")) { close(); state.pickFolder = item.container })
+                    if (item!!.inFolder) add(Entry(Ic.Plus, t("Apps im Ordner auswählen", "Select apps in folder")) { close(); state.pickFolder = Store.items.value.firstOrNull { it.id == item.container } })
                 }
                 if (item?.kind != Kind.SHORTCUT && !Apps.isSystem(p, u)) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, p, u) })
             }
@@ -553,7 +553,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                         scope.launch {
                             kotlinx.coroutines.delay(60)
                             if (state.menu == null && state.drag == null && !Store.settings.value.lockLayout) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickFolder = id
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickFolder = Store.items.value.firstOrNull { it.id == id }
                             }
                         }
                     })
@@ -769,6 +769,17 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
 }
 
 /** Rand um ein einzelnes Widget; „Standard“ nimmt wieder die Vorgabe aus den Einstellungen. */
+/**
+ * Das Element, für das ein Dialog geöffnet wurde, falls es noch genau dieses ist: nach dem Laden einer Sicherung kann seine Nummer
+ * ein anderes Element sein (Dialoge hängen an der Nummer). Sonst null und der Dialog schließt, statt das fremde Element zu ändern.
+ */
+@Composable
+private fun stillThere(asked: Item?, close: () -> Unit): Item? {
+    val found = asked?.let { a -> Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label } }
+    androidx.compose.runtime.LaunchedEffect(asked, found == null) { if (asked != null && found == null) close() }
+    return found
+}
+
 @Composable
 private fun WidgetPadDialog(id: Long, onDismiss: () -> Unit) {
     val item = Store.items.value.firstOrNull { it.id == id && it.kind == Kind.WIDGET }
@@ -802,15 +813,11 @@ fun Dialogs(state: HomeState) {
         NoticeHost(if (low) 24.dp else 120.dp)
         NewsHost(if (low) 80.dp else 176.dp)
         state.groupApp?.let { a -> GroupDialog(a) { state.groupApp = null } }
-        state.pickFolder?.let { id -> FolderAppsDialog(id) { state.pickFolder = null } }
+        stillThere(state.pickFolder) { state.pickFolder = null }?.let { f -> FolderAppsDialog(f.id) { state.pickFolder = null } }
         state.pickGroup?.let { g -> GroupAppsDialog(g) { state.pickGroup = null } }
-        state.widgetPad?.let { id -> WidgetPadDialog(id) { state.widgetPad = null } }
+        stillThere(state.widgetPad) { state.widgetPad = null }?.let { w -> WidgetPadDialog(w.id) { state.widgetPad = null } }
         // Ein Ordner nimmt beim Entfernen seinen ganzen Inhalt mit: wie beim Entfernen einer Seite erst fragen
-        // Genau dieser Ordner: nach dem Laden einer Sicherung kann seine Nummer ein anderes Element sein. Dann nichts löschen, Rückfrage zu
-        val asked = state.removeFolder
-        val folder = asked?.let { a -> Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label } }
-        androidx.compose.runtime.LaunchedEffect(asked, folder == null) { if (asked != null && folder == null) state.removeFolder = null }
-        folder?.let { f ->
+        stillThere(state.removeFolder) { state.removeFolder = null }?.let { f ->
             val name = f.label?.takeIf { it.isNotBlank() } ?: t("Ordner", "Folder")
             GimboDialog(
                 onDismissRequest = { state.removeFolder = null },

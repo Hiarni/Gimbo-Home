@@ -819,7 +819,11 @@ private fun PagesPage() {
         Choice(t("Startseite", "Default page"), s.homePage.coerceIn(0, pages - 1).toString(), (0 until pages).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }) { v ->
             set { it.copy(homePage = v.toInt()) }
         }
-        Toggle(t("Leere Seiten behalten", "Keep empty pages"), t("Sonst verschwindet eine Seite, sobald sie leer ist", "Otherwise a page disappears once it's empty"), s.keepEmptyPages) { v -> set { it.copy(keepEmptyPages = v) } }
+        Toggle(t("Leere Seiten behalten", "Keep empty pages"), t("Sonst verschwindet eine Seite, sobald sie leer ist", "Otherwise a page disappears once it's empty"), s.keepEmptyPages) { v ->
+            set { it.copy(keepEmptyPages = v) }
+            // Ausgeschaltet: vorhandene leere Seiten gleich entfernen (auch wenn der Startbildschirm gerade nicht läuft)
+            if (!v) Store.edit { tidyPages(it, all = true) }
+        }
         Toggle(t("Endlos blättern", "Endless scrolling"), t("Nach der letzten Seite kommt wieder die erste", "After the last page comes the first again"), s.loopPages) { v -> set { it.copy(loopPages = v) } }
     }
     Note(t("Seiten verschieben, entfernen oder neu anlegen: auf dem Startbildschirm zusammenziehen (Seitenübersicht) oder lange auf eine freie Stelle drücken › Seiten.",

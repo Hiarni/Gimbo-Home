@@ -296,23 +296,13 @@ fun HomeScreen(state: HomeState) {
         Store.edit { seedLayout(seed, it, Store.settings.value) }
         Store.update { it.copy(seeded = true) }
     }
-    // Neu entstandene Seiten (Ziehen an den Rand, neue Apps) merken, damit sie auch leer bestehen bleiben
-    val keepWas = remember { booleanArrayOf(s.keepEmptyPages) }
-    val started = remember { booleanArrayOf(false) }
-    LaunchedEffect(used, s.keepEmptyPages) {
+    // Mehr Seiten belegt (Ziehen an den Rand, neue Apps): Seitenzahl nachziehen. Weniger nie hier, das macht tidyPages bei der Änderung
+    // selbst (und beim Ausschalten von „Leere Seiten behalten“ die Einstellungsseite): sonst verschwände eine mit „+“ angelegte
+    // leere Seite nach einem Neustart doch. Startseite begrenzen, sonst zeigte sie ins Leere
+    LaunchedEffect(used, s.pages) {
         val cur = Store.settings.value
-        if (cur.keepEmptyPages && used > cur.pages) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }
-        // Eben ausgeschaltet: vorhandene leere Seiten gleich entfernen; nur beim Umschalten, sonst verschwände eine eben angelegte leere Seite
-        // beim ersten Verschieben. Danach ändert sich „used“ und dieser Block gleicht die Seitenzahl an.
-        val switchedOff = keepWas[0] && !cur.keepEmptyPages
-        keepWas[0] = cur.keepEmptyPages
-        if (switchedOff) { Store.edit { tidyPages(it, all = true) }; return@LaunchedEffect }
-        // Mehr Seiten belegt: Seitenzahl nachziehen. Weniger nur beim Start angleichen, danach räumt tidyPages auf: sonst verschwände
-        // eine eben angelegte leere Seite, sobald irgendwo eine Seite leer wird. Startseite mit begrenzen, sonst zeigte sie ins Leere
-        val first = !started[0]
-        started[0] = true
-        if (!cur.keepEmptyPages && (cur.pages < used || first) && cur.pages != used.coerceAtMost(Settings.MAX_PAGES))
-            Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES), homePage = it.homePage.coerceIn(0, used.coerceIn(1, Settings.MAX_PAGES) - 1)) }
+        if (used > cur.pages) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }
+        else if (cur.homePage !in 0 until cur.pages) Store.update { it.copy(homePage = it.homePage.coerceIn(0, (it.pages - 1).coerceAtLeast(0))) }
     }
 
     // Home-Taste, während der Startbildschirm vorne ist

@@ -76,7 +76,7 @@ class HomeState {
     /** Sichtbares Widget je Stapel (ID der Basis → Stelle), nur für diese Sitzung. */
     val stackIndex = androidx.compose.runtime.mutableStateMapOf<Long, Int>()
     /** Widget, dessen Rand gerade eingestellt wird. */
-    var widgetPad by mutableStateOf<Long?>(null)
+    var widgetPad by mutableStateOf<Item?>(null)
     /** Ordner mit Inhalt auf „Entfernen“ gezogen: erst nachfragen. */
     var removeFolder by mutableStateOf<Item?>(null)
     var widgets by mutableStateOf(false)
@@ -91,7 +91,7 @@ class HomeState {
     /** App einer Gruppe (Tab der Schublade) zuordnen. */
     var groupApp by mutableStateOf<AppInfo?>(null)
     /** Ordner des Startbildschirms, dessen Apps gerade ausgewählt werden. */
-    var pickFolder by mutableStateOf<Long?>(null)
+    var pickFolder by mutableStateOf<Item?>(null)
     /** Gruppe der App-Übersicht, deren Apps gerade ausgewählt werden. */
     var pickGroup by mutableStateOf<String?>(null)
     /** Eine Verknüpfung wird gerade aus dem Menü gezogen: Menü unsichtbar, aber noch da (sonst bricht die Geste ab). */
