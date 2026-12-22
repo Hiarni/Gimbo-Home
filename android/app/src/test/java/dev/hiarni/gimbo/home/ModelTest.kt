@@ -101,8 +101,14 @@ class ModelTest {
         assertEquals(DESKTOP, out.first { it.id == 3L }.container)
     }
 
+    private fun tidy(items: List<Item>): List<Item> {
+        val used = items.filter { it.onDesktop }.map { it.page }
+        val map = tidiedPages(used, used, 1, 0, all = true).map
+        return items.map { if (it.onDesktop) it.copy(page = map.getValue(it.page)) else it }
+    }
+
     @Test fun leereSeitenSchließen() {
-        val out = Layout.compactPages(listOf(app(1, 0, 0, page = 0), app(2, 0, 0, page = 3)))
+        val out = tidy(listOf(app(1, 0, 0, page = 0), app(2, 0, 0, page = 3)))
         assertEquals(1, out.first { it.id == 2L }.page)
     }
 
@@ -138,7 +144,7 @@ class ModelTest {
             val pool = items.filter { it.kind != Kind.FOLDER || rnd.nextInt(4) == 0 }
             val m = pool[rnd.nextInt(pool.size)]
             val target = if (rnd.nextInt(5) == 0) Target.Dock(rnd.nextInt(5)) else Target.Cell(rnd.nextInt(3), rnd.nextInt(4), rnd.nextInt(4))
-            items = Layout.compactPages(Layout.drop(items, m, target, grid, 5))
+            items = tidy(Layout.drop(items, m, target, grid, 5))
             if (rnd.nextInt(20) == 0) items.firstOrNull { it.kind == Kind.FOLDER }?.let { items = Layout.unfold(items, it.id, grid) }
             valid(items)
             assertEquals("App verloren", 12, items.count { it.kind == Kind.APP })

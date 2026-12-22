@@ -348,13 +348,6 @@ object Layout {
         }
     }
 
-    /** Leere Seiten zwischendrin schließen; Seite 0 bleibt immer. */
-    fun compactPages(items: List<Item>): List<Item> {
-        val used = items.filter { it.onDesktop }.map { it.page }.distinct().sorted()
-        val map = used.mapIndexed { i, p -> p to i }.toMap()
-        return items.map { if (it.onDesktop) it.copy(page = map.getValue(it.page)) else it }
-    }
-
     /** Nach dem Ändern von Raster oder Dock: was nicht mehr passt, rückt an die nächste freie Stelle (notfalls neue Seite). */
     // Ausgeschaltetes Dock: seine Einträge bleiben, wo sie sind (nur nicht sichtbar), damit es beim Wiedereinschalten unverändert zurückkommt
     fun fit(items: List<Item>, grid: Grid, dockSlots: Int): List<Item> {
