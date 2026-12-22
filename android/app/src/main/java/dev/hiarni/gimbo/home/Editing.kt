@@ -396,7 +396,6 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val density = LocalDensity.current
     // Wie alle Auswahllisten: geschützte ausgeblendete Apps nur entsperrt
     val apps = remember { pickableApps().filter { it.user == Apps.myUser }.sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }) }
-    SecureWhileHiddenShown()
     var query by remember { mutableStateOf("") }
     val px = (44 * density.density).roundToInt()
     val spec = IconSpec(44.dp, px)
@@ -404,6 +403,8 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(t("Symbol einer anderen App", "Another app's icon")) },
         text = {
+            // Im Dialog aufgerufen, damit auch sein eigenes Fenster geschützt ist
+            SecureWhileHiddenShown()
             Column {
                 OutlinedTextField(query, { query = it.take(40) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth())
                 val q = query.trim().lowercase()
@@ -504,11 +505,11 @@ fun ActionPicker(withApps: Boolean = false, none: String? = null, extra: List<St
     val c = MaterialTheme.colorScheme
     // "", "apps" oder "shortcuts"
     var mode by remember { mutableStateOf("") }
-    if (mode == "apps") SecureWhileHiddenShown()
     GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(when (mode) { "apps" -> t("App öffnen", "Open app"); "shortcuts" -> t("App-Verknüpfung", "App shortcut"); else -> t("Aktion", "Action") }) },
         text = {
+            if (mode == "apps") SecureWhileHiddenShown()
             if (mode == "shortcuts") ShortcutList(onPick)
             else LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 if (mode == "apps") items(pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }), key = { it.key }) { a ->
@@ -538,7 +539,7 @@ internal fun pickableApps(): List<AppInfo> {
 /** Ausgeblendete Apps sind geschützt und gerade nicht entsperrt: dann zeigt keine Auswahlliste sie. */
 internal fun hiddenLocked() = Store.settings.value.protectHidden && !Guard.unlocked
 
-/** Solange entsperrt geschützte ausgeblendete Apps zu sehen sind: kein Vorschaubild in „Letzte Apps“, keine Bildschirmfotos (Fenster und Dialog). */
+/** Solange entsperrt geschützte ausgeblendete Apps zu sehen sind: kein Vorschaubild in „Letzte Apps“, keine Bildschirmfotos (Fenster und Dialog; in einem Dialog innerhalb seines Inhalts aufrufen). */
 @Composable
 internal fun SecureWhileHiddenShown(on: Boolean = Store.settings.value.let { it.protectHidden && it.hidden.isNotEmpty() } && !hiddenLocked()) {
     val activity = androidx.activity.compose.LocalActivity.current?.window
@@ -762,7 +763,6 @@ fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit
     val sel = remember(selected) { selected.distinct() }
     // Geschützte ausgeblendete Apps zeigt nur die entsperrte Liste, auch schon gewählte nicht; die Aufrufer behalten sie
     val all = Apps.list.value.let { l -> if (hiddenLocked()) l.filter { it.key !in s.hidden } else l }
-    SecureWhileHiddenShown()
     var chosen by remember { mutableStateOf(sel.filter { k -> all.any { it.key == k } }) }
     var query by remember { mutableStateOf("") }
     // Reihenfolge beim Öffnen festhalten, damit beim Anhaken nichts springt
@@ -774,7 +774,10 @@ fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit
     GimboDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { AppSelectList(ordered, chosen, query, { query = it }) { k -> chosen = if (k in chosen) chosen - k else chosen + k } },
+        text = {
+            SecureWhileHiddenShown()
+            AppSelectList(ordered, chosen, query, { query = it }) { k -> chosen = if (k in chosen) chosen - k else chosen + k }
+        },
         confirmButton = { DialogButton(t("Übernehmen (${chosen.size})", "Apply (${chosen.size})"), onClick = {
             val byKey = all.associateBy { it.key }
             onDone(chosen.mapNotNull { byKey[it] })

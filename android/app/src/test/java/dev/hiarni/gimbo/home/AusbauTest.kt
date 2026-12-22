@@ -1046,7 +1046,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val cleanup = src("Widgets.kt").substringAfter("fun cleanup()").substringBefore("fun rebind()")
         assertTrue(cleanup.indexOf("Store.items.value") > cleanup.indexOf(".post {"))
-        assertTrue(src("Editing.kt").substringAfter("fun AppSelectDialog(").substringBefore("var chosen").contains("SecureWhileHiddenShown()"))
+        assertTrue(src("Editing.kt").substringAfter("fun AppSelectDialog(").substringBefore("confirmButton").contains("SecureWhileHiddenShown()"))
         assertTrue(src("SettingsActivity.kt").contains("if (open) SecureWhileHiddenShown()"))
         val grid = Grid(2, 2)
         var id = 0L
@@ -1054,5 +1054,15 @@ class AusbauTest {
         val dockApp = Item(++id, Kind.APP, DOCK, 0, 0, 0, pkg = "d", cls = "c")
         val r = Layout.drop(pages + dockApp, dockApp, Target.Cell(Settings.MAX_PAGES - 1, 0, 0), grid, 5)
         assertEquals(1, r.single { it.id == dockApp.id }.page)
+    }
+
+    /** Schutz im Dialog: der Aufruf steht im Inhalt des Dialogs, sonst erreicht er dessen Fenster nicht. */
+    @Test fun schutzImDialogfenster() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Editing.kt").readText()
+        for (f in listOf("fun AppIconPicker(", "fun ActionPicker(", "fun AppSelectDialog(")) {
+            val body = src.substringAfter(f).substringBefore("\n}\n")
+            assertTrue(f, body.contains("SecureWhileHiddenShown()"))
+            assertTrue(f, body.indexOf("SecureWhileHiddenShown()") > body.indexOf("text = {"))
+        }
     }
 }
