@@ -147,7 +147,8 @@ class HomeActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 // Auch bei jeder Rückkehr: vielleicht gerade als Standard gewählt oder Arbeitsprofil wieder an; gemeldet wird nur, was fehlt
                 androidx.compose.runtime.snapshotFlow { pinTargets(Store.settings.value, Store.items.value) to state.resumed }
-                    .distinctUntilChanged().collect { (t, _) -> withContext(Dispatchers.IO) { Apps.syncAllPins(t) } }
+                    // Erst nach dem Schreiben abheften: eine dabei entstehende Tagessicherung hält die Verknüpfung dann noch fest
+                    .distinctUntilChanged().collect { (t, _) -> Store.written(); withContext(Dispatchers.IO) { Apps.syncAllPins(t) } }
             }
             // Raster, Ziehen und Griffe rechnen vom linken Rand: bei Sprachen mit Rechts-nach-links-Schrift nicht spiegeln
             HomeTheme(dark) {

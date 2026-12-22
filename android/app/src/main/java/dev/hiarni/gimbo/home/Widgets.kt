@@ -214,8 +214,9 @@ object Widgets {
         dirty.remove(id)
         shotAt.remove(id)
         // Hält ein Stand vor Umzug/Laden die ID, bleibt sie verbunden (Zurücknehmen bringt das Widget samt Einrichtung zurück); frei gibt sie dann [cleanup]
-        // Liest die gehaltenen Stände von der Platte: nicht auf dem Hauptthread
-        kotlin.concurrent.thread(name = "gimbo-widget-delete") { if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) } }
+        // Erst nach dem anstehenden Schreiben (im Speicher-Thread): ist das die erste Änderung des Tages, hält die Tagessicherung,
+        // die dabei entsteht, das Widget noch; sonst gäbe es seine ID schon nicht mehr, wenn man zu ihr zurückgeht
+        Store.flush { if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) } }
     }
 
     /** Bild für die Seitenübersicht: neu nur, wenn sich das Widget seit dem letzten geändert hat, sonst das zuletzt gemachte. */
@@ -335,8 +336,9 @@ object Widgets {
 
     /** IDs, die der Host kennt, aber kein Eintrag mehr nutzt (z. B. nach Abbruch beim Einrichten): freigeben. */
     fun cleanup() {
-        // Gehaltene Stände liest es von der Platte, die IDs per Systemaufruf: nicht auf dem Hauptthread
-        kotlin.concurrent.thread(name = "gimbo-widget-cleanup") {
+        // Gehaltene Stände liest es von der Platte, die IDs per Systemaufruf: nicht auf dem Hauptthread. Erst nach dem anstehenden
+        // Schreiben, damit eine dabei entstehende Tagessicherung ihre Widgets schon hält
+        Store.flush {
             val held = Store.heldWidgets()
             val known = runCatching { host.appWidgetIds }.getOrNull()
             android.os.Handler(android.os.Looper.getMainLooper()).post {

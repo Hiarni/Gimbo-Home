@@ -959,7 +959,7 @@ class AusbauTest {
         assertTrue(src("SettingsActivity.kt").contains("Seen.access = it; Seen.home = it[0]"))
         assertTrue(src("SettingsActivity.kt").contains("produceState(Seen.access?.get(1), tick)"))
         assertTrue(src("Finder.kt").contains("Verknüpfungen dieser Apps sofort weg"))
-        assertTrue(src("Widgets.kt").contains("thread(name = \"gimbo-widget-delete\")"))
+        assertTrue(src("Widgets.kt").contains("Store.flush { if (id !in Store.heldWidgets())"))
     }
 
     /** Geschützte Liste: kein Vorschaubild in „Letzte Apps“, gesperrt nie gezeichnet, Liste baut nur sichtbare Zeilen; Such-Schalter ehrlich. */
@@ -1013,7 +1013,7 @@ class AusbauTest {
         assertFalse(set.contains("remember(tick) { ContactSearch.allowed(ctx) }"))
         assertFalse(set.contains("remember(tick) { FileSearch.allowed(ctx) }"))
         assertFalse(set.contains("remember(tick) { Guard.secure(ctx) }"))
-        assertTrue(src("Widgets.kt").contains("thread(name = \"gimbo-widget-cleanup\")"))
+        assertTrue(Regex("Store\\.flush \\{\\s+val held = Store\\.heldWidgets\\(\\)").containsMatchIn(src("Widgets.kt")))
     }
 
     /** Ablegen auf vollen Seiten legt keine Seite über das Limit an. */
@@ -2017,5 +2017,15 @@ class AusbauTest {
         val h = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
         assertTrue(h.contains("(cur.pages < used || first)"))
         assertFalse(h.contains("Layout.compactPages(items)"))
+    }
+
+    @Test fun freigabeErstNachTagesstand() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val w = src("Widgets.kt")
+        // Freigeben läuft im Speicher-Thread nach dem Schreiben (dort entsteht die Tagessicherung und hält ihre Widgets)
+        assertTrue(w.contains("Store.flush { if (id !in Store.heldWidgets()) runCatching { host.deleteAppWidgetId(id) } }"))
+        assertFalse(w.contains("gimbo-widget-delete"))
+        assertFalse(w.contains("gimbo-widget-cleanup"))
+        assertTrue(src("HomeActivity.kt").contains("Store.written(); withContext(Dispatchers.IO) { Apps.syncAllPins(t) }"))
     }
 }

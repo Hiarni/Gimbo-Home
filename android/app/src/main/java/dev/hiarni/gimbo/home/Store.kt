@@ -99,6 +99,12 @@ object Store {
         then?.let { io.post(it) }
     }
 
+    /** Wartet, bis der anstehende Stand geschrieben ist (samt Tagessicherung und dem, was sie festhält). */
+    suspend fun written() {
+        if (!::dir.isInitialized) return
+        kotlinx.coroutines.suspendCancellableCoroutine<Unit> { c -> flush { if (c.isActive) c.resumeWith(Result.success(Unit)) } }
+    }
+
     /** Nur in [folderIo] benutzt. */
     private var folderAt = -3_600_000L // Gerätelaufzeit; so geht die erste Sicherung gleich hinaus
     private var folderFor = ""
