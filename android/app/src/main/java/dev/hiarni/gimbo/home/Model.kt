@@ -279,7 +279,7 @@ object Layout {
     }
 
     /** Ordner auflösen: der erste Eintrag nimmt den Platz des Ordners, die anderen die nächsten freien Plätze. */
-    fun unfold(items: List<Item>, folderId: Long, grid: Grid): List<Item> {
+    fun unfold(items: List<Item>, folderId: Long, grid: Grid, from: Int = 0): List<Item> {
         val folder = items.firstOrNull { it.id == folderId && it.kind == Kind.FOLDER } ?: return items
         val kids = children(items, folderId)
         var out = items.filter { it.id != folderId && it.container != folderId }
@@ -287,10 +287,11 @@ object Layout {
             val u = grid.unit
             val placed = if (i == 0) k.copy(container = folder.container, page = folder.page, x = folder.x, y = folder.y, w = folder.w, h = folder.h)
             else {
-                val page = if (folder.onDesktop) folder.page else 0
+                // Ab der Seite des Ordners (Dock: ab der sichtbaren Seite), nicht ab Seite 1
+                val page = if (folder.onDesktop) folder.page else from
                 val spot = nearestFree(out, page, folder.x, folder.y, u, u, grid)
                 if (spot != null && folder.onDesktop) k.copy(container = DESKTOP, page = page, x = spot.first, y = spot.second, w = u, h = u)
-                else firstFree(out, u, u, grid).let { (p, x, y) -> k.copy(container = DESKTOP, page = p, x = x, y = y, w = u, h = u) }
+                else firstFree(out, u, u, grid, page).let { (p, x, y) -> k.copy(container = DESKTOP, page = p, x = x, y = y, w = u, h = u) }
             }
             out = out + placed
         }

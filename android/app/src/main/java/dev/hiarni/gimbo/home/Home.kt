@@ -241,8 +241,10 @@ fun HomeScreen(state: HomeState) {
     val dragging = state.drag != null
     // Endlos blättern: der Pager hat sehr viele Seiten, jede zeigt Seite (Index modulo Anzahl); neu angelegt, wenn sich das ändert
     val loop = s.loopPages && pages > 1
+    // Neu angelegt (Seite entfernt oder dazu, Endlos umgeschaltet): auf der Seite bleiben, nur beim ersten Mal die Startseite
+    val start = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { if (state.pager == null) s.homePage else state.page }.coerceIn(0, pages - 1)
     val pager = key(loop, if (loop) pages else 0) {
-        rememberPagerState(initialPage = if (loop) pages * (LOOP / 2) + s.homePage.coerceIn(0, pages - 1) else s.homePage.coerceIn(0, pages - 1)) {
+        rememberPagerState(initialPage = if (loop) pages * (LOOP / 2) + start else start) {
             if (loop) pages * LOOP else pages + if (dragging && !s.lockLayout && pages < Settings.MAX_PAGES) 1 else 0
         }
     }

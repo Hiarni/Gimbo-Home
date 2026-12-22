@@ -1284,4 +1284,24 @@ class AusbauTest {
         assertTrue(src("Badges.kt").contains("r.canShowBadge() && !(android.os.Build.VERSION.SDK_INT >= 29 && r.isSuspended)"))
         assertTrue(src("Overlays.kt").contains("sc.info.id.length <= Layout.MAX_SHORTCUT_ID"))
     }
+
+    /** Ordner auflösen ab seiner Seite; Ziehen aus der Liste in Zellgröße; neuer Pager bleibt auf der Seite. */
+    @Test fun aufloesenZiehenSeite() {
+        val grid = Grid(2, 2)
+        val items = listOf(
+            Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "a", cls = "c"), Item(2, Kind.APP, DESKTOP, 0, 1, 0, pkg = "b", cls = "c"),
+            Item(3, Kind.APP, DESKTOP, 0, 0, 1, pkg = "d", cls = "c"),
+            Item(10, Kind.FOLDER, DESKTOP, 1, 0, 0),
+            Item(11, Kind.APP, 10, 0, 0, 0, pkg = "e", cls = "c"), Item(12, Kind.APP, 10, 0, 1, 0, pkg = "f", cls = "c"),
+            Item(13, Kind.APP, 10, 0, 2, 0, pkg = "g", cls = "c"),
+            Item(4, Kind.APP, DESKTOP, 1, 1, 0, pkg = "h", cls = "c"), Item(5, Kind.APP, DESKTOP, 1, 0, 1, pkg = "i", cls = "c"),
+            Item(6, Kind.APP, DESKTOP, 1, 1, 1, pkg = "j", cls = "c"),
+        )
+        val out = Layout.unfold(items, 10, grid)
+        // Seite 1 ist voll: die übrigen kommen danach, nicht in die Lücke auf Seite 0
+        assertTrue(out.filter { it.id == 12L || it.id == 13L }.all { it.page >= 1 })
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Drawer.kt").contains("val (g0, s0) = if (!list) grab to size else"))
+        assertTrue(src("Home.kt").contains("if (state.pager == null) s.homePage else state.page"))
+    }
 }

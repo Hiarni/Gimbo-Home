@@ -199,7 +199,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
                 if (!s.lockLayout) add(Entry(Ic.Plus, t("Apps auswählen", "Select apps")) { close(); state.pickFolder = item.id })
                 if (!s.lockLayout) add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
-                    close(); Store.edit { tidyPages(Layout.unfold(it, item.id, s.grid)) }
+                    close(); Store.edit { tidyPages(Layout.unfold(it, item.id, s.grid, state.page)) }
                 })
             }
             else -> {

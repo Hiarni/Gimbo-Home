@@ -712,7 +712,13 @@ private fun DrawerApp(
             focusManager.clearFocus() // Tastatur weg, sonst verdeckt sie Dock und Ablageziel
             state.menu = null
             state.pointer.value = p
-            state.drag = Drag(Item(0, Kind.APP, pkg = app.pkg, cls = app.cls, user = app.serial), grab, size, true)
+            // Liste: die Geste liegt auf der ganzen Zeile; gezogen wird ein Symbol in Zellgröße mit dem Finger in der Mitte (wie aus dem Menü)
+            val (g0, s0) = if (!list) grab to size else state.geo.let { g ->
+                val cw = g.cellW * g.unit
+                val ch = g.cellH * g.unit
+                Offset(cw / 2f, ch / 2f) to androidx.compose.ui.unit.IntSize(cw.roundToInt(), ch.roundToInt())
+            }
+            state.drag = Drag(Item(0, Kind.APP, pkg = app.pkg, cls = app.cls, user = app.serial), g0, s0, true)
             state.drawer = 0f
         },
         onDrag = { state.pointer.value = it },
