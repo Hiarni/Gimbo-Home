@@ -2212,4 +2212,13 @@ class AusbauTest {
         // Die gemerkte Info liest neu, wenn sich der Anbieter geändert hat
         assertTrue(src("Views.kt").contains("own, Widgets.version(item.pkg)) { Widgets.info(item.widget) }"))
     }
+
+    @Test fun dialogSchliesstNachGeladenerSicherung() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertTrue(src("Store.kt").contains("fun restore(data: Pair<Settings, List<Item>>, onboarded: Boolean = true) {\n        loads.intValue++") ||
+            src("Store.kt").contains("fun restore(data: Pair<Settings, List<Item>>, onboarded: Boolean = true) {\r\n        loads.intValue++"))
+        val o = src("Overlays.kt")
+        assertTrue(o.contains("val opened = androidx.compose.runtime.remember(asked) { Store.loads.intValue }"))
+        assertTrue(o.contains("asked?.takeIf { Store.loads.intValue == opened }"))
+    }
 }

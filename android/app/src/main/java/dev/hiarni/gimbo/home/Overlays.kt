@@ -776,7 +776,9 @@ fun ResizeFrame(state: HomeState, cellW: Dp, cellH: Dp) {
  */
 @Composable
 private fun stillThere(asked: Item?, close: () -> Unit): Item? {
-    val found = asked?.let { a -> Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label } }
+    // Inzwischen eine Sicherung geladen: unbenannte Ordner und Widgets gleichen sich in Nummer und Ziel, also nicht mehr dasselbe
+    val opened = androidx.compose.runtime.remember(asked) { Store.loads.intValue }
+    val found = asked?.takeIf { Store.loads.intValue == opened }?.let { a -> Store.items.value.firstOrNull { Layout.same(it, a) && it.label == a.label } }
     androidx.compose.runtime.LaunchedEffect(asked, found == null) { if (asked != null && found == null) close() }
     return found
 }

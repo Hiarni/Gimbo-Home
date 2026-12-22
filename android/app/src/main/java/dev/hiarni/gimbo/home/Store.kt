@@ -395,7 +395,11 @@ object Store {
     fun readBackup(f: File): String? = read(f)
 
     /** Widgets verbindet danach [Widgets.rebind] neu. */
+    /** Steigt bei jedem Laden einer Sicherung oder eines Umzugs: Nummern können danach andere Elemente meinen. */
+    val loads = androidx.compose.runtime.mutableIntStateOf(0)
+
     fun restore(data: Pair<Settings, List<Item>>, onboarded: Boolean = true) {
+        loads.intValue++
         val cur = settings.value
         settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = onboarded)
         items.value = Layout.fit(data.second, data.first.grid, data.first.dockCapacity)
