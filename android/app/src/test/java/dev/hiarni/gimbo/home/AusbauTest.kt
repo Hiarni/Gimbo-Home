@@ -960,4 +960,13 @@ class AusbauTest {
         assertTrue(src("Finder.kt").contains("Verknüpfungen dieser Apps sofort weg"))
         assertTrue(src("Widgets.kt").contains("thread(name = \"gimbo-widget-delete\")"))
     }
+
+    /** Geschützte Liste: kein Vorschaubild in „Letzte Apps“, gesperrt nie gezeichnet, Liste baut nur sichtbare Zeilen; Such-Schalter ehrlich. */
+    @Test fun geschuetzteListeSicher() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        assertTrue(src.contains("if (page == \"hidden\") { if (!hiddenLocked()) HiddenPage(side) }"))
+        assertTrue(src.contains("addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)"))
+        assertTrue(src.substringAfter("private fun HiddenPage(").substringBefore("private fun HiddenSort").contains("itemsIndexed(apps, key"))
+        assertTrue(src.contains("s.searchHidden && !s.protectHidden) { v -> if (!s.protectHidden)"))
+    }
 }

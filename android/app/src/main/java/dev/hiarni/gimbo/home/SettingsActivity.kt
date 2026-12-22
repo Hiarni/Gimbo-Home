@@ -38,6 +38,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -250,6 +253,8 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
         Header(title(page), onBack = back)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = sidePad(maxWidth)
+        // Lange Liste: nur die sichtbaren Zeilen bauen; gesperrt nichts davon zeichnen, auch nicht im ersten Bild nach der Rückkehr
+        if (page == "hidden") { if (!hiddenLocked()) HiddenPage(side) } else
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).padding(horizontal = side).padding(bottom = 24.dp)) {
             when (page) {
                 "main" -> Main(go, tick, isHome)
@@ -264,7 +269,6 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "gestures" -> GesturesPage()
                 "badges" -> BadgesPage(tick)
                 "look" -> LookPage()
-                "hidden" -> HiddenPage()
                 "access" -> AccessPage(tick)
                 "backup" -> BackupPage()
                 "about" -> AboutPage(go)
@@ -875,7 +879,9 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
     }
     // Gilt auch für die Suchleiste des Startbildschirms: sie öffnet dieselbe Suche
     Group(t("Was die Suche findet", "What search finds")) {
-        Toggle(t("Ausgeblendete Apps", "Hidden apps"), t("Nur in der Suche, nicht in der Liste", "Only in search, not in the list"), s.searchHidden) { v -> set { it.copy(searchHidden = v) } }
+        Toggle(t("Ausgeblendete Apps", "Hidden apps"),
+            if (s.protectHidden) t("Aus, solange die Liste geschützt ist", "Off while the list is protected") else t("Nur in der Suche, nicht in der Liste", "Only in search, not in the list"),
+            s.searchHidden && !s.protectHidden) { v -> if (!s.protectHidden) set { it.copy(searchHidden = v) } }
         Toggle(t("App-Verknüpfungen", "App shortcuts"), t("Etwa „Neuer privater Tab“ oder angeheftete Webseiten", "E.g. “New private tab” or pinned web pages"), s.searchShortcuts) { v -> set { it.copy(searchShortcuts = v) } }
         Toggle(t("Ordner", "Folders"), t("Ordner des Startbildschirms nach Namen", "Home screen folders by name"), s.searchFolders) { v -> set { it.copy(searchFolders = v) } }
         val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -1010,11 +1016,15 @@ private fun WallpaperPage() {
 }
 
 @Composable
-private fun HiddenPage() {
+private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
-    Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen.",
-        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups."))
+    // Geschützt: kein Vorschaubild in „Letzte Apps“ und keine Bildschirmfotos, solange die Liste offen ist
+    val window = (LocalContext.current as? android.app.Activity)?.window
+    androidx.compose.runtime.DisposableEffect(window, s.protectHidden) {
+        if (s.protectHidden) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     // Sortierung gilt nur für diese Liste; „Ausgeblendete zuerst“ springt beim Antippen nicht um, erst beim nächsten Öffnen
     var sort by remember { mutableStateOf("name") }
     val hiddenAtOpen = remember(sort) { s.hidden }
@@ -1028,13 +1038,30 @@ private fun HiddenPage() {
             else -> byName
         }
     }
-    Group {
-        Choice(t("Sortieren", "Sort"), sort, listOf("name" to "A–Z", "desc" to "Z–A", "hidden" to t("Ausgeblendete zuerst", "Hidden first"),
-            "new" to t("Zuletzt installiert", "Recently installed"), "system" to t("Eigene vor System-Apps", "Own before system apps"))) { sort = it }
-    }
-    Group {
-        for (app in apps) Row(
-            Modifier.fillMaxWidth().clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }.padding(horizontal = 14.dp, vertical = 6.dp),
+    val bottom = WindowInsets.safeBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 24.dp)) {
+    item { Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen.",
+        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups.")) }
+    item { HiddenSort(sort) { sort = it } }
+    item { Spacer(Modifier.height(10.dp)) }
+    // Wie eine Gruppe, aber Zeile für Zeile: Rand und Ecken je nach Lage in der Liste
+    itemsIndexed(apps, key = { _, a -> a.key }) { i, app ->
+        val first = i == 0; val last = i == apps.lastIndex
+        val r = 24.dp
+        val shape = RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
+        val line = c.outlineVariant; val fill = c.surface
+        Row(
+            Modifier.fillMaxWidth().drawBehind {
+                val rp = r.toPx(); val sw = 1.dp.toPx()
+                val top = if (first) 0f else -2 * rp
+                val bot = if (last) size.height else size.height + 2 * rp
+                clipRect {
+                    drawRoundRect(fill, androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, bot - top), androidx.compose.ui.geometry.CornerRadius(rp))
+                    drawRoundRect(line, androidx.compose.ui.geometry.Offset(sw / 2, top + sw / 2), androidx.compose.ui.geometry.Size(size.width - sw, bot - top - sw),
+                        androidx.compose.ui.geometry.CornerRadius(rp - sw / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                }
+            }.clip(shape).clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val spec = IconSpec(36.dp, (36 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt())
@@ -1042,6 +1069,15 @@ private fun HiddenPage() {
             Text(Apps.label(app), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 14.dp))
             Checkbox(app.key in s.hidden, null, colors = CheckboxDefaults.colors(checkedColor = Accent))
         }
+    }
+    }
+}
+
+@Composable
+private fun HiddenSort(sort: String, pick: (String) -> Unit) {
+    Group {
+        Choice(t("Sortieren", "Sort"), sort, listOf("name" to "A–Z", "desc" to "Z–A", "hidden" to t("Ausgeblendete zuerst", "Hidden first"),
+            "new" to t("Zuletzt installiert", "Recently installed"), "system" to t("Eigene vor System-Apps", "Own before system apps")), onChange = pick)
     }
 }
 
