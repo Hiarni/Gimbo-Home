@@ -381,6 +381,7 @@ object Apps {
             Icons.forget(pkg)
             // Erster Scan noch nicht da: nichts zu vergleichen
             if (old.isNotEmpty()) addFresh(pkg, user, new)
+            Widgets.packagesChanged(listOf(pkg))
         }
 
         override fun onPackageRemoved(pkg: String, user: UserHandle) = soon { _, new ->
@@ -388,8 +389,8 @@ object Apps {
             dropPackage(pkg, serial(user), new)
         }
 
-        override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg) }
-        override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon { _, _ -> pkgs.forEach(Icons::forget) }
+        override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg); Widgets.packagesChanged(listOf(pkg)) }
+        override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon { _, _ -> pkgs.forEach(Icons::forget); Widgets.packagesChanged(pkgs.toList()) }
         override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) = soon()
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = soon { _, _ -> pkgs.forEach(Icons::forget) }
         override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) = soon { _, _ -> pkgs.forEach(Icons::forget) }

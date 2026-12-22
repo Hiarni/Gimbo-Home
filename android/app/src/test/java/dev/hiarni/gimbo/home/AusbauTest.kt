@@ -1807,7 +1807,7 @@ class AusbauTest {
         assertTrue(a.contains("if (ai == null) !external else ai.flags and ApplicationInfo.FLAG_INSTALLED == 0"))
         assertTrue(a.contains("NameNotFoundException) { !external }"))
         assertFalse(a.contains("!ai.enabled"))
-        assertTrue(a.contains("override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg) }"))
+        assertTrue(a.contains("override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg); Widgets.packagesChanged(listOf(pkg)) }"))
         assertTrue(a.contains("storageUuid != android.os.storage.StorageManager.UUID_DEFAULT) ext += ai.pkg"))
         assertTrue(a.contains("val extNow = ext + extBefore.filter { it !in present }"))
         assertTrue(src("Home.kt").contains("role = androidx.compose.ui.semantics.Role.Button; onClick { onButton(b); true }"))
@@ -2197,5 +2197,19 @@ class AusbauTest {
         // TalkBack: jedes Gimbo-Symbol hat einen eigenen Namen
         for ((name, _) in Glyphs.ALL) assertTrue(name, Glyphs.spokenName(name) != name)
         assertFalse(src("SettingsActivity.kt").contains("keinen ständig laufenden Hintergrunddienst"))
+    }
+
+    @Test fun widgetsNachPaketMeldungNeuVerbinden() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val apps = src("Apps.kt")
+        // Aufgetaut, Komponente wieder an, SD-Karte zurück: Android hat die Widget-IDs gelöscht, Gimbo verbindet neu
+        assertTrue(apps.contains("Icons.forget(pkg); Widgets.packagesChanged(listOf(pkg))"))
+        assertTrue(apps.contains("pkgs.forEach(Icons::forget); Widgets.packagesChanged(pkgs.toList())"))
+        assertTrue(apps.contains("if (old.isNotEmpty()) addFresh(pkg, user, new)\n            Widgets.packagesChanged(listOf(pkg))") || apps.contains("if (old.isNotEmpty()) addFresh(pkg, user, new)\r\n            Widgets.packagesChanged(listOf(pkg))"))
+        val w = src("Widgets.kt")
+        assertTrue(w.contains("rebindScope.launch { runCatching { rebind() } }"))
+        assertTrue(w.contains("rebinding.withLock { rebindNow() }"))
+        // Die gemerkte Info liest neu, wenn sich der Anbieter geändert hat
+        assertTrue(src("Views.kt").contains("own, Widgets.version(item.pkg)) { Widgets.info(item.widget) }"))
     }
 }

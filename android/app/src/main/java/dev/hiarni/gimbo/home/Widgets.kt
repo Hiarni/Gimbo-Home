@@ -14,6 +14,8 @@ import android.util.SizeF
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import kotlin.math.ceil
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.hypot
 
 /** Was ein Widget beim langen Drücken und Ziehen meldet (Koordinaten im Fenster, wie die Compose-Wurzel). */
@@ -55,6 +57,23 @@ object Widgets {
 
     /** Steigt, wenn alle Widgets neu aufgebaut werden müssen (Hell/Dunkel, Sprache, Dichte, Drehen). */
     val generation = androidx.compose.runtime.mutableIntStateOf(0)
+
+    /** Je Paket: steigt, wenn sich ein Anbieter geändert hat; die Info eines Widgets wird dann neu gelesen. Nur im Hauptthread. */
+    private val pkgVersions = HashMap<String, Int>()
+    private val pkgChanged = androidx.compose.runtime.mutableIntStateOf(0)
+    fun version(pkg: String): Int { pkgChanged.intValue; return pkgVersions[pkg] ?: 0 }
+    private val rebindScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+    /**
+     * Paket hinzugefügt, geändert (Komponente an/aus, App eingefroren und aufgetaut) oder wieder verfügbar (SD-Karte):
+     * Android löscht dabei die Widget-IDs eines Anbieters, den es kurz nicht fand. Dann neu verbinden, sonst bliebe „Widget einrichten“.
+     */
+    fun packagesChanged(pkgs: Collection<String>) {
+        if (Store.items.value.none { it.kind == Kind.WIDGET && !it.isSearchBar && it.pkg in pkgs }) return
+        pkgs.forEach { pkgVersions.merge(it, 1, Int::plus) }
+        pkgChanged.intValue++
+        rebindScope.launch { runCatching { rebind() } }
+    }
 
     /** Im Hintergrund bei Speicherdruck: die Bilder (bis 2 MB je Widget) entstehen beim nächsten Gebrauch neu. */
     fun trim() {
@@ -353,11 +372,17 @@ object Widgets {
     }
 
     /**
-     * Nach dem Wiederherstellen: Widgets ohne gültige ID neu verbinden, soweit Android es ohne Rückfrage erlaubt.
+     * Nach dem Wiederherstellen und nach Paket-Meldungen: Widgets ohne gültige ID neu verbinden, soweit Android es ohne Rückfrage erlaubt.
      * Widgets mit Pflicht-Einrichtung bleiben Platzhalter: erst Antippen verbindet sie samt Einrichtung.
      * Die Systemaufrufe laufen im Hintergrund, nur das Speichern auf dem Hauptthread.
      */
     suspend fun rebind() {
+        // Nicht zweimal zugleich (Paket-Meldung während des Wiederherstellens): sonst verbänden beide dasselbe Widget
+        rebinding.withLock { rebindNow() }
+    }
+    private val rebinding = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun rebindNow() {
         val items = Store.items.value
         val mine = ArrayList<Int>()
         try {
