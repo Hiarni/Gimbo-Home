@@ -1142,7 +1142,7 @@ class AusbauTest {
         assertTrue(store.contains("counts?.let { it[0] = left; it[1] = left + o.length() }"))
         assertTrue(store.contains("return Backup(backupJson(s, list, false).toString(2).toByteArray(), counts[1])"))
         val restore = store.substringAfter("fun restoreImages(").substringBefore("\n    }\n")
-        assertTrue(restore.contains("tmp.renameTo(f)"))
+        assertTrue(restore.contains("writeSynced(f, b)"))
         assertFalse(restore.contains("f.writeBytes(b)"))
         assertTrue(src("SettingsActivity.kt").contains("left > 0 -> t(\"Gesichert, ohne"))
         assertTrue(src("SettingsActivity.kt").contains("Apps.list.value.count { it.key in s.hidden }"))
@@ -1849,5 +1849,26 @@ class AusbauTest {
         assertTrue(src("HomeActivity.kt").contains("if (diff and geometry != 0) { if (!state.menuDragging) state.menu = null; state.folderAt = null }"))
         assertFalse(src("Drawer.kt").contains("Drag(Item(0,"))
         assertFalse(src("Overlays.kt").contains("Item(0, Kind.SHORTCUT"))
+    }
+
+    @Test fun sicheresSchreibenUndUmzug() {
+        val dir = java.nio.file.Files.createTempDirectory("ws").toFile()
+        val f = java.io.File(dir, "usage.json")
+        assertTrue(writeSynced(f, "eins".toByteArray()))
+        assertTrue(writeSynced(f, "zwei".toByteArray()))
+        assertEquals("zwei", f.readText())
+        assertFalse(java.io.File(dir, "usage.json.tmp").exists())
+        // Ziel nicht beschreibbar (ist ein Ordner): false, keine Reste
+        val blocked = java.io.File(dir, "ordner").apply { mkdirs(); java.io.File(this, "x").writeText("x") }
+        assertFalse(writeSynced(blocked, "x".toByteArray()))
+        assertFalse(java.io.File(dir, "ordner.tmp").exists())
+        dir.deleteRecursively()
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        assertFalse(src("Apps.kt").contains("tmp.renameTo("))
+        assertTrue(src("Store.kt").contains("if (!writeSynced(f, b)) failed++"))
+        assertTrue(src("Editing.kt").contains("if (!writeSynced(java.io.File(Icons.customDir, name), png)) error(\"write\")"))
+        val imp = src("Import.kt")
+        assertTrue(imp.contains("File(ctx.cacheDir, \"import-\" + java.util.UUID.randomUUID())"))
+        assertTrue(imp.contains("val made = allMade.take((Layout.MAX_ITEMS - out.size - 1).coerceAtLeast(0))"))
     }
 }

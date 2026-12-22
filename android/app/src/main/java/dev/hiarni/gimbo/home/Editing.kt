@@ -101,7 +101,9 @@ fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatchi
     val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side, matrix, true)
     val small = Bitmap.createScaledBitmap(square, 192, 192, true)
     val name = java.util.UUID.randomUUID().toString().replace("-", "") + ".png"
-    java.io.File(Icons.customDir, name).outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    // Sicher geschrieben: die Einstellungen verweisen gleich darauf, ein harter Neustart ließe sonst ein leeres Bild zurück
+    val png = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    if (!writeSynced(java.io.File(Icons.customDir, name), png)) error("write")
     CustomIcon.file(name)
 }.getOrNull()
 

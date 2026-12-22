@@ -250,11 +250,7 @@ object Store {
         for ((n, b) in images) {
             val f = File(Icons.customDir, n)
             if (f.isFile && f.length() == b.size.toLong()) continue
-            runCatching {
-                val tmp = File(Icons.customDir, "$n.part")
-                tmp.writeBytes(b)
-                if (!tmp.renameTo(f)) { tmp.delete(); error("rename") }
-            }.onFailure { failed++ }
+            if (!writeSynced(f, b)) failed++
         }
         return failed
     }

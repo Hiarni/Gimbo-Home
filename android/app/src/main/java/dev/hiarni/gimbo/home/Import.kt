@@ -135,7 +135,11 @@ object LauncherImport {
                     val kids = (byFolder[r.id] ?: emptyList()).sortedWith(compareBy({ it.rank }, { it.y }, { it.x }))
                     val all = kids.mapNotNull { k -> leaf(k, 0, 0, 0, 0).also { if (it == null) skipped++ } }
                     // Aktionen gehören nicht in Ordner (sie fielen beim nächsten Laden weg): neben den Ordner, den Platz sucht das Ausrichten
-                    val (acts, made) = all.partition { it.kind == Kind.ACTION }
+                    val (allActs, allMade) = all.partition { it.kind == Kind.ACTION }
+                    // Nicht über die Höchstzahl (der Rest fiele beim nächsten Laden still weg): der Ordner zählt mit
+                    val made = allMade.take((Layout.MAX_ITEMS - out.size - 1).coerceAtLeast(0))
+                    val acts = allActs.take((Layout.MAX_ITEMS - out.size - 1 - made.size).coerceAtLeast(0))
+                    skipped += allMade.size - made.size + allActs.size - acts.size
                     when (made.size) {
                         0 -> Unit
                         1 -> out += made[0].copy(container = c, page = page, x = x, y = y)
@@ -262,7 +266,11 @@ object LauncherImport {
 
     /** ZIP, Datenbank oder JSON-Export; im Hintergrund aufrufen, null = nichts Brauchbares gefunden. */
     fun read(ctx: Context, uri: Uri): Result? {
-        val work = File(ctx.cacheDir, "import").apply { deleteRecursively(); mkdirs() }
+        // Eigener Ordner je Umzug: ein noch laufender früherer (Einstellungen verlassen, neu gewählt) löscht sonst diesen.
+        // Reste abgebrochener Umzüge räumt der nächste weg, laufende sind jünger als eine Stunde
+        val old = System.currentTimeMillis() - 3600_000L
+        ctx.cacheDir.listFiles { f -> f.isDirectory && f.name.startsWith("import") && f.lastModified() < old }?.forEach { it.deleteRecursively() }
+        val work = File(ctx.cacheDir, "import-" + java.util.UUID.randomUUID()).apply { mkdirs() }
         try {
             val dbs = mutableListOf<Pair<String, File>>()
             val head = ctx.contentResolver.openInputStream(uri)?.use { input ->

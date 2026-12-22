@@ -161,10 +161,10 @@ object Apps {
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
             if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)
-            if (extNow != extBefore) Store.flush { runCatching { val tmp = java.io.File(externalFile.path + ".tmp"); tmp.writeText(extNow.joinToString("\n")); tmp.renameTo(externalFile) } }
+            if (extNow != extBefore) Store.flush { writeSynced(externalFile, extNow.joinToString("\n").toByteArray()) }
             // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
-            if (nowKeys != before) Store.flush { runCatching { val tmp = java.io.File(knownFile.path + ".tmp"); tmp.writeText(nowKeys.joinToString("\n")); tmp.renameTo(knownFile) } }
-            if (st != prev) Store.flush { runCatching { val tmp = java.io.File(stampFile.path + ".tmp"); tmp.writeText(st.entries.joinToString("\n") { "${it.key}\t${it.value}" }); tmp.renameTo(stampFile) } }
+            if (nowKeys != before) Store.flush { writeSynced(knownFile, nowKeys.joinToString("\n").toByteArray()) }
+            if (st != prev) Store.flush { writeSynced(stampFile, st.entries.joinToString("\n") { "${it.key}\t${it.value}" }.toByteArray()) }
             then?.invoke(old, sorted)
         }
     }
@@ -507,11 +507,7 @@ object Usage {
         kotlin.concurrent.thread(name = "gimbo-usage") {
             val o = org.json.JSONObject()
             for ((k, v) in snap) o.put(k, org.json.JSONArray().put(v.first).put(v.second))
-            runCatching {
-                val tmp = java.io.File(Apps.context.filesDir, "usage.json.tmp")
-                tmp.writeText(o.toString())
-                tmp.renameTo(java.io.File(Apps.context.filesDir, "usage.json"))
-            }
+            writeSynced(java.io.File(Apps.context.filesDir, "usage.json"), o.toString().toByteArray())
         }
     }
 
@@ -612,3 +608,15 @@ internal fun mergePins(a: Map<Pair<String, Long>, Set<String>>, b: Map<Pair<Stri
 /** App-Schlüssel (Paket/Klasse#Profil) aus [keys], die nicht installiert sind; Gruppen- und andere Schlüssel zählen nicht. */
 internal fun restoredMissing(keys: Set<String>, installed: Set<String>): Set<String> =
     keys.filterTo(HashSet()) { '/' in it && '#' in it && !it.startsWith("group:") && it !in installed }
+
+/**
+ * Datei sicher ersetzen: erst eine Kopie schreiben und auf den Speicher bringen (fsync), dann umbenennen. Ein harter Neustart
+ * hinterlässt so den alten oder den neuen Stand, nie eine leere Datei. false: nicht geschrieben (alter Stand bleibt).
+ */
+internal fun writeSynced(f: java.io.File, bytes: ByteArray): Boolean {
+    val tmp = java.io.File(f.path + ".tmp")
+    return runCatching {
+        java.io.FileOutputStream(tmp).use { out -> out.write(bytes); out.flush(); out.fd.sync() }
+        java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+    }.onFailure { tmp.delete() }.isSuccess
+}
