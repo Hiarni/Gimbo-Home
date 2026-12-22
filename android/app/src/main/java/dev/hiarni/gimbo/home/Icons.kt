@@ -128,8 +128,9 @@ object Icons {
         val f = java.io.File(disk, name)
         if (!f.exists()) return null
         val b = android.graphics.BitmapFactory.decodeFile(f.path) ?: return null
-        // Aufräumen geht nach Dateizeit: gebrauchte Symbole auffrischen, damit selten genutzte zuerst gehen
-        f.setLastModified(System.currentTimeMillis())
+        // Aufräumen geht nach Dateizeit: gebrauchte Symbole auffrischen (höchstens einmal am Tag), damit selten genutzte zuerst gehen
+        val now = System.currentTimeMillis()
+        if (now - f.lastModified() > 86_400_000L) f.setLastModified(now)
         Icon(b.asImageBitmap(), dominant(b))
     }.getOrNull()
 

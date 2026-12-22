@@ -49,6 +49,9 @@ object Store {
         // Wurde nach einer Rasteränderung nur die Einstellung gespeichert, lägen Einträge sonst außerhalb
         val s = settings.value
         items.value = Layout.fit(loaded, s.grid, s.dockCapacity, s.dock)
+        // Erster Start mit dieser Regel: ein schon eingerichteter Ordner enthält die eigene Sicherung (die frühere Version schrieb dorthin)
+        val p = prefs()
+        if (!p.contains("folderOwned")) p.edit().putString("folderOwned", s.backupFolder).apply()
     }
 
     fun update(f: (Settings) -> Settings) {
@@ -132,8 +135,7 @@ object Store {
         val adopt = prefs().getString("folderOwned", null) != s.backupFolder
         var kept: String? = null
         var left = 0
-        val err = runCatching { val b = backupBytes(s, list, images = true); left = b.imagesLeft; kept = toFolder(Uri.parse(s.backupFolder), b.bytes, adopt) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
-        if (err == null) prefs().edit().putString("folderOwned", s.backupFolder).apply()
+        val err = runCatching { val b = backupBytes(s, list, images = true); left = b.imagesLeft; kept = toFolder(Uri.parse(s.backupFolder), b.bytes, s.backupFolder.takeIf { adopt }) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
         kept?.let { Notice.show(app, t("Vorhandene Sicherung im Ordner behalten als „$it“", "Existing backup in the folder kept as “$it”")) }
         // Inzwischen anderer oder kein Ordner gewählt: dessen Hinweis nicht mit einem alten Fehler überschreiben
         if (err != null) left = 0
@@ -352,8 +354,8 @@ object Store {
 
     /** Erst eine neue Datei ganz schreiben, dann die alte ersetzen: bricht das Schreiben ab (Speicher voll, Netz weg),
      *  bleibt die letzte gute Sicherung heil. Kann der Anbieter nicht umbenennen, wird die alte erst nach geglücktem Probeschreiben überschrieben. */
-    /** Liefert den Namen, unter dem eine vorgefundene Sicherung beiseitegelegt wurde ([adopt]), sonst null. */
-    private fun toFolder(tree: Uri, bytes: ByteArray, adopt: Boolean = false): String? {
+    /** [adopt]: erstes Schreiben in diesen Ordner (sein Schlüssel); liefert den Namen, unter dem eine vorgefundene Sicherung beiseitegelegt wurde, sonst null. */
+    private fun toFolder(tree: Uri, bytes: ByteArray, adopt: String? = null): String? {
         val cr = app.contentResolver
         val name = "Gimbo-Home-Sicherung.json"
         val tmpName = "Gimbo-Home-Sicherung.neu.json"
@@ -368,7 +370,7 @@ object Store {
             }
         }
         var kept: String? = null
-        if (adopt) for (n in listOf(name, tmpName)) {
+        if (adopt != null) for (n in listOf(name, tmpName)) {
             val (doc, flags) = found[n] ?: continue
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date())
             val aside = "Gimbo-Home-Sicherung-" + stamp + (if (n == tmpName) "-neu" else "") + ".json"
@@ -382,6 +384,8 @@ object Store {
             }
             if (n == name) kept = aside
         }
+        // Gleich jetzt als eigen merken: scheitert das Schreiben danach, legt der nächste Versuch nicht noch eine Kopie an
+        if (adopt != null) prefs().edit().putString("folderOwned", adopt).apply()
         var old = found[name]
         var leftover = found[tmpName]
         // Vom letzten Mal liegt nur die neue Datei (dort scheiterte das Umbenennen): erst zur Hauptdatei machen, nie leeren

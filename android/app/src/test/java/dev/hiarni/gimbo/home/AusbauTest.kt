@@ -1255,7 +1255,9 @@ class AusbauTest {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
         assertTrue(st.contains("val adopt = prefs().getString(\"folderOwned\", null) != s.backupFolder"))
         val f = st.substringAfter("private fun toFolder(").substringBefore("var old = found[name]")
-        assertTrue(f.contains("if (adopt) for (n in listOf(name, tmpName))"))
+        assertTrue(f.contains("if (adopt != null) for (n in listOf(name, tmpName))"))
+        assertTrue(st.contains("if (!p.contains(\"folderOwned\")) p.edit().putString(\"folderOwned\", s.backupFolder).apply()"))
+        assertTrue(st.substringAfter("private fun toFolder(").contains("if (adopt != null) prefs().edit().putString(\"folderOwned\", adopt).apply()"))
         assertTrue(f.contains("DocumentsContract.renameDocument(cr, doc, aside)"))
     }
 
@@ -1312,7 +1314,7 @@ class AusbauTest {
         assertTrue(src("Editing.kt").contains("item?.kind == Kind.FOLDER -> t(\"Ordner\", \"Folder\")"))
         assertTrue(src("Editing.kt").contains("            7 -> 270f to true"))
         assertFalse(src("Store.kt").contains("var imagesLeft"))
-        assertTrue(src("Icons.kt").contains("f.setLastModified(System.currentTimeMillis())"))
+        assertTrue(src("Icons.kt").contains("if (now - f.lastModified() > 86_400_000L) f.setLastModified(now)"))
         assertTrue(src("HomeActivity.kt").contains("addAction(android.content.Intent.ACTION_DATE_CHANGED)"))
         assertTrue(src("SettingsActivity.kt").contains("if (s.searchStyle != \"outline\" && s.searchStyle != \"clear\") Steps("))
         assertTrue(src("SettingsActivity.kt").contains("sample, selected = gone)"))
