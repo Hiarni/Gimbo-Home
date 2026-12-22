@@ -76,7 +76,10 @@ object Widgets {
         private var pressed = false
         private var dragging = false
         private val loc = IntArray(2)
+        private var downAt = 0L
         private val longPress = Runnable {
+            // Lag inzwischen ein zweiter Finger (auch neben dem Widget): kein Menü, wie bei Symbolen
+            if (Touch.multiAt >= downAt) return@Runnable
             pressed = true
             parent?.requestDisallowInterceptTouchEvent(true)
             performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
@@ -101,13 +104,13 @@ object Widgets {
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX; downY = ev.rawY; pressed = false; dragging = false
+                    downX = ev.rawX; downY = ev.rawY; downAt = ev.downTime; pressed = false; dragging = false
                     scrollDownAt = if (scrollsAt(this, ev.x, ev.y)) ev.eventTime else -1L
                     removeCallbacks(longPress)
                     postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> if (!pressed && hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(longPress)
             }
             return pressed
         }
@@ -121,7 +124,7 @@ object Widgets {
                 val handled = super.onTouchEvent(ev)
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_MOVE -> if (hypot(ev.rawX - downX, ev.rawY - downY) > slop) removeCallbacks(longPress)
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(longPress)
                 }
                 return handled || ev.actionMasked == MotionEvent.ACTION_DOWN
             }

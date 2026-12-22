@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
@@ -38,7 +40,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -955,7 +956,8 @@ private fun DropBar(state: HomeState) {
         }
     }
     Row(
-        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f)).statusBarsPadding().height(64.dp)
+        // Auch unter der Kameraaussparung frei, wenn die Statusleiste ausgeblendet ist (wie alle anderen Ränder)
+        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f)).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top)).height(64.dp)
             .onGloballyPositioned { state.geo.barBottom = it.boundsInRoot().bottom },
     ) {
         acts.forEachIndexed { i, a ->

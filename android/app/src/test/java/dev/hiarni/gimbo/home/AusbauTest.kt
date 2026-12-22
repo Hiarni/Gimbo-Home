@@ -1698,4 +1698,14 @@ class AusbauTest {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
         assertTrue(st.contains("if (headDevice(doc) == device) continue"))
     }
+
+    /** Audit f44f737, 11+12: kein Widget-Menü mit zwei Fingern, Ablageleiste frei von der Kameraaussparung. */
+    @Test fun widgetZweiFingerUndAblage() {
+        val w = java.io.File("src/main/java/dev/hiarni/gimbo/home/Widgets.kt").readText()
+        assertTrue(w.contains("if (Touch.multiAt >= downAt) return@Runnable"))
+        assertEquals(2, Regex("MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks\\(longPress\\)").findAll(w).count())
+        val h = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
+        assertFalse(h.contains("statusBarsPadding()"))
+        assertTrue(h.contains("windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top)).height(64.dp)"))
+    }
 }
