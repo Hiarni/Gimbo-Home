@@ -209,6 +209,14 @@ object Icons {
     /** Nach Änderung eines einzelnen Symbols; die Dateien bleiben, ihr Name enthält das eigene Symbol. */
     fun refresh() { epoch.incrementAndGet(); cache.evictAll(); generation.intValue++ }
 
+    /** Alle Symbole eines Profils aus dem Speicher; was gerade noch lädt, kommt nicht mehr hinein. */
+    fun forgetUser(serial: Long) {
+        epoch.incrementAndGet()
+        cache.snapshot().keys.filter { ofUser(it, serial) }.forEach { cache.remove(it) }
+    }
+
+    internal fun ofUser(key: String, serial: Long) = "#$serial|" in key
+
     fun trim() = cache.trimToSize(cache.maxSize() / 2)
 
     fun forget(pkg: String) {

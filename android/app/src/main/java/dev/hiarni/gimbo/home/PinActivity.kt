@@ -27,7 +27,7 @@ class PinActivity : ComponentActivity() {
         }.getOrNull() }
         // Gesperrt nichts von geschützten ausgeblendeten Apps annehmen (wie in der Widget-Auswahl); ein Widget heißt wie beim System
         // eingetragen, nicht wie in der Anfrage (die könnte eine fremde App gefälscht haben)
-        val blocked = req != null && hiddenLocked() && runCatching { protectedTarget(req) }.getOrDefault(true)
+        val blocked = req != null && (runCatching { fromSpace(req) }.getOrDefault(true) || hiddenLocked() && runCatching { protectedTarget(req) }.getOrDefault(true))
         if (req == null || name == null || blocked) {
             // Anfrage inzwischen ungültig: eine schon belegte Widget-ID wieder freigeben
             if (resumed >= 0) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed) }
@@ -51,6 +51,12 @@ class PinActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Aus dem vertraulichen Profil kommt nichts auf den Startbildschirm: dort bliebe es auch gesperrt sichtbar. */
+    private fun fromSpace(req: LauncherApps.PinItemRequest): Boolean {
+        val user = if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) req.shortcutInfo?.userHandle else req.getAppWidgetProviderInfo(this)?.profile
+        return user != null && user != Apps.myUser && user !in Spaces.others()
     }
 
     /** Gehört die Anfrage zu einer geschützten ausgeblendeten App (ganzes Paket oder, bei einer Verknüpfung, ihr Startsymbol)? */

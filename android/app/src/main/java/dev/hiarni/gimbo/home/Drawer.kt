@@ -110,6 +110,7 @@ object Search {
     // Gemerkt: jeder Tastendruck vergleicht mit allen Namen, die sich dabei nicht ändern (LruCache ist threadsicher)
     private val normed = android.util.LruCache<String, String>(2048)
     fun norm(s: String): String = normed.get(s) ?: fold(s).also { normed.put(s, it) }
+    fun forget() = normed.evictAll()
 
     /**
      * Klein, Akzente weg (é → e), ß → ss, ø → o … Zeichen über/unter den Buchstaben nur bei lateinischer, griechischer, kyrillischer
@@ -226,6 +227,7 @@ private fun drawerApps(all: List<AppInfo>, s: Settings, groups: List<Pair<String
     val inTab = when (tab) {
         "" -> visible
         WORK_TAB -> visible.filter { it.user != Apps.myUser }
+        SPACE_TAB -> emptyList()
         // Gezielt zugeordnete ausgeblendete Apps stehen in ihrer Gruppe, außer die Liste ist geschützt
         else -> groups.firstOrNull { it.first == tab }?.second?.let { keys -> all.filter { it.key in keys && (it.key !in s.hidden || !s.protectHidden) } } ?: visible
     }
@@ -240,6 +242,8 @@ private fun drawerApps(all: List<AppInfo>, s: Settings, groups: List<Pair<String
 }
 
 private const val WORK_TAB = "\u0000work"
+/** Vertrauliches Profil: eigener Reiter nur in der Darstellung „Seiten“, sonst steht es unter der Liste. */
+private const val SPACE_TAB = "\u0000space"
 
 /** Spalten der Übersicht: im Querformat mehr, damit die Kacheln so breit bleiben wie hochkant. */
 @Composable
@@ -269,7 +273,9 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val folders = s.drawerGroups == "folders" && s.drawerStyle != "pages"
     val groups = remember(all, s.groups, s.drawerAutoGroups, s.hidden) { drawerGroups(all, s) }
     val groupTabs = if (folders) emptyList() else groups.filter { (_, keys) -> all.any { it.key in keys && (it.key !in s.hidden || !s.protectHidden) } }
-    val tabs = buildList { if (groupTabs.isNotEmpty() || hasWork) { add("" to t("Alle", "All")); groupTabs.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")) } }
+    val space = Spaces.now.value
+    val spaceTab = s.drawerStyle == "pages" && space != null && showsSpace(space.open, space.entryHidden, "", 0)
+    val tabs = buildList { if (groupTabs.isNotEmpty() || hasWork || spaceTab) { add("" to t("Alle", "All")); groupTabs.forEach { add(it.first to it.first) }; if (hasWork) add(WORK_TAB to t("Arbeit", "Work")); if (spaceTab) add(SPACE_TAB to t("Vertraulich", "Private")) } }
     var openGroup by remember { mutableStateOf<String?>(null) }
     // Lage der zuletzt geöffneten Gruppen-Kachel: für „Geöffneter Ordner: beim Ordnersymbol“
     var groupAt by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -305,6 +311,10 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         val pool = if (searching && s.searchHidden && !s.protectHidden) list + all.filter { it.key in s.hidden } else list
         if (!appsWanted) emptyList() else Search.filter(pool.filter { it.key !in inFolders }, state.query) { Apps.label(it) }
     }
+    // Vertrauliches Profil: eigener Abschnitt unter allen Apps, beim Suchen nur entsperrt oder über seinen Namen
+    val secret = Spaces.apps.value
+    val spaceApps = remember(secret, state.query, appsWanted) { if (!appsWanted) emptyList() else spaceHits(secret, state.query) { l, q -> Search.filter(l, q) { it.label } } }
+    val spaceShown = space?.takeIf { (searching && appsWanted || tab == SPACE_TAB || tab.isEmpty() && s.drawerStyle != "pages") && showsSpace(it.open, it.entryHidden, state.query, spaceApps.size) }
     val extrasWanted = searching && scope0 != SearchScope.APPS
     // Außerhalb der Liste: Wegscrollen verwirft die Abschnitte nicht und fragt nicht neu ab
     val found = if (extrasWanted) rememberSearchFound(state.query, state) else null
@@ -391,7 +401,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         }
         val gap = when (s.drawerSpacing) { "compact" -> 4.dp; "wide" -> 18.dp; else -> 10.dp }
         val search = @Composable {
-            SearchField(state, shown, focus, text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }) { a ->
+            SearchField(state, if (spaceShown == null || namesSpace(state.query)) shown else shown + spaceApps, focus, text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }) { a ->
                 Apps.launch(ctx, a.pkg, a.cls, a.serial); state.closeDrawer(scope)
             }
         }
@@ -423,9 +433,13 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             if (appsHead) item(key = "apps-head") { SearchHeader(t("Apps", "Apps"), text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state) { b -> groupAt = b; openGroup = name } }
                             items(shown, key = { it.key }) { app(it, true) }
+                            if (spaceShown != null) {
+                                item(key = "space") { SpaceHeader(spaceShown, text) }
+                                items(spaceApps, key = { "space:" + it.key }) { app(it, true) }
+                            }
                             if (extrasWanted) item(key = "extras") { SearchExtras(state.query, found, text, state, scope) }
                         }
-                        s.drawerStyle == "pages" && !searching -> androidx.compose.runtime.key(tab) { PagedApps(shown, s, state, scope, spec, app, gap) }
+                        s.drawerStyle == "pages" && !searching && tab != SPACE_TAB -> androidx.compose.runtime.key(tab) { PagedApps(shown, s, state, scope, spec, app, gap) }
                         else -> LazyVerticalGrid(
                             GridCells.Fixed(cols), state = grid,
                             contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
@@ -441,6 +455,10 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             if (appsHead) item(key = "apps-head", span = { GridItemSpan(maxLineSpan) }) { SearchHeader(t("Apps", "Apps"), text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state) { b -> groupAt = b; openGroup = name } }
                             items(shown, key = { it.key }) { app(it, false) }
+                            if (spaceShown != null) {
+                                item(key = "space", span = { GridItemSpan(maxLineSpan) }) { SpaceHeader(spaceShown, text) }
+                                items(spaceApps, key = { "space:" + it.key }) { app(it, false) }
+                            }
                             if (extrasWanted) item(key = "extras", span = { GridItemSpan(maxLineSpan) }) { SearchExtras(state.query, found, text, state, scope) }
                         }
                     }
@@ -607,7 +625,10 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
                     when {
                         state.query.isBlank() -> Unit
                         only != SearchScope.ALL && only != SearchScope.APPS -> focusManager.clearFocus()
-                        else -> shown.firstOrNull()?.let(onFirst) ?: run { if (s.searchWeb && only == SearchScope.ALL) webSearch(ctx, state.query) }
+                        else -> shown.firstOrNull()?.let(onFirst) ?: Spaces.now.value?.takeIf { namesSpace(state.query) }.let { sp ->
+                            // Der Zugang steht gerade da: ihn öffnen, den Begriff nie ins Web geben
+                            if (sp != null) { if (!sp.open) Spaces.lock(ctx, false) } else if (s.searchWeb && only == SearchScope.ALL) webSearch(ctx, state.query)
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
@@ -787,7 +808,8 @@ private fun DrawerApp(
             focusManager.clearFocus()
             state.menu = Menu(b, app = app)
         },
-        canDrag = { !Store.settings.value.lockLayout },
+        // Aus dem vertraulichen Profil nichts auf den Startbildschirm: dort wäre es auch gesperrt zu sehen
+        canDrag = { !Store.settings.value.lockLayout && !Spaces.isPrivate(app.serial) },
         onDragStart = { p, grab, size ->
             focusManager.clearFocus() // Tastatur weg, sonst verdeckt sie Dock und Ablageziel
             state.menu = null

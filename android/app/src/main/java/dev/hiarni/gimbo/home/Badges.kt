@@ -33,17 +33,20 @@ object Badges {
             val view = (ctx as? android.app.Activity)?.window?.decorView
             val reveal = if (bounds != null && view != null && Store.settings.value.launchAnim)
                 android.app.ActivityOptions.makeClipRevealAnimation(view, bounds.left, bounds.top, bounds.width(), bounds.height()) else null
-            if (android.os.Build.VERSION.SDK_INT >= 34) {
-                // Der Launcher ist beim Antippen sichtbar: mehr Recht als „wenn sichtbar“ braucht es nicht
-                val mode = if (android.os.Build.VERSION.SDK_INT >= 36) android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
-                    else @Suppress("DEPRECATION") android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                val o = (reveal ?: android.app.ActivityOptions.makeBasic()).setPendingIntentBackgroundActivityStartMode(mode)
-                pi.send(ctx, 0, null, null, null, null, o.toBundle())
-            } else pi.send(ctx, 0, null, null, null, null, reveal?.toBundle())
+            pi.send(ctx, 0, null, null, null, null, startOptions(reveal))
             true
         }.getOrDefault(false)
         if (ok && n.autoCancel && n.clearable) dismiss(n)
         return ok
+    }
+
+    /** Eigenes Startrecht an einen fremden Start weitergeben, sonst blockiert Android ihn ab 14 still. */
+    internal fun startOptions(reveal: android.app.ActivityOptions?): android.os.Bundle? {
+        if (android.os.Build.VERSION.SDK_INT < 34) return reveal?.toBundle()
+        // Der Launcher ist beim Antippen sichtbar: mehr Recht als „wenn sichtbar“ braucht es nicht
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 36) android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+            else @Suppress("DEPRECATION") android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        return (reveal ?: android.app.ActivityOptions.makeBasic()).setPendingIntentBackgroundActivityStartMode(mode).toBundle()
     }
 
     fun dismiss(n: Note) { runCatching { listener?.cancelNotification(n.key) } }

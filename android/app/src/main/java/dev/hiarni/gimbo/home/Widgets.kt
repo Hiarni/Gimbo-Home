@@ -272,12 +272,12 @@ object Widgets {
     fun lastShot(id: Int): android.graphics.Bitmap? = shots[id]
 
     /** Alle Widgets aller Profile, nach App sortiert. */
-    fun providers(): List<AppWidgetProviderInfo> = runCatching { Apps.la.profiles }.getOrDefault(listOf(Apps.myUser))
+    fun providers(): List<AppWidgetProviderInfo> = Spaces.others()
         .flatMap { u -> runCatching { awm.getInstalledProvidersForProfile(u) }.getOrDefault(emptyList()) }
 
     /** Der Anbieter eines Eintrags, nur in dessen Profil gesucht. */
     fun provider(pkg: String, cls: String, serial: Long): AppWidgetProviderInfo? {
-        val user = Apps.user(serial) ?: return null
+        val user = Apps.user(serial)?.takeIf { !Spaces.isPrivate(serial) } ?: return null
         return runCatching { awm.getInstalledProvidersForProfile(user) }.getOrDefault(emptyList())
             .firstOrNull { it.provider.packageName == pkg && it.provider.className == cls }
     }

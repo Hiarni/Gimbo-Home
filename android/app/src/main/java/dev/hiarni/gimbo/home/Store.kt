@@ -443,7 +443,7 @@ object Store {
         runCatching { Widgets.forgetTarget() }
         val cur = settings.value
         settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = onboarded)
-        items.value = Layout.fit(data.second, data.first.grid, data.first.dockCapacity)
+        items.value = Layout.fit(Spaces.outside(data.second), data.first.grid, data.first.dockCapacity)
         save()
     }
 

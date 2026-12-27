@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Vertrauliches Profil (Android 15+) in der App-Übersicht; Android gibt es nur dem Standard-Startbildschirm frei -->
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
     <!-- Sichtbarkeit ab Android 11: nur startbare Apps, Widgets, Icon-Pakete und Standard-Apps fürs Dock -->
     <queries>

@@ -1965,7 +1965,9 @@ class AusbauTest {
         assertTrue(o.contains("if (!Badges.open(ctx, n, at[0]?.toAndroidRect()))"))
         assertTrue(o.contains("val leaveDrawer = {"))
         assertEquals(2, Regex("leaveDrawer\\(\\)").findAll(o).count())
-        assertTrue(src("Badges.kt").contains("pi.send(ctx, 0, null, null, null, null, reveal?.toBundle())"))
+        // Die Animation aus der Zeile geht auf jeder Android-Version mit
+        assertTrue(src("Badges.kt").contains("pi.send(ctx, 0, null, null, null, null, startOptions(reveal))"))
+        assertTrue(src("Badges.kt").contains("return reveal?.toBundle()") && src("Badges.kt").contains("(reveal ?: android.app.ActivityOptions.makeBasic())"))
         assertTrue(src("HomeActivity.kt").contains("{ Icons.trim(); Widgets.trim(); Usage.flush() }"))
     }
 
@@ -2805,5 +2807,86 @@ class AusbauTest {
         assertEquals(pins, Store.pinsIn(org.json.JSONObject(o.toString()).also { assertEquals(2, it.length()) }) { it == "a.json" })
         assertTrue(Store.pinsIn(o) { false }.isEmpty()); assertEquals(0, o.length())
         assertEquals("x.json", Store.ownFile("A", "x.json", "A")); assertNull(Store.ownFile("B", "x.json", "A")); assertNull(Store.ownFile("A", null, "A"))
+    }
+
+
+    /** Vertrauliches Profil: richtig erkannt, ohne Auskunft über ein pausiertes Profil lieber nichts; gesperrt findet es nur sein Name. */
+    @Test fun vertraulichesProfilErkanntUndVerborgen() {
+        assertEquals(ProfileKind.PRIVATE, profileKind("android.os.usertype.profile.PRIVATE", true))
+        assertEquals(ProfileKind.PRIVATE, profileKind("android.os.usertype.profile.PRIVATE", false))
+        assertEquals(ProfileKind.NORMAL, profileKind("android.os.usertype.profile.MANAGED", true))
+        assertEquals(ProfileKind.UNKNOWN, profileKind(null, true)); assertEquals(ProfileKind.NORMAL, profileKind(null, false))
+        // Ohne Suche: offen immer, gesperrt nur, wenn Android den Zugang nicht verbergen soll
+        assertTrue(showsSpace(true, true, "", 0)); assertTrue(showsSpace(false, false, " ", 0)); assertFalse(showsSpace(false, true, "", 0))
+        // Suche: gesperrt verraten auch Treffer nichts, nur der ausgeschriebene Name öffnet den Zugang
+        assertTrue(showsSpace(true, false, "bank", 1)); assertFalse(showsSpace(true, false, "bank", 0)); assertFalse(showsSpace(false, false, "bank", 1))
+        for (q in listOf("Private Space", " vertrauliches profil ", "Privater Bereich")) assertTrue(q, showsSpace(false, true, q, 0))
+        for (q in listOf("priv", "privat", "vertraulich", "space")) assertFalse(q, showsSpace(false, false, q, 0))
+    }
+
+    /** Apps des vertraulichen Profils kommen in keine andere Liste, keine Zählung und nicht auf den Startbildschirm. */
+    @Test fun vertraulichesProfilBleibtGetrennt() {
+        val dir = java.io.File("src/main/java/dev/hiarni/gimbo/home")
+        fun text(f: String) = java.io.File(dir, f).readText().replace("\r\n", "\n")
+        // Alle Profile fragt nur Space.kt ab, alle anderen bekommen sie ohne das vertrauliche
+        val direct = dir.listFiles()!!.filter { it.name != "Space.kt" && Regex("""\bla\.profiles\b|userProfiles""").containsMatchIn(it.readText()) }
+        assertEquals(emptyList<String>(), direct.map { it.name })
+        val apps = text("Apps.kt")
+        assertTrue(apps.contains("for (user in Spaces.others()) {") && apps.contains("Spaces.others().flatMap { u ->"))
+        assertTrue(apps.contains("if (!Spaces.isPrivate(serial)) Usage.record("))
+        assertTrue(apps.contains("Intent.ACTION_PROFILE_UNAVAILABLE && (user == null || user == Spaces.now.value?.user)) Spaces.closed()"))
+        assertTrue(text("Widgets.kt").contains("fun providers(): List<AppWidgetProviderInfo> = Spaces.others()"))
+        assertTrue(text("Drawer.kt").contains("canDrag = { !Store.settings.value.lockLayout && !Spaces.isPrivate(app.serial) }"))
+        assertTrue(text("PinActivity.kt").contains("runCatching { fromSpace(req) }.getOrDefault(true) ||"))
+        // Das Menü bietet nur App-Info und Deinstallieren, keine Verknüpfungen zum Herausziehen
+        val menu = text("Overlays.kt")
+        assertTrue(menu.contains("target?.takeIf { !secret }?.let"))
+        val own = menu.substringAfter("            secret -> {").substringBefore("            item == null && app == null -> {")
+        assertEquals(2, Regex("""add\(Entry""").findAll(own).count())
+    }
+
+    /** Vor dem Installieren wird eine laufende Prüfung ganz abgewartet; danach bleibt das Antippen nicht ohne Wirkung. */
+    @Test fun installierenWartetAufLaufendePruefung() {
+        var left = 3
+        assertTrue(Updater.awaitEnd(5_000, step = 1) { left-- > 0 }); assertEquals(-1, left)
+        assertFalse(Updater.awaitEnd(5, step = 1) { true })
+        val u = java.io.File("src/main/java/dev/hiarni/gimbo/home/Updater.kt").readText().replace("\r\n", "\n")
+        assertTrue(u.contains("check(ctx)\n            awaitEnd(90_000) { checking.get() }\n            installNow(ctx)"))
+    }
+
+    /** Schalter ohne Wirkung stehen nicht da; ein belegter Name einer gesperrten Gruppe verrät sie auch beim Umbenennen nicht. */
+    @Test fun wirkungsloseSchalterUndGruppenname() {
+        val dir = "src/main/java/dev/hiarni/gimbo/home"
+        val ui = java.io.File("$dir/SettingsActivity.kt").readText().replace("\r\n", "\n")
+        for (x in listOf("Choice(t(\"Form\", \"Shape\"), s.folderShape", "Choice(t(\"Fläche\", \"Background\"), s.folderBg", "Toggle(t(\"Rand\", \"Border\")"))
+            assertTrue(x, ui.contains("if (s.folderStyle != \"stack\") $x"))
+        assertTrue(ui.contains("if (s.badgeStyle != \"outline\") Toggle(t(\"Rand\", \"Ring\")"))
+        val ed = java.io.File("$dir/Editing.kt").readText().replace("\r\n", "\n")
+        assertTrue(ed.contains("if (taken && groupNameTaken(ctx, s, wish)) return"))
+        assertTrue(ed.contains("val newName = if (taken) group else wish"))
+    }
+
+
+    /** Vertrauliches Profil: Zugang ohne Auskunft verborgen, nach dem Entsperren über den Namen alle Apps, sonst nur Treffer. */
+    @Test fun vertraulichesProfilZugangUndTreffer() {
+        assertTrue(entryHidden(null)); assertTrue(entryHidden(true)); assertFalse(entryHidden(false))
+        val f = { l: List<String>, q: String -> l.filter { q in it } }
+        assertEquals(listOf("bank", "fotos"), spaceHits(listOf("bank", "fotos"), "Private Space", f))
+        assertEquals(listOf("bank"), spaceHits(listOf("bank", "fotos"), "ban", f)); assertEquals(2, spaceHits(listOf("bank", "fotos"), "", f).size)
+        assertTrue(Icons.ofUser(Icons.appKey("a", "b", 10, 96), 10)); assertTrue(Icons.ofUser(Icons.shortcutKey("a", "x", 10, 96), 10))
+        assertFalse(Icons.ofUser(Icons.appKey("a", "b", 0, 96), 10)); assertFalse(Icons.ofUser(Icons.appKey("a", "b", 110, 96), 10))
+    }
+
+    /** Sicherung eines anderen Geräts: trägt dort das Arbeitsprofil die Nummer des hiesigen vertraulichen, kommen dessen Einträge nicht auf den Startbildschirm. */
+    @Test fun vertraulichesProfilNichtAusFremderSicherung() {
+        val items = listOf(Item(1, Kind.APP, pkg = "a", cls = "b", user = 10), Item(2, Kind.SHORTCUT, x = 1, pkg = "a", user = 10, shortcut = "s"),
+            Item(3, Kind.WIDGET, y = 2, w = 2, h = 2, pkg = "a", cls = "w", user = 10), Item(4, Kind.APP, x = 2, pkg = "a", cls = "b"), Item(5, Kind.APP, x = 3, pkg = "a", cls = "b", user = 11))
+        val was = Spaces.serial
+        try {
+            Spaces.serial = -1; assertEquals(items, Spaces.outside(items))
+            Spaces.serial = 10; assertEquals(listOf(4L, 5L), Spaces.outside(items).map { it.id })
+        } finally { Spaces.serial = was }
+        val store = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
+        assertTrue(store.contains("Layout.fit(Spaces.outside(data.second)"))
     }
 }

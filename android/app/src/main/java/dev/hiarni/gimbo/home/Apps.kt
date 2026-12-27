@@ -87,7 +87,32 @@ object Apps {
                 }
             }
         }, profiles, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (android.os.Build.VERSION.SDK_INT >= 35) watchSpace()
         reload()
+    }
+
+    /** Vertrauliches Profil angelegt, entfernt, gesperrt oder entsperrt. Beim Sperren verschwindet alles sofort. */
+    @androidx.annotation.RequiresApi(35)
+    private fun watchSpace() {
+        val f = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PROFILE_ADDED)
+            addAction(Intent.ACTION_PROFILE_REMOVED)
+            addAction(Intent.ACTION_PROFILE_AVAILABLE)
+            addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+            addAction(Intent.ACTION_PROFILE_ACCESSIBLE)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(app, object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val user = androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_USER, UserHandle::class.java)
+                if (i.action == Intent.ACTION_PROFILE_UNAVAILABLE && (user == null || user == Spaces.now.value?.user)) Spaces.closed()
+                reload()
+            }
+        }, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    /** Bei der Rückkehr: neu Standard geworden oder „gesperrt verbergen“ umgestellt, das meldet Android nicht. Nur bei einer Änderung neu lesen. */
+    fun checkSpace() {
+        if (android.os.Build.VERSION.SDK_INT >= 35 && loaded) worker.post { if (Spaces.find() != Spaces.now.value) load(null) }
     }
 
     val myUser: UserHandle get() = Process.myUserHandle()
@@ -128,7 +153,7 @@ object Apps {
         val st = HashMap<String, Long>()
         val out = ArrayList<AppInfo>()
         val ext = HashSet<String>()
-        for (user in runCatching { la.profiles }.getOrDefault(listOf(myUser))) {
+        for (user in Spaces.others()) {
             // Ein gesperrtes oder pausiertes Arbeitsprofil liefert nichts oder wirft: dann ohne dieses Profil
             val acts = runCatching { la.getActivityList(null, user) }.getOrDefault(emptyList())
             val serial = serial(user)
@@ -145,6 +170,13 @@ object Apps {
         }
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
         val sorted = out.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        // Vertrauliches Profil getrennt: nicht in der Liste, nicht in den gemerkten Dateien (ohne Stempel bleibt auch kein Symbol auf der Platte)
+        val secret = Spaces.find()?.takeIf { it.open }?.let { sp ->
+            runCatching { la.getActivityList(null, sp.user) }.getOrDefault(emptyList()).map { a ->
+                AppInfo(a.componentName.packageName, a.componentName.className, sp.user, sp.serial, a.label?.toString().orEmpty().trim(),
+                    a.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0).also { map[it.key] = a }
+            }.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        }.orEmpty()
         infos = map
         val prev = stamps
         stamps = st
@@ -162,6 +194,7 @@ object Apps {
         main.post {
             val old = list.value
             list.value = sorted
+            Spaces.show(secret)
             // Aktualisiert, während Gimbo Home nicht lief: das im Speicher gemerkte Symbol ist veraltet. Erst nach der neuen Liste:
             // sonst kennt forget die App beim ersten Scan noch nicht und zeichnet nichts neu
             st.filter { (k, v) -> prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)
@@ -414,7 +447,7 @@ object Apps {
 
     fun launch(ctx: Context, pkg: String, cls: String, serial: Long, bounds: Rect? = null) {
         val user = user(serial) ?: return toast(ctx, t("App nicht gefunden", "App not found"))
-        Usage.record("$pkg/$cls#$serial")
+        if (!Spaces.isPrivate(serial)) Usage.record("$pkg/$cls#$serial")
         val opts = reveal(ctx, bounds)
         try {
             la.startMainActivity(ComponentName(pkg, cls), user, bounds, opts)
@@ -437,7 +470,7 @@ object Apps {
         try { ctx.startActivity(i) } catch (e: ActivityNotFoundException) { toast(ctx, t("Deinstallieren nicht möglich", "Can't uninstall")) }
     }
 
-    fun isSystem(pkg: String, serial: Long) = list.value.firstOrNull { it.pkg == pkg && it.serial == serial }?.system ?: true
+    fun isSystem(pkg: String, serial: Long) = (list.value + Spaces.apps.value).firstOrNull { it.pkg == pkg && it.serial == serial }?.system ?: true
 
     /** Erst nutzbar, wenn Gimbo Home der Standard-Startbildschirm ist. */
     fun canShortcuts() = runCatching { la.hasShortcutHostPermission() }.getOrDefault(false)
@@ -456,7 +489,7 @@ object Apps {
         if (!canShortcuts()) return emptyList()
         val flags = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
             (if (pinned) LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED else 0)
-        la.profiles.flatMap { u ->
+        Spaces.others().flatMap { u ->
             // Ohne Paket liefert das System alle; manche Geräte wollen ein Paket, dann einzeln je App
             runCatching { la.getShortcuts(LauncherApps.ShortcutQuery().setQueryFlags(flags), u) }.getOrNull()
                 ?: list.value.filter { it.user == u }.map { it.pkg }.distinct().flatMap { p ->
@@ -466,6 +499,7 @@ object Apps {
     }.getOrDefault(emptyList())
 
     fun pinned(pkg: String, id: String, serial: Long): ShortcutInfo? = runCatching {
+        if (Spaces.isPrivate(serial)) return null
         val user = user(serial) ?: return null
         val q = LauncherApps.ShortcutQuery().setPackage(pkg).setShortcutIds(listOf(id))
             .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
@@ -474,7 +508,8 @@ object Apps {
 
     // Android merkt sich angeheftete Verknüpfungen je Paket als Ganzes: immer alle melden (Startbildschirm, Gesten, Knöpfe)
     private fun pin(pkg: String, serial: Long, ids: Set<String>): Boolean {
-        val user = user(serial) ?: return true // Profil gibt es nicht mehr: nichts anzuheften, nicht immer wieder versuchen
+        // Profil gibt es nicht mehr (oder es ist das vertrauliche): nichts anzuheften, nicht immer wieder versuchen
+        val user = user(serial)?.takeIf { !Spaces.isPrivate(serial) } ?: return true
         return runCatching { la.pinShortcuts(pkg, ids.toList(), user) }.isSuccess
     }
 
@@ -501,7 +536,7 @@ object Apps {
     }
 
     fun startShortcut(ctx: Context, pkg: String, id: String, serial: Long, bounds: Rect? = null) {
-        val user = user(serial) ?: return
+        val user = user(serial)?.takeIf { !Spaces.isPrivate(serial) } ?: return
         try {
             la.startShortcut(pkg, id, bounds, reveal(ctx, bounds), user)
         } catch (e: Exception) {
@@ -622,7 +657,7 @@ internal fun withoutUsers(items: List<Item>, alive: (Long) -> Boolean): List<Ite
         .fold(items) { acc, it -> Layout.removeOne(acc, it.id) }
 
 /** IDs der Widgets, die seit [before] weggefallen sind, gleich beim System freigeben. */
-private fun freeRemovedWidgets(before: List<Item>) {
+internal fun freeRemovedWidgets(before: List<Item>) {
     val now = Store.items.value.map { it.id }.toSet()
     before.filter { b -> b.kind == Kind.WIDGET && b.widget >= 0 && b.id !in now }.forEach { Widgets.delete(it.widget) }
 }

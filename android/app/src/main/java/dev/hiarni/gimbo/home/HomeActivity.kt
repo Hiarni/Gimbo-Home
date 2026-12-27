@@ -234,6 +234,7 @@ class HomeActivity : ComponentActivity() {
         if (!Apps.pinsAccepted || now - pinsAt > 120_000) { pinsAt = now; pinCheck.intValue++ }
         Badges.ensure(this)
         Icons.checkDay()
+        Apps.checkSpace()
         checkNews()
         // Ein Thread für beides statt zweier neuer bei jeder Rückkehr
         val updates = Store.settings.value.updates

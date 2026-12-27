@@ -116,10 +116,12 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val leaveDrawer = { if (state.drawer > 0f) scope.launch { kotlinx.coroutines.delay(350); state.shutDrawer(); state.query = "" } }
     // App oder Eintrag inzwischen weg (z. B. von außen deinstalliert): Menü zu, sonst legte es noch ein totes Symbol ab
     // Nach dem Laden einer Sicherung kann dieselbe Nummer ein anderes Element sein: dann ebenfalls zu
-    val gone = (app != null && Apps.list.value.none { it.key == app.key }) || (item != null && Store.items.value.none { Layout.same(it, item) })
+    val gone = (app != null && Apps.list.value.none { it.key == app.key } && Spaces.apps.value.none { it.key == app.key }) || (item != null && Store.items.value.none { Layout.same(it, item) })
     androidx.compose.runtime.LaunchedEffect(gone) { if (gone && !state.menuDragging) close() }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    // Vertrauliches Profil: nichts, was die App außerhalb zeigen oder ihren Namen speichern würde
+    val secret = app != null && Spaces.isPrivate(app.serial)
     // Paket, Klasse, Profil der App hinter dem Eintrag
     val target: Triple<String, String, Long>? = when {
         app != null -> Triple(app.pkg, app.cls, app.serial)
@@ -128,7 +130,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     }
     @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Fehlalarm: value wird zugewiesen
     val shortcuts by produceState<List<Shortcut>>(emptyList(), target) {
-        value = withContext(Dispatchers.IO) { target?.let { (p, c, u) -> loadShortcuts(ctx, p, c, u, (28 * density.density).roundToInt()) } ?: emptyList() }
+        value = withContext(Dispatchers.IO) { target?.takeIf { !secret }?.let { (p, c, u) -> loadShortcuts(ctx, p, c, u, (28 * density.density).roundToInt()) } ?: emptyList() }
     }
     val entries = buildList {
         when {
@@ -139,6 +141,10 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 if (s.groups.any { it.first == g }) add(Entry(Ic.Close, t("Gruppe auflösen", "Ungroup")) {
                     close(); state.removeGroup = g
                 })
+            }
+            secret -> {
+                add(Entry(Ic.Info, t("App-Info", "App info")) { close(); Apps.details(ctx, app!!.pkg, app.cls, app.serial) })
+                if (!app!!.system) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, app.pkg, app.serial) })
             }
             item == null && app == null -> {
                 if (!s.lockLayout) add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
