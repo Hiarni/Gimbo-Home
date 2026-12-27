@@ -71,7 +71,10 @@ object Actions {
 
     // Mit der Sperre: gesperrt nie der Name eines geschützten Eintrags (siehe [Apps.entryOf])
     // Nur die Verknüpfungen dieses Pakets: eine neue Chat-Nachricht einer anderen App fragt nicht alle Namen neu ab
-    private fun labelStamp(pkg: String) = (Apps.shortcutVersion(pkg).toLong() * 31 + System.identityHashCode(Apps.list.value)) * 2 + if (hiddenLocked()) 1 else 0
+    private fun labelStamp(pkg: String) = labelStamp(Apps.shortcutVersion(pkg), System.identityHashCode(Apps.list.value), Store.settings.value.hidden, hiddenLocked())
+
+    /** Auch die ausgeblendeten Apps zählen: eine eben ausgeblendete geschützte App bliebe sonst beim gemerkten Namen. */
+    internal fun labelStamp(version: Int, list: Int, hidden: Set<String>, locked: Boolean) = ((version.toLong() * 31 + list) * 31 + hidden.hashCode()) * 2 + if (locked) 1 else 0
 
     /** Beim Auswählen schon bekannt: dann braucht die Anzeige keine Abfrage beim System. */
     fun rememberShortcutLabel(a: String, label: String) { Action.parseShortcut(a)?.let { shortcutLabels[a] = labelStamp(it.first) to label } }

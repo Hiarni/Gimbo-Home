@@ -220,6 +220,14 @@ object Updater {
         return false
     }
 
+    /** Was an der geladenen Datei nicht stimmt (null = heil). Die signierte Prüfsumme muss zu ihr passen, sonst nützt die Signatur nichts. */
+    internal fun damage(file: File, size: Long, sha256: String?): String? {
+        if (size > 0 && file.length() != size) return "size"
+        val md = MessageDigest.getInstance("SHA-256")
+        DigestInputStream(file.inputStream(), md).use { val buf = ByteArray(64 * 1024); while (it.read(buf) >= 0) continue }
+        return if (md.digest().joinToString("") { "%02x".format(it) } == sha256) null else "sha256"
+    }
+
     private fun download(info: UpdateInfo, file: File) {
         val c = open(info.url)
         try {
@@ -243,12 +251,7 @@ object Updater {
                     }
                 }
             }
-            kotlin.check(info.size <= 0 || file.length() == info.size) { "size" }
-            // Die signierte Prüfsumme muss zur geladenen Datei passen, sonst nützt die Signatur nichts
-            val md = MessageDigest.getInstance("SHA-256")
-            DigestInputStream(file.inputStream(), md).use { val buf = ByteArray(64 * 1024); while (it.read(buf) >= 0) continue }
-            val sha = md.digest()
-            kotlin.check(sha.joinToString("") { "%02x".format(it) } == info.sha256) { "sha256" }
+            damage(file, info.size, info.sha256)?.let { error(it) }
         } catch (e: Exception) {
             file.delete()
             throw e

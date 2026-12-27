@@ -146,6 +146,8 @@ object Calc {
         private fun expr(): Double {
             var v = term()
             var big = abs(v)
+            // Bisher nur ganze Zahlen, die genau darstellbar sind: kein Rundungsrest, es zählt nur das Zwischenergebnis
+            var exact = v % 1.0 == 0.0 && big < 9e15
             while (true) {
                 val op = peek()
                 if (op != '+' && op != '-') return v
@@ -156,6 +158,8 @@ object Calc {
                 val d = if (pct) v * r else r
                 big = maxOf(big, abs(d))
                 v = clean(if (op == '+') v + d else v - d, big)
+                exact = exact && d % 1.0 == 0.0 && maxOf(big, abs(v)) < 9e15
+                if (exact) big = abs(v)
                 // „20-19,9-0,1“ geht auf: der Rundungsrest von Kommazahlen (1,4e-15) ist 0. Ganze Ergebnisse sind keiner,
                 // auch nicht neben sehr großen Zahlen, und nach einer 0 zählen die bisherigen Summanden nicht mehr
                 if (v == 0.0 || (v % 1.0 != 0.0 && abs(v) < big * 1e-15)) { v = 0.0; big = 0.0 }

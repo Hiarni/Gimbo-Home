@@ -52,17 +52,23 @@ object Store {
         if (!p.contains("folderOwned")) p.edit().putString("folderOwned", s.backupFolder).apply()
     }
 
+    /** Einträge an ein geändertes Raster oder Dock anpassen; sonst unverändert. */
+    internal fun relayout(items: List<Item>, old: Settings, new: Settings): List<Item> {
+        var out = items
+        if (new.dockSlots != old.dockSlots || new.dockRows != old.dockRows || new.dockPages != old.dockPages)
+            out = Layout.reflowDock(out, old.dockSlots, new.dockSlots, new.dockRows, old.dockRows, new.dockPages)
+        if (new.unit != old.unit) out = Layout.rescale(out, old.unit, new.unit)
+        if (new.cols != old.cols || new.rows != old.rows || new.unit != old.unit || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots)
+            out = Layout.fit(out, new.grid, new.dockCapacity)
+        return out
+    }
+
     fun update(f: (Settings) -> Settings) {
         val old = settings.value
         val new = f(old)
         if (new == old) return
         settings.value = new
-        if (new.dockSlots != old.dockSlots || new.dockRows != old.dockRows || new.dockPages != old.dockPages)
-            items.value = Layout.reflowDock(items.value, old.dockSlots, new.dockSlots, new.dockRows, old.dockRows, new.dockPages)
-        if (new.unit != old.unit) items.value = Layout.rescale(items.value, old.unit, new.unit)
-        if (new.cols != old.cols || new.rows != old.rows || new.unit != old.unit || new.dockCapacity != old.dockCapacity || new.dockSlots != old.dockSlots) {
-            items.value = Layout.fit(items.value, new.grid, new.dockCapacity)
-        }
+        items.value = relayout(items.value, old, new)
         // Die Dateinamen enthalten Stil, Form und Farbe: nur den Speicher leeren, die Dateien gelten beim Zurückwechseln wieder
         if (new.iconPack != old.iconPack || new.shape != old.shape || new.monoColor != old.monoColor || new.bwTone != old.bwTone) Icons.refresh()
         if (new.badges != old.badges) Badges.refresh()
@@ -198,10 +204,10 @@ object Store {
     private fun read(f: File): String? = runCatching { if (f.length() > MAX_FILE) null else AtomicFile(f).readFully().decodeToString() }.getOrNull()
 
     /** [images] = eigene Symbol-Bilder mitnehmen (für den Umzug); tägliche Sicherungen brauchen sie nicht. */
-    fun backupJson(s: Settings = settings.value, list: List<Item> = items.value, images: Boolean = false, counts: IntArray? = null): JSONObject = JSONObject().apply {
+    fun backupJson(s: Settings = settings.value, list: List<Item> = items.value, images: Boolean = false, counts: IntArray? = null, id: String = device): JSONObject = JSONObject().apply {
         put("app", "Gimbo Home")
         // Gleich oben: im Sicherungsordner erkennt eine andere Installation daran, dass die Datei nicht ihre ist (siehe toFolder)
-        put("device", device)
+        put("device", id)
         put("format", FORMAT)
         put("version", BuildConfig.VERSION_NAME)
         put("created", System.currentTimeMillis())
@@ -354,23 +360,32 @@ object Store {
     /** Verknüpfungen, auf die ein noch vorhandener Stand vor Laden/Umzug verweist: bleiben angeheftet, damit Zurücknehmen sie zurückbringt. */
     @Synchronized fun heldPins(): Map<Pair<String, Long>, Set<String>> {
         val o = runCatching { JSONObject(prefs().getString("heldPins", null) ?: "{}") }.getOrDefault(JSONObject())
+        val before = o.length()
+        val out = pinsIn(o) { File(backups, it).exists() }
+        if (o.length() != before) prefs().edit().putString("heldPins", o.toString()).apply()
+        return out
+    }
+
+    /** Verknüpfungen aller Stände in [o], die es noch gibt ([there]); die übrigen fallen aus [o] heraus. */
+    internal fun pinsIn(o: JSONObject, there: (String) -> Boolean): Map<Pair<String, Long>, Set<String>> {
         val out = HashMap<Pair<String, Long>, MutableSet<String>>()
-        var changed = false
         for (k in o.keys().asSequence().toList()) {
-            if (!File(backups, k).exists()) { o.remove(k); changed = true; continue }
+            if (!there(k)) { o.remove(k); continue }
             val a = o.optJSONArray(k) ?: continue
             for (i in 0 until a.length()) a.optJSONArray(i)?.let { e -> out.getOrPut(e.optString(0) to e.optLong(1)) { HashSet() } += e.optString(2) }
         }
-        if (changed) prefs().edit().putString("heldPins", o.toString()).apply()
         return out
+    }
+
+    /** Gegenstück zu [pinsIn]: je Verknüpfung Paket, Profil und Kennung. */
+    internal fun pinsJson(pins: Map<Pair<String, Long>, Set<String>>) = org.json.JSONArray().also { a ->
+        pins.forEach { (k, ids) -> ids.forEach { a.put(org.json.JSONArray().put(k.first).put(k.second).put(it)) } }
     }
 
     @Synchronized private fun holdPins(name: String, pins: Map<Pair<String, Long>, Set<String>>) {
         if (pins.isEmpty()) return
-        val a = org.json.JSONArray()
-        pins.forEach { (k, ids) -> ids.forEach { a.put(org.json.JSONArray().put(k.first).put(k.second).put(it)) } }
         val o = runCatching { JSONObject(prefs().getString("heldPins", null) ?: "{}") }.getOrDefault(JSONObject())
-        prefs().edit().putString("heldPins", o.put(name, a).toString()).apply()
+        prefs().edit().putString("heldPins", o.put(name, pinsJson(pins)).toString()).apply()
     }
 
     @Synchronized private fun hold(name: String, list: List<Item>) =
@@ -435,11 +450,14 @@ object Store {
     /** Zufällige Kennung dieser Installation (neu nach einer Neuinstallation). */
     private val device by lazy { prefs().getString("device", null) ?: java.util.UUID.randomUUID().toString().also { prefs().edit().putString("device", it).apply() } }
 
+    /** Der gemerkte eigene Dateiname gilt nur in dem Ordner, für den er vergeben wurde. */
+    internal fun ownFile(folder: String, file: String?, fileFor: String?): String? = file?.takeIf { fileFor == folder }
+
     /** In den eigenen Ordner schreiben, siehe [FolderBackup]. [adopt]: erstes Schreiben in diesen Ordner. */
     private fun toFolder(folder: String, bytes: ByteArray, adopt: Boolean) {
         val p = prefs()
         if (adopt) p.edit().remove("folderFile").apply()
-        val own = p.getString("folderFile", null)?.takeIf { p.getString("folderFileFor", null) == folder }
+        val own = ownFile(folder, p.getString("folderFile", null), p.getString("folderFileFor", null))
         FolderBackup(SafDir(app, folder), device,
             ownName = { mine ->
                 p.edit().putString("folderFile", mine).putString("folderFileFor", folder).apply()

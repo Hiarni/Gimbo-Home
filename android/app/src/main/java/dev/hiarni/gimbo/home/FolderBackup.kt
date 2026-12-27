@@ -42,7 +42,7 @@ internal class FolderBackup(
 ) {
     /** null: keine Kennung darin (ältere Fassung, halbe Datei). Nicht lesbar wirft: das heißt nicht „gehört niemandem“. */
     private fun deviceOf(doc: BackupDir.Doc): String? =
-        Regex("\"device\"\\s*:\\s*\"([0-9a-f-]{8,64})\"").find(dir.head(doc) ?: error("read"))?.groupValues?.get(1)
+        deviceIn(dir.head(doc) ?: error("read"))
 
     private fun whole(doc: BackupDir.Doc) = Store.parseBackup(dir.read(doc) ?: error("read")) != null
 
@@ -169,3 +169,6 @@ internal class SafDir(ctx: Context, folder: String) : BackupDir {
         String(b, 0, n)
     }
 }
+
+/** Kennung des Geräts aus dem Anfang einer Sicherung (geschrieben in [Store.backupJson]). */
+internal fun deviceIn(head: String): String? = Regex("\"device\"\\s*:\\s*\"([0-9a-f-]{8,64})\"").find(head)?.groupValues?.get(1)

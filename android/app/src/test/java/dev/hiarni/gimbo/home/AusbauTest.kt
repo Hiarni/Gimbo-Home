@@ -2040,7 +2040,7 @@ class AusbauTest {
         assertTrue(e.contains("val app = Apps.entryOf(k.first, k.second)?.let(Apps::label) ?: k.first"))
         val a = src("Actions.kt")
         assertTrue(a.contains("val app = Apps.entryOf(pkg, serial)?.let(Apps::label)"))
-        assertTrue(a.contains("* 2 + if (hiddenLocked()) 1 else 0"))
+        assertTrue(a.contains("Store.settings.value.hidden, hiddenLocked())"))
         val p = src("PinActivity.kt")
         assertTrue(p.contains("if (req == null || name == null || blocked)"))
         assertTrue(p.contains("Widgets.provider(i.provider.packageName, i.provider.className, Apps.serial(i.profile))"))
@@ -2081,7 +2081,7 @@ class AusbauTest {
         val apps = src("Apps.kt")
         // Verknüpfungsnamen je Paket: eine Chat-App macht nicht alle ungültig
         assertTrue(apps.contains("scVersions.merge(pkg, 1, Int::plus)"))
-        assertTrue(src("Actions.kt").contains("private fun labelStamp(pkg: String) = (Apps.shortcutVersion(pkg)"))
+        assertTrue(src("Actions.kt").contains("private fun labelStamp(pkg: String) = labelStamp(Apps.shortcutVersion(pkg)"))
         assertTrue(src("Icons.kt").contains("if (borrowers.isNotEmpty() || onItems || !removed.all(own)) generation.intValue++"))
         // Widget-Info nicht bei jedem Drehen neu abfragen
         assertFalse(src("Views.kt").contains("remember(item.widget, Widgets.generation.intValue, own) { Widgets.info(item.widget) }"))
@@ -2686,10 +2686,10 @@ class AusbauTest {
 
     /** Nach dem Sperren nennt und zählt nichts mehr eine geschützte App; belegte Gruppennamen werden gemeldet. */
     @Test fun gesperrtBleibtNichtsStehen() {
-        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
         val set = src("SettingsActivity.kt"); val ed = src("Editing.kt")
         assertFalse(set.contains("produceState<String?>(null, s.defaults)"))
-        assertTrue(set.substringAfter("private fun savedName(").contains("s.defaults, locked, s.hidden, s.protectHidden"))
+        assertTrue(set.substringAfter("private fun savedName(").contains("s.defaults, locked, s.hidden, s.protectHidden) {\n        if (locked) value = null\n"))
         assertFalse(ed.contains("chosen.size})"))
         assertTrue(src("Actions.kt").contains("known?.second?.takeIf { !locked }"))
         assertTrue(set.contains("if (!groupNameTaken(ctx, s, n)) newName = \"\"")); assertTrue(ed.contains("if (!groupNameTaken(ctx, s, n)) newName = \"\""))
@@ -2698,7 +2698,7 @@ class AusbauTest {
 
     /** Verspätetes kommt nicht mehr an: Stand lesen, Marken nach dem Trennen, Ziehen nach dem Laden, Menü beim Ziehen. */
     @Test fun verspaetetesVerfaellt() {
-        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
         assertTrue(src("SettingsActivity.kt").substringAfter("Store.readBackup(f)?.let").substringBefore("pendingImages").contains("if (g != BackupHold.gen) return@launch"))
         assertTrue(src("Badges.kt").contains("main.post { if (listener === this) publish(counts, notes) }"))
         assertTrue(src("Home.kt").contains("cx, cy) != null || state.busy) return@detectTapGestures"))
@@ -2725,18 +2725,20 @@ class AusbauTest {
     /** Seitenübersicht: vom Stapel zählt das sichtbare Widget, auch bei zu großer Nummer; ohne Stapel der Eintrag selbst. */
     @Test fun sichtbaresWidgetImStapel() {
         val base = Item(1, Kind.WIDGET, widget = 10)
-        val all = listOf(base, Item(2, Kind.WIDGET, container = 1, x = 0, widget = 20), Item(3, Kind.WIDGET, widget = 30))
+        val all = listOf(base, Item(4, Kind.WIDGET, container = 1, x = 2, widget = 40), Item(2, Kind.WIDGET, container = 1, x = 1, widget = 20), Item(3, Kind.WIDGET, widget = 30))
         assertEquals(10, Layout.shownInStack(all, base, 0).widget)
         assertEquals(20, Layout.shownInStack(all, base, 1).widget)
-        assertEquals(20, Layout.shownInStack(all, base, 7).widget)
-        assertEquals(30, Layout.shownInStack(all, all[2], 1).widget)
+        assertEquals(40, Layout.shownInStack(all, base, 7).widget)
+        assertEquals(30, Layout.shownInStack(all, all[3], 1).widget)
         assertEquals(10, Layout.shownInStack(emptyList(), base, 1).widget)
     }
 
     /** Widget-Rand nach App-Update, geschützter Ersatz-Link, Haken für TalkBack, halbe Symbol-Dateien, Paket-Vorschau. */
     @Test fun widgetsSymboleUndHaken() {
-        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
-        assertTrue(src("Widgets.kt").substringAfter("override fun setAppWidget(").substringBefore("\n        }\n").contains("setPadding(0, 0, 0, 0)"))
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
+        assertTrue(src("Widgets.kt").contains("super.setAppWidget(appWidgetId, info)\n            setPadding(0, 0, 0, 0)\n        }"))
+        assertTrue(src("Sheets.kt").contains("openGuarded(ctx, \"websearch\", title, fallback, null, none)"))
+        assertTrue(src("Editing.kt").contains("Layout.shownInStack(all, it, stackIndex[it.id] ?: 0).widget"))
         assertFalse(src("Sheets.kt").substringAfter("fun open(ctx: Context, key").substringBefore("/** Schlüssel von").contains("Actions.open("))
         val ed = src("Editing.kt")
         assertTrue(ed.contains("toggleable(on, role")); assertTrue(ed.contains("toggleable(app.key in apps, role")); assertTrue(ed.contains("toggleable(cover, role"))
@@ -2744,5 +2746,64 @@ class AusbauTest {
         assertFalse(ed.substringAfter("fun groupNameTaken(").substringBefore("\n}\n").contains("Apps.toast"))
         assertTrue(src("Icons.kt").contains("if (!ok || !tmp.renameTo(f)) { tmp.delete(); return@runCatching }"))
         assertTrue(src("Icons.kt").contains("k.startsWith(\"pv|\$pkg|\")"))
+    }
+
+    /** Gemerkter Verknüpfungsname: jede Änderung an Ausgeblendeten, Sperre, Liste oder Verknüpfungen fragt neu. */
+    @Test fun verknuepfungsnameNachAusblenden() {
+        val a = Actions.labelStamp(1, 7, emptySet(), true)
+        assertEquals(a, Actions.labelStamp(1, 7, emptySet(), true))
+        for (b in listOf(Actions.labelStamp(1, 7, setOf("com.x/.A#0"), true), Actions.labelStamp(1, 7, emptySet(), false), Actions.labelStamp(2, 7, emptySet(), true), Actions.labelStamp(1, 8, emptySet(), true)))
+            assertTrue(a != b)
+    }
+
+    /** Rechner: ganze Zahlen tragen keinen Rundungsrest, der kleine Kommawert danach bleibt. */
+    @Test fun rechnerKleinerWertNebenGrossen() {
+        val de = java.util.Locale.GERMANY
+        for ((q, r) in listOf("10000000000-9999999999+0,000001" to "1,000001", "1000000000000-999999999999+0,0001" to "1,0001", "1000000,1+1000000,1-2000000" to "0,2",
+            "100000000000000,3-100000000000000" to "0,3", "0,1+0,2-0,3" to "0", "1234567,89-1234567" to "0,89", "200+10%" to "220", "5-7,5" to "-2,5"))
+            assertEquals(q, r, Calc.eval(q, de)?.second)
+    }
+
+    /** Geladenes Update: Größe und signierte Prüfsumme müssen zur Datei passen. */
+    @Test fun updateDateiGeprueft() {
+        val f = java.io.File.createTempFile("gimbo", ".apk")
+        try {
+            f.writeText("abc")
+            val sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            assertNull(Updater.damage(f, 3, sha)); assertNull(Updater.damage(f, 0, sha))
+            assertEquals("size", Updater.damage(f, 4, sha))
+            assertEquals("sha256", Updater.damage(f, 3, sha.replace('b', 'c'))); assertEquals("sha256", Updater.damage(f, 3, null))
+            f.writeText("abd"); assertEquals("sha256", Updater.damage(f, 3, sha))
+        } finally { f.delete() }
+        val u = java.io.File("src/main/java/dev/hiarni/gimbo/home/Updater.kt").readText()
+        assertTrue(u.contains("damage(file, info.size, info.sha256)?.let { error(it) }"))
+    }
+
+    /** Dock umgebaut: alte und neue Reihen nicht vertauscht, ohne Rasteränderung bleibt alles. */
+    @Test fun rasterAenderungBautUm() {
+        val old = Settings(dockSlots = 5, dockRows = 1, dockPages = 2)
+        val item = Item(1, Kind.APP, container = DOCK, x = 5, pkg = "a", cls = "b")
+        assertEquals(8, Store.relayout(listOf(item), old, old.copy(dockSlots = 4, dockRows = 2)).single().x)
+        assertEquals(listOf(item), Store.relayout(listOf(item), old, old.copy(labels = !old.labels)))
+    }
+
+    /** Sicherung hin und zurück mit dem echten Schreiber: Einträge, Einstellungen, Gerätekennung, kein fremder Ordner. */
+    @Test fun sicherungMitEchtemSchreiber() {
+        val s = Settings(cols = 6, homePage = 0, backupFolder = "content://ordner")
+        val items = listOf(Item(1, Kind.APP, page = 0, x = 2, y = 3, pkg = "com.a", cls = "com.a.Main"), Item(2, Kind.APP, container = DOCK, x = 1, pkg = "com.b", cls = "com.b.Main"))
+        val id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        val text = Store.backupJson(s, items, id = id).toString(2)
+        val back = Store.parseBackup(text)!!
+        assertEquals(6, back.first.cols); assertEquals("", back.first.backupFolder); assertEquals(items, back.second)
+        assertEquals(id, deviceIn(text))
+    }
+
+    /** Gehaltene Verknüpfungen: gleich gelesen wie geschrieben, gelöschte Stände fallen heraus; Dateiname gilt nur im eigenen Ordner. */
+    @Test fun gehalteneVerknuepfungenUndOrdnername() {
+        val pins = mapOf(("com.c" to 10L) to setOf("web", "chat"), ("com.d" to 0L) to setOf("x"))
+        val o = org.json.JSONObject().put("a.json", Store.pinsJson(pins)).put("weg.json", Store.pinsJson(mapOf(("com.e" to 0L) to setOf("y"))))
+        assertEquals(pins, Store.pinsIn(org.json.JSONObject(o.toString()).also { assertEquals(2, it.length()) }) { it == "a.json" })
+        assertTrue(Store.pinsIn(o) { false }.isEmpty()); assertEquals(0, o.length())
+        assertEquals("x.json", Store.ownFile("A", "x.json", "A")); assertNull(Store.ownFile("B", "x.json", "A")); assertNull(Store.ownFile("A", null, "A"))
     }
 }
