@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -286,14 +288,14 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         else Line(swipeIcon(swipe), t("Nach oben: ", "Swipe up: ") + (swipe?.let(::swipeLabel) ?: home)) { swipePick = true }
                         Line(swipeIcon(swipeDown), t("Nach unten: ", "Swipe down: ") + (swipeDown?.let(::swipeLabel) ?: home)) { swipeDownPick = true }
                         if (folder) Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { cover = !cover }.padding(vertical = 8.dp, horizontal = 4.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(cover, role = androidx.compose.ui.semantics.Role.Switch) { cover = it }.padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(t("Antippen startet die erste App", "Tap starts the first app"), color = c.onSurface, fontSize = 15.sp)
                                 Text(t("Wischen nach oben öffnet dann den Ordner", "Swiping up then opens the folder"), color = c.onSurfaceVariant, fontSize = 12.sp)
                             }
-                            androidx.compose.material3.Switch(cover, { cover = it })
+                            androidx.compose.material3.Switch(cover, null, Modifier.minimumInteractiveComponentSize())
                         }
                     }
                     if (app != null) Text(
@@ -582,10 +584,10 @@ internal fun shownGroups(s: Settings): List<Pair<String, Set<String>>> {
     return s.groups.filter { (_, apps) -> apps.none { it in s.hidden } || apps.any { it in visible } }
 }
 
-/** Gibt es die sichtbare Gruppe [name] schon, das sagen. Eine gesperrte unsichtbare Gruppe verrät die Meldung nicht. */
+/** Gibt es die sichtbare Gruppe [name] schon, das sagen (als System-Hinweis: der eigene läge unter einem offenen Dialog). Eine gesperrte unsichtbare Gruppe verrät die Meldung nicht. */
 internal fun groupNameTaken(ctx: android.content.Context, s: Settings, name: String): Boolean {
     if (shownGroups(s).none { it.first == name }) return false
-    Apps.toast(ctx, t("Diesen Namen gibt es schon", "This name already exists"))
+    android.widget.Toast.makeText(ctx, t("Diesen Namen gibt es schon", "This name already exists"), android.widget.Toast.LENGTH_SHORT).show()
     return true
 }
 
@@ -717,7 +719,7 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                                 .semantics {
                                     contentDescription = t("Seite ${p + 1}", "Page ${p + 1}") + if (p == s.homePage.coerceIn(0, pages - 1)) t(", Startseite", ", home page") else ""
                                 },
-                        ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s) }
+                        ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s, state.stackIndex) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
                             MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
@@ -783,7 +785,7 @@ private fun MiniButton(modifier: Modifier, icon: androidx.compose.ui.graphics.ve
 
 /** Verkleinerte Seite: Symbole an ihren Plätzen, Widgets als Bild (Fläche, solange es noch keins gibt). */
 @Composable
-private fun MiniPage(items: List<Item>, s: Settings) {
+private fun MiniPage(items: List<Item>, s: Settings, stackIndex: Map<Long, Int>) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
         val cw = maxWidth / s.grid.cols
         val ch = maxHeight / s.grid.rows
@@ -792,9 +794,11 @@ private fun MiniPage(items: List<Item>, s: Settings) {
         val all = Store.items.value
         for (it in items) Box(Modifier.offset(cw * it.x, ch * it.y).size(cw * it.w, ch * it.h), contentAlignment = Alignment.Center) {
             if (it.kind == Kind.WIDGET) {
+                // Bei einem Stapel das Widget, das gerade zu sehen ist
+                val wid = Layout.shownInStack(all, it, stackIndex[it.id] ?: 0).widget
                 // Erst das gemerkte Bild (im Aufbau billig), nach dem ersten Bild auffrischen: neu gezeichnet wird nur ein geändertes Widget
-                var shot by remember(it.widget) { mutableStateOf(if (it.isSearchBar) null else Widgets.lastShot(it.widget)?.asImageBitmap()) }
-                if (!it.isSearchBar) { val id = it.widget; LaunchedEffect(id) { androidx.compose.runtime.withFrameNanos { }; Widgets.shot(id)?.let { b -> shot = b.asImageBitmap() } } }
+                var shot by remember(wid) { mutableStateOf(if (it.isSearchBar) null else Widgets.lastShot(wid)?.asImageBitmap()) }
+                if (!it.isSearchBar) { val id = wid; LaunchedEffect(id) { androidx.compose.runtime.withFrameNanos { }; Widgets.shot(id)?.let { b -> shot = b.asImageBitmap() } } }
                 val img = shot
                 if (it.isSearchBar) Box(Modifier.fillMaxWidth().padding(horizontal = 3.dp).height(minOf(ch * it.h, 14.dp)).clip(CircleShape).background(Color.White.copy(alpha = 0.55f)))
                 else if (img != null) Image(img, null, Modifier.fillMaxSize().padding(2.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
@@ -818,10 +822,10 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 for ((name, apps) in shownGroups(s)) Row(
-                    Modifier.fillMaxWidth().clickable { toggleGroup(name, app.key) }.padding(vertical = 6.dp),
+                    Modifier.fillMaxWidth().toggleable(app.key in apps, role = androidx.compose.ui.semantics.Role.Checkbox) { toggleGroup(name, app.key) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    androidx.compose.material3.Checkbox(app.key in apps, { toggleGroup(name, app.key) },
+                    androidx.compose.material3.Checkbox(app.key in apps, null, Modifier.minimumInteractiveComponentSize(),
                         colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Accent))
                     Text(name, color = c.onSurface, fontSize = 15.sp)
                 }
@@ -888,7 +892,7 @@ fun AppSelectList(ordered: List<AppInfo>, chosen: List<String>, query: String, o
             items(shown, key = { it.key }) { a ->
                 val on = a.key in chosen
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onToggle(a.key) }.padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox) { onToggle(a.key) }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconImage(appIcon(a.pkg, a.cls, a.serial, px), IconSpec(36.dp, px))

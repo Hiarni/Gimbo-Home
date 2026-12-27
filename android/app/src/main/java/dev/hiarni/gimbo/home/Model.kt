@@ -126,6 +126,9 @@ object Layout {
     fun stackBase(items: List<Item>, item: Item): Item =
         if (item.kind == Kind.WIDGET && item.container >= 0) items.firstOrNull { it.id == item.container && it.kind == Kind.WIDGET } ?: item else item
 
+    /** Das gerade sichtbare Widget eines Stapels ([base]: sein Eintrag im Raster), sonst [base] selbst. */
+    fun shownInStack(items: List<Item>, base: Item, index: Int): Item = stack(items, base.id).let { it.getOrNull(index.coerceIn(0, maxOf(0, it.size - 1))) } ?: base
+
     /** Genau einen Eintrag entfernen: gehört er zu einem Stapel, rückt das nächste Widget nach, sonst wie [remove]. */
     fun removeOne(items: List<Item>, id: Long): List<Item> {
         val item = items.firstOrNull { it.id == id } ?: return items

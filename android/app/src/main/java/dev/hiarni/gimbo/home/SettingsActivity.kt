@@ -1171,7 +1171,7 @@ private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
                     drawRoundRect(line, androidx.compose.ui.geometry.Offset(sw / 2, top + sw / 2), androidx.compose.ui.geometry.Size(size.width - sw, bot - top - sw),
                         androidx.compose.ui.geometry.CornerRadius(rp - sw / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
                 }
-            }.clip(shape).clickable { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }
+            }.clip(shape).toggleable(app.key in s.hidden, role = androidx.compose.ui.semantics.Role.Checkbox) { set { it.copy(hidden = if (app.key in it.hidden) it.hidden - app.key else it.hidden + app.key) } }
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

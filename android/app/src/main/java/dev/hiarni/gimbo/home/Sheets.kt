@@ -302,7 +302,11 @@ object Chooser {
                 if ((ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post
                 when {
                     pick != null -> launch(ctx, intent, pick)
-                    shown.isEmpty() -> if (fallback == null || !Actions.open(ctx, fallback)) Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found"))
+                    shown.isEmpty() -> {
+                        val none = { Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found")); Unit }
+                        // Geschützt wie die Trefferliste: den Web-Link des Ersatzes nähme sonst gerade die eben ausgelassene App an
+                        if (fallback == null) none() else openGuarded(ctx, "websearch", title, fallback, null, none)
+                    }
                     else -> ask.value = Ask(key, title, intent, shown)
                 }
             }

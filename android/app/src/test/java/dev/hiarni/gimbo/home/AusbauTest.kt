@@ -1517,7 +1517,7 @@ class AusbauTest {
         assertTrue(w.contains("if (!capturing) dirty += appWidgetId"))
         assertTrue(w.contains("if (shots[id] == null || stale(id, 30_000L))"))
         assertTrue(w.contains("!stale(id, 2000L)"))
-        assertTrue(src("Editing.kt").contains("Widgets.lastShot(it.widget)?.asImageBitmap()) }"))
+        assertTrue(src("Editing.kt").contains("Widgets.lastShot(wid)?.asImageBitmap()) }"))
     }
 
 
@@ -2720,5 +2720,29 @@ class AusbauTest {
         val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
         assertFalse(d.contains(".pointerInput(first) {"))
         assertTrue(d.contains("if (names) Modifier else Modifier.semantics { contentDescription = Apps.label(a) }"))
+    }
+
+    /** Seitenübersicht: vom Stapel zählt das sichtbare Widget, auch bei zu großer Nummer; ohne Stapel der Eintrag selbst. */
+    @Test fun sichtbaresWidgetImStapel() {
+        val base = Item(1, Kind.WIDGET, widget = 10)
+        val all = listOf(base, Item(2, Kind.WIDGET, container = 1, x = 0, widget = 20), Item(3, Kind.WIDGET, widget = 30))
+        assertEquals(10, Layout.shownInStack(all, base, 0).widget)
+        assertEquals(20, Layout.shownInStack(all, base, 1).widget)
+        assertEquals(20, Layout.shownInStack(all, base, 7).widget)
+        assertEquals(30, Layout.shownInStack(all, all[2], 1).widget)
+        assertEquals(10, Layout.shownInStack(emptyList(), base, 1).widget)
+    }
+
+    /** Widget-Rand nach App-Update, geschützter Ersatz-Link, Haken für TalkBack, halbe Symbol-Dateien, Paket-Vorschau. */
+    @Test fun widgetsSymboleUndHaken() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("Widgets.kt").substringAfter("override fun setAppWidget(").substringBefore("\n        }\n").contains("setPadding(0, 0, 0, 0)"))
+        assertFalse(src("Sheets.kt").substringAfter("fun open(ctx: Context, key").substringBefore("/** Schlüssel von").contains("Actions.open("))
+        val ed = src("Editing.kt")
+        assertTrue(ed.contains("toggleable(on, role")); assertTrue(ed.contains("toggleable(app.key in apps, role")); assertTrue(ed.contains("toggleable(cover, role"))
+        assertTrue(src("SettingsActivity.kt").contains("toggleable(app.key in s.hidden, role"))
+        assertFalse(ed.substringAfter("fun groupNameTaken(").substringBefore("\n}\n").contains("Apps.toast"))
+        assertTrue(src("Icons.kt").contains("if (!ok || !tmp.renameTo(f)) { tmp.delete(); return@runCatching }"))
+        assertTrue(src("Icons.kt").contains("k.startsWith(\"pv|\$pkg|\")"))
     }
 }
