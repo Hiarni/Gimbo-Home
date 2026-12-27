@@ -98,8 +98,9 @@ object Calc {
         val tight = t.replace(Regex("\\s*([-/])\\s*"), "$1")
         if (Regex("\\d+([-/]\\d+)+").matches(tight) && tight.split('-', '/').any { it.length > 1 && it[0] == '0' }) return null
         if (Regex("\\+\\d{1,3}([-/]\\d+){2,}").matches(tight) && tight.count { it.isDigit() } >= 8) return null
+        if (Regex("\\+\\d{1,3}[-/]\\d{7,}").matches(tight)) return null
         if (Regex("\\d+([-/]\\d+)+").matches(t) &&
-            (Regex("\\d{4}-\\d{1,2}-\\d{1,2}").matches(t) || slashDate(t))) return null
+            (Regex("\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}/(0?[1-9]|1[0-2])/(0?[1-9]|[12]\\d|3[01])").matches(t) || slashDate(t))) return null
         val v = runCatching { Parser(e).run() }.getOrNull() ?: return null
         if (!v.isFinite()) return null
         return query.trim() to format(v, locale)
@@ -121,8 +122,8 @@ object Calc {
         val sep = if ('.' in n) '.' else ','
         val parts = n.split(sep)
         return when {
-            // „0.125“ ist nie eine Tausendergruppe
-            sep == group && parts.drop(1).all { it.length == 3 } && parts[0].any { it != '0' } -> parts.joinToString("")
+            // „0.125“ und „1234.567“ sind nie Tausendergruppen
+            sep == group && parts[0].length <= 3 && parts.drop(1).all { it.length == 3 } && parts[0].any { it != '0' } -> parts.joinToString("")
             parts.size == 2 -> parts[0] + "." + parts[1]
             else -> n
         }
@@ -132,7 +133,7 @@ object Calc {
         val f = java.text.NumberFormat.getInstance(locale)
         f.maximumFractionDigits = when { abs(v) >= 1e6 -> 2; abs(v) >= 1 -> 6; else -> 10 }
         f.isGroupingUsed = abs(v) >= 10000
-        return if (abs(v) >= 1e15 || (v != 0.0 && abs(v) < 1e-9)) String.format(locale, "%.6g", v) else f.format(v)
+        return if (abs(v) >= 1e15 || (v != 0.0 && abs(v) < 1e-9)) String.format(locale, "%.6g", v) else f.format(v + 0.0) // + 0.0: „-5*0“ ist 0, nicht -0
     }
 
     /** Punkt vor Strich, Potenz rechts, „%“ hinter einer Zahl teilt durch 100. */
@@ -154,11 +155,20 @@ object Calc {
                 val pct = alone && s.substring(0, i).trimEnd().endsWith('%')
                 val d = if (pct) v * r else r
                 big = maxOf(big, abs(d))
-                v = if (op == '+') v + d else v - d
+                v = clean(if (op == '+') v + d else v - d, big)
                 // „20-19,9-0,1“ geht auf: der Rundungsrest von Kommazahlen (1,4e-15) ist 0. Ganze Ergebnisse sind keiner,
                 // auch nicht neben sehr großen Zahlen, und nach einer 0 zählen die bisherigen Summanden nicht mehr
                 if (v == 0.0 || (v % 1.0 != 0.0 && abs(v) < big * 1e-15)) { v = 0.0; big = 0.0 }
             }
+        }
+        /** Kürzeste Kommazahl innerhalb der Genauigkeit des größten Summanden: „1234567,89-1234567“ ist 0,89, nicht 0,8899999999. */
+        private fun clean(v: Double, big: Double): Double {
+            if (v % 1.0 == 0.0) return v
+            for (n in 0..10) {
+                val r = java.math.BigDecimal(v).setScale(n, java.math.RoundingMode.HALF_EVEN).toDouble()
+                if (abs(r - v) <= Math.ulp(big)) return r
+            }
+            return v
         }
         /** Ob der zuletzt gelesene Summand ohne Mal, Geteilt und Hoch dasteht (in Klammern zählt nicht). */
         private var alone = false
