@@ -98,6 +98,12 @@ object Widgets {
         var itemId = -1L
         /** Zuletzt gemeldete Größe in dp, damit dieselbe Größe nicht erneut gemeldet wird. */
         var lastSize: Pair<Int, Int>? = null
+        // Android setzt hier seinen Standardrand, auch später noch einmal, wenn die Widget-App aktualisiert wurde: immer ohne
+        override fun setAppWidget(appWidgetId: Int, info: AppWidgetProviderInfo?) {
+            super.setAppWidget(appWidgetId, info)
+            setPadding(0, 0, 0, 0)
+        }
+
         private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
         private var downX = 0f
         private var downY = 0f

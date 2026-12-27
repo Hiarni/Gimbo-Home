@@ -472,7 +472,6 @@ fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Uni
         factory = { ctx ->
             Widgets.view(ctx, item.widget, info).apply {
                 (this as? Widgets.HostView)?.itemId = item.id
-                setPadding(0, 0, 0, 0)
             }
         },
         update = { v: AppWidgetHostView ->

@@ -145,8 +145,9 @@ object Icons {
         if (!disk.isDirectory) disk.mkdirs()
         val f = java.io.File(disk, name)
         val tmp = java.io.File(disk, "$name.tmp")
-        tmp.outputStream().use { icon.bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
-        tmp.renameTo(f)
+        // Speicher voll: compress wirft nicht, es meldet nur false; ein halbes Bild bliebe sonst für immer liegen
+        val ok = tmp.outputStream().use { icon.bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!ok || !tmp.renameTo(f)) { tmp.delete(); return@runCatching }
         // Höchstens 1500 Dateien: die ältesten gehen (nur jedes 50. Mal nachzählen, nicht bei jedem Symbol)
         if (diskWrites.incrementAndGet() % 50 != 1) return@runCatching
         val all = disk.listFiles()
@@ -226,7 +227,7 @@ object Icons {
         val onItems = Store.items.value.any { borrowed(it.icon) }
         cache.snapshot().keys.filter { k ->
             // „pack:<Paket>:“: einzelne Symbole, die aus diesem Icon-Paket gewählt wurden
-            k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
+            k.contains("|$pkg/") || k.startsWith("sc|$pkg|") || k.startsWith("pv|$pkg|") || k.contains("app:$pkg/") || k.contains("pack:$pkg:") || borrowers.any { b -> k.startsWith("app|$b|") }
         }.onEach { cache.remove(it) }.let { removed ->
             // Nichts davon im Speicher und keine App dieses Pakets zu sehen: nichts neu zu zeichnen
             // Auch bei Symbolen, die nur geborgt sind (aus diesem Icon-Paket, das selbst kein Startsymbol hat): ihr Bild kann noch angezeigt sein
