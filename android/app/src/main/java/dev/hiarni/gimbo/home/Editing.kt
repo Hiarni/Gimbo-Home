@@ -186,11 +186,11 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     fun save() {
         val label = name.trim()
         if (group != null) {
-            val newName = if (renamable) label.take(30).ifEmpty { group } else group
-            if (newName != group && s.groups.any { it.first == newName }) {
-                android.widget.Toast.makeText(ctx, t("Diesen Namen gibt es schon", "This name already exists"), android.widget.Toast.LENGTH_SHORT).show()
-                return
-            }
+            val wish = if (renamable) label.take(30).ifEmpty { group } else group
+            val taken = wish != group && s.groups.any { it.first == wish }
+            if (taken && groupNameTaken(ctx, s, wish)) return
+            // Belegt von einer gesperrten unsichtbaren Gruppe: der Name bleibt still der alte, wie beim Anlegen (eine Meldung verriete sie)
+            val newName = if (taken) group else wish
             Store.update { st ->
                 st.copy(
                     groups = st.groups.map { if (it.first == group) newName to it.second else it },

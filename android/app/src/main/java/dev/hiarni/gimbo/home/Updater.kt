@@ -104,11 +104,18 @@ object Updater {
         try {
             // Die gemerkte Release-Angabe kann veraltet sein (der Launcher läuft tagelang, das alte Release samt Datei ist inzwischen
             // gelöscht): erst neu fragen. Ohne Netz bleibt die bisherige Angabe; läuft schon eine Prüfung, deren Ergebnis abwarten
-            var waited = 0
-            while (state == UpdateState.Checking && waited < 20_000) { Thread.sleep(150); waited += 150 }
+            // (bei schlechtem Netz bis zu 30 s und mehr) und nicht gleich noch einmal fragen
             check(ctx)
+            awaitEnd(90_000) { checking.get() }
             installNow(ctx)
         } finally { installing.set(false) }
+    }
+
+    /** Wartet, bis [running] endet, höchstens [limit] ms. */
+    internal fun awaitEnd(limit: Long, step: Long = 150, running: () -> Boolean): Boolean {
+        val end = System.nanoTime() + limit * 1_000_000
+        while (running()) { if (System.nanoTime() >= end) return false; Thread.sleep(step) }
+        return true
     }
 
     private fun installNow(ctx: Context) {

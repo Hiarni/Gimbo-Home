@@ -1301,9 +1301,10 @@ private fun FoldersPage() {
     val s = Store.settings.value
     Group(t("Ordnersymbol", "Folder icon")) {
         StylePicker(FOLDER_NAMES, s.folderStyle, { k -> FolderStylePreview(k) }) { v -> set { it.copy(folderStyle = v) } }
-        Choice(t("Form", "Shape"), s.folderShape, FOLDER_SHAPE_NAMES) { v -> set { it.copy(folderShape = v) } }
-        Choice(t("Fläche", "Background"), s.folderBg, FOLDER_BG_NAMES) { v -> set { it.copy(folderBg = v) } }
-        Toggle(t("Rand", "Border"), t("Feiner heller Rand um das Ordnersymbol", "Thin light border around the folder icon"), s.folderBorder) { v -> set { it.copy(folderBorder = v) } }
+        // Der Stapel hat weder Fläche noch Rand: dort bliebe die Wahl ohne Wirkung
+        if (s.folderStyle != "stack") Choice(t("Form", "Shape"), s.folderShape, FOLDER_SHAPE_NAMES) { v -> set { it.copy(folderShape = v) } }
+        if (s.folderStyle != "stack") Choice(t("Fläche", "Background"), s.folderBg, FOLDER_BG_NAMES) { v -> set { it.copy(folderBg = v) } }
+        if (s.folderStyle != "stack") Toggle(t("Rand", "Border"), t("Feiner heller Rand um das Ordnersymbol", "Thin light border around the folder icon"), s.folderBorder) { v -> set { it.copy(folderBorder = v) } }
         Steps(t("Größe", "Size"), s.folderScale, 70..115, 5, { "$it %" }) { v -> set { it.copy(folderScale = v) } }
         Note(t("Eigene Farbe und eigener Name je Ordner: lange drücken › Bearbeiten.", "Own colour and name per folder: long press › Edit."))
     }
@@ -1564,7 +1565,8 @@ private fun BadgesPage(tick: Int) {
             Choice(t("Position", "Position"), s.badgePos, BADGE_POS_NAMES) { v -> set { it.copy(badgePos = v) } }
             Choice(t("Lage am Rand", "Edge"), s.badgeEdge, BADGE_EDGE_NAMES) { v -> set { it.copy(badgeEdge = v) } }
             Steps(t("Größe", "Size"), s.badgeSize, 60..160, 10, { "$it %" }) { v -> set { it.copy(badgeSize = v) } }
-            Toggle(t("Rand", "Ring"), t("Feiner Rand um die Marke", "Thin ring around the dot"), s.badgeRing) { v -> set { it.copy(badgeRing = v) } }
+            // „Umriss“ ist selbst schon ein Rand
+            if (s.badgeStyle != "outline") Toggle(t("Rand", "Ring"), t("Feiner Rand um die Marke", "Thin ring around the dot"), s.badgeRing) { v -> set { it.copy(badgeRing = v) } }
         }
     }
     if (s.badges != "off") Group(t("Wo", "Where")) {
