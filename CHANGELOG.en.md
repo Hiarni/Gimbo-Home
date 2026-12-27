@@ -12,6 +12,45 @@
 
 </div>
 
+## 1.10.0
+
+- New: the private space of Android 15 and later has its own section in the app drawer, with unlock, lock and install
+- While locked, everything in it stays hidden: in search, widgets, home screen and backup
+- Protected hidden apps no longer give themselves away after locking, neither in gestures nor in groups or the app store
+- The calculator in search reads thousands separators and decimals correctly and leaves phone numbers and dates alone
+- TalkBack announces more in lists, groups and when sorting
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-21.svg" alt="21 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Calculator: “1234,567” (German “1234.567”) is read as a decimal instead of over a million; no rounding leftovers next to large numbers and no more “-0” |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | More phone numbers (“+49-17612345678”) and dates (“2025/12/24”) are no longer calculated |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | After locking, “Always with …” and gesture shortcuts no longer name a protected app, and “Apply” no longer counts it |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The home page is kept after a restart even when more than 12 pages are in use |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Removing a page in the page overview keeps the home screen on the page shown |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | The restore prompt survives rotating while unlocking and no longer shows up late the next time you open the settings |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | New group with an existing name: a notice instead of the text disappearing |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Dragging ends when a backup finishes loading instead of replacing another icon; a second finger no longer opens a menu meanwhile |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | A newly set up work profile shows up right away |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Importing from another launcher: a damaged database in the file no longer blocks the intact one |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Notification badges reliably disappear when access is revoked |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | The letter bar stays accurate after ungrouping; “Change order” names every app for TalkBack |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Widgets keep filling their whole space after their app is updated |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The icon pack preview refreshes after the pack is updated; no half-written icons are kept when storage is full |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “Get icon packs” no longer opens a protected app store through a detour |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | TalkBack says whether something is checked in app lists, groups and folders |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | The page overview shows the currently visible widget of a stack |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A protected app that was just hidden is concealed in the gestures right away, too |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Switches without effect are gone: the badge “Ring” with “Outline”, and folder shape, background and border with “Stack” |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | “Install” waits for a running update check on a bad connection instead of doing nothing |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Renaming a group no longer reveals a protected group with the same name |
+
+</details>
+
 ## 1.9.1
 
 - 59 bugs fixed, found in further thorough review rounds

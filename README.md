@@ -51,10 +51,10 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Apps per langem Druck auswählen (auch ausgeblendete), Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
 | **Widgets** | Auswahl je App, auch aus dem Arbeitsprofil, Größe frei ändern, Rand je Widget, Stapel zum Durchschalten, verbinden sich nach Updates, Auftauen oder SD-Karte selbst neu |
-| **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt |
+| **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt, vertrauliches Profil (ab Android 15) als eigener Abschnitt |
 | **Suche** | Apps auch nach Anfangsbuchstaben, Ordner, App-Verknüpfungen, Kontakte, Dateien, Android- und eigene Einstellungen, Rechner, Prozent und Einheiten, Websuche und App-Store; Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld; Suchfeld der App-Übersicht mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
 | **Symbole** | Drei eingebaute Stile (Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), eigener Stil für Dock und Ordner, Icon-Pakete anderer Launcher samt Kalendersymbol, umbenennen, eigenes Bild, elf Formen |
-| **Gesten** | Ein und zwei Finger, Wischen je Symbol, 16 Aktionen, eine App oder eine App-Verknüpfung (z. B. privates Fenster im Browser) |
+| **Gesten** | Ein und zwei Finger, Wischen je Symbol, 19 Aktionen, eine App oder eine App-Verknüpfung (z. B. privates Fenster im Browser) |
 | **Marken** | Punkt oder Zahl, vier Füllungen, drei Formen, zwölf Farben, Ecke, Lage am Rand und Größe einstellbar, letzte Meldungen im Menü des Symbols |
 | **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste und Dock |
 | **Sicherung** | Täglich (7 Tage, löschbar), Stand vor jedem Laden oder Umzug, eigener Ordner, Datei samt eigener Bilder, Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
@@ -63,6 +63,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 ## Was geht, was nicht
 
 - **Geht:** alle Widgets und App-Verknüpfungen, Arbeitsprofil, „Zum Startbildschirm hinzufügen“ aus anderen Apps.
+- **Vertrauliches Profil (ab Android 15):** steht unter der App-Liste, in der Darstellung „Seiten“ als Reiter. Gesperrt ist daraus nichts zu sehen. Auf Android 15, oder wenn Android den Zugang verbergen soll, öffnest du es über die Suche nach „Vertrauliches Profil“.
 - **Sperren, Letzte Apps, Screenshot und Ein/Aus-Menü per Geste** brauchen die Bedienungshilfe von Gimbo Home. Sie liest keine Bildschirminhalte.
 - **Xiaomi, Huawei & Co.:** Bleiben die Marken stehen, unter Einstellungen › Berechtigungen & Akku Autostart erlauben und die Akku-Optimierung ausschalten.
 - **Nicht möglich:** die Google-Feed-Seite links, die gibt Google für andere Launcher nicht frei.

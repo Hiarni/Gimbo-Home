@@ -51,10 +51,10 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Folders** | Seven styles, three ways to open, pick apps by long-pressing (hidden ones too), window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming, own color or own icon, reorder by dragging, also in the dock |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
 | **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget, stacks to cycle through, reconnect by themselves after updates, unfreezing or SD card |
-| **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint |
+| **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint, private space (Android 15 and later) as its own section |
 | **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings, calculator, percent and units, web search and app store; results in sections with the search term highlighted, filter button in the search field; app drawer search field with own buttons, style, opacity and height |
 | **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, eleven shapes |
-| **Gestures** | One and two fingers, swipe per icon, 16 actions, an app or an app shortcut (e.g. a private browser window) |
+| **Gestures** | One and two fingers, swipe per icon, 19 actions, an app or an app shortcut (e.g. a private browser window) |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors, corner, edge position and size adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar and dock |
 | **Backup** | Daily (7 days, deletable), state kept before every load or import, own folder, file including own pictures, import from other launchers (backup, layout export, database) |
@@ -63,6 +63,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 ## What works, what doesn't
 
 - **Works:** all widgets and app shortcuts, work profile, "Add to home screen" from other apps.
+- **Private space (Android 15 and later):** sits below the app list, as a tab in the “Pages” layout. Nothing in it shows while it is locked. On Android 15, or when Android is set to hide the entry, open it by searching for “Private space”.
 - **Lock, recent apps, screenshot and power menu by gesture** need Gimbo Home's accessibility service. It reads no screen content.
 - **Xiaomi, Huawei & co.:** If the dots stop, allow autostart and turn off battery optimization under Settings › Permissions & battery.
 - **Not possible:** the Google feed page on the left, Google does not allow it for other launchers.

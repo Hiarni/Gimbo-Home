@@ -12,6 +12,45 @@
 
 </div>
 
+## 1.10.0
+
+- Neu: das vertrauliche Profil von Android 15 und neuer steht als eigener Abschnitt in der App-Übersicht, mit Entsperren, Sperren und Installieren
+- Gesperrt bleibt alles daraus verborgen: in Suche, Widgets, Startbildschirm und Sicherung
+- Geschützte ausgeblendete Apps verraten sich auch nach dem Sperren nirgends mehr, weder in Gesten noch in Gruppen oder im App-Store
+- Rechner in der Suche liest Tausenderpunkte und Kommas richtig und lässt Telefonnummern und Daten in Ruhe
+- TalkBack sagt in Listen, Gruppen und beim Sortieren mehr an
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-21.svg" alt="21 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Rechner: „1234.567“ (Englisch „1234,567“) wird als Kommazahl gelesen statt als über eine Million; keine Rundungsreste neben großen Zahlen und kein „-0“ mehr |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Weitere Telefonnummern („+49-17612345678“) und Daten („2025/12/24“) werden nicht mehr ausgerechnet |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Nach dem Sperren nennen „Immer mit …“ und Verknüpfungen in Gesten keine geschützte App mehr, „Übernehmen“ zählt sie nicht mit |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Startseite bleibt nach einem Neustart, auch wenn mehr als 12 Seiten belegt sind |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Seite in der Seitenübersicht entfernt: der Startbildschirm bleibt auf der gezeigten Seite |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Rückfrage zum Übernehmen übersteht das Drehen beim Entsperren und erscheint nicht verspätet beim nächsten Öffnen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Neue Gruppe mit vorhandenem Namen: Hinweis statt verschwundener Eingabe |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ziehen endet, wenn gerade eine Sicherung geladen wird, statt ein anderes Symbol zu ersetzen; ein zweiter Finger öffnet dabei kein Menü mehr |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Ein neu eingerichtetes Arbeitsprofil erscheint sofort |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Umzug aus einem anderen Launcher: eine beschädigte Datenbank in der Datei hält die heile nicht mehr auf |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Benachrichtigungsmarken verschwinden zuverlässig, wenn der Zugriff entzogen wird |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Buchstabenleiste trifft auch nach dem Auflösen einer Gruppe genau; „Reihenfolge ändern“ nennt TalkBack jede App |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Widgets füllen nach einem Update ihrer App weiter ihren ganzen Platz |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Icon-Paket-Vorschau erneuert sich nach einem Update des Pakets; bei vollem Speicher bleiben keine halben Symbole liegen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Icon-Pakete holen“ öffnet keinen geschützten App-Store mehr über einen Umweg |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | TalkBack sagt in App-Listen, Gruppen und beim Ordner, ob etwas angehakt ist |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Seitenübersicht zeigt von einem Widget-Stapel das gerade sichtbare Widget |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Eine eben ausgeblendete geschützte App wird auch bei den Gesten sofort verborgen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Schalter ohne Wirkung stehen nicht mehr da: „Rand“ der Marken bei „Umriss“, Form, Fläche und Rand der Ordner bei „Stapel“ |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Installieren“ wartet bei schlechtem Netz auf die laufende Update-Prüfung, statt nichts zu tun |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Gruppe umbenennen verrät keine geschützte Gruppe mehr, die schon so heißt |
+
+</details>
+
 ## 1.9.1
 
 - 59 Fehler behoben, gefunden in weiteren gründlichen Prüfrunden
