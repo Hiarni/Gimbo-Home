@@ -94,7 +94,8 @@ object Actions {
             val label = if (own) t("Geschützte App", "Protected app") else listOfNotNull(app, sc).joinToString(" · ").ifEmpty { t("Verknüpfung", "Shortcut") }
             main.post { asking.remove(a); shortcutLabels[a] = stamp to label }
         }
-        return known?.second ?: app ?: t("Verknüpfung", "Shortcut")
+        // Gesperrt nicht den entsperrt gemerkten Namen überbrücken: er könnte zu einem geschützten Startsymbol gehören
+        return known?.second?.takeIf { !locked } ?: app ?: t("Verknüpfung", "Shortcut")
     }
 
     /** Kurzer Name unter einem Aktions-Symbol (passt in eine Rasterzelle). */

@@ -838,10 +838,10 @@ private fun PagesPage() {
         // Ohne „Leere Seiten behalten“ verschwänden neue leere Seiten gleich wieder
         if (s.keepEmptyPages) Steps(t("Anzahl", "Count"), pages, 1..Settings.MAX_PAGES) { v ->
             // Weniger Seiten nur, solange die wegfallenden leer sind
-            val n = maxOf(v, Layout.pages(Store.items.value))
+            val n = maxOf(v, Layout.pages(Store.items.value)).coerceAtMost(Settings.MAX_PAGES)
             set { it.copy(pages = n, homePage = it.homePage.coerceAtMost(n - 1)) }
         }
-        Choice(t("Startseite", "Default page"), s.homePage.coerceIn(0, pages - 1).toString(), (0 until pages).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }) { v ->
+        Choice(t("Startseite", "Default page"), s.homePage.coerceIn(0, pages - 1).toString(), (0 until pages.coerceAtMost(Settings.MAX_PAGES)).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }) { v ->
             set { it.copy(homePage = v.toInt()) }
         }
         Toggle(t("Leere Seiten behalten", "Keep empty pages"), t("Sonst verschwindet eine Seite, sobald sie leer ist", "Otherwise a page disappears once it's empty"), s.keepEmptyPages) { v ->
@@ -1040,6 +1040,18 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         "“Recently used” and “Most used” only count launches from Gimbo Home and stay on this device."))
 }
 
+/** Name der mit „Immer“ gemerkten App zu [key]; nach dem Sperren neu gefragt, sonst bliebe eine geschützte App genannt. */
+@Composable
+private fun savedName(key: String, intent: () -> Intent): String? {
+    val s = Store.settings.value
+    val ctx = LocalContext.current
+    val locked = hiddenLocked()
+    return androidx.compose.runtime.produceState<String?>(null, s.defaults, locked, s.hidden, s.protectHidden) {
+        if (locked) value = null
+        value = withContext(Dispatchers.IO) { Chooser.savedLabel(ctx, key, intent()) }
+    }.value
+}
+
 /** Rückfrage vor dem Zurücksetzen: die Zeile liegt in einer Liste, ein Fehltipp beim Scrollen löschte sonst alles. */
 @Composable
 private fun ResetDialog(title: String, text: String, onClose: () -> Unit, onReset: () -> Unit) = GimboDialog(
@@ -1053,6 +1065,7 @@ private fun ResetDialog(title: String, text: String, onClose: () -> Unit, onRese
 @Composable
 private fun GroupsPage() {
     val s = Store.settings.value
+    val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     // Übersteht das Drehen samt Auswahl (AppSelectDialog)
     var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -1077,7 +1090,7 @@ private fun GroupsPage() {
             TextButton({
                 val n = newName.trim()
                 if (n.isNotEmpty() && s.groups.none { it.first == n }) { set { it.copy(groups = it.groups + (n to emptySet())) }; editing = n }
-                newName = ""
+                if (!groupNameTaken(ctx, s, n)) newName = ""
             }) { Text(t("Anlegen", "Add")) }
         }
     }
@@ -1097,7 +1110,7 @@ private fun WallpaperPage() {
             Chooser.open(ctx, Chooser.WALLPAPER, t("Hintergrundbild", "Wallpaper"), Intent(Intent.ACTION_SET_WALLPAPER))
         }
         // Deinstalliert: Zeile weg, beim nächsten Öffnen fragt die Auswahl wieder
-        androidx.compose.runtime.produceState<String?>(null, s.defaults) { value = withContext(Dispatchers.IO) { Chooser.savedLabel(ctx, Chooser.WALLPAPER, Intent(Intent.ACTION_SET_WALLPAPER)) } }.value?.let { name ->
+        savedName(Chooser.WALLPAPER) { Intent(Intent.ACTION_SET_WALLPAPER) }?.let { name ->
             Nav(Ic.Refresh, t("Immer mit $name", "Always with $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.WALLPAPER, null) }
         }
     }
@@ -1239,7 +1252,7 @@ private fun IconsPage(tick: Int) {
         if (list?.isEmpty() == true) Note(t("Noch keine Icon-Pakete installiert. Die üblichen Pakete für andere Launcher funktionieren hier, samt Kalendersymbol mit dem heutigen Datum.",
             "No icon packs installed yet. The usual packs made for other launchers work here, including a calendar icon with today's date."))
         Nav(Ic.Download, t("Icon-Pakete holen", "Get icon packs"), t("Im App-Markt suchen", "Search the app store")) { openPackStore(ctx) }
-        androidx.compose.runtime.produceState<String?>(null, s.defaults) { value = withContext(Dispatchers.IO) { Chooser.savedLabel(ctx, Chooser.MARKET, packStoreIntent()) } }.value?.let { name ->
+        savedName(Chooser.MARKET) { packStoreIntent() }?.let { name ->
             Nav(Ic.Refresh, t("App-Store-Suche: immer $name", "App store search: always $name"), t("Tippen, um wieder zu fragen", "Tap to ask again")) { Chooser.remember(Chooser.MARKET, null) }
         }
     }
@@ -1846,9 +1859,11 @@ private fun BackupPage() {
                     if (f.name.endsWith("-import.json")) t("Stand vor der Übernahme aus einem anderen Launcher", "State before importing from another launcher")
                     else if (f.name.endsWith("-load.json")) t("Stand vor dem Laden einer Sicherung", "State before loading a backup")
                     else t("Stand vor den Änderungen dieses Tages", "State before that day's changes")) {
-                    // Bis 8 MB: im Hintergrund lesen und prüfen
+                    // Bis 8 MB: im Hintergrund lesen und prüfen; inzwischen geschlossen: verwerfen, sonst stünde die Rückfrage beim nächsten Öffnen da
+                    val g = BackupHold.gen
                     RestoreScope.launch {
                         val got = withContext(Dispatchers.IO) { Store.readBackup(f)?.let { Store.parseBackup(it) } }
+                        if (g != BackupHold.gen) return@launch
                         pendingImages = emptyMap()
                         pending = got ?: run { Apps.toast(ctx, t("Stand ließ sich nicht lesen", "Couldn't read this state")); null }
                     }
@@ -1899,7 +1914,11 @@ private fun BackupPage() {
         }
     }
     // Abgebrochen: die schon gelesene Sicherung samt Bildern nicht bis zum nächsten Mal im Speicher halten
-    val unlockRestore = rememberUnlock(onCancel = { RestoreHold.take() }, onOk = restoreNow)
+    // Beim Drehen bricht Android die Abfrage selbst ab: dann steht die Rückfrage in der neuen Oberfläche wieder da
+    val unlockRestore = rememberUnlock(onCancel = {
+        val (data, images) = RestoreHold.take()
+        if (data != null && turning()) { pendingImages = images; pending = data }
+    }, onOk = restoreNow)
     pending?.let { data ->
         GimboDialog(
             // Auch die Bilder loslassen: sie blieben sonst im Speicher, solange die Einstellungen offen sind

@@ -582,6 +582,13 @@ internal fun shownGroups(s: Settings): List<Pair<String, Set<String>>> {
     return s.groups.filter { (_, apps) -> apps.none { it in s.hidden } || apps.any { it in visible } }
 }
 
+/** Gibt es die sichtbare Gruppe [name] schon, das sagen. Eine gesperrte unsichtbare Gruppe verrät die Meldung nicht. */
+internal fun groupNameTaken(ctx: android.content.Context, s: Settings, name: String): Boolean {
+    if (shownGroups(s).none { it.first == name }) return false
+    Apps.toast(ctx, t("Diesen Namen gibt es schon", "This name already exists"))
+    return true
+}
+
 /** Solange entsperrt geschützte ausgeblendete Apps zu sehen sind: kein Vorschaubild in „Letzte Apps“, keine Bildschirmfotos (Fenster und Dialog; in einem Dialog innerhalb seines Inhalts aufrufen). */
 @Composable
 internal fun SecureWhileHiddenShown(on: Boolean = Store.settings.value.let { it.protectHidden && it.hidden.isNotEmpty() } && !hiddenLocked()) {
@@ -682,6 +689,12 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
     val pages = state.pages
     var confirm by remember { mutableStateOf<Int?>(null) }
     val close = { state.overview = false }
+    // Rückt die gezeigte Seite auf, mitgehen: der Pager behielte sonst ihre alte Nummer und zeigte die nächste
+    val remove = { p: Int ->
+        val shown = state.page
+        removePage(p, pages)
+        if (p < shown) state.goTo(scope, shown - 1, animate = false)
+    }
 
     fun setPages(n: Int) = Store.update { it.copy(pages = n.coerceIn(1, Settings.MAX_PAGES)) }
     // Gesperrtes Layout: nur ansehen, springen und die Startseite wählen
@@ -708,7 +721,7 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
                             MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
-                            MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else removePage(p, pages) }
+                            MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else remove(p) }
                             MiniButton(Modifier.weight(1f), Ic.Chevron, t("Seite nach rechts", "Move page right"), p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
                         }
                     }
@@ -730,7 +743,7 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                 onDismissRequest = { confirm = null },
                 title = { Text(t("Seite ${p + 1} entfernen?", "Remove page ${p + 1}?")) },
                 text = { Text(t("Alles auf dieser Seite wird mit entfernt (Apps bleiben installiert).", "Everything on this page is removed too (apps stay installed).")) },
-                confirmButton = { DialogButton(t("Entfernen", "Remove"), onClick = { removePage(p, pages); confirm = null }) },
+                confirmButton = { DialogButton(t("Entfernen", "Remove"), onClick = { remove(p); confirm = null }) },
                 dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { confirm = null }) },
             )
         }
@@ -796,6 +809,7 @@ private fun MiniPage(items: List<Item>, s: Settings) {
 @Composable
 fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
     val s = Store.settings.value
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val c = MaterialTheme.colorScheme
     var newName by remember { mutableStateOf("") }
     GimboDialog(
@@ -816,7 +830,7 @@ fun GroupDialog(app: AppInfo, onClose: () -> Unit) {
                     TextButton({
                         val n = newName.trim()
                         if (n.isNotEmpty() && s.groups.none { it.first == n }) Store.update { it.copy(groups = it.groups + (n to setOf(app.key))) }
-                        newName = ""
+                        if (!groupNameTaken(ctx, s, n)) newName = ""
                     }) { Text(t("Anlegen", "Add")) }
                 }
             }
@@ -837,6 +851,8 @@ fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit
     // Auswahl und Suche überstehen das Drehen der Einstellungen
     var chosen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(sel.filter { k -> all.any { it.key == k } }) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    // Nach dem Sperren nur zählen, was noch zu sehen ist (und übernommen wird)
+    val count = remember(all, chosen) { val keys = all.mapTo(HashSet()) { it.key }; chosen.count { it in keys } }
     // Reihenfolge beim Öffnen festhalten, damit beim Anhaken nichts springt
     val ordered = remember(all) {
         val byKey = all.associateBy { it.key }
@@ -850,7 +866,7 @@ fun AppSelectDialog(title: String, selected: List<String>, onDismiss: () -> Unit
             SecureWhileHiddenShown()
             AppSelectList(ordered, chosen, query, { query = it }) { k -> chosen = if (k in chosen) chosen - k else chosen + k }
         },
-        confirmButton = { DialogButton(t("Übernehmen (${chosen.size})", "Apply (${chosen.size})"), onClick = {
+        confirmButton = { DialogButton(t("Übernehmen ($count)", "Apply ($count)"), onClick = {
             val byKey = all.associateBy { it.key }
             onDone(chosen.mapNotNull { byKey[it] })
         }) },

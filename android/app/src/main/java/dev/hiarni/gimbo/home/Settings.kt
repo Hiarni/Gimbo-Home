@@ -406,7 +406,8 @@ data class Settings(
             // Alte Schlüssel: Seitenpunkte und Dock-Hintergrund als Schalter
             val indicatorDef = if (o.has("pageDots") && !o.optBoolean("pageDots", true)) "none" else d.indicator
             val dockStyleDef = if (o.has("dockBg") && !o.optBoolean("dockBg", true)) "none" else d.dockStyle
-            val pages = int("pages", d.pages, 1..MAX_PAGES)
+            // Mehr belegte Seiten als erlaubt (Raster verkleinert, alles voll): begrenzen, der Standardwert ließe auch die Startseite zurückspringen
+            val pages = o.optInt("pages", d.pages).let { if (it < 1) d.pages else it.coerceAtMost(MAX_PAGES) }
             return Settings(
                 cols = int("cols", d.cols, 3..8), rows = int("rows", d.rows, 3..10), subgrid = bool("subgrid", d.subgrid), iconScale = int("iconScale", d.iconScale, 60..150),
                 labels = bool("labels", d.labels), labelColor = pick("labelColor", d.labelColor, LABEL_COLORS), labelShadow = bool("labelShadow", d.labelShadow),
@@ -416,7 +417,7 @@ data class Settings(
                 rotate = bool("rotate", d.rotate),
                 marginX = int("marginX", d.marginX, 0..48), marginY = int("marginY", d.marginY, 0..64),
                 widgetPad = int("widgetPad", d.widgetPad, 0..32), widgetFree = bool("widgetFree", d.widgetFree), stackAuto = o.optInt("stackAuto", d.stackAuto).takeIf { it in STACK_TICKS } ?: d.stackAuto,
-                pages = pages, homePage = int("homePage", d.homePage, 0 until pages), indicator = pick("indicator", indicatorDef, INDICATORS),
+                pages = pages, homePage = o.optInt("homePage", d.homePage).coerceIn(0, pages - 1), indicator = pick("indicator", indicatorDef, INDICATORS),
                 transition = pick("transition", d.transition, TRANSITIONS), keepEmptyPages = bool("keepEmptyPages", d.keepEmptyPages),
                 loopPages = bool("loopPages", d.loopPages),
                 dock = bool("dock", d.dock), dockSlots = int("dockSlots", d.dockSlots, 3..7), dockRows = int("dockRows", d.dockRows, 1..3), dockPages = int("dockPages", d.dockPages, 1..3), dockStyle = pick("dockStyle", dockStyleDef, DOCK_STYLES),
