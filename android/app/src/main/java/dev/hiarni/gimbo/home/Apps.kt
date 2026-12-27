@@ -65,8 +65,9 @@ object Apps {
         }.getOrNull().orEmpty()
         um = app.getSystemService(UserManager::class.java)
         la.registerCallback(callback, main)
-        // Arbeitsprofil entfernt, pausiert oder fortgesetzt: LauncherApps meldet das nicht je App
+        // Arbeitsprofil angelegt, entfernt, pausiert oder fortgesetzt: LauncherApps meldet das nicht je App
         val profiles = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_MANAGED_PROFILE_ADDED)
             addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)

@@ -82,9 +82,9 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lastConfig = Configuration(resources.configuration)
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        // Sicherung geladen: Nummern können andere Elemente meinen, also alles Offene zu (Menü, Größe-Rahmen, Bearbeiten …). Sofort, auch im
+        // Sicherung geladen: Nummern können andere Elemente meinen, also alles Offene zu (Menü, Größe-Rahmen, Bearbeiten …), Ziehen beenden. Sofort, auch im
         // Hintergrund: erst bei der Rückkehr träfe es, was der Nutzer dann gerade öffnet („Reihenfolge ändern“ aus den Einstellungen)
-        lifecycleScope.launch { androidx.compose.runtime.snapshotFlow { Store.loads.intValue }.drop(1).collect { state.closeOverlays() } }
+        lifecycleScope.launch { androidx.compose.runtime.snapshotFlow { Store.loads.intValue }.drop(1).collect { state.drag = null; state.closeOverlays() } }
         state.addWidget = { info, page ->
             val on = state.stackOn ?: -1L
             state.stackOn = null

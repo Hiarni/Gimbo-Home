@@ -1619,7 +1619,7 @@ class AusbauTest {
         assertTrue(src("Editing.kt").contains("ImagePick.start(ctx); image.launch"))
         assertTrue(src("HomeActivity.kt").contains("if (ImagePick.lost(this@HomeActivity))"))
         val set = src("SettingsActivity.kt")
-        assertEquals(2, Regex("if \\(g != BackupHold.gen\\) return@launch").findAll(set).count())
+        assertEquals(3, Regex("if \\(g != BackupHold.gen\\) return@launch").findAll(set).count())
         assertTrue(set.contains("fun clear() { gen++;"))
         val st = src("Store.kt")
         assertFalse(st.contains("System.currentTimeMillis() - folderAt"))
@@ -2111,7 +2111,7 @@ class AusbauTest {
         assertTrue(a.contains("val own = locked && info?.activity?.let { \"\$pkg/\${it.className}#\$serial\" in hidden } == true"))
         // Abgebrochene Entsperrung gibt die gelesene Sicherung frei
         val s = src("SettingsActivity.kt")
-        assertTrue(s.contains("rememberUnlock(onCancel = { RestoreHold.take() }, onOk = restoreNow)"))
+        assertTrue(s.contains("if (data != null && turning()) { pendingImages = images; pending = data }"))
         assertTrue(s.contains("override fun onAuthenticationError(code: Int, msg: CharSequence?) { runCatching { no.value() } }"))
         assertTrue(s.contains("{ BackupHold.clear(); RestoreHold.take() }"))
     }
@@ -2448,7 +2448,7 @@ class AusbauTest {
         assertTrue(ha.contains("if (p.stackOn >= 0 && !p.stale)"))
         assertTrue(ha.contains("if (p.replace >= 0 && !p.stale)"))
         // Gleich beim Laden, nicht erst bei der Rückkehr zum Startbildschirm
-        assertTrue(ha.contains("snapshotFlow { Store.loads.intValue }.drop(1).collect { state.closeOverlays() }"))
+        assertTrue(ha.contains("snapshotFlow { Store.loads.intValue }.drop(1).collect { state.drag = null; state.closeOverlays() }"))
         assertTrue(java.io.File(dir, "Store.kt").readText().contains("runCatching { Widgets.forgetTarget() }"))
     }
 
@@ -2672,5 +2672,53 @@ class AusbauTest {
         st.removeAsk = Item(1, Kind.WIDGET); st.removeGroup = "Spiele"
         st.closeOverlays()
         assertNull(st.removeAsk); assertNull(st.removeGroup)
+    }
+
+    /** Mehr belegte Seiten als erlaubt: begrenzt statt Standardwert, die Startseite bleibt. */
+    @Test fun startseiteBleibtBeiZuVielenSeiten() {
+        val a = Settings.fromJson(org.json.JSONObject("""{"pages":15,"homePage":4}"""))
+        assertEquals(Settings.MAX_PAGES, a.pages); assertEquals(4, a.homePage)
+        val b = Settings.fromJson(org.json.JSONObject("""{"pages":15,"homePage":14}"""))
+        assertEquals(Settings.MAX_PAGES - 1, b.homePage)
+        val c = Settings.fromJson(org.json.JSONObject("""{"pages":0,"homePage":-3}"""))
+        assertEquals(Settings().pages, c.pages); assertEquals(0, c.homePage)
+    }
+
+    /** Nach dem Sperren nennt und zählt nichts mehr eine geschützte App; belegte Gruppennamen werden gemeldet. */
+    @Test fun gesperrtBleibtNichtsStehen() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        val set = src("SettingsActivity.kt"); val ed = src("Editing.kt")
+        assertFalse(set.contains("produceState<String?>(null, s.defaults)"))
+        assertTrue(set.substringAfter("private fun savedName(").contains("s.defaults, locked, s.hidden, s.protectHidden"))
+        assertFalse(ed.contains("chosen.size})"))
+        assertTrue(src("Actions.kt").contains("known?.second?.takeIf { !locked }"))
+        assertTrue(set.contains("if (!groupNameTaken(ctx, s, n)) newName = \"\"")); assertTrue(ed.contains("if (!groupNameTaken(ctx, s, n)) newName = \"\""))
+        assertTrue(ed.substringAfter("fun groupNameTaken(").substringBefore("\n}\n").contains("shownGroups(s)"))
+    }
+
+    /** Verspätetes kommt nicht mehr an: Stand lesen, Marken nach dem Trennen, Ziehen nach dem Laden, Menü beim Ziehen. */
+    @Test fun verspaetetesVerfaellt() {
+        val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
+        assertTrue(src("SettingsActivity.kt").substringAfter("Store.readBackup(f)?.let").substringBefore("pendingImages").contains("if (g != BackupHold.gen) return@launch"))
+        assertTrue(src("Badges.kt").contains("main.post { if (listener === this) publish(counts, notes) }"))
+        assertTrue(src("Home.kt").contains("cx, cy) != null || state.busy) return@detectTapGestures"))
+        assertTrue(src("Apps.kt").contains("addAction(Intent.ACTION_MANAGED_PROFILE_ADDED)"))
+        assertTrue(src("Import.kt").contains("runCatching { readDb(f) }.getOrNull()?.let { return it }"))
+        assertTrue(src("Editing.kt").contains("if (p < shown) state.goTo(scope, shown - 1, animate = false)"))
+    }
+
+    /** Rechner: vier Ziffern vor dem Punkt sind keine Tausendergruppe, kein Rundungsrest unter 1, kein „-0“, weitere Nummern und Daten. */
+    @Test fun rechnerTrennerRestUndNummern() {
+        val de = java.util.Locale.GERMANY
+        val en = java.util.Locale.US
+        for ((q, r) in listOf("1234.567*2" to "2469,134", "1.000*2" to "2000", "123.456*1" to "123.456", "1234567,89-1234567" to "0,89", "100000000,1-100000000" to "0,1",
+            "9234567,89-9234567" to "0,89", "100000000,1-100000000-0,05" to "0,05", "-5*0" to "0", "0*-5" to "0", "-(5-5)" to "0", "1,001-1" to "0,001", "10/4-1" to "1,5"))
+            assertEquals(q, r, Calc.eval(q, de)?.second)
+        assertEquals("2469.134", Calc.eval("1234,567*2", en)?.second)
+        for (q in listOf("+49-17612345678", "2025/12/24", "2025/1/5")) assertNull(q, Calc.eval(q, de))
+        for (q in listOf("100-20-5", "20-10-10", "60/3/10", "1500-30", "2025/13/24", "500-100-1000", "+5-3")) assertNotNull(q, Calc.eval(q, de))
+        val d = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
+        assertFalse(d.contains(".pointerInput(first) {"))
+        assertTrue(d.contains("if (names) Modifier else Modifier.semantics { contentDescription = Apps.label(a) }"))
     }
 }

@@ -416,10 +416,11 @@ fun HomeScreen(state: HomeState) {
                             detectTapGestures(
                                 onDoubleTap = { if (!state.busy) Actions.run(ctx, s.doubleTap, state.ui(scope)) },
                                 onLongPress = { o ->
-                                    // Auf einem Symbol oder Widget hat das eigene Menü Vorrang (beide Zeitgeber laufen gleichzeitig ab)
+                                    // Auf einem Symbol oder Widget hat das eigene Menü Vorrang (beide Zeitgeber laufen gleichzeitig ab); auch kein Menü,
+                                    // während ein anderer Finger etwas zieht
                                     val cx = (o.x / state.geo.cellW).toInt()
                                     val cy = (o.y / state.geo.cellH).toInt()
-                                    if (Layout.at(Store.items.value, page, cx, cy) != null || state.menu != null) return@detectTapGestures
+                                    if (Layout.at(Store.items.value, page, cx, cy) != null || state.busy) return@detectTapGestures
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     val r = state.geo.grid
                                     state.menu = Menu(Rect(r.left + o.x - 1, r.top + o.y - 1, r.left + o.x + 1, r.top + o.y + 1), page = page)

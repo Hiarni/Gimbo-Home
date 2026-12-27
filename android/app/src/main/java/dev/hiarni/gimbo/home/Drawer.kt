@@ -850,10 +850,10 @@ private fun Letters(
         // TalkBack hielte an jedem Buchstaben, bedienen ließen sie sich dort nicht
         modifier.width(24.dp).fillMaxHeight(0.8f).clearAndSetSemantics { }
             .onSizeChanged { h = it.height.toFloat() }
-            .pointerInput(first) {
+            .pointerInput(first, offset) {
                 detectVerticalDragGestures(onDragStart = { jump(it.y) }, onDragEnd = { active = null }, onDragCancel = { active = null }) { ch, _ -> jump(ch.position.y) }
             }
-            .pointerInput(first) { detectTapGestures { jump(it.y); active = null } },
+            .pointerInput(first, offset) { detectTapGestures { jump(it.y); active = null } },
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -996,7 +996,9 @@ private fun OrderEditor(state: HomeState, apps: List<AppInfo>, spec: IconSpec, t
                     Column(
                         Modifier.zIndex(if (drag) 1f else 0f)
                             .offset { if (drag) IntOffset((pointer.x - width / cols / 2).roundToInt(), (pointer.y - rowPx / 2).roundToInt()) else anim }
-                            .size(cellW, rowH).graphicsLayer { if (drag) { scaleX = 1.12f; scaleY = 1.12f; alpha = 0.92f } }.padding(top = 10.dp),
+                            .size(cellW, rowH).graphicsLayer { if (drag) { scaleX = 1.12f; scaleY = 1.12f; alpha = 0.92f } }.padding(top = 10.dp)
+                            // Ohne sichtbaren Namen fände TalkBack die App nicht
+                            .then(if (names) Modifier else Modifier.semantics { contentDescription = Apps.label(a) }),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         IconImage(appIcon(a.pkg, a.cls, a.serial, spec.px), spec, 0)

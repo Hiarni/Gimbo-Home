@@ -197,7 +197,9 @@ object Badges {
             if (listener !== this) return@Runnable
             val numbers = Store.settings.value.badges == "count"
             val notes = notes(items.values.map { Shown(it.key, it.visible, it.badge, it.ongoing, it.summary, it.note) })
-            publish(count(items.values.map { Entry(it.key, it.badge && it.visible, it.ongoing, it.summary, if (numbers) it.number else 1) }), notes)
+            val counts = count(items.values.map { Entry(it.key, it.badge && it.visible, it.ongoing, it.summary, if (numbers) it.number else 1) })
+            // Getrennt wird im Hauptthread: nur dort ist die Prüfung sicher, sonst überholte dieser Stand den leeren
+            main.post { if (listener === this) publish(counts, notes) }
         }
 
         private fun schedule() {

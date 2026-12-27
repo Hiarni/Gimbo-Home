@@ -301,8 +301,8 @@ object LauncherImport {
                 val f = File(work, "db0.db")
                 if (ctx.contentResolver.openInputStream(uri)?.use { copy(it, f) } == true) dbs += "launcher.db" to f
             }
-            // Die Datenbank mit „launcher“ im Namen zuerst prüfen
-            for ((_, f) in dbs.sortedBy { if ("launcher" in it.first) 0 else 1 }) readDb(f)?.let { return it }
+            // Die Datenbank mit „launcher“ im Namen zuerst prüfen; eine beschädigte hält die anderen nicht auf
+            for ((_, f) in dbs.sortedBy { if ("launcher" in it.first) 0 else 1 }) runCatching { readDb(f) }.getOrNull()?.let { return it }
             return null
         } catch (e: Exception) {
             return null
