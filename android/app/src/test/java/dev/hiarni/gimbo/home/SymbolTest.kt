@@ -95,6 +95,7 @@ class SymbolTest {
         assertEquals(255, g[48 * n + 48] ushr 24); assertEquals(0, g[10 * n + 10] ushr 24)
         // Blasses Logo (Weiß auf Hellgrau): kaum sichtbare Maske verwerfen, das ganze Bild zählt; etwas kräftiger bleibt es ein Logo
         assertNull(GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else rgb(232, 232, 232) }, n))
+        assertNull(GimboIcons.lift(pic { x, y -> if (x in 66..71 && y in 30..35) rgb(220, 30, 40) else if (inside(x, y)) rgb(255, 255, 255) else rgb(232, 232, 232) }, n))
         assertNotNull(GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else rgb(200, 200, 200) }, n))
         // Ganzes Bild: kein ruhiger Rand
         assertNull(GimboIcons.lift(pic { x, y -> val k = (x / 7 * 31 + y / 5 * 17) % 9 * 28; rgb(k, 255 - k, (k * 3) % 255) }, n))
@@ -108,6 +109,8 @@ class SymbolTest {
         // Dock: weiße Fläche im hellen Design, sonst zählt das Hintergrundbild
         val dock = { style: String, dark: Boolean -> lightGround(dockGround(Settings(dockStyle = style), dark)) }
         assertTrue(dock("solid", false)); assertTrue(dock("float", false)); assertTrue(!dock("solid", true)); assertTrue(!dock("glass", false)); assertTrue(!dock("bar", false))
+        val home = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
+        assertTrue(home.contains("LocalOnLight provides lightGround(dockGround(Store.settings.value, isDark()))")); assertTrue(home.contains("LocalOnLight provides lightGround(bg)) { SearchButtonFace("))
         // Ordner: deckende Fläche entscheidet, Glas und Stapel erben
         val f = Item(1, Kind.FOLDER, DESKTOP, 0, 0, 0)
         val white = androidx.compose.ui.graphics.Color.White; val black = androidx.compose.ui.graphics.Color.Black
@@ -154,6 +157,9 @@ class SymbolTest {
         // Handy hochkant wie eingestellt, quer mehr; Tablet nach der Breite, nie über zwölf
         assertEquals(5, drawerColumns(5, 411f, 891f)); assertEquals(10, drawerColumns(5, 891f, 411f)); assertEquals(5, drawerColumns(5, 600f, 960f)); assertEquals(7, drawerColumns(5, 800f, 1280f))
         assertEquals(12, drawerColumns(5, 1280f, 800f)); assertEquals(12, drawerColumns(7, 1973f, 1232f))
+        // Startbildschirm nicht größer als die Übersicht mit ihren sieben Spalten (800 / 7 * 0,64)
+        assertEquals(73.1f, iconSpec(160f, 200f, true, Settings(drawerCols = 5), 2f, 800f, 1f, iconCap(800f)).dp.value, 0.1f)
+        assertEquals(52.7f, iconSpec(82f, 110f, true, Settings(drawerCols = 5), 2f, 411.5f, 1f, iconCap(411f)).dp.value, 0.3f)
     }
 
     @Test fun namenBeiGrosserSchrift() {

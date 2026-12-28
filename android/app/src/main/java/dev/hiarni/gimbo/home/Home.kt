@@ -474,7 +474,7 @@ fun HomeScreen(state: HomeState) {
 /** Größtes Symbol (dp) bei 100 %: auf Handys 64, auf Tablets mit der kürzeren Seite [minDp] mehr, sonst wirkten sie dort verloren. */
 internal fun iconCap(minDp: Float): Float = if (minDp < 600f) 64f else (minDp * 0.105f).coerceIn(64f, 88f)
 
-private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float, fontScale: Float = 1f, cap: Float = 64f): IconSpec {
+internal fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float, fontScale: Float = 1f, cap: Float = 64f): IconSpec {
     val home = minOf(cellWdp * 0.64f, (cellHdp - if (labels) labelReserve(s.labelSize, fontScale) else 0f) * 0.82f, cap)
     // Gleich groß wie in der Übersicht, deren Spalten sie begrenzen; die Liste hat eine feste Größe, dort zählen die Spalten nicht
     // Auf Tablets zeigt sie mehr Spalten als eingestellt

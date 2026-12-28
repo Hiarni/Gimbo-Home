@@ -188,13 +188,10 @@ internal object GimboIcons {
         val name = Icons.plain(d, 24).let { b -> family(IconStyle.hue(b)).also { b.recycle() } }
         val tone = TONES.getValue(name)
         val ink = ink(tone, tile, dark, name == "slate")
-        val raw = freeGlyph(d, px) ?: flat(d, px).let { full ->
-            val mark = lift(full)
-            if (mark == null) { picture(c, full, px, if (tile) shape else "rounded", tone, if (tile) 1f else 0.88f); return }
-            mark
-        }
+        val whole = { full: Bitmap -> picture(c, full, px, if (tile) shape else "rounded", tone, if (tile) 1f else 0.88f) }
+        val raw = freeGlyph(d, px) ?: flat(d, px).let { full -> lift(full) ?: return whole(full) }
         val mark = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        if (!IconStyle.fit(raw, Canvas(mark), px, if (tile) 0.56f else 0.80f)) return
+        if (!IconStyle.fit(raw, Canvas(mark), px, if (tile) 0.56f else 0.80f)) return whole(flat(d, px)) // nie ein leeres Symbol
         val all = IntArray(px * px)
         mark.getPixels(all, 0, px, 0, 0, px, px)
         val cut = split(all)
@@ -305,7 +302,7 @@ internal object GimboIcons {
         }
         if (use.map { off(it) }.average() > 0.045) return null
         val out = IntArray(px.size)
-        var on = 0.0; var solid = 0; var top = 0.0
+        var on = 0.0; var solid = 0; var seen = 0; var strong = 0
         for (i in px.indices) {
             val a = px[i] ushr 24
             if (a > 200) solid++
@@ -314,12 +311,14 @@ internal object GimboIcons {
             if (a < 128 || maxOf(x, y) > 0.455f || Math.hypot(x.toDouble(), y.toDouble()) > 0.60) continue
             val v = ((off(i) - 0.13) / 0.16).coerceIn(0.0, 1.0)
             on += v
-            if (v > top) top = v
+            if (v > 0.1) seen++
+            if (v > 0.5) strong++
             out[i] = ((v * 255).toInt() shl 24) or (px[i] and 0xFFFFFF)
         }
         val share = on / solid.coerceAtLeast(1)
-        // Hebt sich nichts deutlich ab (Weiß auf Hellgrau), wäre das Zeichen kaum zu sehen: dann lieber das ganze Bild
-        return when { share < 0.012 -> px.copyOf(); share > 0.62 || top < 0.5 -> null; else -> out.also { sweep(it, n) } }
+        // Hebt sich fast nichts deutlich ab (Weiß auf Hellgrau, höchstens ein kräftiger Punkt), wäre das Zeichen kaum zu sehen:
+        // dann lieber das ganze Bild
+        return when { share < 0.012 -> px.copyOf(); share > 0.62 || strong * 5 < seen -> null; else -> out.also { sweep(it, n) } }
     }
 
     /** Glanz oder Schatten der Platte am Rand entfernen: kleine blasse Flecken, die die Kante berühren, sonst säße das Logo schief. */
