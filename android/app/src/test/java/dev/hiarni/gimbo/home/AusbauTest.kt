@@ -2142,7 +2142,7 @@ class AusbauTest {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val h = src("Home.kt")
         // Spalten der Übersicht begrenzen die Symbole nur im Raster-Stil
-        assertTrue(h.contains("val drawer = if (s.drawerStyle == \"list\") Float.MAX_VALUE else widthDp / s.drawerCols * 0.64f"))
+        assertTrue(h.contains("val drawer = if (s.drawerStyle == \"list\") Float.MAX_VALUE else widthDp / cols * 0.64f"))
         // Kein Platz für Namen unter dem kleinsten Symbol: Namen weg statt Überlappen
         assertTrue(h.contains("val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, nameScale)) * 0.82f >= 28f"))
         // Dock-Linie ohne versteckte Deckkraft

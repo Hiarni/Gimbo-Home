@@ -477,7 +477,9 @@ internal fun iconCap(minDp: Float): Float = if (minDp < 600f) 64f else (minDp * 
 private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float, fontScale: Float = 1f, cap: Float = 64f): IconSpec {
     val home = minOf(cellWdp * 0.64f, (cellHdp - if (labels) labelReserve(s.labelSize, fontScale) else 0f) * 0.82f, cap)
     // Gleich groß wie in der Übersicht, deren Spalten sie begrenzen; die Liste hat eine feste Größe, dort zählen die Spalten nicht
-    val drawer = if (s.drawerStyle == "list") Float.MAX_VALUE else widthDp / s.drawerCols * 0.64f
+    // Auf Tablets zeigt sie mehr Spalten als eingestellt
+    val cols = if (cap > 64f) drawerColumns(s.drawerCols, widthDp, widthDp) else s.drawerCols
+    val drawer = if (s.drawerStyle == "list") Float.MAX_VALUE else widthDp / cols * 0.64f
     val dp = (minOf(home, drawer) * s.iconScale / 100f).coerceIn(28f, 96f)
     return IconSpec(dp.dp, (dp * density).roundToInt())
 }
@@ -677,15 +679,7 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
             try { while (true) {
                 delay(80)
                 val p = state.pointer.value
-                val g = state.geo.dock
-                val dir = when {
-                    !g.contains(p) -> 0
-                    side && p.y < g.top + g.height * 0.08f -> -1
-                    side && p.y > g.bottom - g.height * 0.08f -> 1
-                    !side && p.x < g.left + g.width * 0.08f -> -1
-                    !side && p.x > g.right - g.width * 0.08f -> 1
-                    else -> 0
-                }
+                val dir = dockEdge(state.geo.dock, side, dockWide(style), p)
                 if (dir == 0) { since = 0; continue }
                 val now = System.currentTimeMillis()
                 if (since == 0L) since = now
@@ -721,7 +715,7 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
             }
         } else Column {
             // „Leiste“ und „Linie“ reichen von Rand zu Rand, ihre Plätze stehen trotzdem mittig
-            val wide = style == "bar" || style == "line"
+            val wide = dockWide(style)
             Box(Modifier.width(if (wide) this@BoxWithConstraints.maxWidth else dockW).height(h).then(bg), contentAlignment = Alignment.Center) {
             Box(Modifier.width(dockW).fillMaxHeight().onGloballyPositioned { state.geo.dock = it.boundsInRoot() }) {
                 HorizontalPager(pager, userScrollEnabled = dockPages > 1, beyondViewportPageCount = dockPages - 1, modifier = Modifier.fillMaxSize()) { pg ->
@@ -965,11 +959,24 @@ internal fun pageShift(off: Float): Float = if (abs(off) < 1f) off else 0f
 /** Größe in Rasterzellen, die ein gezogener Eintrag auf dem Startbildschirm belegt. */
 fun dropSpan(item: Item, s: Settings): Pair<Int, Int> = if (item.kind == Kind.WIDGET) item.w to item.h else s.unit to s.unit
 
+/** „Leiste“ und „Linie“ reichen sichtbar bis zum Rand, auch wenn ihre Plätze schmal in der Mitte stehen. */
+internal fun dockWide(style: String) = style == "bar" || style == "line"
+
+/** Finger am Rand des Docks: -1 vorige Dock-Seite, 1 nächste, 0 keine. */
+internal fun dockEdge(g: androidx.compose.ui.geometry.Rect, side: Boolean, wide: Boolean, p: Offset): Int = when {
+    if (wide && !side) p.y < g.top || p.y >= g.bottom else !g.contains(p) -> 0
+    side && p.y < g.top + g.height * 0.08f -> -1
+    side && p.y > g.bottom - g.height * 0.08f -> 1
+    !side && p.x < g.left + g.width * 0.08f -> -1
+    !side && p.x > g.right - g.width * 0.08f -> 1
+    else -> 0
+}
+
 /** Ziel unter dem Finger: Dock-Platz oder Rasterzelle der aktuellen Seite; null = außerhalb. */
 fun targetAt(state: HomeState, p: Offset, d: Drag, s: Settings): Target? {
     val g = state.geo
     // Auf Tablets steht das Dock schmal in der Mitte: weit daneben ist nichts. „Leiste“ und „Linie“ reichen sichtbar bis zum Rand.
-    val near = s.dockStyle == "bar" || s.dockStyle == "line" || (g.dock.width / s.dockSlots / 2).let { p.x >= g.dock.left - it && p.x <= g.dock.right + it }
+    val near = dockWide(s.dockStyle) || (g.dock.width / s.dockSlots / 2).let { p.x >= g.dock.left - it && p.x <= g.dock.right + it }
     val inDock = if (g.dockSide) p.x >= g.dock.left - 8 && p.x <= g.dock.right + 24 else near && p.y >= g.dock.top - 8 && p.y <= g.dock.bottom + 24
     if (s.dock && d.item.kind != Kind.WIDGET && inDock && g.dock.width > 0) {
         val (c, r) = dockCell(g, s, p)

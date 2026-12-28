@@ -93,6 +93,9 @@ class SymbolTest {
         // Glanz in der Ecke gehört nicht zum Logo
         val g = GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else if (x + y < 26) rgb(64, 114, 184) else rgb(40, 90, 160) }, n)!!
         assertEquals(255, g[48 * n + 48] ushr 24); assertEquals(0, g[10 * n + 10] ushr 24)
+        // Blasses Logo (Weiß auf Hellgrau): kaum sichtbare Maske verwerfen, das ganze Bild zählt; etwas kräftiger bleibt es ein Logo
+        assertNull(GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else rgb(232, 232, 232) }, n))
+        assertNotNull(GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else rgb(200, 200, 200) }, n))
         // Ganzes Bild: kein ruhiger Rand
         assertNull(GimboIcons.lift(pic { x, y -> val k = (x / 7 * 31 + y / 5 * 17) % 9 * 28; rgb(k, 255 - k, (k * 3) % 255) }, n))
         // Leere Fläche: die Form selbst
@@ -122,6 +125,14 @@ class SymbolTest {
         assertEquals(null, at(20f, s)); assertEquals(null, at(1260f, s))
         assertEquals(Target.Dock(0), at(300f, s)); assertEquals(Target.Dock(4), at(980f, s)); assertEquals(Target.Dock(2), at(640f, s))
         assertEquals(Target.Dock(0), at(20f, s.copy(dockStyle = "bar")))
+    }
+
+    @Test fun dockSeiteAmRand() {
+        val g = androidx.compose.ui.geometry.Rect(340f, 700f, 940f, 800f)
+        fun at(x: Float, y: Float, wide: Boolean) = dockEdge(g, false, wide, androidx.compose.ui.geometry.Offset(x, y))
+        assertEquals(1, at(930f, 750f, false)); assertEquals(-1, at(350f, 750f, false)); assertEquals(0, at(640f, 750f, false)); assertEquals(0, at(1270f, 750f, false))
+        // „Leiste“ und „Linie“ reichen bis zum Bildschirmrand
+        assertEquals(1, at(1270f, 750f, true)); assertEquals(-1, at(5f, 750f, true)); assertEquals(0, at(1270f, 600f, true))
     }
 
     /** Ein von einer anderen App geliehenes Symbol richtet sich nach dem Bereich, ein eigenes Bild nicht. */
