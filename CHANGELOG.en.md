@@ -12,6 +12,37 @@
 
 </div>
 
+## 1.11.2
+
+- Thoroughly checked: backups and moving to a new phone now carry over work profile apps correctly
+- Damaged data, for example after running out of storage: the latest automatic backup steps in instead of an empty home screen
+- Icon styles: no more pale square behind icons with a shadow, and pale logos stay recognizable
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-15.svg" alt="15 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Mono, pastel and black & white: no pale square behind icons with a shadow (camera, files, settings) any more |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Pinning from an app places exactly the widget named in the prompt |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | “Set up widget” sets up the right widget even after loading several backups |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | “Stack a widget” survives a language change, and dropping uses the current entry if the app was just updated |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Icon styles: very pale logos (white on light gray) stay recognizable instead of turning into a plain shape |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Widgets of an uninstalled app without its own launcher icon disappear even if Gimbo Home wasn't running at the time |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | A brief system error while reading apps no longer empties the drawer |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A protected app's name no longer shows in the recent apps preview, and a protected icon pack is no longer listed while locked |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Long app shortcuts can be saved as a gesture |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Backup or move to a new phone: work profile apps keep working even if the profile has a different number there |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Damaged data (e.g. after running out of storage) no longer leads to an empty home screen: the latest automatic backup steps in |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Afterwards the backup in your own folder is kept instead of being replaced by the older state |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Import: the grid no longer shrinks to 3 × 3 if the file only holds the dock |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | The “saved” message also appears if you leave the page first |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | If storage stays full after damage, identical copies no longer pile up in your own folder |
+
+</details>
+
 ## 1.11.1
 
 - Fixed: the widget picker opens again. In 1.11.0 it closed right away, so no new widgets could be added

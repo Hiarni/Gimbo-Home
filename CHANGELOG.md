@@ -12,6 +12,37 @@
 
 </div>
 
+## 1.11.2
+
+- Gründlich geprüft: Sicherung und Umzug auf ein neues Handy nehmen auch Apps aus dem Arbeitsprofil richtig mit
+- Beschädigte Daten, etwa nach vollem Speicher: statt eines leeren Startbildschirms springt die letzte automatische Sicherung ein
+- Symbolstile: kein helles Viereck mehr hinter Symbolen mit Schatten, blasse Logos bleiben erkennbar
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-15.svg" alt="15 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Einfarbig, Pastell und Schwarz-Weiß: hinter Symbolen mit Schatten (Kamera, Dateien, Einstellungen) steht kein helles Viereck mehr |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Anheften aus einer App legt genau das Widget ab, das in der Rückfrage steht |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | „Widget einrichten“ richtet auch nach dem Laden mehrerer Sicherungen das richtige Widget ein |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | „Widget darüberlegen“ überlebt einen Sprachwechsel, und Ablegen nimmt den aktuellen Stand, wenn die App gerade aktualisiert wurde |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Symbolstile: sehr blasse Logos (Weiß auf Hellgrau) bleiben erkennbar, statt zur einfarbigen Fläche zu werden |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Widgets einer deinstallierten App ohne eigenes Startsymbol verschwinden auch, wenn Gimbo Home dabei nicht lief |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Ein kurzer Systemfehler beim Lesen der Apps leert die Übersicht nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Der Name einer geschützten App erscheint nicht mehr im Vorschaubild von „Letzte Apps“, und ein geschütztes Icon-Paket steht gesperrt nicht mehr in der Liste |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Lange App-Verknüpfungen lassen sich als Geste speichern |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Sicherung oder Umzug auf ein neues Handy: Apps aus dem Arbeitsprofil funktionieren, auch wenn das Profil dort eine andere Nummer hat |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Beschädigte Daten (etwa nach vollem Speicher) führen nicht mehr zu einem leeren Startbildschirm: die letzte automatische Sicherung springt ein |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Danach bleibt auch die Sicherung im eigenen Ordner erhalten, statt durch den älteren Stand ersetzt zu werden |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Umzug: das Raster schrumpft nicht mehr auf 3 × 3, wenn die Datei nur das Dock enthält |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Die Meldung „gespeichert“ kommt auch, wenn man die Seite vorher verlässt |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Bleibt der Speicher nach einem Schaden voll, sammeln sich im eigenen Ordner keine gleichen Kopien mehr an |
+
+</details>
+
 ## 1.11.1
 
 - Behoben: Die Widget-Auswahl öffnet sich wieder. In 1.11.0 schloss sie sich sofort, neue Widgets ließen sich nicht hinzufügen
