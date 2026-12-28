@@ -42,14 +42,63 @@ object Store {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         dir = app.filesDir
-        settings.value = Settings.fromJson(read(File(dir, "settings.json"))?.let { runCatching { JSONObject(it) }.getOrNull() })
-        val loaded = read(File(dir, "layout.json"))?.let { runCatching { Layout.fromJson(JSONObject(it).getJSONArray("items")) }.getOrNull() } ?: emptyList()
-        // Wurde nach einer Rasteränderung nur die Einstellung gespeichert, lägen Einträge sonst außerhalb
-        val s = settings.value
-        items.value = Layout.fit(loaded, s.grid, s.dockCapacity)
+        val st = loadState(dir, ::autoBackups)
+        // Sicherungen nennen den eigenen Ordner nicht: nach beschädigten Einstellungen den zuletzt benutzten behalten, solange das Recht darauf besteht
+        val folder = if (st.damaged && st.settings.backupFolder.isEmpty() && !File(dir, "settings.json").exists()) prefs().getString("folderOwned", null).orEmpty() else ""
+        val kept = folder.isNotEmpty() && runCatching { app.contentResolver.persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder } }.getOrDefault(false)
+        val s = if (kept) st.settings.copy(backupFolder = folder) else st.settings
+        settings.value = s
+        items.value = st.items
+        // Erst wenn der Startbildschirm steht: beim Prozessstart wäre der Hinweis schon wieder weg
+        if (st.damaged) Handler(android.os.Looper.getMainLooper()).postDelayed({
+            Notice.show(app, if (st.recovered) t("Gespeicherte Daten waren beschädigt: letzte automatische Sicherung geladen", "Saved data was damaged: latest automatic backup loaded")
+                else t("Gespeicherte Daten waren beschädigt und ließen sich nicht laden", "Saved data was damaged and could not be loaded"))
+        }, 2500)
         // Erster Start mit dieser Regel: ein schon eingerichteter Ordner enthält die eigene Sicherung (die frühere Version schrieb dorthin)
         val p = prefs()
         if (!p.contains("folderOwned")) p.edit().putString("folderOwned", s.backupFolder).apply()
+    }
+
+    /** [damaged]: etwas war nicht lesbar; [recovered]: dafür gilt eine automatische Sicherung. */
+    internal class State(val settings: Settings, val items: List<Item>, val damaged: Boolean, val recovered: Boolean)
+
+    /**
+     * Stand von der Platte. Eine vorhandene, aber unlesbare Datei ist nicht „leer“: sie bleibt als „….defekt“ liegen, statt beim nächsten
+     * Speichern überschrieben zu werden, und die neueste lesbare automatische Sicherung springt für sie ein.
+     */
+    internal fun loadState(dir: File, backups: () -> List<File>): State {
+        fun json(name: String): JSONObject? = read(File(dir, name))?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val set = json("settings.json")
+        val lay = json("layout.json")?.takeIf { it.optJSONArray("items") != null }
+        val bad = listOfNotNull("settings.json".takeIf { set == null }, "layout.json".takeIf { lay == null })
+            // Fehlt sie, liegt aber die beschädigte noch da, kam seither kein Speichern durch (Speicher voll): weiter die Sicherung nehmen
+            .filter { File(dir, it).exists() || File(dir, "$it.defekt").exists() }
+        for (n in bad) if (File(dir, n).exists()) runCatching { File(dir, "$n.defekt").let { d -> d.delete(); File(dir, n).renameTo(d) } }
+        // Lieber ein älterer Stand mit Einträgen als der leere von vor der Ersteinrichtung
+        val all = if (bad.isEmpty()) emptyList() else backups().mapNotNull { f -> read(f)?.let(::parseBackup) }
+        val old = all.firstOrNull { it.second.isNotEmpty() } ?: all.firstOrNull()
+        val s = if (set == null && old != null && "settings.json" in bad) old.first.copy(onboarded = true) else Settings.fromJson(set)
+        val items = when {
+            lay != null -> runCatching { layoutFrom(lay, s) }.getOrDefault(emptyList())
+            old != null && "layout.json" in bad -> Layout.fit(relayout(old.second, old.first, s), s.grid, s.dockCapacity)
+            else -> emptyList()
+        }
+        return State(s, items, bad.isNotEmpty(), old != null)
+    }
+
+    /** Mit Halbraster und Dock-Aufteilung, für die die Plätze gelten: beide Dateien entstehen nacheinander, die zweite kann fehlen (Speicher voll). */
+    internal fun layoutJson(s: Settings, list: List<Item>): JSONObject = JSONObject()
+        .put("grid", JSONObject().put("fine", s.subgrid).put("slots", s.dockSlots).put("rows", s.dockRows).put("pages", s.dockPages))
+        .put("items", Layout.toJson(list))
+
+    /** Einträge aus layout.json, passend zu [s] umgerechnet. */
+    internal fun layoutFrom(o: JSONObject, s: Settings): List<Item> {
+        val list = Layout.fromJson(o.getJSONArray("items"))
+        val g = o.optJSONObject("grid")
+        val was = if (g == null) s else s.copy(subgrid = g.optBoolean("fine", s.subgrid), dockSlots = g.optInt("slots", s.dockSlots).coerceAtLeast(1),
+            dockRows = g.optInt("rows", s.dockRows).coerceAtLeast(1), dockPages = g.optInt("pages", s.dockPages).coerceAtLeast(1))
+        // Wurde nach einer Rasteränderung nur die Einstellung gespeichert, lägen Einträge sonst außerhalb
+        return Layout.fit(relayout(list, was, s), s.grid, s.dockCapacity)
     }
 
     /** Einträge an ein geändertes Raster oder Dock anpassen; sonst unverändert. */
@@ -137,7 +186,7 @@ object Store {
         written = s to list
         if (s.autoBackup) dailyBackup()
         val ok = atomic(File(dir, "settings.json"), s.toJson().toString()) and
-            atomic(File(dir, "layout.json"), JSONObject().put("items", Layout.toJson(list)).toString())
+            atomic(File(dir, "layout.json"), layoutJson(s, list).toString())
         // Gescheitert: beim nächsten Anlass (Änderung, flush) erneut versuchen
         if (!ok) written = null
         saved = ok
@@ -293,7 +342,7 @@ object Store {
         if (f.exists() || runCatching { mark.readText() }.getOrNull() == day) return
         val old = read(File(dir, "layout.json")) ?: return
         val s = read(File(dir, "settings.json"))?.let { runCatching { Settings.fromJson(JSONObject(it)) }.getOrNull() } ?: return
-        val list = runCatching { Layout.fromJson(JSONObject(old).getJSONArray("items")) }.getOrNull() ?: return
+        val list = runCatching { layoutFrom(JSONObject(old), s) }.getOrNull() ?: return
         // Merker nur nach geglückter Sicherung, sonst fehlt sie für den ganzen Tag (z. B. Speicher fast voll)
         if (atomic(f, backupJson(s, list).toString(), warn = false)) {
             runCatching { mark.writeText(day) }

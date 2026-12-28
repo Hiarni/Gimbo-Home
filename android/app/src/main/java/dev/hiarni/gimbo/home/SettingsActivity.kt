@@ -933,7 +933,7 @@ private fun DrawerPage(go: (String) -> Unit) {
         Choice(t("Gruppen zeigen als", "Show groups as"), s.drawerGroups, listOf("tabs" to t("Tabs oben", "Tabs at the top"), "folders" to t("Ordner", "Folders"))) { v ->
             set { it.copy(drawerGroups = v) }
         }
-        val work = remember { Apps.list.value.any { it.user != Apps.myUser } }
+        val work = remember(Apps.list.value) { Apps.list.value.any { it.user != Apps.myUser } }
         // Tabs gibt es nur mit Gruppen (eigene oder automatische) oder Arbeitsprofil
         val anyGroups = s.groups.isNotEmpty() || s.drawerAutoGroups
         if ((s.drawerGroups == "tabs" || s.drawerStyle == "pages") && anyGroups || work) Choice(t("Aussehen der Tabs", "Tab look"), s.drawerTabs, TAB_STYLE_NAMES) { v -> set { it.copy(drawerTabs = v) } }
@@ -1734,8 +1734,8 @@ private fun BackupPage() {
         uri ?: return@rememberLauncherForActivityResult
         val s0 = Store.settings.value
         val l0 = Store.items.value
-        // Bilder lesen und in einen Cloud-Ordner schreiben kann dauern: nicht auf dem Hauptthread
-        scope.launch {
+        // Bilder lesen und in einen Cloud-Ordner schreiben kann dauern: nicht auf dem Hauptthread; die Meldung kommt auch nach Drehen oder Zurück
+        RestoreScope.launch {
             var left = 0
             val ok = withContext(Dispatchers.IO) {
                 runCatching { val b = Store.backupBytes(s0, l0, images = true); left = b.imagesLeft; ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b.bytes) } }.isSuccess
@@ -1948,7 +1948,7 @@ private fun BackupPage() {
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
             val pre = Apps.staleRefs()
             // Auf einem frischen Gerät kommt die Begrüßung mit den Rechten trotzdem
-            Store.restore(data, onboarded = Store.settings.value.onboarded); Apps.reconcile(pre); Apps.markRestored(); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
+            Store.restore(adoptUsers(data, Apps.serial(Apps.myUser), Spaces.others().map(Apps::serial)), onboarded = Store.settings.value.onboarded); Apps.reconcile(pre); Apps.markRestored(); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
             pinNow()
             list = withContext(Dispatchers.IO) { Store.autoBackups() }
             Apps.toast(ctx, if (lost == 0) t("Übernommen", "Restored")

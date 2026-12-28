@@ -139,7 +139,8 @@ internal class SafDir(ctx: Context, folder: String) : BackupDir {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_FLAGS)
         val out = HashMap<String, BackupDir.Doc>()
-        cr.query(children, cols, null, null, null)?.use { c ->
+        // Keine Antwort (Anbieter abgestürzt) ist kein leerer Ordner: sonst entstünde neben der vorhandenen Sicherung eine zweite
+        (cr.query(children, cols, null, null, null) ?: error("query")).use { c ->
             while (c.moveToNext()) {
                 val n = c.getString(1)
                 if (n in names) out[n] = doc(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)), c.getInt(2))

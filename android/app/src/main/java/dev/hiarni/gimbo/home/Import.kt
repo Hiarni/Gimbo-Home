@@ -21,7 +21,11 @@ object LauncherImport {
 
     data class Result(
         val items: List<Item>, val cols: Int, val rows: Int, val subgrid: Boolean, val dockSlots: Int, val skipped: Int,
+        /** Die Datei nennt Spalten und Reihen selbst. */
+        val namesCols: Boolean = false, val namesRows: Boolean = false,
     ) {
+        /** Nennt die Datei kein Raster und reichen ihre Symbole nur bis in die dritte Spalte oder Reihe, sagt das nichts: dann das jetzige behalten. */
+        fun keeping(s: Settings) = copy(cols = if (cols <= 3 && !namesCols) maxOf(cols, s.cols) else cols, rows = if (rows <= 3 && !namesRows) maxOf(rows, s.rows) else rows)
         val apps get() = items.count { it.kind == Kind.APP }
         val folders get() = items.count { it.kind == Kind.FOLDER }
         val widgets get() = items.count { it.kind == Kind.WIDGET }
@@ -81,6 +85,9 @@ object LauncherImport {
         var next = 1L
         val out = mutableListOf<Item>()
         // Seiten: nach der Reihenfolge der Bildschirme (eigene Tabelle, sonst aufsteigende IDs)
+        // Datei des Hauptbenutzers (Nummer 0) in einem anderen Android-Benutzer: 0 meint dort das eigene Profil
+        val main = me != 0L && rows.none { it.profile == me }
+        fun user(r: Row) = r.profile?.takeIf { it != 0L || !main } ?: me
         val desktopScreens = rows.filter { it.container == L_DESKTOP }.map { it.screen }.distinct()
             .sortedWith(compareBy({ screens?.get(it) ?: Int.MAX_VALUE }, { it }))
         // Mehr Seiten als erlaubt: der Überhang zählt als nicht übernommen (die Apps bleiben in der Übersicht)
@@ -105,7 +112,7 @@ object LauncherImport {
         }
 
         fun leaf(r: Row, container: Long, page: Int, x: Int, y: Int): Item? {
-            val user = r.profile ?: me
+            val user = user(r)
             val (pkg, cls, sc) = parseIntent(r.intent)
             // Verknüpfung des Quell-Launchers zur App-Übersicht
             if (r.intent?.contains("S.LAUNCHER_ACTION=APP_DRAWER") == true) return Item(next++, Kind.ACTION, container, page, x, y, shortcut = Action.DRAWER)
@@ -159,10 +166,10 @@ object LauncherImport {
                     if (c != DESKTOP || cn == null || cn.size != 2 || !NAME.matches(cn[0]) || cn[0] == SOURCE || cn[1].startsWith('#')) { skipped++; continue }
                     val cls = if (cn[1].startsWith('.')) cn[0] + cn[1] else cn[1]
                     // Auch Anbieter ohne Startsymbol (reine Widget-Pakete) zählen
-                    val there = widget?.invoke(cn[0], cls, r.profile ?: me) ?: (resolve(cn[0], null, r.profile ?: me) != null)
+                    val there = widget?.invoke(cn[0], cls, user(r)) ?: (resolve(cn[0], null, user(r)) != null)
                     if (!there) { skipped++; continue }
                     out += Item(next++, Kind.WIDGET, DESKTOP, page, x, y, r.w.coerceIn(1, 24), r.h.coerceIn(1, 24), pkg = cn[0], cls = cls,
-                        user = r.profile ?: me, widget = -1)
+                        user = user(r), widget = -1)
                 }
                 else -> out += leaf(r, c, page, x, y) ?: run { skipped++; null } ?: continue
             }
@@ -232,10 +239,10 @@ object LauncherImport {
         val (half, placed) = scaled(raw)
         val r = convert(rows + placed, me, null, half, widget, guess = false, resolve = resolve) ?: return null
         // Raster und Dock-Breite stehen im Export; sonst gilt, was convert aus den Plätzen schließt
-        val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols } ?: r.cols
-        val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows } ?: r.rows
+        val cols = o.optInt("columns", 0).takeIf { it in 3..8 && it >= r.cols }
+        val rowsN = o.optInt("rows", 0).takeIf { it in 3..10 && it >= r.rows }
         val dockSlots = o.optInt("dockColumns", 0).takeIf { it in 3..7 && it >= r.dockSlots } ?: r.dockSlots
-        r.copy(cols = cols, rows = rowsN, dockSlots = dockSlots, skipped = r.skipped + skipped)
+        r.copy(cols = cols ?: r.cols, rows = rowsN ?: r.rows, dockSlots = dockSlots, skipped = r.skipped + skipped, namesCols = cols != null, namesRows = rowsN != null)
     }.getOrNull()
 
     /** Plätze aus Kommazahlen [x, y, w, h]: steht irgendwo eine halbe Zelle (1.5), zählt alles in halben Zellen. */
@@ -296,7 +303,7 @@ object LauncherImport {
                     while (out.size() <= MAX_JSON) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
                     if (out.size() > MAX_JSON) null else out.toByteArray().decodeToString().removePrefix("\uFEFF")
                 } ?: return null
-                return fromHomeJson(text, Apps.serial(Apps.myUser), widgetThere(), installed())
+                return fromHomeJson(text, Apps.serial(Apps.myUser), widgetThere(), installed())?.keeping(Store.settings.value)
             } else if (String(head, Charsets.ISO_8859_1).startsWith("SQLite format 3")) {
                 val f = File(work, "db0.db")
                 if (ctx.contentResolver.openInputStream(uri)?.use { copy(it, f) } == true) dbs += "launcher.db" to f
@@ -394,7 +401,7 @@ object LauncherImport {
                     ) to doubleArrayOf(num(iX, 0.0), num(iY, 0.0), num(iW, 1.0), num(iH, 1.0)))
                 }
             }.let(::scaled)
-            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, widgetThere(), resolve = installed())
+            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, widgetThere(), resolve = installed())?.keeping(Store.settings.value)
         }
     }
 }

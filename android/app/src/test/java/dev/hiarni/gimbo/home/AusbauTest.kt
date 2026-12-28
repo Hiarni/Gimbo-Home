@@ -745,7 +745,8 @@ class AusbauTest {
     @Test fun speicherWidgetsMarken() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Icons.kt").substringAfter("fun forget(pkg: String)").substringBefore("\n    }\n").contains("pack:\$pkg:"))
-        assertTrue(src("Store.kt").substringAfter("fun init(ctx: Context)").substringBefore("\n    }\n").contains("Layout.fit("))
+        assertTrue(src("Store.kt").substringAfter("fun init(ctx: Context)").substringBefore("\n    }\n").contains("loadState(dir, ::autoBackups)"))
+        assertTrue(src("Store.kt").substringAfter("internal fun layoutFrom(").substringBefore("\n    }\n").contains("Layout.fit("))
         for (f in listOf("Views.kt", "Overlays.kt")) assertFalse("$f fragt bei jedem Neuzeichnen", Regex("""^    val info = Widgets\.info\(""", RegexOption.MULTILINE).containsMatchIn(src(f)))
         assertTrue(src("Badges.kt").contains("requestUnbind()"))
     }
@@ -2311,7 +2312,7 @@ class AusbauTest {
         assertFalse(st.contains("if (got != null && Store.settings.value.protectHidden) unlockImport()"))
         assertTrue(st.contains("if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) { if (front()) unlockImport()"))
         assertTrue(st.contains("if (!turning()) scope.launch {"))
-        assertTrue(st.contains("Store.restore(data, onboarded = Store.settings.value.onboarded)"))
+        assertTrue(st.contains("Spaces.others().map(Apps::serial)), onboarded = Store.settings.value.onboarded)"))
     }
 
     /** Updater: fragt vor jedem Installieren neu, nennt den Grund einer Ablehnung, ignoriert alte Aufrufe aus „Letzte Apps“. */

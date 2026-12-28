@@ -32,7 +32,7 @@ object Action {
     const val SHORTCUT = "sc:"
     fun shortcut(pkg: String, id: String, serial: Long) = "$SHORTCUT$serial/$pkg/$id"
     fun parseShortcut(a: String): Triple<String, String, Long>? {
-        if (!a.startsWith(SHORTCUT) || a.length >= 600) return null
+        if (!a.startsWith(SHORTCUT) || a.length >= 1000) return null // ID bis 512 und Paket bis 256 Zeichen
         val p = a.removePrefix(SHORTCUT).split('/', limit = 3)
         val serial = p.getOrNull(0)?.toLongOrNull() ?: return null
         return if (p.size == 3 && p[1].isNotEmpty() && p[2].isNotEmpty()) Triple(p[1], p[2], serial) else null
@@ -93,6 +93,43 @@ fun Settings.rekeyed(from: Set<String>, to: String, borrowed: Boolean = false): 
         swipeUp = act(swipeUp), swipeDown = act(swipeDown), twoUp = act(twoUp), twoDown = act(twoDown), doubleTap = act(doubleTap),
         pinch = act(pinch), spread = act(spread), homePress = act(homePress),
         searchButtons = searchButtons.map(::act).distinct(), drawerSearchButtons = drawerSearchButtons.map(::act).distinct(), buttonIcons = buttons)
+}
+
+/**
+ * Profilnummern einer Sicherung, die es hier nicht gibt, den hiesigen zuordnen (neues Handy, zweiter Android-Benutzer). [used]: Nummer und wie oft
+ * sie vorkommt, [others]: weitere Profile dieses Geräts. Nur, wo es eindeutig ist; alles andere bleibt stehen.
+ */
+internal fun userMap(used: Map<Long, Int>, me: Long, others: Collection<Long>): Map<Long, Long> {
+    val gone = used.filterKeys { it != me && it !in others }.toMutableMap()
+    val out = HashMap<Long, Long>()
+    // Eigenes Profil: beim Hauptbenutzer 0, sonst die häufigste Nummer
+    if (me !in used) (if (0L in gone) 0L else gone.maxByOrNull { it.value }?.key)?.let { out[it] = me; gone.remove(it) }
+    val free = others.filter { it != me && it !in used }
+    if (gone.size == 1 && free.size == 1) out[gone.keys.single()] = free.single()
+    return out
+}
+
+/** Schlüssel „Paket/Klasse#Profil“ oder Aktion auf ein anderes Profil umschreiben; Gruppen („group:…“) haben keines. */
+internal fun movedUser(v: String, m: Map<Long, Long>): String {
+    if (v.startsWith("group:")) return v
+    Action.parseShortcut(v)?.let { (pkg, id, u) -> return m[u]?.let { Action.shortcut(pkg, id, it) } ?: v }
+    val to = m[v.substringAfterLast('#', "").toLongOrNull() ?: return v] ?: return v
+    return v.substringBeforeLast('#') + "#" + to
+}
+
+/** Geladene Sicherung auf die Profile dieses Geräts umschreiben, siehe [userMap]. */
+internal fun adoptUsers(data: Pair<Settings, List<Item>>, me: Long, others: Collection<Long>): Pair<Settings, List<Item>> {
+    val (s, items) = data
+    val own = { i: Item -> (i.kind == Kind.APP || i.kind == Kind.SHORTCUT || i.kind == Kind.WIDGET) && !i.isSearchBar }
+    val seen = items.filter(own).map { it.user } + s.appKeys().filterNot { it.startsWith("group:") }.mapNotNull { it.substringAfterLast('#', "").toLongOrNull() } + pinTargets(s, items).keys.map { it.second }
+    val m = userMap(seen.groupingBy { it }.eachCount(), me, others)
+    if (m.isEmpty()) return data
+    fun a(v: String) = movedUser(v, m)
+    return s.copy(names = s.names.mapKeys { a(it.key) }, icons = s.icons.mapKeys { a(it.key) }, hidden = s.hidden.map(::a).toSet(), drawerOrder = s.drawerOrder.map(::a),
+        groups = s.groups.map { (n, k) -> n to k.map(::a).toSet() }, swipeUp = a(s.swipeUp), swipeDown = a(s.swipeDown), twoUp = a(s.twoUp), twoDown = a(s.twoDown),
+        doubleTap = a(s.doubleTap), pinch = a(s.pinch), spread = a(s.spread), homePress = a(s.homePress), searchButtons = s.searchButtons.map(::a),
+        drawerSearchButtons = s.drawerSearchButtons.map(::a), buttonIcons = s.buttonIcons.mapKeys { a(it.key) }) to
+        items.map { i -> i.copy(user = if (own(i)) m[i.user] ?: i.user else i.user, swipe = i.swipe?.let(::a), swipeDown = i.swipeDown?.let(::a)) }
 }
 
 data class Settings(
