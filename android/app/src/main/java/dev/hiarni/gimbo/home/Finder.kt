@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -491,17 +492,18 @@ fun highlight(label: String, query: String): androidx.compose.ui.text.AnnotatedS
 /** Seiten der eigenen Einstellungen, über Titel und Stichwörter. */
 object OwnSettingsSearch {
     private val WORDS = listOf(
-        "home" to "startbildschirm raster grid spalten reihen namen beschriftung labels schrift font suchleiste search bar sperren lock widget widgets stapel stack",
+        "home" to "startbildschirm raster grid spalten reihen namen beschriftung labels schrift font sperren lock widget widgets stapel stack",
         "pages" to "seiten pages endlos loop übergang transition",
         "wallpaper" to "hintergrund wallpaper abdunkeln dim",
         "dock" to "dock leiste bar",
-        "drawer" to "app-übersicht schublade drawer suche search sortieren sort",
+        "drawer" to "app-übersicht schublade drawer sortieren sort",
+        "search" to "suche suchen search suchleiste suchfeld search bar rechner calculator kontakte contacts dateien files websuche web",
         "icons" to "symbole icons symbolpaket icon pack form shape größe size",
         "folders" to "ordner folder vorschau preview fenster",
         "groups" to "gruppen groups tabs kategorien categories",
         "gestures" to "gesten gestures wischen swipe doppelt tippen double tap finger",
         "badges" to "benachrichtigungsmarken marken punkte dots badges zahl",
-        "look" to "darstellung erscheinungsbild thema theme dunkel dark hell light",
+        "look" to "darstellung aussehen erscheinungsbild thema theme dunkel dark hell light",
         "hidden" to "ausgeblendete apps verstecken hide hidden",
         "access" to "berechtigungen permissions akku battery standard default",
         "backup" to "sicherung backup wiederherstellen restore importieren import exportieren export",
@@ -519,15 +521,23 @@ object OwnSettingsSearch {
 
 /** Rechenergebnis über den Apps; antippen kopiert es. */
 @Composable
-fun CalcRow(query: String, text: Color) {
+fun CalcRow(query: String) {
     val r = remember(query) { Calc.eval(query) } ?: return
     val ctx = LocalContext.current
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant).clickable { copy(ctx, r.second) }.padding(horizontal = 18.dp, vertical = 12.dp),
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(shape).background(c.surface).border(1.dp, c.outlineVariant, shape)
+            .clickable(onClickLabel = t("Kopieren", "Copy")) { copy(ctx, r.second) }.padding(start = 20.dp, end = 18.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(r.first + " =", color = text.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(r.second, color = text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text(r.first, color = c.onSurfaceVariant, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Lange Zahlen kleiner und notfalls zweizeilig: ein abgeschnittenes Ergebnis wäre falsch
+            val size = when { r.second.length <= 11 -> 34; r.second.length <= 17 -> 26; else -> 20 }
+            Text(r.second, color = c.onSurface, fontSize = size.sp, lineHeight = (size * 1.2f).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Ic.Copy, null, tint = Accent, modifier = Modifier.padding(start = 14.dp).size(20.dp))
     }
 }
 

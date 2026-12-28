@@ -89,8 +89,10 @@ fun GimboDialog(
 ) {
     val low = isLow()
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
-        DialogCard(title, text, confirmButton, dismissButton, Modifier.windowInsetsPadding(WindowInsets.safeBars)
-            .padding(horizontal = 20.dp, vertical = if (low) 12.dp else 32.dp), scroll)
+        androidx.compose.runtime.CompositionLocalProvider(LocalOnLight provides lightGround(MaterialTheme.colorScheme.surface)) {
+            DialogCard(title, text, confirmButton, dismissButton, Modifier.windowInsetsPadding(WindowInsets.safeBars)
+                .padding(horizontal = 20.dp, vertical = if (low) 12.dp else 32.dp), scroll)
+        }
     }
 }
 
@@ -118,9 +120,9 @@ fun DialogCard(
                 ProvideTextStyle(TextStyle(fontSize = 15.sp, lineHeight = 21.sp)) { text() }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        // Passen die Knöpfe nicht nebeneinander (große Schrift), kommen sie untereinander statt Buchstabe für Buchstabe umzubrechen
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
             dismissButton?.invoke()
-            Spacer(Modifier.width(4.dp))
             confirmButton()
         }
     }
@@ -159,8 +161,7 @@ fun SheetCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
         modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Round).background(c.surface).border(1.dp, c.outlineVariant, Round)
             // Querformat, große Schrift: die Knöpfe unten bleiben erreichbar
             .verticalScroll(rememberScrollState()).padding(20.dp),
-        content = content,
-    )
+    ) { androidx.compose.runtime.CompositionLocalProvider(LocalOnLight provides lightGround(c.surface)) { content() } }
 }
 
 /** Kurzer Hinweis unten im Gimbo-Stil; ist keine Gimbo-Seite sichtbar, ein normaler Toast. */

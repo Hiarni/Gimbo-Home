@@ -960,7 +960,7 @@ class AusbauTest {
     /** Geschützte Liste: kein Vorschaubild in „Letzte Apps“, gesperrt nie gezeichnet, Liste baut nur sichtbare Zeilen; Such-Schalter ehrlich. */
     @Test fun geschuetzteListeSicher() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
-        assertTrue(src.contains("if (page == \"hidden\") { if (!hiddenLocked()) HiddenPage(side) }"))
+        assertTrue(src.contains("if (page == \"hidden\") { if (!hiddenLocked()) HiddenPage(side, tick) }"))
         assertTrue(src.contains("SecureWhileHiddenShown(s.protectHidden)"))
         assertTrue(src.substringAfter("private fun HiddenPage(").substringBefore("private fun HiddenSort").contains("itemsIndexed(apps, key"))
         assertTrue(src.contains("s.searchHidden && !s.protectHidden) { v -> if (!s.protectHidden)"))
@@ -1322,7 +1322,7 @@ class AusbauTest {
         assertTrue(st.contains("if (foreign != null && Store.settings.value.protectHidden && !Guard.unlocked) { if (front()) unlockImport()"))
         assertTrue(st.contains("if (!Store.settings.value.protectHidden || Guard.unlocked) foreign?.let { r ->"))
         assertTrue(st.contains("a.key in apps && !(s.protectHidden && a.key in s.hidden)"))
-        assertTrue(st.contains("Store.settings.value.protectHidden) \"drawer\" else it"))
+        assertTrue(st.contains("Store.settings.value.protectHidden) \"main\" else it"))
     }
 
     /** Verknüpfungsliste: beim Sperren sofort leer bis zum Neuladen, zu lange IDs nicht wählbar. */
@@ -1580,7 +1580,7 @@ class AusbauTest {
         assertTrue(d.contains("folderOuter(s, full, sheet, inCols > 4)"))
         assertTrue(d.contains("Modifier.folderPlace(s, groupAt, 0f)"))
         assertTrue(d.contains("val inCols = folderColumns(sorted.size, s, full)"))
-        assertTrue(d.contains("if (s.drawerLabels) Text(name, color = text, fontSize = 12.sp"))
+        assertTrue(d.contains("if (s.drawerLabels) NameScale(cell, 100) { Text(name, color = text, fontSize = 12.sp"))
         assertTrue(d.contains("s.badgeDrawer && s.badgeFolders") && d.contains("if (!on) 0 else apps.map { Badges.key(it.pkg, it.serial) }"))
         assertTrue(d.contains("val base = if (grid > 0f) grid * 100f / s.iconScale else spec.dp.value"))
         assertFalse(d.contains("FolderIcon(folder, kids, spec, 0)"))
@@ -1601,7 +1601,7 @@ class AusbauTest {
         assertEquals("gimbo:pastel", areaStyle(inF, all, s.copy(folderIcons = "gimbo:pastel")))
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         assertTrue(src("Home.kt").contains("LocalIconStyle provides areaStyle(d.item, items, s)"))
-        assertTrue(src("Editing.kt").contains("Icons.previewWith(IconStyle.resolve(area, s.iconPack)"))
+        assertTrue(src("Editing.kt").contains("Icons.previewWith(IconStyle.onLight(IconStyle.resolve(area, s.iconPack), light)"))
     }
 
     /** Audit 1632c05, 6+11: Widgets neu bei Schrift und Bildschirmgröße, Startbildschirm neu bei anderer Sprache. */
@@ -1939,7 +1939,7 @@ class AusbauTest {
         assertEquals(0.5f, wallX(1f, 3, loop = false), 0f)
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Home.kt").readText()
         assertTrue(src.contains("val rowH = spec.dp + if (s.dockLabels) (reserve + 12f).dp else 18.dp"))
-        assertTrue(src.contains("density.density, g.grid.width / density.density, density.fontScale)"))
+        assertTrue(src.contains("labelFontScale(g.cellW * g.unit / density.density, s.labelSize, density.fontScale), iconCap(minOf(g.width, g.height) / density.density))"))
     }
 
     @Test fun sucheFaltetSchriften() {
@@ -2144,13 +2144,14 @@ class AusbauTest {
         // Spalten der Übersicht begrenzen die Symbole nur im Raster-Stil
         assertTrue(h.contains("val drawer = if (s.drawerStyle == \"list\") Float.MAX_VALUE else widthDp / s.drawerCols * 0.64f"))
         // Kein Platz für Namen unter dem kleinsten Symbol: Namen weg statt Überlappen
-        assertTrue(h.contains("val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, density.fontScale)) * 0.82f >= 28f"))
+        assertTrue(h.contains("val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, nameScale)) * 0.82f >= 28f"))
         // Dock-Linie ohne versteckte Deckkraft
         assertFalse(h.contains("Color.White.copy(alpha = 0.25f + 0.5f * a)"))
         val st = src("SettingsActivity.kt")
         assertTrue(st.contains("maxOf(w * s.folderWidth / 100f, 240 * k)"))
         assertTrue(st.contains("if (dockStyled) Choice(t(\"Symbolstil im Dock\""))
-        assertTrue(st.contains("modifier = Modifier.padding(start = 12.dp).widthIn(max = 180.dp))"))
+        // Ein langer Wert drückt den Titel nicht mehr zusammen, er rückt darunter
+        assertTrue(st.contains("TitleValue("))
         assertTrue(src("Drawer.kt").contains("val names = s.drawerLabels || s.drawerStyle == \"list\""))
     }
 
@@ -2402,7 +2403,7 @@ class AusbauTest {
         assertEquals(21f, Glyphs.contrast(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), 0.01f)
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         assertTrue(src("IconStyle.kt").contains("""when (color) { "mint" -> 0.48f; "sand" -> 0.52f; "slate" -> 0.46f; else -> 0.66f }"""))
-        assertTrue(src("Icons.kt").contains("private const val RENDER = 5"))
+        assertTrue(src("Icons.kt").contains("private const val RENDER = 6"))
     }
 
     /** Hinweise über der Tastatur und für TalkBack hörbar; Auswahl, Suchfeld und Buchstabenleiste mit TalkBack. */

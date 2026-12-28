@@ -176,7 +176,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
             item?.isSearchBar == true -> {
                 if (!s.lockLayout) add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
                 add(Entry(Ic.Settings, t("Suchleiste anpassen", "Customize search bar")) {
-                    close(); Actions.open(ctx, SettingsActivity.page(ctx, "home"))
+                    close(); Actions.open(ctx, SettingsActivity.page(ctx, "search"))
                 })
                 if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
@@ -331,7 +331,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     Text(t("Symbolstil", "Icon style"), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp))
                     // Wischbar, damit bei großer Schrift kein Chip abgeschnitten wird
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                        for ((k, label) in listOf("" to t("Original", "Original"), IconStyle.MONO to t("Einfarbig", "Mono"), IconStyle.PASTEL to t("Pastell", "Pastel"), IconStyle.GRAY to t("Schwarz-Weiß", "Black & white"))) {
+                        for ((k, label) in listOf("" to t("Original", "Original"), IconStyle.DUSK to t("Abendlicht", "Dusk"), IconStyle.FLOAT to t("Schwebend", "Floating"), IconStyle.MONO to t("Einfarbig", "Mono"), IconStyle.PASTEL to t("Pastell", "Pastel"), IconStyle.GRAY to t("Schwarz-Weiß", "Black & white"))) {
                             val on = s.iconPack == k
                             Text(label, color = if (on) c.onPrimaryContainer else c.onSurface, fontSize = 13.sp, maxLines = 1,
                                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primaryContainer else c.surfaceVariant)
@@ -381,7 +381,7 @@ fun FolderView(state: HomeState, scope: CoroutineScope) {
     // Der offene Ordner liegt nicht im Dock-Baum: ein Ordner aus dem Dock übernimmt dessen Stil hier selbst
     val s = Store.settings.value
     val inDock = Store.items.value.firstOrNull { it.id == state.folder }?.inDock == true
-    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { if (inDock) s.dockIcons else "" }) { FolderViewBody(state, scope) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { if (inDock) s.dockIcons else "" }, LocalOnLight provides lightGround(folderColors(s).first)) { FolderViewBody(state, scope) }
 }
 
 /** Fläche (mit eingestellter Deckkraft) und Schrift des offenen Ordners; gilt auch für Gruppen der App-Übersicht. */

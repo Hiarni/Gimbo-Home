@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -296,8 +297,12 @@ fun HomeScreen(state: HomeState) {
     }
 
     val apps = Apps.list.value
+    val min = with(LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.let { minOf(it.width, it.height) }.toDp().value }
     LaunchedEffect(apps.isNotEmpty(), s.seeded) {
         if (apps.isEmpty() || s.seeded) return@LaunchedEffect
+        // Tablet beim ersten Start: mehr Spalten und Dock-Plätze, dafür eine Reihe weniger; später nie von selbst ändern.
+        // Aufgeklappte Falt-Handys (innen um 700 dp) nicht: außen wären sieben Spalten zu eng
+        if (min >= 720f && s.cols == 5 && s.rows == 6) Store.update { it.copy(cols = 7, rows = 5, dockSlots = 6) }
         val seed = withContext(Dispatchers.Default) { seedPicks(ctx, apps) }
         Store.edit { seedLayout(seed, it, Store.settings.value) }
         Store.update { it.copy(seeded = true) }
@@ -374,11 +379,13 @@ fun HomeScreen(state: HomeState) {
         // Handy quer: das Dock wandert an die Seite, sonst bliebe dem Raster kaum Höhe
         val side = s.dock && maxWidth > maxHeight && maxHeight < 480.dp
         state.geo.dockSide = side
+        val big = iconCap(minOf(maxWidth, maxHeight).value)
         WallpaperShade(s)
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             // Mittig richtet der Rahmen um die Leiste aus (ResizeGuard), die Leiste selbst nimmt nur ihre Breite
-            val barPad = Modifier.fillMaxWidth(s.searchWidth / 100f)
+            // Auf Tablets nicht über die ganze Breite: der eingestellte Anteil gilt von höchstens [PageWidth]
+            val barPad = Modifier.widthIn(max = PageWidth).fillMaxWidth(s.searchWidth / 100f)
             val center = Modifier.align(Alignment.CenterHorizontally)
             if (s.searchBar == "top") ResizeGuard(state, center) { SearchBar(state, scope, barPad.padding(start = 16.dp, end = 16.dp, top = 8.dp)) }
             BoxWithConstraints(
@@ -388,14 +395,15 @@ fun HomeScreen(state: HomeState) {
                 val cellW = maxWidth / s.grid.cols
                 val cellH = maxHeight / s.grid.rows
                 // Passt unter das kleinste Symbol kein Name (Handy quer mit vielen Reihen): Namen weglassen, statt sie über die Reihe darunter zu legen
-                val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, density.fontScale)) * 0.82f >= 28f
+                val nameScale = labelFontScale(cellW.value * s.unit, s.labelSize, density.fontScale)
+                val labels = s.labels && (cellH.value * s.unit - labelReserve(s.labelSize, nameScale)) * 0.82f >= 28f
                 state.geo.labels = labels
                 state.geo.cellW = with(density) { cellW.toPx() }
                 state.geo.cellH = with(density) { cellH.toPx() }
                 state.geo.unit = s.unit
                 // Symbolgröße nach der sichtbaren Zelle (im Halbraster zwei Rasterzellen)
-                val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols, s.drawerStyle, s.labelSize, density.fontScale) {
-                    iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value, density.fontScale)
+                val spec = remember(cellW, cellH, s.unit, s.iconScale, labels, s.drawerCols, s.drawerStyle, s.labelSize, nameScale, big) {
+                    iconSpec(cellW.value * s.unit, cellH.value * s.unit, labels, s, density.density, maxWidth.value, nameScale, big)
                 }
                 SideEffect { state.gridIcon = spec.dp.value }
                 // Alle Seiten bleiben aufgebaut (wie Launcher3): Widgets weiter Seiten bleiben aktuell und die Seitenübersicht hat ihr Bild.
@@ -463,8 +471,11 @@ fun HomeScreen(state: HomeState) {
     }
 }
 
-private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float, fontScale: Float = 1f): IconSpec {
-    val home = minOf(cellWdp * 0.64f, (cellHdp - if (labels) labelReserve(s.labelSize, fontScale) else 0f) * 0.82f, 64f)
+/** Größtes Symbol (dp) bei 100 %: auf Handys 64, auf Tablets mit der kürzeren Seite [minDp] mehr, sonst wirkten sie dort verloren. */
+internal fun iconCap(minDp: Float): Float = if (minDp < 600f) 64f else (minDp * 0.105f).coerceIn(64f, 88f)
+
+private fun iconSpec(cellWdp: Float, cellHdp: Float, labels: Boolean, s: Settings, density: Float, widthDp: Float, fontScale: Float = 1f, cap: Float = 64f): IconSpec {
+    val home = minOf(cellWdp * 0.64f, (cellHdp - if (labels) labelReserve(s.labelSize, fontScale) else 0f) * 0.82f, cap)
     // Gleich groß wie in der Übersicht, deren Spalten sie begrenzen; die Liste hat eine feste Größe, dort zählen die Spalten nicht
     val drawer = if (s.drawerStyle == "list") Float.MAX_VALUE else widthDp / s.drawerCols * 0.64f
     val dp = (minOf(home, drawer) * s.iconScale / 100f).coerceIn(28f, 96f)
@@ -581,13 +592,26 @@ private fun Cell(
             label = if (labels) null else itemLabel(item),
         ),
         badges = !item.inDock || s.badgeDock,
+        cell = w.value,
     )
 }
 
 /** Dock: eine Reihe fester Plätze in einem der Designs (Glas, Fläche, schwebend, Leiste, Linie, ohne). */
 @Composable
 private fun Dock(state: HomeState, items: List<Item>, scope: CoroutineScope, pager: androidx.compose.foundation.pager.PagerState, side: Boolean) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.dockIcons) { DockBody(state, items, scope, pager, side) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides Store.settings.value.dockIcons, LocalOnLight provides lightGround(dockGround(Store.settings.value, isDark()))) {
+        DockBody(state, items, scope, pager, side)
+    }
+
+/** Deckende Fläche des Docks („Fläche“, „Schwebend“); bei den durchscheinenden Stilen zählt das Hintergrundbild. */
+internal fun dockGround(s: Settings, dark: Boolean): Color {
+    val a = s.dockAlpha / 100f
+    return when (s.dockStyle) {
+        "solid" -> (if (dark) Color(0xFF151B30) else Color.White).copy(alpha = 0.35f + 0.65f * a)
+        "float" -> (if (dark) Color(0xFF1C2340) else Color.White).copy(alpha = 0.5f + 0.5f * a)
+        else -> Color.Transparent
+    }
+}
 
 @Composable
 private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope, pager: androidx.compose.foundation.pager.PagerState, side: Boolean) {
@@ -602,21 +626,27 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
         "float" -> if (side) Modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 22.dp) else Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)
         else -> if (side) Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 10.dp) else Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
     }
-    BoxWithConstraints(outer) {
+    val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    // Auf Tablets nur wenig größer als die Symbole im Raster (quer sind dessen Zeilen niedrig)
+    val cap = iconCap(minOf(win.width, win.height) / density.density).let { if (it > 64f && state.gridIcon > 0f) minOf(it, state.gridIcon * 115f / s.iconScale).coerceAtLeast(48f) else it }
+    BoxWithConstraints(outer, contentAlignment = Alignment.TopCenter) {
+        // Auf Tablets nur so breit, wie die Plätze brauchen, und mittig; sonst lägen sie weit auseinander
+        val dockW = if (side) maxWidth else minOf(maxWidth, (cap * 1.9f * s.dockSlots).dp.coerceAtLeast(480.dp))
         // Ein Platz: hochkant so breit wie eine Spalte, an der Seite so hoch wie eine Zeile
-        val slot = if (side) maxHeight / s.dockSlots else maxWidth / s.dockSlots
+        val slot = if (side) maxHeight / s.dockSlots else dockW / s.dockSlots
+        val nameScale = labelFontScale(if (side) 76f else slot.value, s.labelSize, density.fontScale)
         val rows = s.dockRows
         val grid = state.gridIcon
         // Platz für Namen wie im Raster (wächst mit Namensgröße und Systemschrift), sonst würden sie im Dock abgeschnitten
-        val reserve = if (s.dockLabels) labelReserve(s.labelSize, density.fontScale) else 0f
-        val spec = remember(slot, side, grid, s.dockIconScale, s.drawerCols, s.drawerStyle, s.iconScale, s.dockLabels, reserve) {
+        val reserve = if (s.dockLabels) labelReserve(s.labelSize, nameScale) else 0f
+        val spec = remember(slot, side, grid, cap, s.dockIconScale, s.drawerCols, s.drawerStyle, s.iconScale, s.dockLabels, reserve) {
             if (side) {
                 // So groß wie die Symbole im Raster, aber nie größer als der Platz
                 val base = if (grid > 0f) grid * 100f / s.iconScale else minOf(slot.value * 0.64f, 56f)
-                val cap = (slot.value - reserve) * 0.82f
-                val dp = (base * s.dockIconScale / 100f).coerceAtMost(cap).coerceIn(24f, 96f)
+                val room = (slot.value - reserve) * 0.82f
+                val dp = (base * s.dockIconScale / 100f).coerceAtMost(room).coerceIn(24f, 96f)
                 IconSpec(dp.dp, (dp * density.density).roundToInt())
-            } else iconSpec(slot.value, 80f, false, s.copy(iconScale = s.dockIconScale), density.density, maxWidth.value)
+            } else iconSpec(slot.value, cap / 0.8f, false, s.copy(iconScale = s.dockIconScale), density.density, maxWidth.value, cap = cap)
         }
         val rowH = spec.dp + if (s.dockLabels) (reserve + 12f).dp else 18.dp
         // An der Seite: Breite einer Spalte (mit Namen breit genug für eine kurze Beschriftung)
@@ -625,8 +655,8 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
         val shape = when (style) { "bar" -> RoundedCornerShape(0.dp); "float" -> RoundedCornerShape(32.dp); else -> RoundedCornerShape(28.dp) }
         val bg = when (style) {
             "glass" -> Modifier.clip(shape).background(Color.White.copy(alpha = 0.4f * a))
-            "solid" -> Modifier.clip(shape).background((if (dark) Color(0xFF151B30) else Color.White).copy(alpha = 0.35f + 0.65f * a))
-            "float" -> Modifier.shadow(10.dp, shape).clip(shape).background((if (dark) Color(0xFF1C2340) else Color.White).copy(alpha = 0.5f + 0.5f * a))
+            "solid" -> Modifier.clip(shape).background(dockGround(s, dark))
+            "float" -> Modifier.shadow(10.dp, shape).clip(shape).background(dockGround(s, dark))
             "bar" -> Modifier.background(Color.Black.copy(alpha = 0.6f * a))
             "line" -> Modifier.drawBehind {
                 // Feste Helligkeit: die Deckkraft ist bei „Linie“ ausgeblendet, sie darf hier nicht unsichtbar mitwirken
@@ -690,7 +720,10 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
                 }
             }
         } else Column {
-            Box(Modifier.fillMaxWidth().height(h).then(bg).onGloballyPositioned { state.geo.dock = it.boundsInRoot() }) {
+            // „Leiste“ und „Linie“ reichen von Rand zu Rand, ihre Plätze stehen trotzdem mittig
+            val wide = style == "bar" || style == "line"
+            Box(Modifier.width(if (wide) this@BoxWithConstraints.maxWidth else dockW).height(h).then(bg), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(dockW).fillMaxHeight().onGloballyPositioned { state.geo.dock = it.boundsInRoot() }) {
                 HorizontalPager(pager, userScrollEnabled = dockPages > 1, beyondViewportPageCount = dockPages - 1, modifier = Modifier.fillMaxSize()) { pg ->
                     Column(Modifier.fillMaxSize().padding(vertical = 3.dp)) {
                         for (r in 0 until rows) Row(Modifier.fillMaxWidth().height(rowH), verticalAlignment = Alignment.CenterVertically) {
@@ -703,7 +736,8 @@ private fun DockBody(state: HomeState, items: List<Item>, scope: CoroutineScope,
                     }
                 }
             }
-            if (dockPages > 1) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
+            }
+            if (dockPages > 1) Row(Modifier.width(dockW).padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
                 repeat(dockPages) { i ->
                     Box(Modifier.padding(horizontal = 3.dp).size(5.dp).clip(CircleShape)
                         .background(Color.White.copy(alpha = if (i == pager.currentPage) 0.9f else 0.4f)))
@@ -1096,7 +1130,8 @@ private fun Ghost(state: HomeState, items: List<Item>) {
                 // Behält beim Ziehen seine Größe aus Dock oder Ordner und passt sich erst beim Ablegen an
                 val spec = d.icon ?: remember(d.size, s.iconScale) {
                     val g = state.geo
-                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, g.labels, s, density.density, g.grid.width / density.density, density.fontScale)
+                    iconSpec(g.cellW * g.unit / density.density, g.cellH * g.unit / density.density, g.labels, s, density.density, g.grid.width / density.density,
+                        labelFontScale(g.cellW * g.unit / density.density, s.labelSize, density.fontScale), iconCap(minOf(g.width, g.height) / density.density))
                 }
                 // Stil und Marken wie an der Stelle, von der es kommt (Dock, Ordner): sonst wechselt das Symbol beim Ziehen sein Aussehen
                 androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides areaStyle(d.item, items, s)) {
@@ -1275,6 +1310,19 @@ internal fun wallX(pos: Float, n: Int, loop: Boolean = true): Float = when {
     pos > n - 1 -> (n - pos).coerceIn(0f, 1f)
     pos < 0f -> (-pos).coerceIn(0f, 1f)
     else -> pos / (n - 1)
+}
+
+/** Systemschrift, mit der Namen unter Symbolen gezeichnet werden: große Schrift wächst nur so weit, dass in [cellWdp] noch rund acht Zeichen passen. */
+internal fun labelFontScale(cellWdp: Float, labelSize: Int, fontScale: Float): Float =
+    if (fontScale <= 1f) fontScale else fontScale.coerceAtMost(maxOf(1f, cellWdp * 0.24f / (12f * labelSize / 100f)))
+
+/** Zeichnet [content] mit [labelFontScale] statt der vollen Systemschrift. */
+@Composable
+internal fun NameScale(cellWdp: Float, labelSize: Int, content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    val k = labelFontScale(cellWdp, labelSize, d.fontScale)
+    if (k == d.fontScale) content()
+    else androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(d.density, k), content = content)
 }
 
 /** Platz für den Namen unter einem Symbol (dp): wächst mit Namensgröße und Systemschrift, sonst würde der Name abgeschnitten. Mindestens wie bisher 22. */

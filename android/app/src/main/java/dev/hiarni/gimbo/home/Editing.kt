@@ -237,14 +237,15 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         // Vorschau im Stil des Bereichs (Dock, Ordner), wie das Symbol dort aussieht
                         val area = item?.let { areaStyle(it, Store.items.value, s) }.orEmpty()
                         androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides area) {
+                        val light = LocalOnLight.current
                         when {
                             group != null -> groupFolder(group, groupApps, icon).let { (f, kids) -> FolderIcon(f, kids, spec, 0) }
                             folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
                             icon != null -> IconImage(customIcon(icon, px), spec)
                             // Eben „Standard-Symbol“ gewählt, gespeichert ist aber ein eigenes: das Symbol ohne das eigene zeigen
                             app != null && s.icons[app.key] != null -> IconImage(androidx.compose.runtime.produceState<Icon?>(null, app.key) {
-                                value = Icons.previewWith(IconStyle.resolve(area, s.iconPack), app.pkg, app.cls, app.serial, px) }.value, spec)
-                            app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px, area.ifEmpty { null })) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
+                                value = Icons.previewWith(IconStyle.onLight(IconStyle.resolve(area, s.iconPack), light), app.pkg, app.cls, app.serial, px) }.value, spec)
+                            app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px, iconArea())) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
                             item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
                             item != null -> IconImage(shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px), spec)
                         }

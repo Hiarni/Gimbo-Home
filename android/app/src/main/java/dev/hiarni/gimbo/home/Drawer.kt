@@ -245,11 +245,19 @@ private const val WORK_TAB = "\u0000work"
 /** Vertrauliches Profil: eigener Reiter nur in der Darstellung „Seiten“, sonst steht es unter der Liste. */
 private const val SPACE_TAB = "\u0000space"
 
-/** Spalten der Übersicht: im Querformat mehr, damit die Kacheln so breit bleiben wie hochkant. */
+/** Spalten der Übersicht: im Querformat mehr, damit die Kacheln so breit bleiben wie hochkant; auf Tablets nach der Breite. */
 @Composable
 private fun drawerColumns(s: Settings): Int {
     val c = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
-    return if (c.width > c.height && c.height > 0) (s.drawerCols * c.width / c.height).coerceIn(s.drawerCols, 12) else s.drawerCols
+    val density = LocalDensity.current.density
+    return drawerColumns(s.drawerCols, c.width / density, c.height / density)
+}
+
+internal fun drawerColumns(cols: Int, wDp: Float, hDp: Float): Int {
+    val turned = if (wDp > hDp && hDp > 0f) wDp / hDp else 1f
+    // Eingestellt ist die Zahl für ein Handy: ein Tablet zeigt auf derselben Breite gleich viele
+    val large = if (minOf(wDp, hDp) >= 600f) wDp / 520f else 1f
+    return (cols * maxOf(turned, large)).toInt().coerceIn(cols, 12)
 }
 
 @Composable
@@ -388,20 +396,25 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         }
     }
 
-    HomeTheme(dark) {
+    HomeTheme(dark, onLight = !dark) {
         val text = MaterialTheme.colorScheme.onSurface
         val windowW = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
         val spec = remember(cols, s.drawerIconScale, windowW, state.geo.cellW, density, s.drawerStyle) {
             val g = state.geo
-            val home = minOf(g.cellW * g.unit / density.density * 0.64f, 64f)
+            val home = minOf(g.cellW * g.unit / density.density * 0.64f, iconCap(minOf(g.width, g.height) / density.density))
             val drawer = windowW / density.density / cols * 0.64f
             val base = if (s.drawerStyle == "list") 40f else minOf(home, drawer)
             val dp = (base * s.drawerIconScale / 100f).coerceIn(24f, 96f)
             IconSpec(dp.dp, (dp * density.density).roundToInt())
         }
         val gap = when (s.drawerSpacing) { "compact" -> 4.dp; "wide" -> 18.dp; else -> 10.dp }
+        // Auf Tablets nicht breiter als eine Seite: Suchfeld, Listenzeilen und Treffer bleiben mittig lesbar
+        val inset = sidePad((windowW / density.density).dp, 0.dp)
+        val cellDp = windowW / density.density / cols
+        // Beim Suchen stehen die Apps in derselben Spalte wie die übrigen Treffer
+        val hitCols = (cols * (1f - 2 * inset.value * density.density / windowW.coerceAtLeast(1))).roundToInt().coerceAtLeast(3)
         val search = @Composable {
-            SearchField(state, if (spaceShown == null || namesSpace(state.query)) shown else shown + spaceApps, focus, text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }) { a ->
+            SearchField(state, if (spaceShown == null || namesSpace(state.query)) shown else shown + spaceApps, focus, text, Modifier.padding(horizontal = inset + 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }) { a ->
                 Apps.launch(ctx, a.pkg, a.cls, a.serial); state.closeDrawer(scope)
             }
         }
@@ -417,11 +430,11 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                 if (tabs.isNotEmpty() && !searching) TabRow(tabs, tab, text, s.drawerTabs) { tab = it }
                 Box(Modifier.weight(1f)) {
                     val letters = s.drawerLetters && !searching && shown.size > 30 && s.drawerStyle != "pages" && s.drawerSort == "az"
-                    val app = @Composable { a: AppInfo, list: Boolean -> DrawerApp(a, spec, s.drawerLabels, text, state, scope, haptic, list, gap) }
+                    val app = @Composable { a: AppInfo, list: Boolean -> DrawerApp(a, spec, s.drawerLabels, text, state, scope, haptic, list, gap, cellDp) }
                     when {
                         s.drawerStyle == "list" -> LazyColumn(
                             state = listState, modifier = Modifier.fillMaxSize().nestedScroll(nested),
-                            contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
+                            contentPadding = PaddingValues(start = inset + 8.dp, end = inset + if (letters) 26.dp else 8.dp, bottom = 16.dp),
                         ) {
                             if (showTop) {
                                 if (s.drawerHeaders) item { SectionTitle(topTitle, text) }
@@ -429,9 +442,9 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 else items(topRows.size, key = { "recent:$it" }) { TopRow(topRows[it], perRow, app) }
                                 item { if (s.drawerHeaders) SectionTitle(t("Alle Apps", "All apps"), text) else TopDivider(text) }
                             }
-                            if (calcWanted) item(key = "calc") { CalcRow(state.query, text) }
+                            if (calcWanted) item(key = "calc") { CalcRow(state.query) }
                             if (appsHead) item(key = "apps-head") { SearchHeader(t("Apps", "Apps"), text) }
-                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state) { b -> groupAt = b; openGroup = name } }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state, cellDp) { b -> groupAt = b; openGroup = name } }
                             items(shown, key = { it.key }) { app(it, true) }
                             if (spaceShown != null) {
                                 item(key = "space") { SpaceHeader(spaceShown, text) }
@@ -441,8 +454,8 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                         }
                         s.drawerStyle == "pages" && !searching && tab != SPACE_TAB -> androidx.compose.runtime.key(tab) { PagedApps(shown, s, state, scope, spec, app, gap) }
                         else -> LazyVerticalGrid(
-                            GridCells.Fixed(cols), state = grid,
-                            contentPadding = PaddingValues(start = 8.dp, end = if (letters) 26.dp else 8.dp, bottom = 16.dp),
+                            GridCells.Fixed(if (searching) hitCols else cols), state = grid,
+                            contentPadding = (if (searching) inset + 8.dp else 8.dp).let { PaddingValues(start = it, end = if (letters) 26.dp else it, bottom = 16.dp) },
                             modifier = Modifier.fillMaxSize().nestedScroll(nested),
                         ) {
                             if (showTop) {
@@ -451,9 +464,9 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 else items(topRows.size, key = { "recent:$it" }, span = { GridItemSpan(maxLineSpan) }) { TopRow(topRows[it], perRow, app) }
                                 item(span = { GridItemSpan(maxLineSpan) }) { if (s.drawerHeaders) SectionTitle(t("Alle Apps", "All apps"), text) else TopDivider(text) }
                             }
-                            if (calcWanted) item(key = "calc", span = { GridItemSpan(maxLineSpan) }) { CalcRow(state.query, text) }
+                            if (calcWanted) item(key = "calc", span = { GridItemSpan(maxLineSpan) }) { CalcRow(state.query) }
                             if (appsHead) item(key = "apps-head", span = { GridItemSpan(maxLineSpan) }) { SearchHeader(t("Apps", "Apps"), text) }
-                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state) { b -> groupAt = b; openGroup = name } }
+                            items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state, cellDp) { b -> groupAt = b; openGroup = name } }
                             items(shown, key = { it.key }) { app(it, false) }
                             if (spaceShown != null) {
                                 item(key = "space", span = { GridItemSpan(maxLineSpan) }) { SpaceHeader(spaceShown, text) }
@@ -485,7 +498,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                     // Spalten, Namen, Abstand und Symbolgröße wie beim Ordner des Startbildschirms
                     val inCols = folderColumns(sorted.size, s, full)
                     // Symbolstil wie in Ordnern des Startbildschirms
-                    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }, LocalOnLight provides lightGround(panel)) {
                     Column(
                         (if (full || sheet) Modifier else Modifier.folderPlace(s, groupAt, 0f)).folderOuter(s, full, sheet, inCols > 4).folderWindow(s, sh, panel, ink)
                             .pointerInput(name) {
@@ -526,7 +539,7 @@ fun groupFolder(name: String, apps: List<AppInfo>, icon: String?): Pair<Item, Li
 
 /** Ordner der App-Übersicht; lange drücken öffnet das Menü (Bearbeiten, Auflösen). */
 @Composable
-private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, state: HomeState, onOpen: (androidx.compose.ui.geometry.Rect?) -> Unit) {
+private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: Color, list: Boolean, gap: androidx.compose.ui.unit.Dp, state: HomeState, cell: Float, onOpen: (androidx.compose.ui.geometry.Rect?) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val s = Store.settings.value
     val icon = s.icons[groupKey(name)]
@@ -551,8 +564,8 @@ private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: C
     } else Column(Modifier.fillMaxWidth().padding(vertical = gap).clip(RoundedCornerShape(16.dp)).then(gestures), horizontalAlignment = Alignment.CenterHorizontally) {
         face()
         // Namen wie bei den Apps nur, wenn eingeschaltet (in der Liste stehen sie immer da)
-        if (s.drawerLabels) Text(name, color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1,
-            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
+        if (s.drawerLabels) NameScale(cell, 100) { Text(name, color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp)) }
     }
 }
 
@@ -759,7 +772,7 @@ private fun PagedApps(
         )
     }) {
         // Reihenhöhe wie ein Eintrag wirklich ist: Abstand oben und unten, Symbol, Name (6 dp + eine Zeile)
-        val rowH = gap * 2 + spec.dp + if (s.drawerLabels) 6.dp + with(LocalDensity.current) { 16.sp.toDp() } else 0.dp
+        val rowH = gap * 2 + spec.dp + if (s.drawerLabels) 6.dp + 16.dp * labelFontScale(maxWidth.value / drawerColumns(s), 100, LocalDensity.current.fontScale) else 0.dp
         val rows = ((maxHeight - 28.dp) / rowH).toInt().coerceAtLeast(2)
         val cols = drawerColumns(s)
         val perPage = rows * cols
@@ -787,7 +800,7 @@ private fun PagedApps(
 @Composable
 private fun DrawerApp(
     app: AppInfo, spec: IconSpec, labels: Boolean, text: Color, state: HomeState, scope: CoroutineScope,
-    haptic: androidx.compose.ui.hapticfeedback.HapticFeedback, list: Boolean = false, gap: androidx.compose.ui.unit.Dp = 10.dp,
+    haptic: androidx.compose.ui.hapticfeedback.HapticFeedback, list: Boolean = false, gap: androidx.compose.ui.unit.Dp = 10.dp, cell: Float = spec.dp.value * 1.4f,
 ) {
     val ctx = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -840,10 +853,10 @@ private fun DrawerApp(
         }
         // Neu installiert: kleiner Punkt vor dem Namen, bis die App einmal geöffnet wurde
         val fresh = s.drawerNew && Apps.recent(app) && Usage.openedBefore(app)
-        if (labels) Text(
+        if (labels) NameScale(cell, 100) { Text(
             androidx.compose.ui.text.AnnotatedString(if (fresh) "• " else "") + highlight(Apps.label(app), state.query), color = text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
-        )
+        ) }
     }
 }
 

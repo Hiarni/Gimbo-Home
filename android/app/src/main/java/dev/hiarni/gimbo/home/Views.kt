@@ -58,6 +58,20 @@ data class IconSpec(val dp: Dp, val px: Int)
 /** Eigener Symbolstil eines Bereichs (Dock, Ordner); leer = wie überall. */
 val LocalIconStyle = androidx.compose.runtime.staticCompositionLocalOf { "" }
 
+/** Liegen die Symbole hier auf hellem Grund? Auf dem Hintergrundbild nie (auch die Namen sind dort weiß). */
+val LocalOnLight = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Hell genug, dass „Schwebend“ kräftige Farben braucht. */
+fun lightGround(c: Color) = c.alpha >= 0.5f && c.luminance() > 0.5f
+
+/** Symbolstil dieses Bereichs für die Symbol-Lader; null = wie überall. */
+@Composable
+fun iconArea(): String? {
+    val area = LocalIconStyle.current
+    val style = IconStyle.resolve(area, Store.settings.value.iconPack)
+    return IconStyle.onLight(style, LocalOnLight.current).takeIf { it != style } ?: area.ifEmpty { null }
+}
+
 val LabelStyle = TextStyle(
     color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
     shadow = Shadow(Color(0xAA000000), Offset(0f, 1.5f), 4f),
@@ -77,7 +91,7 @@ fun appIcon(pkg: String, cls: String, serial: Long, px: Int): Icon? {
     val gen = Icons.generation.intValue
     // Nur der Stand dieses Pakets, nicht die ganze App-Liste: ein Update einer App startet nicht jeden Symbol-Lader neu
     val ver = Icons.version(pkg)
-    val area = LocalIconStyle.current.ifEmpty { null }
+    val area = iconArea()
     // Das alte Bild bleibt nur bei derselben App stehen (Stil, Update): rückt an diesen Platz eine andere, gehört es ihr nicht
     val icon by androidx.compose.runtime.key(pkg, cls, serial) { produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area)), px, gen, ver, area) {
         value = Icons.app(pkg, cls, serial, px, area) ?: value
@@ -92,7 +106,7 @@ fun shortcutIcon(pkg: String, id: String, serial: Long, px: Int): Icon? {
     val gen = Icons.generation.intValue
     val ver = Apps.shortcutsVersion.intValue
     val own = Icons.version(pkg)
-    val area = LocalIconStyle.current.ifEmpty { null }
+    val area = iconArea()
     val icon by androidx.compose.runtime.key(pkg, id, serial) { produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area)), px, gen, ver, own, area) {
         value = Icons.shortcut(pkg, id, serial, px, area) ?: value
     } }
@@ -265,8 +279,20 @@ fun ActionIcon(item: Item, spec: IconSpec) {
         IconStyle.GRAY -> IconStyle.bw(Store.settings.value.bwTone, isDark())
         else -> 0xF0FFFFFF.toInt() to 0xFF4A68C9.toInt()
     }
+    if (style == IconStyle.FLOAT || style == IconStyle.DUSK) { GimboAction(item, spec, style == IconStyle.DUSK); return }
     Box(Modifier.size(spec.dp).padding(spec.dp * 0.04f).clip(iconShape(spec.dp)).background(Color(bg)), contentAlignment = Alignment.Center) {
         Icon(Actions.icon(item.shortcut.orEmpty()), null, tint = Color(fg), modifier = Modifier.size(spec.dp * 0.5f))
+    }
+}
+
+/** Aktion in „Abendlicht“ (dunkle Kachel) oder „Schwebend“ (nur das Zeichen, größer). */
+@Composable
+private fun GimboAction(item: Item, spec: IconSpec, tile: Boolean) {
+    val tone = GimboIcons.TONES.getValue("violet")
+    val brush = remember { androidx.compose.ui.graphics.Brush.linearGradient(*GimboIcons.DUSK.mapIndexed { i, c -> GimboIcons.DUSK_AT[i] to Color(c) }.toTypedArray()) }
+    val shape = iconShape(spec.dp)
+    Box(if (tile) Modifier.size(spec.dp).clip(shape).background(brush).border(1.dp, Color.White.copy(alpha = 0.13f), shape) else Modifier.size(spec.dp), contentAlignment = Alignment.Center) {
+        Icon(Actions.icon(item.shortcut.orEmpty()), null, tint = if (tile) Color(0xFFF1F3FD) else Color(if (LocalOnLight.current) tone.mid else tone.light), modifier = Modifier.size(spec.dp * if (tile) 0.54f else 0.78f))
     }
 }
 
@@ -279,7 +305,8 @@ fun areaStyle(item: Item, items: List<Item>, s: Settings = Store.settings.value)
 
 /** Symbol mit Beschriftung für App, Verknüpfung, Aktion oder Ordner. */
 @Composable
-fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modifier: Modifier = Modifier, style: TextStyle? = null, badges: Boolean = true) {
+fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modifier: Modifier = Modifier, style: TextStyle? = null, badges: Boolean = true,
+    /** Breite für den Namen (dp), begrenzt große Systemschrift. */ cell: Float = spec.dp.value * 1.4f) {
     // Nur dieses Symbol beobachtet seine Zahl: eine geänderte Marke baut nicht alle Symbole aller Seiten neu auf
     val badge by remember(item, items, badges) { derivedStateOf { if (badges) badgeOf(item, Badges.counts.value, items) else 0 } }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -311,7 +338,9 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
                 Kind.SHORTCUT -> item.label?.takeIf { it.isNotBlank() } ?: shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)?.label.orEmpty()
                 else -> itemLabel(item)
             }
-            Text(text, style = style ?: homeLabelStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
+            NameScale(cell, Store.settings.value.labelSize) {
+                Text(text, style = style ?: homeLabelStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
+            }
         }
     }
 }
@@ -325,21 +354,31 @@ fun folderShape(dp: Dp, s: Settings = Store.settings.value): androidx.compose.ui
 /** Ordner: Fläche in Form mit Vorschau als Raster (2 × 2 oder 3 × 3), Stapel oder nur Ordnerzeichen. */
 @Composable
 fun FolderIcon(folder: Item, items: List<Item>, spec: IconSpec, badge: Int, s: Settings = Store.settings.value) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }) { FolderIconBody(folder, items, spec, badge, s) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides s.folderIcons.ifEmpty { LocalIconStyle.current }, LocalOnLight provides folderOnLight(folder, s, folderPlate(folder, s), LocalOnLight.current)) {
+        FolderIconBody(folder, items, spec, badge, s)
+    }
+
+/** Fläche des Ordnersymbols. */
+@Composable
+private fun folderPlate(folder: Item, s: Settings): Color = folderColor(folder)?.copy(alpha = 0.85f) ?: when (s.folderBg) {
+    "dark" -> Color.Black.copy(alpha = 0.42f)
+    "light" -> Color.White.copy(alpha = 0.9f)
+    "black" -> Color(0xFF15161A).copy(alpha = 0.88f)
+    "accent" -> Accent.copy(alpha = 0.85f)
+    "none" -> Color.Transparent
+    else -> Color.White.copy(alpha = 0.32f)
+}
+
+/** Heller Grund für die Symbole im Ordner: seine Fläche, wenn sie deckt; ohne Fläche (Stapel, Deckblatt, Glas, keine) der Grund dahinter. */
+internal fun folderOnLight(folder: Item, s: Settings, plate: Color, around: Boolean): Boolean =
+    if (folder.cover || s.folderStyle == "stack" || plate.alpha < 0.4f) around else plate.luminance() > 0.5f
 
 @Composable
 private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badge: Int, s: Settings) {
     val kids = Layout.children(items, folder.id)
     val d = spec.dp * (s.folderScale / 100f)
     val shape = folderShape(d, s)
-    val bg = folderColor(folder)?.copy(alpha = 0.85f) ?: when (s.folderBg) {
-        "dark" -> Color.Black.copy(alpha = 0.42f)
-        "light" -> Color.White.copy(alpha = 0.9f)
-        "black" -> Color(0xFF15161A).copy(alpha = 0.88f)
-        "accent" -> Accent.copy(alpha = 0.85f)
-        "none" -> Color.Transparent
-        else -> Color.White.copy(alpha = 0.32f)
-    }
+    val bg = folderPlate(folder, s)
     @Composable
     fun kidIcon(k: Item, px: Int): Icon? = when (k.kind) {
         Kind.SHORTCUT -> customIcon(k.icon, px) ?: shortcutIcon(k.pkg, k.shortcut.orEmpty(), k.user, px)

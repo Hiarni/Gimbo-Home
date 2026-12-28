@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -111,7 +112,7 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Die geschützte Liste nie direkt von außen öffnen
         // Fremde Apps können die Einstellungen öffnen: unlesbare Extras (fremde Klassen) nicht abstürzen lassen
-        val start = (runCatching { intent.getStringExtra("page") }.getOrNull() ?: "main").let { if (it == "hidden" && Store.settings.value.protectHidden) "drawer" else it } // dort sitzt der Eintrag zum Entsperren
+        val start = (runCatching { intent.getStringExtra("page") }.getOrNull() ?: "main").let { if (it == "hidden" && Store.settings.value.protectHidden) "main" else it } // dort sitzt der Eintrag zum Entsperren
         setContent {
             val dark = isDark()
             androidx.compose.runtime.SideEffect { Icons.setDark(dark) }
@@ -283,13 +284,19 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
     // Jede Unterseite beginnt oben; die Hauptseite steht nach dem Zurück, wo man sie verließ
     val mainScroll = rememberScrollState()
     val scroll = if (page == "main") mainScroll else key(page) { rememberScrollState() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalOnLight provides lightGround(c.background)) {
     Box(Modifier.fillMaxSize().background(c.background)) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        Header(title(page), onBack = back)
+        // Gruppen zählen beim Tiefenmesser rechts; je Seite neu
+        val depth = remember(page, scroll) { Depth(scroll) }
+        if (page == "main") Header(title(page), onBack = back)
+        else Header(title(page), onBack = back, parent = t("Einstellungen", "Settings"), end = { DepthLabel(depth) })
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = sidePad(maxWidth)
         // Lange Liste: nur die sichtbaren Zeilen bauen; gesperrt nichts davon zeichnen, auch nicht im ersten Bild nach der Rückkehr
-        if (page == "hidden") { if (!hiddenLocked()) HiddenPage(side) } else
+        if (page == "hidden") { if (!hiddenLocked()) HiddenPage(side, tick) } else
+        {
+        androidx.compose.runtime.CompositionLocalProvider(LocalDepth provides if (page == "main") null else depth) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).padding(horizontal = side).padding(bottom = 24.dp)) {
             when (page) {
                 "main" -> Main(go, tick, isHome)
@@ -298,7 +305,8 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "wallpaper" -> WallpaperPage()
                 "groups" -> GroupsPage()
                 "dock" -> DockPage()
-                "drawer" -> DrawerPage(go, tick)
+                "drawer" -> DrawerPage(go)
+                "search" -> SearchPage(tick)
                 "icons" -> IconsPage(tick)
                 "folders" -> FoldersPage()
                 "gestures" -> GesturesPage()
@@ -306,14 +314,20 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "look" -> LookPage()
                 "access" -> AccessPage(tick)
                 "backup" -> BackupPage()
-                "about" -> AboutPage(go)
+                "about" -> AboutPage(go, tick, isHome)
                 "licenses" -> LicensesPage()
             }
+        }
+        }
+        if (page != "main") DepthGauge(depth, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).padding(top = 14.dp, bottom = 18.dp)
+            // Im Rand neben den Karten, auf Tablets gleich daneben statt am Fensterrand
+            .padding(end = (side - 17.dp).coerceAtLeast(0.dp)).width(18.dp).fillMaxHeight())
         }
         }
     }
         // Bei Tasten-Navigation lassen manche Systeme (MIUI, HyperOS) die Leiste ganz durchsichtig: Inhalt liefe sonst unter die Tasten
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(c.background.copy(alpha = 0.94f)))
+    }
     }
 }
 
@@ -321,7 +335,8 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
 internal fun settingsTitle(p: String) = title(p)
 
 private fun title(p: String) = when (p) {
-    "home" -> t("Startbildschirm", "Home screen")
+    "home" -> t("Raster und Namen", "Grid and labels")
+    "search" -> t("Suche", "Search")
     "pages" -> t("Seiten", "Pages")
     "wallpaper" -> t("Hintergrundbild", "Wallpaper")
     "groups" -> t("Gruppen", "Groups")
@@ -331,9 +346,9 @@ private fun title(p: String) = when (p) {
     "folders" -> t("Ordner", "Folders")
     "gestures" -> t("Gesten", "Gestures")
     "badges" -> t("Benachrichtigungsmarken", "Notification dots")
-    "look" -> t("Darstellung", "Appearance")
+    "look" -> t("Hell und dunkel", "Light and dark")
     "hidden" -> t("Ausgeblendete Apps", "Hidden apps")
-    "access" -> t("Berechtigungen & Akku", "Permissions & battery")
+    "access" -> t("Berechtigungen und Akku", "Permissions and battery")
     "backup" -> t("Sicherung", "Backup")
     "about" -> t("Über Gimbo Home", "About Gimbo Home")
     "licenses" -> t("Open-Source-Lizenzen", "Open-source licenses")
@@ -346,7 +361,7 @@ private fun Group(title: String? = null, content: @Composable () -> Unit) {
     if (title != null) Text(title.uppercase(), color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
         modifier = Modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp))
     else Spacer(Modifier.height(10.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(24.dp))) { content() }
+    Column(Modifier.depthMark(title).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(24.dp))) { content() }
 }
 
 @Composable
@@ -385,8 +400,7 @@ private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, for
         androidx.compose.material3.SliderState(value.toFloat(), (range.last - range.first) / step - 1, range.first.toFloat()..range.last.toFloat())
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Row {
-            Text(title, color = c.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        TitleValue(Modifier.fillMaxWidth(), { Text(title, color = c.onSurface, fontSize = 16.sp) }) {
             Text(format(st.value.roundToInt()), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         Slider(
@@ -403,11 +417,9 @@ private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, for
 private fun Choice(title: String, value: String, options: List<Pair<String, String>>, extra: (@Composable (close: () -> Unit) -> Unit)? = null, missing: String? = null, onChange: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = c.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        // Ein langer Wert (Verknüpfung, App-Name) nimmt dem Titel nicht die ganze Breite
+    TitleValue(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 18.dp, vertical = 14.dp), { Text(title, color = c.onSurface, fontSize = 16.sp) }) {
         Text(options.firstOrNull { it.first == value }?.second ?: missing ?: Actions.label(value), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).widthIn(max = 180.dp))
+            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
     if (open) GimboDialog(
         onDismissRequest = { open = false },
@@ -450,33 +462,38 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     if (update is UpdateState.Available) Box(Modifier.padding(top = 10.dp)) {
         Hint(Ic.Download, t("Version ${update.info.version} ist da", "Version ${update.info.version} is available"), t("Ansehen", "View")) { go("about") }
     }
-    Group {
+    // Was man auf dem Startbildschirm sieht, dann Finden, Aussehen und zuletzt Bedienung und Gerät
+    Group(t("Startbildschirm", "Home screen")) {
         Nav(Ic.Home, title("home"), "${s.cols} × ${s.rows} · " + t("Symbole ${s.iconScale} %", "icons ${s.iconScale} %")) { go("home") }
         Nav(Ic.Pages, title("pages"), t("${maxOf(s.pages, Layout.pages(Store.items.value))} · ", "${maxOf(s.pages, Layout.pages(Store.items.value))} · ") + label(TRANSITION_NAMES, s.transition)) { go("pages") }
         Nav(Ic.Dock, title("dock"), if (s.dock) label(DOCK_NAMES, s.dockStyle) + " · " + t("${s.dockCapacity} Plätze", "${s.dockCapacity} slots") else t("Aus", "Off")) { go("dock") }
-        Nav(Ic.Apps, title("drawer"), label(DRAWER_NAMES, s.drawerStyle) + " · " + label(SORT_NAMES, s.drawerSort)) { go("drawer") }
         Nav(Ic.Folder, title("folders"), label(FOLDER_NAMES, s.folderStyle) + " · " + label(FOLDER_OPEN_NAMES, s.folderOpen)) { go("folders") }
+    }
+    Group(t("Apps und Suche", "Apps and search")) {
+        Nav(Ic.Apps, title("drawer"), label(DRAWER_NAMES, s.drawerStyle) + " · " + label(SORT_NAMES, s.drawerSort)) { go("drawer") }
+        Nav(Ic.Search, title("search"), when (s.searchBar) { "off" -> t("Ohne Leiste", "No bar"); "top" -> t("Leiste oben", "Bar at the top"); "dock" -> t("Leiste über dem Dock", "Bar above the dock"); else -> t("Leiste unter dem Dock", "Bar below the dock") } +
+            " · " + if (s.searchCalc) t("Rechner an", "calculator on") else t("Rechner aus", "calculator off")) { go("search") }
+        val openHidden = rememberUnlock { go("hidden") }
+        // Nur installierte zählen (ein deinstallierter Eintrag bleibt gemerkt, damit eine Neuinstallation ausgeblendet bleibt)
+        val hiddenCount = remember(s.hidden, Apps.list.value) { Apps.list.value.count { it.key in s.hidden } }
+        // Gesperrt keine Zahl: sie stiege mit jeder geschützten Neuinstallation
+        Nav(Ic.Hide, title("hidden"), if (hiddenLocked()) t("Geschützt", "Protected") else t("$hiddenCount ausgeblendet", "$hiddenCount hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
+    }
+    Group(t("Aussehen", "Appearance")) {
+        Nav(Ic.Sun, title("look"), themeLabel(s.theme)) { go("look") }
         // Deinstalliertes oder von einem anderen Gerät mitgebrachtes Paket: es gelten die Original-Symbole
         val packGone = androidx.compose.runtime.produceState(false, s.iconPack, tick) {
             value = s.iconPack.isNotEmpty() && !IconStyle.builtIn(s.iconPack) && withContext(Dispatchers.IO) { runCatching { ctx.packageManager.getPackageInfo(s.iconPack, 0) }.isFailure }
         }.value
         Nav(Ic.Palette, title("icons"), if (packGone) t("Original (Paket fehlt)", "Original (pack missing)") else styleLabel(s.iconPack)) { go("icons") }
-        Nav(Ic.Gesture, title("gestures"), Actions.label(s.swipeUp) + " · " + Actions.label(s.doubleTap)) { go("gestures") }
-        Nav(Ic.Bell, title("badges"), badgeLabel(s.badges) + if (s.badges != "off") " · " + label(BADGE_COLOR_NAMES, s.badgeColor) else "") { go("badges") }
         Nav(Ic.Wallpaper, title("wallpaper"), if (s.dim > 0) t("Abgedunkelt ${s.dim} %", "Dimmed ${s.dim} %") else t("Bild, Abdunkeln, Verläufe", "Image, dim, shades")) { go("wallpaper") }
-        Nav(Ic.Tune, title("look"), themeLabel(s.theme)) { go("look") }
+        Nav(Ic.Bell, title("badges"), badgeLabel(s.badges) + if (s.badges != "off") " · " + label(BADGE_COLOR_NAMES, s.badgeColor) else "") { go("badges") }
     }
-    Group {
-        // Immer da, auch wenn Gimbo Home schon Standard ist: zum Zurück- oder Weiterwechseln
-        // "" = wird noch gelesen
-        val current = androidx.compose.runtime.produceState<String?>(if (isHome != null) "Gimbo Home" else "", tick) {
-            value = if (isHome != null) "Gimbo Home" else withContext(Dispatchers.IO) { Actions.homeName(ctx) }
-        }.value
-        Nav(Ic.Home, t("Standard-Launcher wechseln", "Change default launcher"),
-            when (current) { "" -> null; null -> t("Keiner festgelegt", "None set"); else -> t("Jetzt: $current", "Now: $current") }) { Actions.switchHome(ctx) }
+    Group(t("Bedienung und System", "Controls and system")) {
+        Nav(Ic.Gesture, title("gestures"), Actions.label(s.swipeUp) + " · " + Actions.label(s.doubleTap)) { go("gestures") }
         Nav(Ic.Shield, title("access")) { go("access") }
         Nav(Ic.History, title("backup"), if (s.autoBackup) t("Automatisch täglich", "Automatic, daily") else t("Nur von Hand", "Manual only")) { go("backup") }
-        Nav(Ic.Info, title("about"), "Version ${BuildConfig.VERSION_NAME}") { go("about") }
+        Nav(Ic.Info, title("about"), t("Standard-Launcher", "Default launcher") + " · Version ${BuildConfig.VERSION_NAME}") { go("about") }
     }
 }
 
@@ -567,7 +584,8 @@ private fun StylePicker(options: List<Pair<String, String>>, value: String, prev
             val (k, name) = options[i]
             val on = k == value
             Column(
-                Modifier.padding(horizontal = 4.dp).width(112.dp).clip(RoundedCornerShape(18.dp))
+                // Mit großer Schrift breiter, sonst zerfielen die Namen in Silben
+                Modifier.padding(horizontal = 4.dp).width(112.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).clip(RoundedCornerShape(18.dp))
                     .border(if (on) 2.dp else 1.dp, if (on) c.primary else c.outlineVariant, RoundedCornerShape(18.dp))
                     // TalkBack sagt den gewählten Stil an
                     .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(k) }.padding(8.dp),
@@ -795,29 +813,6 @@ private fun HomePage() {
             Toggle(t("Schatten hinter Namen", "Label shadow"), value = s.labelShadow) { v -> set { it.copy(labelShadow = v) } }
         }
     }
-    Group(t("Suchleiste", "Search bar")) {
-        Choice(t("Position", "Position"), s.searchBar, SEARCH_BAR_NAMES) { v -> set { it.copy(searchBar = v) } }
-        if (s.searchBar != "off") Steps(t("Breite", "Width"), s.searchWidth, 50..100, 5, { "$it %" }) { v -> set { it.copy(searchWidth = v) } }
-        Nav(Ic.Plus, t("Frei auf den Startbildschirm legen", "Place freely on the home screen"),
-            t("Wie ein Widget: verschieben, Breite ändern, auf mehreren Seiten", "Like a widget: move, resize, on several pages")) {
-            val pg = addSearchBar(s.homePage.coerceIn(0, maxOf(s.pages, Layout.pages(Store.items.value)) - 1))
-            // Ohne Platz sagt es addSearchBar selbst
-            if (pg != null || s.lockLayout) Apps.toast(ctx, if (pg == null) t("Das Layout ist gesperrt", "The layout is locked") else t("Suchleiste liegt auf Seite ${pg + 1}", "Search bar added to page ${pg + 1}"))
-        }
-        val placed = Store.items.value.any { it.isSearchBar }
-        if (s.searchBar != "off" || placed) {
-            StylePicker(SEARCH_STYLE_NAMES, s.searchStyle, { k -> SearchPreview(SearchLook.of(s).copy(style = k)) }) { v -> set { it.copy(searchStyle = v) } }
-            Choice(t("Form", "Shape"), s.searchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(searchShape = v) } }
-            // Umriss und Ohne Fläche haben keine Fläche, deren Deckkraft der Regler ändern könnte
-            if (s.searchStyle != "outline" && s.searchStyle != "clear") Steps(t("Deckkraft", "Opacity"), s.searchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(searchAlpha = v) } }
-            Steps(t("Höhe", "Height"), s.searchHeight, 36..64, 4, { "$it dp" }) { v -> set { it.copy(searchHeight = v) } }
-            Choice(t("Schriftfarbe", "Text colour"), s.searchTint, SEARCH_TINT_NAMES) { v -> set { it.copy(searchTint = v) } }
-            Choice(t("Datum", "Date"), s.searchDate, SEARCH_DATE_NAMES) { v -> set { it.copy(searchDate = v) } }
-            Toggle(t("Text „Suchen“", "“Search” text"), value = s.searchHint) { v -> set { it.copy(searchHint = v) } }
-            Toggle(t("Lupe", "Magnifier"), value = s.searchIcon) { v -> set { it.copy(searchIcon = v) } }
-            SearchButtons(s.searchButtons, extra = listOf(Action.FILTER)) { v -> set { it.copy(searchButtons = v) } }
-        }
-    }
     Group(t("Verhalten", "Behaviour")) {
         Toggle(t("Neue Apps hinzufügen", "Add new apps"), t("Frisch installierte Apps auf den Startbildschirm legen", "Put newly installed apps on the home screen"), s.autoAdd) { v -> set { it.copy(autoAdd = v) } }
         Toggle(t("Layout sperren", "Lock layout"), t("Nichts versehentlich verschieben oder entfernen", "Prevent accidental moves and removals"), s.lockLayout) { v -> set { it.copy(lockLayout = v) } }
@@ -885,9 +880,8 @@ private fun DockPage() {
 }
 
 @Composable
-private fun DrawerPage(go: (String) -> Unit, tick: Int) {
+private fun DrawerPage(go: (String) -> Unit) {
     val s = Store.settings.value
-    val ctx = LocalContext.current
     Group(t("Design", "Design")) {
         StylePicker(DRAWER_NAMES, s.drawerStyle, { k -> DrawerPreview(k, s.drawerBg) }) { v -> set { it.copy(drawerStyle = v) } }
     }
@@ -931,8 +925,63 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         }
         if (s.drawerStyle == "pages") Note(t("In der Darstellung „Seiten“ erscheint dieser Bereich nicht.", "This section doesn’t show in the “Pages” layout."))
     }
-    Group(t("Suche", "Search")) {
-        Choice(t("Suchfeld", "Search field"), s.drawerSearch, DRAWER_SEARCH_POS_NAMES) { v -> set { it.copy(drawerSearch = v) } }
+    Group(t("Gruppen und Ordner", "Groups and folders")) {
+        val groups = shownGroups(s)
+        Nav(Ic.Folder, title("groups"), if (groups.isEmpty()) t("Keine", "None") else groups.joinToString(" · ") { it.first }) { go("groups") }
+        Choice(t("Gruppen zeigen als", "Show groups as"), s.drawerGroups, listOf("tabs" to t("Tabs oben", "Tabs at the top"), "folders" to t("Ordner", "Folders"))) { v ->
+            set { it.copy(drawerGroups = v) }
+        }
+        val work = remember { Apps.list.value.any { it.user != Apps.myUser } }
+        // Tabs gibt es nur mit Gruppen (eigene oder automatische) oder Arbeitsprofil
+        val anyGroups = s.groups.isNotEmpty() || s.drawerAutoGroups
+        if ((s.drawerGroups == "tabs" || s.drawerStyle == "pages") && anyGroups || work) Choice(t("Aussehen der Tabs", "Tab look"), s.drawerTabs, TAB_STYLE_NAMES) { v -> set { it.copy(drawerTabs = v) } }
+        if (s.drawerGroups == "folders") {
+            if (s.drawerStyle != "pages") Toggle(t("Apps nur im Ordner", "Apps only in the folder"), t("Sonst stehen sie zusätzlich in der Liste", "Otherwise they also stay in the list"), s.drawerGroupHide) { v ->
+                set { it.copy(drawerGroupHide = v) }
+            }
+            if (s.drawerStyle == "pages") Note(t("In der Darstellung „Seiten“ erscheinen Gruppen als Tabs.", "In the “Pages” layout, groups show as tabs."))
+        }
+    }
+    Group(t("Neue Apps und Kategorien", "New apps and categories")) {
+        // Der Punkt steht vor dem Namen: ohne Namen gäbe es nichts zu sehen
+        if (s.drawerStyle == "list" || s.drawerLabels) Toggle(t("Neue Apps kennzeichnen", "Mark new apps"), if (s.drawerStyle == "list") t("„Neu“ hinter dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "“New” after the name until you open it from Gimbo Home (3 days at most)")
+            else t("Ein Punkt vor dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "A dot before the name until you open it from Gimbo Home (3 days at most)"), s.drawerNew) { v -> set { it.copy(drawerNew = v) } }
+        Toggle(t("Automatische Gruppen", "Automatic groups"), t("Spiele, Fotos, Musik … nach der Angabe der App selbst", "Games, photos, music … as the app itself declares"), s.drawerAutoGroups) { v -> set { it.copy(drawerAutoGroups = v) } }
+    }
+    Note(t("„Zuletzt benutzt“ und „Meistgenutzt“ zählen nur Starts über Gimbo Home und bleiben auf diesem Gerät.",
+        "“Recently used” and “Most used” only count launches from Gimbo Home and stay on this device."))
+}
+
+/** Alles zum Suchen: Leiste auf dem Startbildschirm, Suchfeld der App-Übersicht und was beide finden. */
+@Composable
+private fun SearchPage(tick: Int) {
+    val s = Store.settings.value
+    val ctx = LocalContext.current
+    Group(t("Suchleiste", "Search bar")) {
+        Choice(t("Position", "Position"), s.searchBar, SEARCH_BAR_NAMES) { v -> set { it.copy(searchBar = v) } }
+        if (s.searchBar != "off") Steps(t("Breite", "Width"), s.searchWidth, 50..100, 5, { "$it %" }) { v -> set { it.copy(searchWidth = v) } }
+        Nav(Ic.Plus, t("Frei auf den Startbildschirm legen", "Place freely on the home screen"),
+            t("Wie ein Widget: verschieben, Breite ändern, auf mehreren Seiten", "Like a widget: move, resize, on several pages")) {
+            val pg = addSearchBar(s.homePage.coerceIn(0, maxOf(s.pages, Layout.pages(Store.items.value)) - 1))
+            // Ohne Platz sagt es addSearchBar selbst
+            if (pg != null || s.lockLayout) Apps.toast(ctx, if (pg == null) t("Das Layout ist gesperrt", "The layout is locked") else t("Suchleiste liegt auf Seite ${pg + 1}", "Search bar added to page ${pg + 1}"))
+        }
+        val placed = Store.items.value.any { it.isSearchBar }
+        if (s.searchBar != "off" || placed) {
+            StylePicker(SEARCH_STYLE_NAMES, s.searchStyle, { k -> SearchPreview(SearchLook.of(s).copy(style = k)) }) { v -> set { it.copy(searchStyle = v) } }
+            Choice(t("Form", "Shape"), s.searchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(searchShape = v) } }
+            // Umriss und Ohne Fläche haben keine Fläche, deren Deckkraft der Regler ändern könnte
+            if (s.searchStyle != "outline" && s.searchStyle != "clear") Steps(t("Deckkraft", "Opacity"), s.searchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(searchAlpha = v) } }
+            Steps(t("Höhe", "Height"), s.searchHeight, 36..64, 4, { "$it dp" }) { v -> set { it.copy(searchHeight = v) } }
+            Choice(t("Schriftfarbe", "Text colour"), s.searchTint, SEARCH_TINT_NAMES) { v -> set { it.copy(searchTint = v) } }
+            Choice(t("Datum", "Date"), s.searchDate, SEARCH_DATE_NAMES) { v -> set { it.copy(searchDate = v) } }
+            Toggle(t("Text „Suchen“", "“Search” text"), value = s.searchHint) { v -> set { it.copy(searchHint = v) } }
+            Toggle(t("Lupe", "Magnifier"), value = s.searchIcon) { v -> set { it.copy(searchIcon = v) } }
+            SearchButtons(s.searchButtons, extra = listOf(Action.FILTER)) { v -> set { it.copy(searchButtons = v) } }
+        }
+    }
+    Group(t("Suchfeld der App-Übersicht", "Search field of the app drawer")) {
+        Choice(t("Position", "Position"), s.drawerSearch, DRAWER_SEARCH_POS_NAMES) { v -> set { it.copy(drawerSearch = v) } }
         StylePicker(DRAWER_SEARCH_NAMES, s.drawerSearchStyle, { k -> DrawerSearchPreview(k, s.drawerSearchShape, s.drawerBg) }) { v -> set { it.copy(drawerSearchStyle = v) } }
         if (s.drawerSearchStyle != "line" && s.drawerSearchStyle != "clear") Choice(t("Form", "Shape"), s.drawerSearchShape, BAR_SHAPE_NAMES) { v -> set { it.copy(drawerSearchShape = v) } }
         if (s.drawerSearchStyle != "clear") Steps(t("Deckkraft", "Opacity"), s.drawerSearchAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(drawerSearchAlpha = v) } }
@@ -999,45 +1048,6 @@ private fun DrawerPage(go: (String) -> Unit, tick: Int) {
         Toggle(t("Websuche anbieten", "Offer web search"), t("Unter den Treffern und mit der Eingabetaste, wenn keine App passt", "Below the results and with Enter when no app matches"), s.searchWeb) { v -> set { it.copy(searchWeb = v) } }
         Toggle(t("Im App-Store suchen", "Search the app store"), value = s.searchStore) { v -> set { it.copy(searchStore = v) } }
     }
-    Group(t("Gruppen und Ordner", "Groups and folders")) {
-        val groups = shownGroups(s)
-        Nav(Ic.Folder, title("groups"), if (groups.isEmpty()) t("Keine", "None") else groups.joinToString(" · ") { it.first }) { go("groups") }
-        Choice(t("Gruppen zeigen als", "Show groups as"), s.drawerGroups, listOf("tabs" to t("Tabs oben", "Tabs at the top"), "folders" to t("Ordner", "Folders"))) { v ->
-            set { it.copy(drawerGroups = v) }
-        }
-        val work = remember { Apps.list.value.any { it.user != Apps.myUser } }
-        // Tabs gibt es nur mit Gruppen (eigene oder automatische) oder Arbeitsprofil
-        val anyGroups = s.groups.isNotEmpty() || s.drawerAutoGroups
-        if ((s.drawerGroups == "tabs" || s.drawerStyle == "pages") && anyGroups || work) Choice(t("Aussehen der Tabs", "Tab look"), s.drawerTabs, TAB_STYLE_NAMES) { v -> set { it.copy(drawerTabs = v) } }
-        if (s.drawerGroups == "folders") {
-            if (s.drawerStyle != "pages") Toggle(t("Apps nur im Ordner", "Apps only in the folder"), t("Sonst stehen sie zusätzlich in der Liste", "Otherwise they also stay in the list"), s.drawerGroupHide) { v ->
-                set { it.copy(drawerGroupHide = v) }
-            }
-            if (s.drawerStyle == "pages") Note(t("In der Darstellung „Seiten“ erscheinen Gruppen als Tabs.", "In the “Pages” layout, groups show as tabs."))
-        }
-    }
-    Group(t("Neue Apps und Kategorien", "New apps and categories")) {
-        // Der Punkt steht vor dem Namen: ohne Namen gäbe es nichts zu sehen
-        if (s.drawerStyle == "list" || s.drawerLabels) Toggle(t("Neue Apps kennzeichnen", "Mark new apps"), if (s.drawerStyle == "list") t("„Neu“ hinter dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "“New” after the name until you open it from Gimbo Home (3 days at most)")
-            else t("Ein Punkt vor dem Namen, bis du sie über Gimbo Home öffnest (höchstens 3 Tage)", "A dot before the name until you open it from Gimbo Home (3 days at most)"), s.drawerNew) { v -> set { it.copy(drawerNew = v) } }
-        Toggle(t("Automatische Gruppen", "Automatic groups"), t("Spiele, Fotos, Musik … nach der Angabe der App selbst", "Games, photos, music … as the app itself declares"), s.drawerAutoGroups) { v -> set { it.copy(drawerAutoGroups = v) } }
-    }
-    val openHidden = rememberUnlock { go("hidden") }
-    val stopProtect = rememberUnlock { set { it.copy(protectHidden = false) } }
-    Group {
-        // Nur installierte zählen (ein deinstallierter Eintrag bleibt gemerkt, damit eine Neuinstallation ausgeblendet bleibt)
-        val hiddenCount = remember(s.hidden, Apps.list.value) { Apps.list.value.count { it.key in s.hidden } }
-        // Gesperrt keine Zahl: sie stiege mit jeder geschützten Neuinstallation
-        Nav(Ic.Hide, title("hidden"), if (hiddenLocked()) t("Geschützt", "Protected") else t("$hiddenCount ausgeblendet", "$hiddenCount hidden")) { if (s.protectHidden) openHidden() else go("hidden") }
-        // Neu prüfen bei jeder Rückkehr: die Bildschirmsperre wird oft erst jetzt eingerichtet
-        val secure = androidx.compose.runtime.produceState(Seen.secure ?: true, tick) { value = withContext(Dispatchers.IO) { Guard.secure(ctx) }.also { Seen.secure = it } }.value
-        Toggle(t("Liste schützen", "Protect the list"),
-            if (secure) t("Nur nach Fingerabdruck oder PIN des Geräts", "Only after fingerprint or device PIN") else t("Erst eine Bildschirmsperre einrichten", "Set up a screen lock first"),
-            // Beim Antippen frisch prüfen: der angezeigte Stand kann noch der zuletzt gelesene sein
-            s.protectHidden) { v -> if (!v) stopProtect() else if (Guard.secure(ctx)) { Guard.unlocked = true; set { it.copy(protectHidden = true) } } }
-    }
-    Note(t("„Zuletzt benutzt“ und „Meistgenutzt“ zählen nur Starts über Gimbo Home und bleiben auf diesem Gerät.",
-        "“Recently used” and “Most used” only count launches from Gimbo Home and stay on this device."))
 }
 
 /** Name der mit „Immer“ gemerkten App zu [key]; nach dem Sperren neu gefragt, sonst bliebe eine geschützte App genannt. */
@@ -1131,7 +1141,7 @@ private fun WallpaperPage() {
 }
 
 @Composable
-private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
+private fun HiddenPage(side: Dp, tick: Int) {
     val s = Store.settings.value
     val c = MaterialTheme.colorScheme
     // Geschützt: kein Vorschaubild in „Letzte Apps“ und keine Bildschirmfotos, solange die Liste offen ist
@@ -1153,6 +1163,7 @@ private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 24.dp)) {
     item { Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen. Mit „Liste schützen“ bleiben sie nur noch auf dem Startbildschirm und in Ordnern.",
         "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups. With “Protect the list” they only stay on the home screen and in folders.")) }
+    item { HiddenProtect(tick) }
     item { HiddenSort(sort) { sort = it } }
     item { Spacer(Modifier.height(10.dp)) }
     // Wie eine Gruppe, aber Zeile für Zeile: Rand und Ecken je nach Lage in der Liste
@@ -1185,6 +1196,21 @@ private fun HiddenPage(side: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
+private fun HiddenProtect(tick: Int) {
+    val s = Store.settings.value
+    val ctx = LocalContext.current
+    val stopProtect = rememberUnlock { set { it.copy(protectHidden = false) } }
+    Group {
+        // Neu prüfen bei jeder Rückkehr: die Bildschirmsperre wird oft erst jetzt eingerichtet
+        val secure = androidx.compose.runtime.produceState(Seen.secure ?: true, tick) { value = withContext(Dispatchers.IO) { Guard.secure(ctx) }.also { Seen.secure = it } }.value
+        Toggle(t("Liste schützen", "Protect the list"),
+            if (secure) t("Nur nach Fingerabdruck oder PIN des Geräts", "Only after fingerprint or device PIN") else t("Erst eine Bildschirmsperre einrichten", "Set up a screen lock first"),
+            // Beim Antippen frisch prüfen: der angezeigte Stand kann noch der zuletzt gelesene sein
+            s.protectHidden) { v -> if (!v) stopProtect() else if (Guard.secure(ctx)) { Guard.unlocked = true; set { it.copy(protectHidden = true) } } }
+    }
+}
+
+@Composable
 private fun HiddenSort(sort: String, pick: (String) -> Unit) {
     Group {
         Choice(t("Sortieren", "Sort"), sort, listOf("name" to "A–Z", "desc" to "Z–A", "hidden" to t("Ausgeblendete zuerst", "Hidden first"),
@@ -1203,6 +1229,8 @@ private fun previewApps(): List<AppInfo> {
 
 fun styleLabel(id: String, packs: List<Pair<String, String>> = emptyList()) = when (id) {
     "" -> t("Original", "Original")
+    IconStyle.DUSK -> t("Gimbo Abendlicht", "Gimbo Dusk")
+    IconStyle.FLOAT -> t("Gimbo Schwebend", "Gimbo Floating")
     IconStyle.MONO -> t("Gimbo Einfarbig", "Gimbo Mono")
     IconStyle.PASTEL -> t("Gimbo Pastell", "Gimbo Pastel")
     IconStyle.GRAY -> t("Gimbo Schwarz-Weiß", "Gimbo Black & White")
@@ -1221,6 +1249,8 @@ private fun IconsPage(tick: Int) {
     val gone = packs?.let { l -> s.iconPack.isNotEmpty() && !IconStyle.builtIn(s.iconPack) && l.none { it.first == s.iconPack } } == true
     Group(t("Symbolstil", "Icon style")) {
         StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample, selected = gone)
+        StyleOption(IconStyle.DUSK, styleLabel(IconStyle.DUSK), t("Eigene Symbole auf nachtblauen Kacheln", "Our own icons on night-blue tiles"), sample)
+        StyleOption(IconStyle.FLOAT, styleLabel(IconStyle.FLOAT), t("Dieselben Symbole groß und ohne Kachel", "The same icons, large and without a tile"), sample)
         StyleOption(IconStyle.MONO, styleLabel(IconStyle.MONO), t("Ruhig in Gimbo-Blau, passt zu hell und dunkel", "Calm Gimbo blue, fits light and dark"), sample)
         StyleOption(IconStyle.PASTEL, styleLabel(IconStyle.PASTEL), t("Sanfte Farben, jede App in ihrem eigenen Ton", "Soft colours, each app in its own tone"), sample)
         StyleOption(IconStyle.GRAY, styleLabel(IconStyle.GRAY), t("Schwarz, Weiß oder Grau, ganz ohne Farbe", "Black, white or grey, no colour at all"), sample)
@@ -1948,7 +1978,7 @@ private fun day(f: File): String = runCatching {
 }.getOrDefault(f.name)
 
 @Composable
-private fun AboutPage(go: (String) -> Unit) {
+private fun AboutPage(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     val ctx = LocalContext.current
     val s = Store.settings.value
     val uri = LocalUriHandler.current
@@ -2006,6 +2036,15 @@ private fun AboutPage(go: (String) -> Unit) {
     }
     Group {
         Toggle(t("Automatisch nach Updates suchen", "Check for updates automatically"), t("Höchstens alle 3 Stunden, nur bei GitHub", "At most every 3 hours, only on GitHub"), s.updates) { v -> set { it.copy(updates = v) } }
+    }
+    Group(t("Standard-Launcher", "Default launcher")) {
+        // Immer da, auch wenn Gimbo Home schon Standard ist: zum Zurück- oder Weiterwechseln
+        // "" = wird noch gelesen
+        val current = androidx.compose.runtime.produceState<String?>(if (isHome != null) "Gimbo Home" else "", tick) {
+            value = if (isHome != null) "Gimbo Home" else withContext(Dispatchers.IO) { Actions.homeName(ctx) }
+        }.value
+        Nav(Ic.Home, t("Standard-Launcher wechseln", "Change default launcher"),
+            when (current) { "" -> null; null -> t("Keiner festgelegt", "None set"); else -> t("Jetzt: $current", "Now: $current") }) { Actions.switchHome(ctx) }
     }
     WhatsNew()
     Group {
@@ -2199,7 +2238,8 @@ private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppI
 }
 
 @Composable
-private fun PreviewIcon(id: String, a: AppInfo) {
+private fun PreviewIcon(style: String, a: AppInfo) {
+    val id = IconStyle.onLight(style, LocalOnLight.current)
     val px = (40 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt()
     val gen = Icons.generation.intValue
     val dark = isDark()

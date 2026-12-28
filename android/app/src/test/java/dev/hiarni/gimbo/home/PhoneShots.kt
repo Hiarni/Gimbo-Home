@@ -81,6 +81,10 @@ class PhoneShots {
         Demo("Zeitung", "News", 0x3A4256, "N"),
     )
 
+    /** Zeichen der eigenen Symbolstile zu [demo], in derselben Reihenfolge. */
+    private val demoSymbols = ("phone sms browser camera photos calendar weather notes music maps mail podcast files clock calc recorder contacts settings book fitness " +
+        "wifi gimbo bank games torch translate video/violet clock/sand train radio scan recorder/violet tasks news").split(' ')
+
     private fun pkg(i: Int) = "demo.app$i"
     private fun cls(i: Int) = "demo.app$i.Main"
 
@@ -115,11 +119,16 @@ class PhoneShots {
         val user = android.os.Process.myUserHandle()
         Apps.list.value = demo.mapIndexed { i, d -> AppInfo(pkg(i), cls(i), user, 0, if (en) d.en else d.de, false) }
             .sortedBy { it.label.lowercase() }
+        (GimboIcons.apps as MutableMap<String, String>).putAll(demoSymbols.mapIndexed { i, k -> pkg(i) to k })
         Icons.preview = { key ->
             // "app|demo.app7/demo.app7.Main#0|154"
             val i = key.substringAfter("demo.app").substringBefore('/').toIntOrNull()
             val px = key.substringAfterLast('|').toIntOrNull()
-            if (i != null && px != null) icon(demo[i], px) else null
+            val style = if (IconStyle.FLOAT_DEEP in key) IconStyle.FLOAT_DEEP else Store.settings.value.iconPack
+            if (i == null || px == null) null
+            // Vorschauen („Symbole“) zeichnen ihren Stil selbst und brauchen das Original
+            else if (style != IconStyle.DUSK && style != IconStyle.FLOAT && style != IconStyle.FLOAT_DEEP) icon(demo[i], px)
+            else IconStyle.render(android.graphics.drawable.ColorDrawable(0), px, Store.settings.value.shape, style, Icons.dark, "${pkg(i)}/${cls(i)}").let { Icon(it.asImageBitmap(), Icons.dominant(it)) }
         }
         val app = { i: Int, c: Long, x: Int, y: Int -> Item(100L + i, Kind.APP, c, 0, x, y, pkg = pkg(i), cls = cls(i)) }
         Store.items.value = listOf(
@@ -209,7 +218,7 @@ class PhoneShots {
             .mapNotNull { i -> Apps.list.value.firstOrNull { it.pkg == i.pkg && it.cls == i.cls } }
         val px = (40 * paparazzi.context.resources.displayMetrics.density).roundToInt()
         kotlinx.coroutines.runBlocking {
-            for (id in listOf("", IconStyle.MONO, IconStyle.PASTEL, IconStyle.GRAY)) for (a in (dock + Apps.list.value).distinctBy { it.key }.take(5))
+            for (id in (listOf("") + IconStyle.ALL).map { IconStyle.onLight(it, true) }) for (a in (dock + Apps.list.value).distinctBy { it.key }.take(5))
                 Icons.previewWith(id, a.pkg, a.cls, a.serial, px)
         }
         run { paparazzi.snapshot("5") {

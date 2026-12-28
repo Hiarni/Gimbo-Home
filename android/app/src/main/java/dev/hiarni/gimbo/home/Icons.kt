@@ -110,7 +110,7 @@ object Icons {
     private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
 
     /** Bei jeder Änderung an der Darstellung erhöhen, sonst zeigt die Platte nach dem Update alte Bilder. */
-    private const val RENDER = 5 // 5: Kontrast von „Einfarbig“ hell und der Gimbo-Symbole
+    private const val RENDER = 6 // 6: eigene Symbole „Abendlicht“ und „Schwebend“
 
     private fun diskName(key: String, app: String, stamp: Long, id: String, dk: Boolean): String {
         val s = Store.settings.value
@@ -308,7 +308,7 @@ object Icons {
                 val demo = preview?.invoke(appKey(pkg, cls, serial, px))
                 if (demo != null) {
                     if (!IconStyle.builtIn(id)) return@runCatching demo
-                    val b = IconStyle.render(BitmapDrawable(null as Resources?, demo.bitmap.asAndroidBitmap()), px, Store.settings.value.shape, id, dk)
+                    val b = IconStyle.render(BitmapDrawable(null as Resources?, demo.bitmap.asAndroidBitmap()), px, Store.settings.value.shape, id, dk, "$pkg/$cls")
                     return@runCatching Icon(b.asImageBitmap(), dominant(b))
                 }
                 renderApp(pkg, cls, serial, px, custom = false, id = id, dk = dk)
@@ -338,7 +338,7 @@ object Icons {
         val d = fromPack ?: info?.getIcon(app.resources.displayMetrics.densityDpi) ?: return null
         var bmp = when {
             fromPack != null -> plain(fromPack, px)
-            IconStyle.builtIn(id) -> IconStyle.render(d, px, s.shape, id, dk)
+            IconStyle.builtIn(id) -> IconStyle.render(d, px, s.shape, id, dk, component)
             // Fehlt die App im Paket: mit dessen Hintergrund, Maske und Rahmen angleichen (Standard von ADW)
             pack != null && pack.dresses -> pack.dress(shaped(d, px, s.shape), component, px)
             else -> shaped(d, px, s.shape)

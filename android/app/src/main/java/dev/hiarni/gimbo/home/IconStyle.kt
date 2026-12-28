@@ -24,16 +24,26 @@ object IconStyle {
     const val PASTEL = "gimbo:pastel"
     /** Schwarz, Weiß oder Grau; Kennung stammt noch aus „Graustufen“. */
     const val GRAY = "gimbo:gray"
-    val ALL = listOf(MONO, PASTEL, GRAY)
+    /** Eigene Symbole von Gimbo Home, siehe [GimboIcons]: „Abendlicht“ auf dunkler Kachel, „Schwebend“ ohne Kachel. */
+    const val DUSK = "gimbo:dusk"
+    const val FLOAT = "gimbo:float"
+    /** „Schwebend“ auf hellem Grund (helle Übersicht, Ordner, Dialoge, Einstellungen): dieselben Zeichen, vorn kräftig statt hell. Nie gespeichert, nur zum Zeichnen. */
+    const val FLOAT_DEEP = "gimbo:float:deep"
+    val ALL = listOf(DUSK, FLOAT, MONO, PASTEL, GRAY)
 
-    fun builtIn(id: String) = id in ALL
-    /** Farben hängen von hell/dunkel ab; Pastell bleibt immer hell (das macht den Stil aus). */
+    fun builtIn(id: String) = id in ALL || id == FLOAT_DEEP
+    /** Farben hängen von hell/dunkel ab; Pastell bleibt immer hell und Abendlicht immer dunkel, „Schwebend“ richtet sich nach dem Grund ([onLight]). */
     fun themed(id: String) = id == MONO || id == GRAY
+
+    /** Stil [id] auf hellem oder dunklem Grund. */
+    fun onLight(id: String, light: Boolean) = if (light && id == FLOAT) FLOAT_DEEP else id
 
     /** Alles, was die Farben der Stile bestimmt: gehört in jeden Cache-Schlüssel. */
     fun tone(s: Settings) = "${s.monoColor}|${s.bwTone}"
 
-    fun render(d: Drawable, px: Int, shape: String, style: String, dark: Boolean): Bitmap = when (style) {
+    /** [component] („paket/klasse“) nur für App-Symbole: danach wählen Abendlicht und Schwebend ihr gezeichnetes Zeichen. */
+    fun render(d: Drawable, px: Int, shape: String, style: String, dark: Boolean, component: String? = null): Bitmap = when (style) {
+        DUSK, FLOAT, FLOAT_DEEP -> GimboIcons.render(d, px, shape, style, component)
         GRAY -> bw(Store.settings.value.bwTone, dark).let { (bg, fg) -> tile(glyph(d, px), px, shape, bg, fg) }
         PASTEL -> {
             val hue = hue(Icons.plain(d, 24))
@@ -125,7 +135,7 @@ object IconStyle {
     }
 
     /** Sichtbaren Teil der Maske auf gut die Hälfte der Kachel bringen, mittig (wie die einfarbigen Symbole von Android). */
-    private fun fit(m: Bitmap, c: Canvas, px: Int): Boolean {
+    internal fun fit(m: Bitmap, c: Canvas, px: Int, part: Float = 0.48f): Boolean {
         var l = m.width; var t = m.height; var r = -1; var bo = -1
         val mw = m.width
         val all = IntArray(mw * m.height)
@@ -138,7 +148,7 @@ object IconStyle {
         val h = (bo - t + 2).coerceAtMost(m.height - t)
         // Breite Zeichen (Schriftzüge) dürfen etwas breiter werden, damit sie optisch gleich groß wirken
         val wide = (maxOf(w, h).toFloat() / minOf(w, h) - 1f).coerceIn(0f, 1f)
-        val box = px * (0.48f + 0.08f * wide)
+        val box = px * (part + 0.08f * wide)
         val k = box / maxOf(w, h)
         val dw = w * k
         val dh = h * k

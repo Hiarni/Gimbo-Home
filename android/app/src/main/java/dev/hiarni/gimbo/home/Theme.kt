@@ -67,8 +67,30 @@ fun isDark(): Boolean = when (Store.settings.value.theme) {
 }
 
 @Composable
-fun HomeTheme(dark: Boolean = isDark(), content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+fun HomeTheme(dark: Boolean = isDark(), /** Heller Grund unter den Symbolen, siehe [LocalOnLight]. */ onLight: Boolean = LocalOnLight.current, content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = if (dark) Dark else Light, typography = Wrapping) { androidx.compose.runtime.CompositionLocalProvider(LocalOnLight provides onLight, content = content) }
+
+/** Lange Wörter mit Trennstrich an einer Silbe umbrechen („Benachrichtigungs-marken“) statt mitten im Wort. */
+private val Wrapping = androidx.compose.material3.Typography().let {
+    it.copy(bodyLarge = it.bodyLarge.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph))
+}
+
+/** Titel links, Wert rechts; passt beides nicht nebeneinander (lange Wörter, große Schrift), steht der Wert unter dem Titel. */
+@Composable
+fun TitleValue(modifier: Modifier = Modifier, title: @Composable () -> Unit, value: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(contents = listOf(title, value), modifier = modifier) { (a, b), c ->
+        val gap = 12.dp.roundToPx()
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        val beside = a[0].maxIntrinsicWidth(c.maxHeight) + gap + b[0].maxIntrinsicWidth(c.maxHeight) <= c.maxWidth
+        val v = b[0].measure(loose)
+        val k = a[0].measure(if (beside) loose.copy(maxWidth = (c.maxWidth - v.width - gap).coerceAtLeast(0)) else loose)
+        val h = if (beside) maxOf(k.height, v.height) else k.height + v.height
+        layout(c.maxWidth, h.coerceAtLeast(c.minHeight)) {
+            if (beside) { k.placeRelative(0, (h - k.height) / 2); v.placeRelative(c.maxWidth - v.width, (h - v.height) / 2) }
+            else { k.placeRelative(0, 0); v.placeRelative(0, k.height) }
+        }
+    }
+}
 
 // Material-Pfade, 24 × 24
 
@@ -88,6 +110,8 @@ object Ic {
     val Show = icon("M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z")
     val Hide = icon("M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2zM11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z")
     val Edit = icon("M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z")
+    val Copy = icon("M9.5,8C8.67,8 8,8.67 8,9.5v10C8,20.33 8.67,21 9.5,21h10c0.83,0 1.5,-0.67 1.5,-1.500v-10C21,8.670 20.330,8 19.500,8h-10zM9.500,6h10C21.430,6 23,7.570 23,9.500v10c0,1.930 -1.570,3.500 -3.500,3.500h-10C7.570,23 6,21.430 6,19.500v-10C6,7.570 7.570,6 9.500,6zM4.500,1h10C16.430,1 18,2.570 18,4.500h-2C16,3.670 15.330,3 14.500,3h-10C3.670,3 3,3.670 3,4.500v10C3,15.330 3.670,16 4.500,16v2C2.570,18 1,16.430 1,14.500v-10C1,2.570 2.570,1 4.500,1z")
+    val Sun = icon("M12,7a5,5 0 1,0 0,10a5,5 0 1,0 0,-10zM11,1h2v3h-2zM11,20h2v3h-2zM1,11h3v2H1zM20,11h3v2h-3zM4.220,5.640l1.420,-1.420l2.120,2.120l-1.420,1.420zM16.240,17.660l1.420,-1.420l2.120,2.120l-1.420,1.420zM4.220,18.360l2.120,-2.120l1.420,1.420l-2.120,2.120zM16.240,6.340l2.120,-2.120l1.420,1.420l-2.120,2.120z")
     val Lock = icon("M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z")
     val Home = icon("M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
     val Gesture = icon("M9,11.24V7.5C9,6.12 10.12,5 11.5,5S14,6.12 14,7.5v3.74c1.21,-0.81 2,-2.18 2,-3.74C16,5.01 13.99,3 11.5,3S7,5.01 7,7.5c0,1.56 0.79,2.93 2,3.74zM18.84,15.87l-4.54,-2.26c-0.17,-0.07 -0.35,-0.11 -0.54,-0.11H13v-6c0,-0.83 -0.67,-1.5 -1.5,-1.5S10,6.67 10,7.5v10.74l-3.43,-0.72c-0.08,-0.01 -0.15,-0.03 -0.24,-0.03 -0.31,0 -0.59,0.13 -0.79,0.33l-0.79,0.8 4.94,4.94c0.27,0.27 0.65,0.44 1.06,0.44h6.79c0.75,0 1.33,-0.55 1.44,-1.28l0.75,-5.27c0.01,-0.07 0.02,-0.14 0.02,-0.2 0,-0.62 -0.38,-1.16 -0.91,-1.38z")
@@ -185,7 +209,7 @@ fun sidePad(width: Dp, min: Dp = 16.dp): Dp = maxOf(min, (width - PageWidth) / 2
 
 /** Wortmarke im Verlauf, darunter der große Titel; bei wenig Höhe eine Zeile. */
 @Composable
-fun Header(title: String, onBack: (() -> Unit)? = null) {
+fun Header(title: String, onBack: (() -> Unit)? = null, /** Statt der Wortmarke: wohin die Seite gehört. */ parent: String? = null, /** Rechts oben, etwa die Stelle auf der Seite. */ end: (@Composable () -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val low = isLow()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -198,13 +222,16 @@ fun Header(title: String, onBack: (() -> Unit)? = null) {
                     }
                     Spacer(Modifier.width(12.dp))
                 }
-                if (low) Column {
-                    Text("GIMBO HOME", style = androidx.compose.ui.text.TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 3.sp))
-                    Text(title, color = c.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (low) Column(Modifier.weight(1.8f)) {
+                    if (parent != null) Text(parent, color = c.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                    else Text("GIMBO HOME", style = androidx.compose.ui.text.TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 3.sp))
+                    Text(title, color = c.onBackground, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
                 }
+                else if (parent != null) Text(parent, color = c.onSurfaceVariant, fontSize = 15.sp, maxLines = 1)
                 else Text("GIMBO HOME", style = androidx.compose.ui.text.TextStyle(brush = AirGradient, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 3.sp))
+                if (end != null) Box(Modifier.weight(1f).padding(start = 16.dp), contentAlignment = Alignment.CenterEnd) { end() }
             }
-            if (!low) Text(title, color = c.onBackground, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            if (!low) Text(title, color = c.onBackground, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
