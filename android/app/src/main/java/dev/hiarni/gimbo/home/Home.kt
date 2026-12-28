@@ -1045,7 +1045,8 @@ fun drop(state: HomeState, scope: CoroutineScope, ctx: Context, cancelled: Boole
     val target = targetAt(state, p, d, s) ?: return
     // Aus Übersicht oder Menü, die App ist inzwischen weg (deinstalliert, Profil entfernt): kein totes Symbol ablegen
     if (d.fromDrawer && d.item.pkg.isNotEmpty() && Apps.list.value.none { it.pkg == d.item.pkg && it.serial == d.item.user }) return
-    val moving = if (d.fromDrawer) d.item.copy(id = Layout.nextId(Store.items.value)) else d.item
+    // Während des Ziehens aktualisiert (neue Start-Aktivität) oder entfernt: der jetzige Eintrag zählt, nicht der beim Anheben
+    val moving = if (d.fromDrawer) d.item.copy(id = Layout.nextId(Store.items.value)) else Store.items.value.firstOrNull { it.id == d.item.id } ?: return
     var full = false
     Store.edit { tidyPages(Layout.drop(it, moving, target, s.grid, s.dockCapacity, s.dockPerPage, s.dockSlots) { full = true }) }
     // Kein Platz: sagen, statt stumm nichts zu tun; ein offener Ordner bleibt offen (die App liegt ja noch darin)

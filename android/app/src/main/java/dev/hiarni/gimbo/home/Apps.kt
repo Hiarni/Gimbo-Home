@@ -148,6 +148,9 @@ object Apps {
         main.postDelayed(batch, 400)
     }
 
+    /** Fehlversuche von [load] in Folge (nur in [worker]). */
+    private var tries = 0
+
     private fun load(then: ((List<AppInfo>, List<AppInfo>) -> Unit)?) {
         val map = HashMap<String, LauncherActivityInfo>()
         val st = HashMap<String, Long>()
@@ -155,7 +158,11 @@ object Apps {
         val ext = HashSet<String>()
         for (user in Spaces.others()) {
             // Ein gesperrtes oder pausiertes Arbeitsprofil liefert nichts oder wirft: dann ohne dieses Profil
-            val acts = runCatching { la.getActivityList(null, user) }.getOrDefault(emptyList())
+            // Scheitert das eigene Profil (System überlastet), gilt weiter die alte Liste: „keine Apps“ wäre falsch und würde gespeichert
+            val acts = runCatching { la.getActivityList(null, user) }.getOrElse {
+                if (user == myUser && tries++ < 5) { worker.postDelayed({ load(then) }, 2000); return }
+                emptyList()
+            }
             val serial = serial(user)
             for (a in acts) {
                 val ai = AppInfo(a.componentName.packageName, a.componentName.className, user, serial, a.label?.toString().orEmpty().trim(),
@@ -168,6 +175,7 @@ object Apps {
                 out += ai
             }
         }
+        tries = 0
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
         val sorted = out.sortedWith { a, b -> collator.compare(a.label, b.label) }
         // Vertrauliches Profil getrennt: nicht in der Liste, nicht in den gemerkten Dateien (ohne Stempel bleibt auch kein Symbol auf der Platte)

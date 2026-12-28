@@ -481,12 +481,15 @@ fun WidgetBox(item: Item, wDp: Dp, hDp: Dp, dim: Boolean, onLongPress: () -> Uni
     // Nicht beim Drehen oder Wechsel ins Dunkle (generation): die Info ändert sich nur mit dem Paket, seinem Anbieter oder der Bildschirmdichte
     // Widgets.version: Anbieter geändert (aufgetaut, Update mit neuer Klasse): sonst bliebe die alte Info gemerkt
     val info = remember(item.widget, androidx.compose.ui.platform.LocalDensity.current.density, own, Widgets.version(item.pkg)) { Widgets.info(item.widget) }
+    // Nach dem Laden einer Sicherung kann dieselbe Nummer ein anderes Widget sein: nie den Block des alten ausführen
+    val setup by androidx.compose.runtime.rememberUpdatedState(onSetup)
+    val press by androidx.compose.runtime.rememberUpdatedState(onLongPress)
     if (info == null) {
         Box(
             Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.35f))
                 .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
                 // Lang drücken: dasselbe Menü wie bei einem echten Widget (Entfernen, Rand), sonst bliebe der Platz belegt
-                .pointerInput(item.id) { detectTapGestures(onTap = { onSetup() }, onLongPress = { onLongPress() }) },
+                .pointerInput(item.id) { detectTapGestures(onTap = { setup() }, onLongPress = { press() }) },
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(10.dp)) {

@@ -336,7 +336,13 @@ class HomeActivity : ComponentActivity() {
         Widgets.clearPending()
         // Inzwischen eine Sicherung geladen: wie ein neues Widget ablegen
         if (p.replace >= 0 && !p.stale) {
+            val old = Store.items.value.firstOrNull {
+                it.id == p.replace && it.kind == Kind.WIDGET && it.pkg == p.info.provider.packageName && it.user == Apps.serial(p.info.profile)
+            }
+            // Eintrag inzwischen weg (App deinstalliert): die neue ID freigeben; hat er sich selbst verbunden: die alte
+            if (old == null) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return }
             Store.edit { list -> list.map { if (it.id == p.replace) it.copy(widget = p.id) else it } }
+            if (old.widget >= 0 && old.widget != p.id) Widgets.delete(old.widget)
             return
         }
         // Auf einen Stapel legen: gleicher Platz und gleiche Größe wie die Basis
@@ -412,7 +418,9 @@ class HomeActivity : ComponentActivity() {
         if (pending == null && (requestCode == REQ_BIND || requestCode == REQ_CONFIG)) {
             uiScope.launch {
                 val loaded = withContext(Dispatchers.IO) { Widgets.loadPending() }
-                if (pending == null) pending = loaded?.let { (id, rest) -> Pending(id, rest.first, rest.second, rest.third, Widgets.pendingStack()) }
+                // Inzwischen ein neues Vorhaben begonnen: dieses Ergebnis gehört nicht dazu
+                if (pending != null) return@launch
+                pending = loaded?.let { (id, rest) -> Pending(id, rest.first, rest.second, rest.third, Widgets.pendingStack()) }
                 if (pending == null) { Widgets.pendingId().takeIf { it >= 0 }?.let { runCatching { Widgets.host.deleteAppWidgetId(it) } }; Widgets.clearPending() }
                 result(requestCode, resultCode)
             }

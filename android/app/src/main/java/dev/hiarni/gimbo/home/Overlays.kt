@@ -621,8 +621,8 @@ private class Group(val label: String, val key: String, val list: List<AppWidget
 @Composable
 fun WidgetPicker(state: HomeState) {
     if (!state.widgets) return
-    // Zu ohne Auswahl: nicht beim nächsten Mal noch auf den Stapel legen
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.stackOn = null } }
+    // Zu ohne Auswahl: nicht beim nächsten Mal noch auf den Stapel legen (Neuaufbau durch Sprachwechsel: sie bleibt offen)
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (!state.widgets) state.stackOn = null } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val ctx = LocalContext.current
     val density = LocalDensity.current
