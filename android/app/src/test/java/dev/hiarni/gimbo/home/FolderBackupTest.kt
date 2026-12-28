@@ -88,7 +88,15 @@ class FolderBackupTest {
 
     /** Nach einem Schaden kommt der Stand aus einer älteren Sicherung: die neuere eigene im Ordner darf er nie ersetzen, auch bei keinem Abbruch. */
     @Test fun nachSchadenBleibtDieDateiImOrdner() {
-        val good = backup(me, "gut"); val old = backup(me, "älter"); val later = backup(me, "später")
+        fun state(mark: String, cols: Int) = """{"app":"Gimbo Home","device":"$me","format":1,"version":"$mark","settings":{"cols":$cols},"items":[]}""".toByteArray()
+        val good = state("gut", 4); val old = state("älter", 5); val later = state("später", 6)
+        // Speicher weiter voll: jeder Start lädt dieselbe Sicherung und vermerkt den Ordner neu, die gute Datei wird genau einmal beiseitegelegt
+        for ((r, d) in kinds) {
+            val dir = Fake(r, d); dir.put(main, good)
+            val asides = ArrayList<String>()
+            repeat(4) { FolderBackup(dir, me, { }, { asides += it }).save(state("Start $it", 5), null, false, keep = true) }
+            assertEquals("$r $d", 1, asides.size); assertTrue("$r $d", dir.whole(good)); assertTrue(dir.text(main)!!.contains("Start 3"))
+        }
         for ((r, d) in kinds) for (start in listOf(main, tmp)) for (stay in listOf(false, true)) for (at in -1..10) {
             val dir = Fake(r, d); dir.put(start, good)
             var keep = true

@@ -74,6 +74,8 @@ internal class FolderBackup(
             val doc = found[n] ?: continue
             // Von diesem Gerät geschrieben (Ordner A → B → A): keine fremde Sicherung, nichts beiseitelegen
             if (!keep && runCatching { deviceOf(doc) }.getOrNull() == device) continue
+            // Enthält sie genau diesen Stand (Daten beschädigt, Speicher weiter voll: jeder Start lädt dieselbe Sicherung), geht nichts verloren
+            if (keep && runCatching { sameState(dir.read(doc) ?: "", bytes.decodeToString()) }.getOrDefault(false)) continue
             val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date())
             val aside = "Gimbo-Home-Sicherung-" + stamp + (if (n == tmpName) "-neu" else "") + ".json"
             // Umbenennen, sonst kopieren; geht beides nicht, lieber gar nicht sichern als die Datei zu ersetzen
@@ -125,6 +127,12 @@ internal class FolderBackup(
         // Ohne Umbenennen: der Platz hat eben gereicht, also die alte Datei überschreiben und die neue wieder entfernen
         dir.write(prev ?: dir.create(name), bytes)
         runCatching { dir.delete(tmp) }
+    }
+
+    /** Gleiche Einstellungen und Einträge und kein eigenes Symbol-Bild, das nur die alte hat; Zeit und Version zählen nicht. */
+    private fun sameState(old: String, new: String): Boolean {
+        val a = Store.parseBackup(old) ?: return false
+        return a == Store.parseBackup(new) && Store.imagesFrom(new).keys.containsAll(Store.imagesFrom(old).keys)
     }
 
     companion object { const val MAIN = "Gimbo-Home-Sicherung.json" }
