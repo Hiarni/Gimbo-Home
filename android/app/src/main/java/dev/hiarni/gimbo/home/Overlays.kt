@@ -576,10 +576,10 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
             ) {
                 // Eigenes langes Drücken (leer): sonst ginge zusätzlich die App-Auswahl des Fensters auf
                 if (s.folderTitle) FolderTitle(itemLabel(folder), s, text, Modifier.combinedClickable(onLongClick = {}) { state.edit = Edit(item = folder) })
-                Column(
-                    Modifier.then(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 420.dp))
-                        .verticalScroll(rememberScrollState()),
-                ) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.then(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 420.dp))) {
+                    // Platz für einen Namen: die Spalte, nicht das (vielleicht kleine) Symbol
+                    val cell = maxWidth.value / cols
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     for ((r, row) in kids.chunked(cols).withIndex()) Row(Modifier.fillMaxWidth()) {
                         for ((ci, k) in row.withIndex()) {
                             val i = r * cols + ci
@@ -602,10 +602,12 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                                     label = if (s.folderLabels) null else itemLabel(k),
                                 ),
                                 style = TextStyle(color = text, fontSize = 12.sp, fontFamily = labelFamily(), fontWeight = labelWeight(), textAlign = TextAlign.Center),
+                                cell = cell,
                             )
                         }
                         repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
+                }
                 }
             }
         }

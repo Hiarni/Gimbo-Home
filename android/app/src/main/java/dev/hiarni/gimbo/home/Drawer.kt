@@ -520,8 +520,11 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                             IconSpec(dp.dp, (dp * density.density).roundToInt())
                         }
                         val inGap = when (s.folderGap) { "compact" -> 4.dp; "wide" -> 14.dp; else -> 8.dp }
-                        LazyVerticalGrid(GridCells.Fixed(inCols), if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 440.dp)) {
-                            items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, inSpec, s.folderLabels, ink, state, scope, haptic, false, inGap) }
+                        androidx.compose.foundation.layout.BoxWithConstraints(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 440.dp)) {
+                            val inCell = maxWidth.value / inCols
+                            LazyVerticalGrid(GridCells.Fixed(inCols)) {
+                                items(sorted, key = { "in:" + it.key }) { a -> DrawerApp(a, inSpec, s.folderLabels, ink, state, scope, haptic, false, inGap, inCell) }
+                            }
                         }
                     }
                     }
