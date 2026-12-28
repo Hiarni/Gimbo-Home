@@ -41,6 +41,21 @@ class OverlayTest {
     }
 
     /** Kamera, Dateien und Einstellungen von Android: Langschatten und Glanz im Vordergrund dürfen die Kachel nicht eckig einfärben. */
+    /** Weißes Logo auf #F0F0F0: in jedem Stil ein Zeichen, keine einfarbige Fläche. */
+    @Test fun blassesLogoImSymbol() {
+        val pale = object : android.graphics.drawable.Drawable() {
+            override fun draw(c: android.graphics.Canvas) {
+                c.drawColor(0xFFF0F0F0.toInt())
+                c.drawRect(24f, 40f, 72f, 56f, android.graphics.Paint().apply { color = -1 })
+            }
+            override fun setAlpha(a: Int) {}
+            override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+            @Deprecated("") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+        }
+        val b = IconStyle.glyph(pale, 96)
+        org.junit.Assert.assertEquals(255, b.getPixel(48, 48) ushr 24); org.junit.Assert.assertEquals(0, b.getPixel(48, 28) ushr 24)
+    }
+
     @Test fun schleierImSymbol() {
         val n = 96
         val veil = object : android.graphics.drawable.Drawable() {

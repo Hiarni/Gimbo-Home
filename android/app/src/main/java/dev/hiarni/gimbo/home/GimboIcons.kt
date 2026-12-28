@@ -265,7 +265,7 @@ internal object GimboIcons {
     }
 
     /** Das Logo von seiner Platte heben, in den eigenen Farben; null, wenn es keine ruhige Platte gibt (ganzes Bild). */
-    private fun lift(full: Bitmap): Bitmap? {
+    internal fun lift(full: Bitmap): Bitmap? {
         val n = full.width
         val all = IntArray(n * n)
         full.getPixels(all, 0, n, 0, 0, n, n)
@@ -317,8 +317,30 @@ internal object GimboIcons {
         }
         val share = on / solid.coerceAtLeast(1)
         // Hebt sich fast nichts deutlich ab (Weiß auf Hellgrau, höchstens ein kräftiger Punkt), wäre das Zeichen kaum zu sehen:
-        // dann lieber das ganze Bild
+        // dann das blasse Logo kräftig ausschneiden, sonst lieber das ganze Bild
+        if (share < 0.012 || strong * 5 < seen) faint(px, n, ring, ::off)?.let { return it }
         return when { share < 0.012 -> px.copyOf(); share > 0.62 || strong * 5 < seen -> null; else -> out.also { sweep(it, n) } }
+    }
+
+    /**
+     * Blasses Logo auf fast gleicher Platte (Weiß auf #F0F0F0): zählt nur mit gleichmäßigem Abstand zur Platte und klarer Kante. Verläufe,
+     * Glanz und Rauschen haben beides nicht; was bis in den Rand reicht (zweigeteilte Platte), ist kein Logo. null: nichts Eindeutiges.
+     */
+    private fun faint(px: IntArray, n: Int, ring: List<Int>, off: (Int) -> Double): IntArray? {
+        val noise = ring.map(off).sorted().let { it[it.size * 9 / 10] }
+        val least = maxOf(0.05, noise * 3)
+        val d = DoubleArray(px.size)
+        for (i in px.indices) {
+            val x = (i % n + 0.5) / n - 0.5; val y = (i / n + 0.5) / n - 0.5
+            if (px[i] ushr 24 > 200 && maxOf(abs(x), abs(y)) < 0.44 && Math.hypot(x, y) < 0.56) d[i] = off(i)
+        }
+        val hit = d.filter { it > least }.sorted()
+        if (hit.size < px.size * 0.02 || hit.size > px.size * 0.45) return null
+        val level = hit[hit.size / 2]
+        // Kante: höchstens ein Drittel liegt zwischen Platte und Logo
+        if (d.count { it > level * 0.3 && it < level * 0.7 } > hit.size / 3) return null
+        if (ring.count { off(it) > level * 0.5 } > ring.size / 20) return null
+        return IntArray(px.size) { i -> ((((d[i] / level - 0.35) / 0.3).coerceIn(0.0, 1.0) * 255).toInt() shl 24) or (px[i] and 0xFFFFFF) }.also { sweep(it, n) }
     }
 
     /** Glanz oder Schatten der Platte am Rand entfernen: kleine blasse Flecken, die die Kante berühren, sonst säße das Logo schief. */

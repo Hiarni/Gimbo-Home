@@ -129,8 +129,8 @@ object IconStyle {
         }
         val full = if (d is AdaptiveIconDrawable) Icons.shaped(d, px, "circle") else Icons.plain(d, px)
         val m = contrast(full)
-        // Einfarbige Fläche mit ausgestanztem Logo hat keinen Helligkeitsunterschied: dann ist die Form selbst das Zeichen, keine leere Kachel
-        if (!fit(m, c, px)) fit(full, c, px) else full.recycle()
+        // Einfarbige Fläche mit ausgestanztem oder sehr blassem Logo hat keinen Helligkeitsunterschied: dann das Logo nach der Farbe, sonst die Form selbst, nie eine leere Kachel
+        if (!fit(m, c, px)) GimboIcons.lift(full).let { logo -> if (logo != null) full.recycle(); fit(logo ?: full, c, px) } else full.recycle()
         return b
     }
 

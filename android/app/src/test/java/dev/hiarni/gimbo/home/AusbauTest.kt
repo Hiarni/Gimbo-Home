@@ -2384,7 +2384,7 @@ class AusbauTest {
         assertTrue(st.contains("Mit „Liste schützen“ bleiben sie nur noch auf dem Startbildschirm und in Ordnern."))
         assertTrue(st.contains("modifier = Modifier.clip(CircleShape).clickable { removing = name }"))
         assertFalse(st.contains("for (f in current.fixes) Text("))
-        assertTrue(src("IconStyle.kt").contains("if (!fit(m, c, px)) fit(full, c, px) else full.recycle()"))
+        assertTrue(src("IconStyle.kt").contains("fit(logo ?: full, c, px) } else full.recycle()"))
         assertTrue(src("Icons.kt").contains("if (!disk.isDirectory) disk.mkdirs()"))
         assertTrue(src("HomeActivity.kt").contains("Updater.cleanup(this); LauncherImport.cleanup(this)"))
     }
@@ -2404,7 +2404,7 @@ class AusbauTest {
         assertEquals(21f, Glyphs.contrast(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), 0.01f)
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         assertTrue(src("IconStyle.kt").contains("""when (color) { "mint" -> 0.48f; "sand" -> 0.52f; "slate" -> 0.46f; else -> 0.66f }"""))
-        assertTrue(src("Icons.kt").contains("private const val RENDER = 7"))
+        assertTrue(src("Icons.kt").contains("private const val RENDER = 8"))
     }
 
     /** Hinweise über der Tastatur und für TalkBack hörbar; Auswahl, Suchfeld und Buchstabenleiste mit TalkBack. */

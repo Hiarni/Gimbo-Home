@@ -93,9 +93,17 @@ class SymbolTest {
         // Glanz in der Ecke gehört nicht zum Logo
         val g = GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else if (x + y < 26) rgb(64, 114, 184) else rgb(40, 90, 160) }, n)!!
         assertEquals(255, g[48 * n + 48] ushr 24); assertEquals(0, g[10 * n + 10] ushr 24)
-        // Blasses Logo (Weiß auf Hellgrau): kaum sichtbare Maske verwerfen, das ganze Bild zählt; etwas kräftiger bleibt es ein Logo
-        assertNull(GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else rgb(232, 232, 232) }, n))
-        assertNull(GimboIcons.lift(pic { x, y -> if (x in 66..71 && y in 30..35) rgb(220, 30, 40) else if (inside(x, y)) rgb(255, 255, 255) else rgb(232, 232, 232) }, n))
+        // Blasses Logo (Weiß auf Hellgrau), auch mit kräftigem Punkt daneben: voll deckend ausgeschnitten, nie ein Schleier oder die ganze Fläche
+        for (plate in listOf(240, 232)) for (dot in listOf(false, true)) {
+            val m = GimboIcons.lift(pic { x, y -> if (dot && x in 66..71 && y in 30..35) rgb(220, 30, 40) else if (inside(x, y)) rgb(255, 255, 255) else rgb(plate, plate, plate) }, n)!!
+            assertEquals("$plate $dot", 255, m[48 * n + 48] ushr 24); assertEquals("$plate $dot", 0, m[20 * n + 48] ushr 24); assertEquals(if (dot) 255 else 0, m[32 * n + 68] ushr 24)
+        }
+        // Kein Logo: sanfter Schein in der Mitte, zweigeteilte Platte, Rauschen, kaum messbarer Unterschied; dann zählt die ganze Form
+        fun whole(f: (Int, Int) -> Int) = GimboIcons.lift(pic(f), n).let { it == null || it[48 * n + 48] ushr 24 == 255 && it[20 * n + 48] ushr 24 == 255 }
+        assertTrue(whole { x, y -> val g = (228 + 24 * Math.exp(-((x - 48.0) * (x - 48.0) + (y - 48.0) * (y - 48.0)) / 500)).toInt(); rgb(g, g, g) })
+        assertTrue(whole { _, y -> if (y < 48) rgb(244, 244, 244) else rgb(228, 228, 228) })
+        assertTrue(whole { x, y -> val g = 232 + (x * 7919 + y * 104729) % 13; rgb(g, g, g) })
+        assertTrue(whole { x, y -> if (inside(x, y)) rgb(255, 255, 255) else rgb(250, 250, 250) })
         assertNotNull(GimboIcons.lift(pic { x, y -> if (inside(x, y)) rgb(255, 255, 255) else rgb(200, 200, 200) }, n))
         // Ganzes Bild: kein ruhiger Rand
         assertNull(GimboIcons.lift(pic { x, y -> val k = (x / 7 * 31 + y / 5 * 17) % 9 * 28; rgb(k, 255 - k, (k * 3) % 255) }, n))
