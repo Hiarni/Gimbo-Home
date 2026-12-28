@@ -112,6 +112,24 @@ class SymbolTest {
         assertTrue(!folderOnLight(f, Settings(), white.copy(alpha = 0.32f), false)); assertTrue(folderOnLight(f, Settings(folderStyle = "stack"), black, true))
     }
 
+    @Test fun ablegenNebenDemMittigenDock() {
+        val st = HomeState()
+        st.geo.grid = androidx.compose.ui.geometry.Rect(0f, 0f, 1280f, 680f); st.geo.cellW = 256f; st.geo.cellH = 136f
+        st.geo.dock = androidx.compose.ui.geometry.Rect(340f, 700f, 940f, 800f)
+        val app = Drag(Item(Layout.DRAG_ID, Kind.APP, pkg = "a", cls = "A"), androidx.compose.ui.geometry.Offset(10f, 10f), androidx.compose.ui.unit.IntSize(80, 80), true)
+        val s = Settings(dockSlots = 5, dockStyle = "solid")
+        fun at(x: Float, s: Settings) = targetAt(st, androidx.compose.ui.geometry.Offset(x, 750f), app, s)
+        assertEquals(null, at(20f, s)); assertEquals(null, at(1260f, s))
+        assertEquals(Target.Dock(0), at(300f, s)); assertEquals(Target.Dock(4), at(980f, s)); assertEquals(Target.Dock(2), at(640f, s))
+        assertEquals(Target.Dock(0), at(20f, s.copy(dockStyle = "bar")))
+    }
+
+    /** Ein von einer anderen App geliehenes Symbol richtet sich nach dem Bereich, ein eigenes Bild nicht. */
+    @Test fun geliehenesSymbolJeBereich() {
+        assertTrue(Icons.customKey("app:a/B", 96, null) != Icons.customKey("app:a/B", 96, IconStyle.FLOAT_DEEP))
+        assertEquals(Icons.customKey("file:x.png", 96, null), Icons.customKey("file:x.png", 96, IconStyle.FLOAT_DEEP))
+    }
+
     /** Das Menü der Suchleiste führt dorthin, wo ihre Einstellungen wirklich stehen. */
     @Test fun suchleisteAnpassen() {
         val dir = java.io.File("src/main/java/dev/hiarni/gimbo/home")

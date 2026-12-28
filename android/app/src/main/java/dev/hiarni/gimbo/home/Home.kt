@@ -906,7 +906,9 @@ fun SearchBarFace(
             val a11y = if (onButton == null) Modifier else Modifier.semantics(mergeDescendants = true) {
                 role = androidx.compose.ui.semantics.Role.Button; onClick { onButton(b); true }
             }
-            Box(tap.then(a11y), contentAlignment = Alignment.Center) { SearchButtonFace(b, look.icons, fg, height * 0.46f) }
+            Box(tap.then(a11y), contentAlignment = Alignment.Center) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalOnLight provides lightGround(bg)) { SearchButtonFace(b, look.icons, fg, height * 0.46f) }
+            }
         }
     }
     }
@@ -966,7 +968,9 @@ fun dropSpan(item: Item, s: Settings): Pair<Int, Int> = if (item.kind == Kind.WI
 /** Ziel unter dem Finger: Dock-Platz oder Rasterzelle der aktuellen Seite; null = außerhalb. */
 fun targetAt(state: HomeState, p: Offset, d: Drag, s: Settings): Target? {
     val g = state.geo
-    val inDock = if (g.dockSide) p.x >= g.dock.left - 8 && p.x <= g.dock.right + 24 else p.y >= g.dock.top - 8 && p.y <= g.dock.bottom + 24
+    // Auf Tablets steht das Dock schmal in der Mitte: weit daneben ist nichts. „Leiste“ und „Linie“ reichen sichtbar bis zum Rand.
+    val near = s.dockStyle == "bar" || s.dockStyle == "line" || (g.dock.width / s.dockSlots / 2).let { p.x >= g.dock.left - it && p.x <= g.dock.right + it }
+    val inDock = if (g.dockSide) p.x >= g.dock.left - 8 && p.x <= g.dock.right + 24 else near && p.y >= g.dock.top - 8 && p.y <= g.dock.bottom + 24
     if (s.dock && d.item.kind != Kind.WIDGET && inDock && g.dock.width > 0) {
         val (c, r) = dockCell(g, s, p)
         val col = c.coerceIn(0, s.dockSlots - 1)
