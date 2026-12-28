@@ -121,9 +121,10 @@ fun customIcon(spec: String?, px: Int): Icon? = customIconOrGone(spec, px).first
 fun customIconOrGone(spec: String?, px: Int): Pair<Icon?, Boolean> {
     // Immer gleich viele Compose-Aufrufe (kein frühes return davor); aus dem Speicher sofort, sonst im Hintergrund laden
     val gen = Icons.generation.intValue
-    var icon by remember(spec, px) { mutableStateOf(spec?.let { Icons.cached("cu|$it|$px") }) }
+    val area = iconArea()
+    var icon by remember(spec, px, area) { mutableStateOf(spec?.let { Icons.cached(Icons.customKey(it, px, area)) }) }
     var gone by remember(spec, px) { mutableStateOf(false) }
-    LaunchedEffect(spec, px, gen) { if (spec != null) { val i = Icons.custom(spec, px); if (i != null) icon = i; gone = i == null } }
+    LaunchedEffect(spec, px, area, gen) { if (spec != null) { val i = Icons.custom(spec, px, area); if (i != null) icon = i; gone = i == null } }
     return if (spec == null) null to false else icon to (gone && icon == null)
 }
 

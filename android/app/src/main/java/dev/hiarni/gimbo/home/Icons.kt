@@ -161,14 +161,17 @@ object Icons {
     val customDir by lazy { java.io.File(app.filesDir, "icons").apply { mkdirs() } }
 
     /** Eigenes Symbol unverändert, nur auf Zielgröße. */
-    suspend fun custom(spec: String, px: Int): Icon? {
-        val key = "cu|$spec|$px"
+    suspend fun custom(spec: String, px: Int, area: String? = null): Icon? {
+        val key = customKey(spec, px, area)
         cache.get(key)?.let { return it }
         val ep = epoch.get()
-        return withContext(loader) { cache.get(key) ?: runCatching { renderCustom(spec, px) }.getOrNull()?.also { keep(key, it, ep) } }
+        return withContext(loader) { cache.get(key) ?: runCatching { renderCustom(spec, px, IconStyle.resolve(area, Store.settings.value.iconPack)) }.getOrNull()?.also { keep(key, it, ep) } }
     }
 
-    private fun renderCustom(spec: String, px: Int): Icon? {
+    /** Nur das Symbol einer anderen App hängt vom Stil des Bereichs ab (Dock, Ordner, heller Grund). */
+    fun customKey(spec: String, px: Int, area: String?): String = if (area != null && spec.startsWith("app:")) "cu|$spec|$area|$px" else "cu|$spec|$px"
+
+    private fun renderCustom(spec: String, px: Int, id: String = Store.settings.value.iconPack, dk: Boolean = dark): Icon? {
         if (!CustomIcon.valid(spec)) return null
         val d: Drawable = when {
             spec.startsWith("glyph:") -> {
@@ -178,7 +181,7 @@ object Icons {
             // Ohne eigenes Symbol jener App rendern, sonst könnten zwei Apps einander im Kreis verweisen
             spec.startsWith("app:") -> {
                 val (pkg, cls) = spec.removePrefix("app:").split('/')
-                return renderApp(pkg, cls, Apps.serial(Apps.myUser), px, custom = false)
+                return renderApp(pkg, cls, Apps.serial(Apps.myUser), px, custom = false, id = id, dk = dk)
             }
             spec.startsWith("pack:") -> {
                 val (pkg, name) = spec.removePrefix("pack:").split(':')
@@ -329,7 +332,7 @@ object Icons {
         val info = Apps.info("$pkg/$cls#$serial")
         val user = Apps.user(serial)
         // Eigenes Symbol: im Arbeitsprofil trotzdem mit Koffer-Abzeichen, sonst sähe es aus wie die private App
-        if (custom) s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px)?.let { ic ->
+        if (custom) s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px, id, dk)?.let { ic ->
             return if (user == null || user == Apps.myUser) ic
             else Icon(plain(app.packageManager.getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources), user), px).asImageBitmap(), ic.color)
         } }
