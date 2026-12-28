@@ -209,7 +209,7 @@ fun sidePad(width: Dp, min: Dp = 16.dp): Dp = maxOf(min, (width - PageWidth) / 2
 
 /** Wortmarke im Verlauf, darunter der große Titel; bei wenig Höhe eine Zeile. */
 @Composable
-fun Header(title: String, onBack: (() -> Unit)? = null, /** Statt der Wortmarke: wohin die Seite gehört. */ parent: String? = null, /** Rechts oben, etwa die Stelle auf der Seite. */ end: (@Composable () -> Unit)? = null) {
+fun Header(title: String, /** Statt der Wortmarke: wohin die Seite gehört. */ parent: String? = null, /** Rechts oben, etwa die Stelle auf der Seite. */ end: (@Composable () -> Unit)? = null, /** Zuletzt: ein angehängter Block ist immer „Zurück“, nie Inhalt, der schon beim Aufbau liefe. */ onBack: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val low = isLow()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {

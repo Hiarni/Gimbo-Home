@@ -650,7 +650,7 @@ fun WidgetPicker(state: HomeState) {
     HomeTheme {
         val c = MaterialTheme.colorScheme
         Column(Modifier.fillMaxSize().background(c.background).pointerInput(Unit) { detectTapGestures { } }.windowInsetsPadding(WindowInsets.safeBars)) {
-            Header(if (state.stackOn != null) t("Widget darüberlegen", "Stack a widget") else t("Widgets", "Widgets")) { state.widgets = false }
+            Header(if (state.stackOn != null) t("Widget darüberlegen", "Stack a widget") else t("Widgets", "Widgets"), onBack = { state.widgets = false })
             val list = groups
             if (list == null) Text(t("Lädt …", "Loading …"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             else if (list.isEmpty()) Text(t("Keine Widgets gefunden", "No widgets found"), color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
