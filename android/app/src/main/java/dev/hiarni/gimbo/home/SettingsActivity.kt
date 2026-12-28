@@ -273,6 +273,8 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
     // Übersteht Drehen und Hell/Dunkel-Wechsel, sonst ginge die Unterseite samt offener Dateiwahl verloren
     var stack by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf(start)) }
     val page = stack.last()
+    // Entsperrt nennen auch Gesten, Knöpfe und „immer …“-Zeilen geschützte Apps beim Namen: Schutz für alle Seiten, nicht nur für die Liste
+    SecureWhileHiddenShown()
     val go = { p: String -> stack = stack + p }
     val back = { if (stack.size > 1) stack = stack.dropLast(1) else onClose() }
     BackHandler { back() }
@@ -1227,6 +1229,10 @@ private fun previewApps(): List<AppInfo> {
     return (dock + all).distinctBy { it.key }.take(5)
 }
 
+/** Icon-Pakete für Listen: gesperrt ohne die geschützten ausgeblendeten. */
+internal fun shownPacks(all: List<Pair<String, String>>): List<Pair<String, String>> =
+    if (hiddenLocked()) Chooser.lockedPackages().let { hide -> all.filter { it.first !in hide } } else all
+
 fun styleLabel(id: String, packs: List<Pair<String, String>> = emptyList()) = when (id) {
     "" -> t("Original", "Original")
     IconStyle.DUSK -> t("Gimbo Abendlicht", "Gimbo Dusk")
@@ -1241,12 +1247,13 @@ fun styleLabel(id: String, packs: List<Pair<String, String>> = emptyList()) = wh
 private fun IconsPage(tick: Int) {
     val ctx = LocalContext.current
     val s = Store.settings.value
-    var packs by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var found by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     // Auch bei der Rückkehr aus dem App-Markt: ein eben installiertes Paket erscheint sofort
-    LaunchedEffect(tick) { packs = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
+    LaunchedEffect(tick) { found = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
+    val packs = found?.let(::shownPacks)
     val sample = remember(Apps.list.value, Store.items.value, hiddenLocked()) { previewApps() }
     // Gewähltes Paket nicht (mehr) installiert: es gelten die Original-Symbole, also ist „Original“ angehakt
-    val gone = packs?.let { l -> s.iconPack.isNotEmpty() && !IconStyle.builtIn(s.iconPack) && l.none { it.first == s.iconPack } } == true
+    val gone = found?.let { l -> s.iconPack.isNotEmpty() && !IconStyle.builtIn(s.iconPack) && l.none { it.first == s.iconPack } } == true
     Group(t("Symbolstil", "Icon style")) {
         StyleOption("", styleLabel(""), t("Die Symbole der Apps, wie sie sind", "The apps' own icons, as they are"), sample, selected = gone)
         StyleOption(IconStyle.DUSK, styleLabel(IconStyle.DUSK), t("Eigene Symbole auf nachtblauen Kacheln", "Our own icons on night-blue tiles"), sample)
@@ -1271,10 +1278,11 @@ private fun IconsPage(tick: Int) {
             packs?.let { addAll(it) }
         }
         // Paket nicht (mehr) installiert: Original; während die Pakete noch laden, nichts statt des Paketnamens
-        val missing = if (packs == null) "" else t("Original (Paket fehlt)", "Original (pack missing)")
+        // Ein geschütztes Paket ist da, wird gesperrt aber nicht genannt
+        val missing = { id: String -> if (packs == null) "" else if (found.orEmpty().any { it.first == id }) styleLabel(id) else t("Original (Paket fehlt)", "Original (pack missing)") }
         // Wirkt auch bei ausgeschaltetem Dock in Ordnern, die dort liegen: dann auch hier zeigen
-        if (dockStyled) Choice(t("Symbolstil im Dock", "Icon style in the dock"), s.dockIcons, area, missing = missing) { v -> set { it.copy(dockIcons = v) } }
-        Choice(t("Symbolstil in Ordnern", "Icon style in folders"), s.folderIcons, area, missing = missing) { v -> set { it.copy(folderIcons = v) } }
+        if (dockStyled) Choice(t("Symbolstil im Dock", "Icon style in the dock"), s.dockIcons, area, missing = missing(s.dockIcons)) { v -> set { it.copy(dockIcons = v) } }
+        Choice(t("Symbolstil in Ordnern", "Icon style in folders"), s.folderIcons, area, missing = missing(s.folderIcons)) { v -> set { it.copy(folderIcons = v) } }
     }
     Group(t("Icon-Pakete", "Icon packs")) {
         val list = packs

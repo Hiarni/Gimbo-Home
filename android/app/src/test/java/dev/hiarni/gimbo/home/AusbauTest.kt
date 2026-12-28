@@ -1362,7 +1362,7 @@ class AusbauTest {
     @Test fun anheftenRobust() {
         val pin = java.io.File("src/main/java/dev/hiarni/gimbo/home/PinActivity.kt").readText()
         assertTrue(pin.contains("runCatching { Apps.la.getPinItemRequest(intent)?.takeIf { it.isValid } }"))
-        assertTrue(pin.contains("runCatching { accept(req) }.getOrElse { release(); true }"))
+        assertTrue(pin.contains("runCatching { accept(req, shortcut, provider) }.getOrElse { release(); true }"))
         assertFalse(pin.contains("Widgets.pinId()"))
         val w = java.io.File("src/main/java/dev/hiarni/gimbo/home/Widgets.kt").readText()
         assertTrue(w.contains("@Synchronized fun pinIds(): Set<Int> = pins().keys"))
@@ -2838,7 +2838,7 @@ class AusbauTest {
         assertTrue(apps.contains("Intent.ACTION_PROFILE_UNAVAILABLE && (user == null || user == Spaces.now.value?.user)) Spaces.closed()"))
         assertTrue(text("Widgets.kt").contains("fun providers(): List<AppWidgetProviderInfo> = Spaces.others()"))
         assertTrue(text("Drawer.kt").contains("canDrag = { !Store.settings.value.lockLayout && !Spaces.isPrivate(app.serial) }"))
-        assertTrue(text("PinActivity.kt").contains("runCatching { fromSpace(req) }.getOrDefault(true) ||"))
+        assertTrue(text("PinActivity.kt").contains("runCatching { fromSpace(shortcut, provider) }.getOrDefault(true) ||"))
         // Das Menü bietet nur App-Info und Deinstallieren, keine Verknüpfungen zum Herausziehen
         val menu = text("Overlays.kt")
         assertTrue(menu.contains("target?.takeIf { !secret }?.let"))
@@ -2889,5 +2889,18 @@ class AusbauTest {
         } finally { Spaces.serial = was }
         val store = java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText()
         assertTrue(store.contains("Layout.fit(Spaces.outside(data.second)"))
+    }
+
+    /** Prüfung 1.11.1: geschützte Namen im Vorschaubild, geschütztes Icon-Paket, Pin-Anfrage nur einmal gelesen. */
+    @Test fun geschuetztePaketeUndPin() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText().replace("\r\n", "\n") }
+        val set = src("SettingsActivity.kt")
+        assertTrue(set.substringAfter("internal fun SettingsUi(").substringBefore("BackHandler").contains("\n    SecureWhileHiddenShown()\n"))
+        // Jede Liste der Icon-Pakete läuft durch den Filter; „fehlt“ zählt weiter alle installierten
+        assertTrue(set.contains("val packs = found?.let(::shownPacks)")); assertTrue(set.contains("val gone = found?.let {"))
+        assertEquals(src("Editing.kt").split("IconPacks.installed(").size, src("Editing.kt").split("shownPacks(").size)
+        val pin = src("PinActivity.kt")
+        assertEquals(1, pin.split("getAppWidgetProviderInfo(").size - 1); assertEquals(1, pin.split("?.shortcutInfo").size - 1)
+        assertTrue(pin.contains("info.provider.flattenToString() != savedInstanceState?.getString(KEY_PROVIDER)"))
     }
 }

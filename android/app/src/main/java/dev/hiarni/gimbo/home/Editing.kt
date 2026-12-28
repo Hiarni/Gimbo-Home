@@ -169,7 +169,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     var appPick by remember { mutableStateOf(false) }
     // null = wird noch geprüft (dann keine der beiden Zeilen, sonst springt die Liste)
     var hasPacks by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(Unit) { hasPacks = withContext(Dispatchers.IO) { IconPacks.installed(ctx).isNotEmpty() } }
+    LaunchedEffect(Unit) { hasPacks = withContext(Dispatchers.IO) { shownPacks(IconPacks.installed(ctx)).isNotEmpty() } }
     val scope = rememberCoroutineScope()
     // Im Hintergrund: Fotos aus der Cloud können dauern
     val image = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -470,9 +470,9 @@ fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val ctx = LocalContext.current
     // Paketsuche fragt das System mehrfach: im Hintergrund, nicht beim Aufbau des Fensters
     val found by androidx.compose.runtime.produceState<List<Pair<String, String>>?>(null) { value = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
-    val packs = found ?: emptyList()
+    val packs = shownPacks(found ?: emptyList())
     var pack by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(found) { if (pack == null) found?.singleOrNull()?.let { pack = it.first } }
+    LaunchedEffect(found) { if (pack == null) packs.singleOrNull()?.let { pack = it.first } }
     var query by remember { mutableStateOf("") }
     var names by remember(pack) { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(pack) {

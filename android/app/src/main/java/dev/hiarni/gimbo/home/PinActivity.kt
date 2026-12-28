@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.os.Build
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,15 +20,18 @@ class PinActivity : ComponentActivity() {
         // Die Anfrage kommt über einen Binder der anfragenden App: was sie liefert oder wirft, darf den Startbildschirm nicht beenden
         val req = runCatching { Apps.la.getPinItemRequest(intent)?.takeIf { it.isValid } }.getOrNull()
         val resumed = savedInstanceState?.getInt(KEY_ID, -1) ?: -1
-        val name = req?.let { r -> runCatching {
-            when (r.requestType) {
-                LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> r.shortcutInfo?.let { (it.shortLabel ?: it.longLabel)?.toString() }
-                else -> r.getAppWidgetProviderInfo(this)?.let { i -> Widgets.provider(i.provider.packageName, i.provider.className, Apps.serial(i.profile)) }?.loadLabel(packageManager)
+        // Nur einmal lesen: geprüft, angezeigt und abgelegt wird dasselbe, auch wenn die App beim nächsten Fragen etwas anderes liefert
+        val shortcut = runCatching { req?.takeIf { it.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT }?.shortcutInfo }.getOrNull()
+        val provider = if (shortcut != null) null else runCatching { req?.getAppWidgetProviderInfo(this) }.getOrNull()
+        val name = req?.let { runCatching {
+            when {
+                shortcut != null -> (shortcut.shortLabel ?: shortcut.longLabel)?.toString()
+                else -> provider?.let { i -> Widgets.provider(i.provider.packageName, i.provider.className, Apps.serial(i.profile)) }?.loadLabel(packageManager)
             }.orEmpty()
         }.getOrNull() }
         // Gesperrt nichts von geschützten ausgeblendeten Apps annehmen (wie in der Widget-Auswahl); ein Widget heißt wie beim System
         // eingetragen, nicht wie in der Anfrage (die könnte eine fremde App gefälscht haben)
-        val blocked = req != null && (runCatching { fromSpace(req) }.getOrDefault(true) || hiddenLocked() && runCatching { protectedTarget(req) }.getOrDefault(true))
+        val blocked = req != null && (runCatching { fromSpace(shortcut, provider) }.getOrDefault(true) || hiddenLocked() && runCatching { protectedTarget(shortcut, provider) }.getOrDefault(true))
         if (req == null || name == null || blocked) {
             // Anfrage inzwischen ungültig: eine schon belegte Widget-ID wieder freigeben
             if (resumed >= 0) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed) }
@@ -35,8 +39,9 @@ class PinActivity : ComponentActivity() {
         }
         // Neu erzeugt (Drehen, Hell/Dunkel, Prozess beendet), während Verbinden oder Einrichten offen war: dort weitermachen
         if (resumed >= 0) {
-            val info = runCatching { req.getAppWidgetProviderInfo(this) }.getOrNull()
-            if (info == null) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed); return finish() }
+            val info = provider
+            // Ein anderes Widget als das vor dem Neuaufbau bestätigte: nicht weitermachen
+            if (info == null || info.provider.flattenToString() != savedInstanceState?.getString(KEY_PROVIDER)) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed); return finish() }
             widget = Triple(req, info, resumed)
         }
         setContent {
@@ -46,7 +51,7 @@ class PinActivity : ComponentActivity() {
                     onDismissRequest = { finish() },
                     title = { Text(t("Zum Startbildschirm hinzufügen?", "Add to home screen?")) },
                     text = { Text(name) },
-                    confirmButton = { DialogButton(t("Hinzufügen", "Add"), onClick = { asking = false; if (runCatching { accept(req) }.getOrElse { release(); true }) finish() }) },
+                    confirmButton = { DialogButton(t("Hinzufügen", "Add"), onClick = { asking = false; if (runCatching { accept(req, shortcut, provider) }.getOrElse { release(); true }) finish() }) },
                     dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = { finish() }) },
                 )
             }
@@ -54,31 +59,30 @@ class PinActivity : ComponentActivity() {
     }
 
     /** Aus dem vertraulichen Profil kommt nichts auf den Startbildschirm: dort bliebe es auch gesperrt sichtbar. */
-    private fun fromSpace(req: LauncherApps.PinItemRequest): Boolean {
-        val user = if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) req.shortcutInfo?.userHandle else req.getAppWidgetProviderInfo(this)?.profile
+    private fun fromSpace(shortcut: ShortcutInfo?, provider: AppWidgetProviderInfo?): Boolean {
+        val user = shortcut?.userHandle ?: provider?.profile
         return user != null && user != Apps.myUser && user !in Spaces.others()
     }
 
     /** Gehört die Anfrage zu einer geschützten ausgeblendeten App (ganzes Paket oder, bei einer Verknüpfung, ihr Startsymbol)? */
-    private fun protectedTarget(req: LauncherApps.PinItemRequest): Boolean {
+    private fun protectedTarget(sc: ShortcutInfo?, provider: AppWidgetProviderInfo?): Boolean {
         val hidden = Store.settings.value.hidden
         val block = hiddenPackages(Apps.list.value.map { it.key }, hidden)
-        return if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
-            val sc = req.shortcutInfo ?: return true
+        return if (sc != null) {
             val serial = Apps.serial(sc.userHandle)
             "${sc.`package`}#$serial" in block || "${sc.`package`}/${sc.activity?.className}#$serial" in hidden
         } else {
-            val info = req.getAppWidgetProviderInfo(this) ?: return true
+            val info = provider ?: return true
             "${info.provider.packageName}#${Apps.serial(info.profile)}" in block
         }
     }
 
     /** true = fertig (Verknüpfung liegt oder Fehler); false = Widget-Ablauf läuft weiter und beendet die Activity selbst. */
-    private fun accept(req: LauncherApps.PinItemRequest): Boolean {
+    private fun accept(req: LauncherApps.PinItemRequest, shortcut: ShortcutInfo?, provider: AppWidgetProviderInfo?): Boolean {
         if (!req.isValid) return true
         val s = Store.settings.value
-        if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
-            val info = req.shortcutInfo ?: return true
+        if (shortcut != null) {
+            val info = shortcut
             // Längere IDs kürzt das Speichern: nach einem Neustart fände die Verknüpfung ihr Ziel nicht mehr
             if (info.id.length > Layout.MAX_SHORTCUT_ID) { Apps.toast(this, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added")); return true }
             // Dieselbe Verknüpfung erneut angeheftet (z. B. zweimal „Zum Startbildschirm“): Android fragt trotzdem, ein zweites Symbol braucht es nicht
@@ -100,7 +104,7 @@ class PinActivity : ComponentActivity() {
             }
             return true
         }
-        val info = req.getAppWidgetProviderInfo(this) ?: return true
+        val info = provider ?: return true
         val id = Widgets.host.allocateAppWidgetId()
         widget = Triple(req, info, id)
         Widgets.savePin(id) // vor dem Aufräumen beim Start des Startbildschirms schützen
@@ -128,7 +132,7 @@ class PinActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        widget?.let { outState.putInt(KEY_ID, it.third) }
+        widget?.let { outState.putInt(KEY_ID, it.third); outState.putString(KEY_PROVIDER, it.second.provider.flattenToString()) }
     }
 
     private fun place() {
@@ -190,5 +194,6 @@ class PinActivity : ComponentActivity() {
         private const val REQ_BIND = 21
         private const val REQ_CONFIG = 22
         private const val KEY_ID = "pinWidget"
+        private const val KEY_PROVIDER = "pinProvider"
     }
 }
