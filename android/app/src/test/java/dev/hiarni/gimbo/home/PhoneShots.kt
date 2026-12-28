@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
@@ -47,8 +48,9 @@ import kotlin.math.roundToInt
 
 // README-Bild (docs/handy.png, docs/en/handy.png): Startbildschirm, Schublade, Ordner, Einstellungen, Schubladen-Designs.
 // Schreibt nur bei ./gradlew :app:recordPaparazziDebug.
-class PhoneShots {
-    private val shots = LinkedHashMap<String, BufferedImage>()
+/** Beispiel-Apps, Hintergrund und Bausteine für alle README-Bilder. */
+abstract class ReadmeShots {
+    protected val shots = LinkedHashMap<String, BufferedImage>()
 
     @get:Rule
     val paparazzi = Paparazzi(
@@ -63,30 +65,30 @@ class PhoneShots {
         },
     )
 
-    /** Beispiel-Apps ohne echte Marken: Name, Farbe, Zeichen auf dem Symbol. */
-    private class Demo(val de: String, val en: String, val color: Int, val glyph: String)
+    /** Beispiel-Apps ohne echte Marken: Name und Farbe. */
+    protected class Demo(val de: String, val en: String, val color: Int)
 
-    private val demo = listOf(
-        Demo("Telefon", "Phone", 0x3DDCB4, "☎"), Demo("Nachrichten", "Messages", 0x4F8CFF, "✉"), Demo("Browser", "Browser", 0xFF8A4C, "◎"),
-        Demo("Kamera", "Camera", 0x5A6378, "◉"), Demo("Fotos", "Photos", 0xF25F8A, "✿"), Demo("Kalender", "Calendar", 0x4F8CFF, "20"),
-        Demo("Wetter", "Weather", 0x58B4FF, "☀"), Demo("Notizen", "Notes", 0xFFC24C, "✎"), Demo("Musik", "Music", 0xE9505F, "♪"),
-        Demo("Karten", "Maps", 0x2BB673, "➤"), Demo("Mail", "Mail", 0x3F7BEF, "@"), Demo("Podcasts", "Podcasts", 0x9B59D9, "◍"),
-        Demo("Dateien", "Files", 0x4F8CFF, "▤"), Demo("Uhr", "Clock", 0x22283A, "◷"), Demo("Rechner", "Calculator", 0x3A4256, "="),
-        Demo("Rekorder", "Recorder", 0xE9505F, "●"), Demo("Kontakte", "Contacts", 0x2E9BF0, "☺"), Demo("Einstellungen", "Settings", 0x5A6378, "⚙"),
-        Demo("Bücher", "Books", 0xF08A3C, "❒"), Demo("Fitness", "Fitness", 0x3DDCB4, "♥"), Demo("Gimbo Air", "Gimbo Air", 0x7B6CFF, "⇅"),
-        Demo("Gimbo Home", "Gimbo Home", 0x6E7BFF, "⌂"), Demo("Banking", "Banking", 0x1F9D8B, "€"), Demo("Spiele", "Games", 0xB45CFF, "✦"),
-        Demo("Taschenlampe", "Torch", 0xFFB020, "✧"), Demo("Übersetzer", "Translate", 0x4F8CFF, "文"), Demo("Videos", "Videos", 0xE9505F, "▶"),
-        Demo("Wecker", "Alarm", 0xF0A040, "⏰"), Demo("Zug", "Trains", 0xD94848, "≡"), Demo("Radio", "Radio", 0x9B59D9, "≋"),
-        Demo("Scanner", "Scanner", 0x2BB673, "⌗"), Demo("Sprachmemos", "Voice memos", 0xE9505F, "◖"), Demo("Aufgaben", "Tasks", 0x4F8CFF, "✓"),
-        Demo("Zeitung", "News", 0x3A4256, "N"),
+    protected val demo = listOf(
+        Demo("Telefon", "Phone", 0x3DDCB4), Demo("Nachrichten", "Messages", 0x4F8CFF), Demo("Browser", "Browser", 0xFF8A4C),
+        Demo("Kamera", "Camera", 0x5A6378), Demo("Fotos", "Photos", 0xF25F8A), Demo("Kalender", "Calendar", 0x4F8CFF),
+        Demo("Wetter", "Weather", 0x58B4FF), Demo("Notizen", "Notes", 0xFFC24C), Demo("Musik", "Music", 0xE9505F),
+        Demo("Karten", "Maps", 0x2BB673), Demo("Mail", "Mail", 0x3F7BEF), Demo("Podcasts", "Podcasts", 0x9B59D9),
+        Demo("Dateien", "Files", 0x4F8CFF), Demo("Uhr", "Clock", 0x22283A), Demo("Rechner", "Calculator", 0x3A4256),
+        Demo("Rekorder", "Recorder", 0xE9505F), Demo("Kontakte", "Contacts", 0x2E9BF0), Demo("Einstellungen", "Settings", 0x5A6378),
+        Demo("Bücher", "Books", 0xF08A3C), Demo("Fitness", "Fitness", 0x3DDCB4), Demo("Gimbo Air", "Gimbo Air", 0x7B6CFF),
+        Demo("Gimbo Home", "Gimbo Home", 0x6E7BFF), Demo("Banking", "Banking", 0x1F9D8B), Demo("Spiele", "Games", 0xB45CFF),
+        Demo("Taschenlampe", "Torch", 0xFFB020), Demo("Übersetzer", "Translate", 0x4F8CFF), Demo("Videos", "Videos", 0xE9505F),
+        Demo("Wecker", "Alarm", 0xF0A040), Demo("Zug", "Trains", 0xD94848), Demo("Radio", "Radio", 0x9B59D9),
+        Demo("Scanner", "Scanner", 0x2BB673), Demo("Sprachmemos", "Voice memos", 0xE9505F), Demo("Aufgaben", "Tasks", 0x4F8CFF),
+        Demo("Zeitung", "News", 0x3A4256),
     )
 
     /** Zeichen der eigenen Symbolstile zu [demo], in derselben Reihenfolge. */
     private val demoSymbols = ("phone sms browser camera photos calendar weather notes music maps mail podcast files clock calc recorder contacts settings book fitness " +
         "wifi gimbo bank games torch translate video/violet clock/sand train radio scan recorder/violet tasks news").split(' ')
 
-    private fun pkg(i: Int) = "demo.app$i"
-    private fun cls(i: Int) = "demo.app$i.Main"
+    protected fun pkg(i: Int) = "demo.app$i"
+    protected fun cls(i: Int) = "demo.app$i.Main"
 
     /** Rundes Beispielsymbol mit Verlauf und Zeichen, so groß wie angefragt. */
     private fun icon(d: Demo, px: Int): dev.hiarni.gimbo.home.Icon {
@@ -103,17 +105,24 @@ class PhoneShots {
             shader = android.graphics.LinearGradient(0f, 0f, px.toFloat(), px.toFloat(), light, base, android.graphics.Shader.TileMode.CLAMP)
         }
         c.drawCircle(px / 2f, px / 2f, px / 2f, paint)
-        val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = px * if (d.glyph.length > 1) 0.36f else 0.44f
-            textAlign = android.graphics.Paint.Align.CENTER
-            isFakeBoldText = true
-        }
-        c.drawText(d.glyph, px / 2f, px / 2f - (text.descent() + text.ascent()) / 2, text)
+        // Das gezeichnete Zeichen der App in Weiß: vorn deckend, die hintere Ebene zarter
+        val n = (px * 0.62f).roundToInt()
+        val mark = GimboIcons.render(android.graphics.drawable.ColorDrawable(0), n, "circle", IconStyle.FLOAT, "${pkg(demo.indexOf(d))}/x")
+        val all = IntArray(n * n)
+        mark.getPixels(all, 0, n, 0, 0, n, n)
+        val lum = { p: Int -> ((p shr 16 and 0xFF) * 3 + (p shr 8 and 0xFF) * 6 + (p and 0xFF)) / 10 }
+        val on = all.filter { it ushr 24 > 200 }.map(lum)
+        val lo = on.min(); val hi = maxOf(on.max(), lo + 1)
+        for (k in all.indices) all[k] = ((all[k] ushr 24) * (0.26f + 0.74f * ((lum(all[k]) - lo) / (hi - lo).toFloat()).coerceIn(0f, 1f))).toInt() shl 24 or 0xFFFFFF
+        mark.setPixels(all, 0, n, 0, 0, n, n)
+        c.drawBitmap(mark, (px - n) / 2f, (px - n) / 2f, null)
         return Icon(bmp.asImageBitmap(), base)
     }
 
-    private fun setup(locale: Locale) {
+    /** Auch die übrigen eigenen Stile anwenden (Karten); die Seite „Symbole“ braucht dafür die Originale. */
+    protected var styled = false
+
+    protected fun setup(locale: Locale) {
         Locale.setDefault(locale)
         val en = locale.language == "en"
         val user = android.os.Process.myUserHandle()
@@ -127,7 +136,9 @@ class PhoneShots {
             val style = if (IconStyle.FLOAT_DEEP in key) IconStyle.FLOAT_DEEP else Store.settings.value.iconPack
             if (i == null || px == null) null
             // Vorschauen („Symbole“) zeichnen ihren Stil selbst und brauchen das Original
-            else if (style != IconStyle.DUSK && style != IconStyle.FLOAT && style != IconStyle.FLOAT_DEEP) icon(demo[i], px)
+            else if (style != IconStyle.FLOAT_DEEP && (style.isEmpty() || !styled)) icon(demo[i], px)
+            else if (style !in listOf(IconStyle.DUSK, IconStyle.FLOAT, IconStyle.FLOAT_DEEP)) IconStyle.render(android.graphics.drawable.BitmapDrawable(null as android.content.res.Resources?, icon(demo[i], px).bitmap.asAndroidBitmap()),
+                px, Store.settings.value.shape, style, Icons.dark, "${pkg(i)}/${cls(i)}").let { Icon(it.asImageBitmap(), Icons.dominant(it)) }
             else IconStyle.render(android.graphics.drawable.ColorDrawable(0), px, Store.settings.value.shape, style, Icons.dark, "${pkg(i)}/${cls(i)}").let { Icon(it.asImageBitmap(), Icons.dominant(it)) }
         }
         val app = { i: Int, c: Long, x: Int, y: Int -> Item(100L + i, Kind.APP, c, 0, x, y, pkg = pkg(i), cls = cls(i)) }
@@ -146,6 +157,38 @@ class PhoneShots {
         Badges.counts.value = mapOf(Badges.key(pkg(1), 0) to 3, Badges.key(pkg(10), 0) to 12, Badges.key(pkg(15), 0) to 1)
     }
 
+    protected val Wallpaper = Brush.linearGradient(
+        listOf(Color(0xFF1A1F4A), Color(0xFF3B2F7A), Color(0xFF1F6F8B)),
+        start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(900f, 2300f),
+    )
+
+    /** Nachgebaute Statusleiste (Paparazzis eigene ist schwarz und halbiert die Auflösung). */
+    @Composable
+    protected fun StatusBar(c: Color) {
+        Row(Modifier.fillMaxWidth().height(38.dp).padding(start = 36.dp, end = 34.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("9:41", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c, modifier = Modifier.weight(1f))
+            Icon(Wifi, null, tint = c, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Icon(Battery, null, tint = c, modifier = Modifier.size(15.dp))
+        }
+    }
+
+    @Composable
+    protected fun GestureBar(c: Color) {
+        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(108.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.copy(alpha = 0.7f)))
+        }
+    }
+
+    private fun path(d: String) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        .addPath(PathParser().parsePathString(d).toNodes(), fill = SolidColor(Color.Black)).build()
+
+    private val Wifi = path("M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
+    private val Battery = path("M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z")
+}
+
+/** docs/handy.png und docs/en/handy.png: sechs Handys nebeneinander. */
+class PhoneShots : ReadmeShots() {
     @Test fun deutsch() = shoot(Locale.GERMAN, "handy.png")
 
     @Test fun english() = shoot(Locale.ENGLISH, "en/handy.png")
@@ -248,11 +291,6 @@ class PhoneShots {
         println("Screenshot geschrieben: $out")
     }
 
-    private val Wallpaper = Brush.linearGradient(
-        listOf(Color(0xFF1A1F4A), Color(0xFF3B2F7A), Color(0xFF1F6F8B)),
-        start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(900f, 2300f),
-    )
-
     /** Startbildschirm mit denselben Bausteinen wie die App (Symbol, Marke, Ordner, Dock), nur ohne Gesten. */
     @Composable
     private fun Home() {
@@ -294,30 +332,6 @@ class PhoneShots {
             StatusBar(Color.White)
         }
     }
-
-    /** Nachgebaute Statusleiste (Paparazzis eigene ist schwarz und halbiert die Auflösung). */
-    @Composable
-    private fun StatusBar(c: Color) {
-        Row(Modifier.fillMaxWidth().height(38.dp).padding(start = 36.dp, end = 34.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("9:41", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c, modifier = Modifier.weight(1f))
-            Icon(Wifi, null, tint = c, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(5.dp))
-            Icon(Battery, null, tint = c, modifier = Modifier.size(15.dp))
-        }
-    }
-
-    @Composable
-    private fun GestureBar(c: Color) {
-        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(108.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.copy(alpha = 0.7f)))
-        }
-    }
-
-    private fun path(d: String) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
-        .addPath(PathParser().parsePathString(d).toNodes(), fill = SolidColor(Color.Black)).build()
-
-    private val Wifi = path("M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
-    private val Battery = path("M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z")
 
     // Fünf Handys nebeneinander auf dunklem Grund mit runden Ecken
     private fun combine(images: List<BufferedImage>): BufferedImage {

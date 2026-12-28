@@ -33,6 +33,23 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 - **Deine Einrichtung zieht mit um.** Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus anderen Launchern.
 - **Für alle bedienbar.** TalkBack sagt Symbole, Seiten, Farben und Knöpfe mit Namen an, große Tippflächen, große Schrift, Querformat, Tablets und Falt-Handys passen. In langen Einstellungen zeigt eine Leiste am Rand, wo du bist.
 
+## So sieht es aus
+
+<p align="center"><img src="docs/karten/stile.png" width="960" alt="Derselbe Startbildschirm in Abendlicht, Schwebend, Pastell, Einfarbig und Schwarz-Weiß"><br><b>Fünf eigene Symbolstile</b><br><sub>mit einem Tipp gewechselt, ohne Icon-Paket</sub></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/suche.png" alt="Rechner in der Suche und Treffer bei Kontakten und Dateien"><br><b>Suchen und rechnen</b><br><sub>Prozent, Einheiten, Kontakte und Dateien im selben Feld</sub></td>
+<td width="50%" align="center"><img src="docs/karten/einstellungen.png" alt="Einstellungen für Dock und Ordner, hell und dunkel"><br><b>Einstellungen mit Vorschau</b><br><sub>hell oder dunkel, die Leiste am Rand zeigt, wo du bist</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/menue.png" alt="Menü einer App mit den letzten Meldungen, Menü einer freien Stelle mit Symbolstilen"><br><b>Langer Druck genügt</b><br><sub>letzte Meldungen am Symbol, Symbolstil auf freier Stelle</sub></td>
+<td width="50%" align="center"><img src="docs/karten/ordner.png" alt="Ordner als Fenster und von unten aufgehend"><br><b>Ordner nach Wunsch</b><br><sub>als Fenster, von unten oder über den ganzen Bildschirm</sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/karten/tablet.png" width="960" alt="Tablet im Querformat: Startbildschirm und App-Übersicht"><br><b>Tablet und Querformat</b><br><sub>mehr Spalten, Dock und Suchleiste mittig</sub></p>
+
 ## Schnellstart
 
 1. `Gimbo-Home-….apk` aus [Releases](../../releases/latest) am Handy installieren.
@@ -90,7 +107,7 @@ JDK 17 und Android SDK:
 cd android; ./gradlew assembleRelease
 ```
 
-Tests und README-Bilder: `./gradlew testDebugUnitTest` und `./gradlew :app:recordPaparazziDebug --tests '*PhoneShots*'`.
+Tests und README-Bilder: `./gradlew testDebugUnitTest` und `./gradlew :app:recordPaparazziDebug --tests '*PhoneShots.deutsch'` (ebenso `.english` und `*CardShots`, jeweils einzeln).
 
 ---
 

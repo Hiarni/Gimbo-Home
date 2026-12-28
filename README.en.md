@@ -33,6 +33,23 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 - **Your setup moves with you.** Daily backup, manual backup and restore, import from other launchers.
 - **Usable by everyone.** TalkBack announces icons, pages, colors and buttons by name, large touch targets, large fonts, landscape, tablets and foldables fit. On long settings pages a line at the edge shows where you are.
 
+## What it looks like
+
+<p align="center"><img src="docs/en/karten/stile.png" width="960" alt="The same home screen in Dusk, Floating, Pastel, Mono and Black &amp; White"><br><b>Five own icon styles</b><br><sub>switched with one tap, no icon pack needed</sub></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/suche.png" alt="Calculator in search and results from contacts and files"><br><b>Search and calculate</b><br><sub>percent, units, contacts and files in the same field</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/einstellungen.png" alt="Settings for dock and folders, light and dark"><br><b>Settings with preview</b><br><sub>light or dark, the line at the edge shows where you are</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/menue.png" alt="App menu with the latest notifications, menu of an empty spot with icon styles"><br><b>One long press</b><br><sub>latest notifications on the icon, icon style on an empty spot</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/ordner.png" alt="Folder as a window and opening from below"><br><b>Folders your way</b><br><sub>as a window, from below or full screen</sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/en/karten/tablet.png" width="960" alt="Tablet in landscape: home screen and app drawer"><br><b>Tablet and landscape</b><br><sub>more columns, dock and search bar centered</sub></p>
+
 ## Quick start
 
 1. Install `Gimbo-Home-….apk` from [Releases](../../releases/latest) on your phone.
@@ -90,7 +107,7 @@ JDK 17 and Android SDK:
 cd android; ./gradlew assembleRelease
 ```
 
-Tests and README images: `./gradlew testDebugUnitTest` and `./gradlew :app:recordPaparazziDebug --tests '*PhoneShots*'`.
+Tests and README images: `./gradlew testDebugUnitTest` and `./gradlew :app:recordPaparazziDebug --tests '*PhoneShots.deutsch'` (likewise `.english` and `*CardShots`, one at a time).
 
 ---
 
