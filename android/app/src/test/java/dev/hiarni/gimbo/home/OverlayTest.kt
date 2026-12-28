@@ -39,4 +39,20 @@ class OverlayTest {
         paparazzi.snapshot("kopf") { HomeTheme { Header("Widgets") { back++ } } }
         assertTrue(back == 0)
     }
+
+    /** Kamera, Dateien und Einstellungen von Android: Langschatten und Glanz im Vordergrund dürfen die Kachel nicht eckig einfärben. */
+    @Test fun schleierImSymbol() {
+        val n = 96
+        val veil = object : android.graphics.drawable.Drawable() {
+            override fun draw(c: android.graphics.Canvas) {
+                c.drawColor(0x33000000)
+                for (x in listOf(24f, 58f)) c.drawRect(x, 30f, x + 14f, 66f, android.graphics.Paint().apply { color = -1 })
+            }
+            override fun setAlpha(a: Int) {}
+            override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+            @Deprecated("") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+        val b = IconStyle.glyph(veil, n)
+        org.junit.Assert.assertEquals(255, b.getPixel(30, 48) ushr 24); org.junit.Assert.assertEquals(0, b.getPixel(48, 48) ushr 24)
+    }
 }

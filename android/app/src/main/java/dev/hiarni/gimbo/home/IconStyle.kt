@@ -119,12 +119,12 @@ object IconStyle {
                 fit(m, c, px); return b
             }
             d.foreground?.let { f -> f.setBounds(-o, -o, px + o, px + o); f.draw(c) }
-            if (cover(b) in 0.02f..0.55f) return b
+            if (cover(b) in 0.02f..0.55f) return b.also { solid(it) }
             b.eraseColor(0)
         } else {
             val src = Icons.plain(d, px)
             // Altes Symbol mit freier Fläche: seine eigene Form ist das Zeichen
-            if (cover(src) in 0.02f..0.55f) { fit(src, c, px); return b }
+            if (cover(src) in 0.02f..0.55f) { solid(src); fit(src, c, px); return b }
             src.recycle()
         }
         val full = if (d is AdaptiveIconDrawable) Icons.shaped(d, px, "circle") else Icons.plain(d, px)
@@ -132,6 +132,18 @@ object IconStyle {
         // Einfarbige Fläche mit ausgestanztem Logo hat keinen Helligkeitsunterschied: dann ist die Form selbst das Zeichen, keine leere Kachel
         if (!fit(m, c, px)) fit(full, c, px) else full.recycle()
         return b
+    }
+
+    /** Schatten und Glanz sind ein schwacher Schleier, oft bis in die Ecken, und kein Teil des Zeichens: Deckkraft bis ein Viertel weg, Kanten bleiben weich. */
+    internal fun solid(b: Bitmap) {
+        val all = IntArray(b.width * b.height)
+        b.getPixels(all, 0, b.width, 0, 0, b.width, b.height)
+        solid(all)
+        b.setPixels(all, 0, b.width, 0, 0, b.width, b.height)
+    }
+
+    internal fun solid(px: IntArray) {
+        for (i in px.indices) px[i] = (((px[i] ushr 24) - 64).coerceAtLeast(0) * 255 / 191 shl 24) or (px[i] and 0xFFFFFF)
     }
 
     /** Sichtbaren Teil der Maske auf gut die Hälfte der Kachel bringen, mittig (wie die einfarbigen Symbole von Android). */

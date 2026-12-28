@@ -239,10 +239,10 @@ internal object GimboIcons {
                 if (IconStyle.cover(b) in 0.02f..0.55f) return b
                 b.recycle(); return null
             }
-            return (if (Build.VERSION.SDK_INT >= 33) layer(d.monochrome) else null) ?: layer(d.foreground)
+            return (if (Build.VERSION.SDK_INT >= 33) layer(d.monochrome) else null) ?: layer(d.foreground)?.also { IconStyle.solid(it) }
         }
         val b = Icons.plain(d, px)
-        if (IconStyle.cover(b) in 0.02f..0.55f) return b
+        if (IconStyle.cover(b) in 0.02f..0.55f) return b.also { IconStyle.solid(it) }
         b.recycle(); return null
     }
 

@@ -110,7 +110,7 @@ object Icons {
     private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
 
     /** Bei jeder Änderung an der Darstellung erhöhen, sonst zeigt die Platte nach dem Update alte Bilder. */
-    private const val RENDER = 6 // 6: eigene Symbole „Abendlicht“ und „Schwebend“
+    private const val RENDER = 7 // 7: Schatten und Glanz gehören nicht zum Zeichen
 
     private fun diskName(key: String, app: String, stamp: Long, id: String, dk: Boolean): String {
         val s = Store.settings.value

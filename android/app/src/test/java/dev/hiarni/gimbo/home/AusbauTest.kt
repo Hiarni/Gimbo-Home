@@ -2403,7 +2403,7 @@ class AusbauTest {
         assertEquals(21f, Glyphs.contrast(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), 0.01f)
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         assertTrue(src("IconStyle.kt").contains("""when (color) { "mint" -> 0.48f; "sand" -> 0.52f; "slate" -> 0.46f; else -> 0.66f }"""))
-        assertTrue(src("Icons.kt").contains("private const val RENDER = 6"))
+        assertTrue(src("Icons.kt").contains("private const val RENDER = 7"))
     }
 
     /** Hinweise über der Tastatur und für TalkBack hörbar; Auswahl, Suchfeld und Buchstabenleiste mit TalkBack. */

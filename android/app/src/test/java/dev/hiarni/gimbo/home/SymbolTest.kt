@@ -103,6 +103,15 @@ class SymbolTest {
         assertEquals(255, GimboIcons.lift(pic { _, _ -> rgb(80, 120, 200) }, n)!![0] ushr 24)
     }
 
+    /** Deckkraft bis ein Viertel gehört zu Schatten und Glanz, nicht zum Zeichen (Bild dazu: OverlayTest). */
+    @Test fun schleierIstKeinZeichen() {
+        val px = intArrayOf(0x40FFFFFF, 0x80112233.toInt(), -1, 0)
+        IconStyle.solid(px)
+        assertEquals(listOf(0, 85, 255, 0), px.map { it ushr 24 }); assertEquals(0x112233, px[1] and 0xFFFFFF)
+        val style = java.io.File("src/main/java/dev/hiarni/gimbo/home/IconStyle.kt").readText()
+        assertTrue(style.replace("\r", "").contains("f.draw(c) }\n            if (cover(b) in 0.02f..0.55f) return b.also { solid(it) }"))
+    }
+
     @Test fun schwebendNachDemGrund() {
         assertEquals(IconStyle.FLOAT_DEEP, IconStyle.onLight(IconStyle.FLOAT, true)); assertEquals(IconStyle.FLOAT, IconStyle.onLight(IconStyle.FLOAT, false))
         assertEquals(IconStyle.DUSK, IconStyle.onLight(IconStyle.DUSK, true)); assertTrue(IconStyle.FLOAT_DEEP !in IconStyle.ALL)
