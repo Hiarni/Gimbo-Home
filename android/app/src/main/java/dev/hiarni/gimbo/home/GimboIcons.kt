@@ -305,7 +305,7 @@ internal object GimboIcons {
         }
         if (use.map { off(it) }.average() > 0.045) return null
         val out = IntArray(px.size)
-        var on = 0.0; var solid = 0
+        var on = 0.0; var solid = 0; var top = 0.0
         for (i in px.indices) {
             val a = px[i] ushr 24
             if (a > 200) solid++
@@ -314,10 +314,12 @@ internal object GimboIcons {
             if (a < 128 || maxOf(x, y) > 0.455f || Math.hypot(x.toDouble(), y.toDouble()) > 0.60) continue
             val v = ((off(i) - 0.13) / 0.16).coerceIn(0.0, 1.0)
             on += v
+            if (v > top) top = v
             out[i] = ((v * 255).toInt() shl 24) or (px[i] and 0xFFFFFF)
         }
         val share = on / solid.coerceAtLeast(1)
-        return when { share < 0.012 -> px.copyOf(); share > 0.62 -> null; else -> out.also { sweep(it, n) } }
+        // Hebt sich nichts deutlich ab (Weiß auf Hellgrau), wäre das Zeichen kaum zu sehen: dann lieber das ganze Bild
+        return when { share < 0.012 -> px.copyOf(); share > 0.62 || top < 0.5 -> null; else -> out.also { sweep(it, n) } }
     }
 
     /** Glanz oder Schatten der Platte am Rand entfernen: kleine blasse Flecken, die die Kante berühren, sonst säße das Logo schief. */

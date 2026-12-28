@@ -1386,7 +1386,10 @@ private fun FolderStylePreview(style: String) {
     }
     val px = (58 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt()
     Box(Modifier.fillMaxSize().background(Wall), contentAlignment = Alignment.Center) {
-        FolderIcon(items[0], items, IconSpec(58.dp, px), 0, Store.settings.value.copy(folderStyle = style))
+        // Der Verlauf steht für das Hintergrundbild, nicht für die (helle) Einstellungsseite
+        androidx.compose.runtime.CompositionLocalProvider(LocalOnLight provides false) {
+            FolderIcon(items[0], items, IconSpec(58.dp, px), 0, Store.settings.value.copy(folderStyle = style))
+        }
     }
 }
 
