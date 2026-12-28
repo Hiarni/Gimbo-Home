@@ -86,6 +86,39 @@ class FolderBackupTest {
         }
     }
 
+    /** Nach einem Schaden kommt der Stand aus einer älteren Sicherung: die neuere eigene im Ordner darf er nie ersetzen, auch bei keinem Abbruch. */
+    @Test fun nachSchadenBleibtDieDateiImOrdner() {
+        val good = backup(me, "gut"); val old = backup(me, "älter"); val later = backup(me, "später")
+        for ((r, d) in kinds) for (start in listOf(main, tmp)) for (stay in listOf(false, true)) for (at in -1..10) {
+            val dir = Fake(r, d); dir.put(start, good)
+            var keep = true
+            fun save(b: ByteArray) = runCatching { FolderBackup(dir, me, { }, { keep = false }).save(b, null, false, keep) }
+            dir.failAt = at; dir.stay = stay
+            save(old)
+            val case = "rename=$r delete=$d start=$start at=$at stay=$stay"
+            assertTrue(case, dir.whole(good))
+            dir.failAt = -1
+            assertTrue(case, save(old).isSuccess); assertTrue(case, save(later).isSuccess)
+            assertTrue(case, dir.whole(good)); assertEquals(case, later.decodeToString(), dir.text(main))
+        }
+        // Die Restdatei ist nicht lesbar (Cloud-Platzhalter): die heile Hauptdatei kommt trotzdem daneben, genau einmal, und es geht weiter
+        for ((r, d) in kinds) {
+            val dir = Fake(r, d); dir.put(main, good); dir.put(tmp, ByteArray(0)); dir.dead += "1"
+            var keep = true; val asides = ArrayList<String>()
+            fun save(b: ByteArray) = runCatching { FolderBackup(dir, me, { }, { keep = false; asides += it }).save(b, null, false, keep) }
+            assertTrue("$r $d", save(old).isSuccess); assertTrue("$r $d", save(later).isSuccess)
+            assertTrue("$r $d", dir.whole(good) && dir.whole(later)); assertFalse(keep); assertEquals("$r $d", if (r) 2 else 1, asides.size)
+            // Ist die Hauptdatei halb, könnte die unlesbare die einzige heile sein: beide bleiben, der neue Stand bekommt einen eigenen Namen
+            val half = Fake(false, d); half.put(main, good.copyOf(20)); half.put(tmp, good); half.dead += "1"
+            assertTrue(runCatching { FolderBackup(half, me, { }, { }).save(old, null, false, true) }.isSuccess); assertTrue(half.whole(good) && half.whole(old) && half.whole(good.copyOf(20)))
+        }
+        // Zweites Gerät im selben Ordner: dessen Hauptdatei bleibt unberührt, nur die eigene Datei wird beiseitegelegt
+        val theirs = backup(other, "fremd"); val mine = "Gimbo-Home-Sicherung-eigen.json"
+        val dir = Fake(true, true); dir.put(main, theirs); dir.put(mine, good)
+        FolderBackup(dir, me, { }, { }).save(old, mine, false, keep = true)
+        assertEquals(theirs.decodeToString(), dir.text(main)); assertEquals(old.decodeToString(), dir.text(mine)); assertTrue(dir.whole(good))
+    }
+
     /** Jeder einzelne Schritt scheitert einmal, danach alles weitere oder nur dieser: nie ohne heile Sicherung, der nächste Lauf stellt alles richtig. */
     @Test fun jederAbbruchLaesstEineHeileSicherung() {
         val old = backup(me, "alt"); val new = backup(me, "neu"); val later = backup(me, "später")

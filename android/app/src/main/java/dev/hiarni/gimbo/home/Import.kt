@@ -79,15 +79,15 @@ object LauncherImport {
     /** [widget] prüft (Paket, Klasse, Profil) gegen die installierten Widget-Anbieter; ohne ihn genügt, dass das Paket eine App hat. */
     /** [guess]: Halbraster aus der Ausdehnung schließen (Datenbank); ein Export führt ganze Zellen, dort nie. */
     fun convert(rows: List<Row>, me: Long, screens: Map<Long, Int>? = null, half: Boolean = false,
-                widget: ((String, String, Long) -> Boolean)? = null, guess: Boolean = true, resolve: (String, String?, Long) -> String?): Result? {
+                widget: ((String, String, Long) -> Boolean)? = null, guess: Boolean = true, others: Collection<Long> = emptyList(), resolve: (String, String?, Long) -> String?): Result? {
         if (rows.isEmpty()) return null
         var skipped = 0
         var next = 1L
         val out = mutableListOf<Item>()
         // Seiten: nach der Reihenfolge der Bildschirme (eigene Tabelle, sonst aufsteigende IDs)
-        // Datei des Hauptbenutzers (Nummer 0) in einem anderen Android-Benutzer: 0 meint dort das eigene Profil
-        val main = me != 0L && rows.none { it.profile == me }
-        fun user(r: Row) = r.profile?.takeIf { it != 0L || !main } ?: me
+        // Profilnummern des alten Geräts auf die hiesigen ([others]: weitere Profile hier)
+        val users = userMap(rows.groupingBy { it.profile ?: me }.eachCount(), me, others)
+        fun user(r: Row) = r.profile?.let { users[it] ?: it } ?: me
         val desktopScreens = rows.filter { it.container == L_DESKTOP }.map { it.screen }.distinct()
             .sortedWith(compareBy({ screens?.get(it) ?: Int.MAX_VALUE }, { it }))
         // Mehr Seiten als erlaubt: der Überhang zählt als nicht übernommen (die Apps bleiben in der Übersicht)
@@ -401,7 +401,7 @@ object LauncherImport {
                     ) to doubleArrayOf(num(iX, 0.0), num(iY, 0.0), num(iW, 1.0), num(iH, 1.0)))
                 }
             }.let(::scaled)
-            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, widgetThere(), resolve = installed())?.keeping(Store.settings.value)
+            return convert(rows.second, Apps.serial(Apps.myUser), screens, rows.first, widgetThere(), others = Spaces.others().map(Apps::serial), resolve = installed())?.keeping(Store.settings.value)
         }
     }
 }

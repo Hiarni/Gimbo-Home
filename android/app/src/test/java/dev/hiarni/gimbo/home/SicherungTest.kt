@@ -24,6 +24,8 @@ class SicherungTest {
         assertEquals(mapOf(0L to 10L), userMap(mapOf(0L to 9), 10, listOf(10)))
         // Sicherung aus dem zweiten Benutzer, zurück zum ersten
         assertEquals(mapOf(12L to 0L), userMap(mapOf(12L to 9), 0, listOf(0)))
+        // Hauptbenutzer mit Arbeitsprofil 10, geladen im zweiten Benutzer, der selbst 10 heißt
+        assertEquals(mapOf(0L to 10L), userMap(mapOf(0L to 9, 10L to 3), 10, listOf(10)))
         // Alles bekannt, oder nicht eindeutig: nichts anfassen
         assertEquals(emptyMap<Long, Long>(), userMap(mapOf(0L to 9, 11L to 3), 0, listOf(0, 11)))
         assertEquals(emptyMap<Long, Long>(), userMap(mapOf(0L to 9, 10L to 3, 12L to 1), 0, listOf(0, 11)))
@@ -40,6 +42,11 @@ class SicherungTest {
         assertEquals(setOf("a.b/a.b.M#11", "c.d/c.d.M#0"), n.hidden); assertEquals(listOf("a.b/a.b.M#11"), n.drawerOrder)
         assertEquals(mapOf("a.b/a.b.M#11" to "Büro", "group:Team#10" to "X", "group:Top #3" to "Y"), n.names); assertEquals("Team#10" to setOf("a.b/a.b.M#11"), n.groups.single())
         assertEquals("app:a.b/a.b.M#11", n.swipeUp); assertEquals(Triple("a.b", "neu#10", 11L), Action.parseShortcut(n.swipeDown)); assertEquals(listOf(Action.FILTER), n.searchButtons)
+        // Zweiter Benutzer 10, dieselbe App in der Sicherung privat (0) und beruflich (10): der eigene Name gewinnt, nichts doppelt
+        val both = Settings(names = mapOf("a.b/a.b.M#0" to "privat", "a.b/a.b.M#10" to "Büro"), drawerOrder = listOf("a.b/a.b.M#0", "a.b/a.b.M#10"), searchButtons = listOf("app:a.b/a.b.M#0", "app:a.b/a.b.M#10"))
+        adoptUsers(both to listOf(app(1, "a.b", 0)), 10, listOf(10)).first.let {
+            assertEquals(mapOf("a.b/a.b.M#10" to "privat"), it.names); assertEquals(listOf("a.b/a.b.M#10"), it.drawerOrder); assertEquals(listOf("app:a.b/a.b.M#10"), it.searchButtons)
+        }
         // Gleiches Gerät: unverändert
         val same = s to items
         assertTrue(adoptUsers(same, 0, listOf(0, 10)) === same)
@@ -52,6 +59,10 @@ class SicherungTest {
         val got = Store.layoutFrom(Store.layoutJson(coarse, old), fine)
         assertEquals(listOf(4 to 6, 8 to 10), got.map { it.x to it.y }); assertEquals(listOf(2, 2), got.map { it.w })
         assertEquals(old, Store.layoutFrom(Store.layoutJson(coarse, old), coarse))
+        // Ebenso das Dock: von 5 auf 7 Plätze, das letzte Symbol bleibt drin
+        val dock = listOf(app(1, "a.b", 0).copy(container = DOCK), app(2, "c.d", 0, 4).copy(container = DOCK))
+        val wide = coarse.copy(dockSlots = 7)
+        assertEquals(Store.relayout(dock, coarse, wide).let { Layout.fit(it, wide.grid, wide.dockCapacity) }, Store.layoutFrom(Store.layoutJson(coarse, dock), wide))
         // Datei der Vorversion ohne Angabe: wie bisher
         assertEquals(old, Store.layoutFrom(JSONObject().put("items", Layout.toJson(old)), coarse))
     }
@@ -69,6 +80,9 @@ class SicherungTest {
         // Layout abgeschnitten: Einträge aus der neuesten lesbaren Sicherung, Einstellungen bleiben, die Datei bleibt erhalten
         set.writeText(s.copy(rows = 7).toJson().toString()); lay.writeText("{\"items\":[{\"id\":1")
         Store.loadState(dir, backups).let { assertTrue(it.damaged && it.recovered); assertEquals(list, it.items); assertEquals(7, it.settings.rows) }
+        // Die Einstellungen rechnen inzwischen in halben Zellen, die Sicherung nicht
+        File(dir, "fein").apply { mkdir(); File(this, "settings.json").writeText(s.copy(subgrid = true).toJson().toString()); File(this, "layout.json").writeText("{") }
+            .let { d -> assertEquals(10 to 2, Store.loadState(d, backups).items.single().let { it.x to it.y }) }
         assertFalse(lay.exists()); assertEquals("{\"items\":[{\"id\":1", File(dir, "layout.json.defekt").readText())
         // Speichern klappte seither nicht (Speicher voll): auch der nächste Start nimmt die Sicherung, die beschädigte Datei bleibt
         Store.loadState(dir, backups).let { assertTrue(it.damaged && it.recovered); assertEquals(list, it.items) }
@@ -90,8 +104,11 @@ class SicherungTest {
         val rows = listOf(row(1, 0, 0), row(2, 1, 0))
         val r = LauncherImport.convert(rows, 10) { _, cls, user -> cls.takeIf { user == 10L } }
         assertNotNull(r); assertEquals(listOf(10L, 10L), r!!.items.map { it.user })
-        // Kennt die Datei das eigene Profil, bleibt 0 ein fremdes
-        assertEquals(1, LauncherImport.convert(rows + row(3, 2, 10), 10) { _, cls, user -> cls.takeIf { user == 10L } }!!.items.size)
+        // Auch wenn das Arbeitsprofil dort zufällig die hiesige Nummer trug
+        assertEquals(3, LauncherImport.convert(rows + row(3, 2, 10), 10) { _, cls, user -> cls.takeIf { user == 10L } }!!.items.size)
+        // Neues Handy: Arbeitsprofil 10 heißt hier 11
+        val work = LauncherImport.convert(listOf(row(1, 0, 0), row(2, 1, 0), row(3, 2, 10)), 0, others = listOf(0, 11)) { _, cls, user -> cls.takeIf { user == 0L || user == 11L } }!!
+        assertEquals(listOf(0L, 0L, 11L), work.items.map { it.user }); assertEquals(0, work.skipped)
         // Nur Dock-Symbole sagen nichts über das Raster
         assertEquals(listOf(3, 3), listOf(r.cols, r.rows)); assertEquals(listOf(5, 6), r.keeping(Settings()).let { listOf(it.cols, it.rows) })
         assertEquals(listOf(4, 6), r.copy(cols = 4).keeping(Settings()).let { listOf(it.cols, it.rows) })
@@ -119,6 +136,7 @@ class SicherungTest {
         assertTrue(src("Home.kt").contains("else Store.items.value.firstOrNull { it.id == d.item.id } ?: return"))
         val home = src("HomeActivity.kt")
         assertTrue(src("Store.kt").contains("persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder }"))
+        assertTrue(src("Store.kt").substringAfter("fun init(ctx: Context)").substringBefore("\n    }\n").let { it.indexOf("putString(\"folderKeepFor\", hurt)") in 0 until it.indexOf("settings.value = s\n") })
         assertTrue(home.contains("if (old.widget >= 0 && old.widget != p.id) Widgets.delete(old.widget)")); assertTrue(home.contains("if (pending != null) return@launch"))
     }
 }

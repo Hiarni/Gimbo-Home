@@ -47,6 +47,12 @@ object Store {
         val folder = if (st.damaged && st.settings.backupFolder.isEmpty() && !File(dir, "settings.json").exists()) prefs().getString("folderOwned", null).orEmpty() else ""
         val kept = folder.isNotEmpty() && runCatching { app.contentResolver.persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder } }.getOrDefault(false)
         val s = if (kept) st.settings.copy(backupFolder = folder) else st.settings
+        // Der geladene Stand ist älter als der verlorene: die Datei im Ordner beim nächsten Schreiben beiseitelegen, nicht ersetzen
+        // Mit Adresse: gilt auch, wenn das Recht fehlt und derselbe Ordner neu gewählt wird, und überlebt den Wechsel in einen anderen
+        val hurt = if (st.damaged) s.backupFolder.ifEmpty { prefs().getString("folderOwned", null).orEmpty() } else ""
+        // commit: muss auf der Platte sein, bevor der ältere Stand gespeichert wird
+        @android.annotation.SuppressLint("ApplySharedPref")
+        if (hurt.isNotEmpty()) prefs().edit().putString("folderKeepFor", hurt).commit()
         settings.value = s
         items.value = st.items
         // Erst wenn der Startbildschirm steht: beim Prozessstart wäre der Hinweis schon wieder weg
@@ -506,6 +512,7 @@ object Store {
     private fun toFolder(folder: String, bytes: ByteArray, adopt: Boolean) {
         val p = prefs()
         if (adopt) p.edit().remove("folderFile").apply()
+        val keep = p.getString("folderKeepFor", null) == folder
         val own = ownFile(folder, p.getString("folderFile", null), p.getString("folderFileFor", null))
         FolderBackup(SafDir(app, folder), device,
             ownName = { mine ->
@@ -514,8 +521,9 @@ object Store {
             },
             adopted = { asides ->
                 p.edit().putString("folderOwned", folder).apply()
+                if (keep) p.edit().remove("folderKeepFor").apply()
                 if (asides.isNotEmpty()) Notice.show(app, t("Vorhandene Sicherung im Ordner behalten als „${asides.joinToString("“, „")}“", "Existing backup in the folder kept as “${asides.joinToString("”, “")}”"))
             },
-        ).save(bytes, own.takeIf { !adopt }, adopt)
+        ).save(bytes, own.takeIf { !adopt }, adopt, keep)
     }
 }

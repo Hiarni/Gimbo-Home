@@ -102,8 +102,8 @@ fun Settings.rekeyed(from: Set<String>, to: String, borrowed: Boolean = false): 
 internal fun userMap(used: Map<Long, Int>, me: Long, others: Collection<Long>): Map<Long, Long> {
     val gone = used.filterKeys { it != me && it !in others }.toMutableMap()
     val out = HashMap<Long, Long>()
-    // Eigenes Profil: beim Hauptbenutzer 0, sonst die häufigste Nummer
-    if (me !in used) (if (0L in gone) 0L else gone.maxByOrNull { it.value }?.key)?.let { out[it] = me; gone.remove(it) }
+    // Eigenes Profil: 0 ist immer der Hauptbenutzer, hier also man selbst (auch wenn dessen Arbeitsprofil zufällig die eigene Nummer trug); sonst die häufigste
+    (if (0L in gone) 0L else if (me !in used) gone.maxByOrNull { it.value }?.key else null)?.let { out[it] = me; gone.remove(it) }
     val free = others.filter { it != me && it !in used }
     if (gone.size == 1 && free.size == 1) out[gone.keys.single()] = free.single()
     return out
@@ -125,10 +125,12 @@ internal fun adoptUsers(data: Pair<Settings, List<Item>>, me: Long, others: Coll
     val m = userMap(seen.groupingBy { it }.eachCount(), me, others)
     if (m.isEmpty()) return data
     fun a(v: String) = movedUser(v, m)
-    return s.copy(names = s.names.mapKeys { a(it.key) }, icons = s.icons.mapKeys { a(it.key) }, hidden = s.hidden.map(::a).toSet(), drawerOrder = s.drawerOrder.map(::a),
+    // Fallen zwei Schlüssel zusammen (dieselbe App privat und im fremden Arbeitsprofil), gewinnt der eigene
+    fun <V> keys(x: Map<String, V>) = x.entries.sortedBy { a(it.key) != it.key }.associate { a(it.key) to it.value }
+    return s.copy(names = keys(s.names), icons = keys(s.icons), hidden = s.hidden.map(::a).toSet(), drawerOrder = s.drawerOrder.map(::a).distinct(),
         groups = s.groups.map { (n, k) -> n to k.map(::a).toSet() }, swipeUp = a(s.swipeUp), swipeDown = a(s.swipeDown), twoUp = a(s.twoUp), twoDown = a(s.twoDown),
-        doubleTap = a(s.doubleTap), pinch = a(s.pinch), spread = a(s.spread), homePress = a(s.homePress), searchButtons = s.searchButtons.map(::a),
-        drawerSearchButtons = s.drawerSearchButtons.map(::a), buttonIcons = s.buttonIcons.mapKeys { a(it.key) }) to
+        doubleTap = a(s.doubleTap), pinch = a(s.pinch), spread = a(s.spread), homePress = a(s.homePress), searchButtons = s.searchButtons.map(::a).distinct(),
+        drawerSearchButtons = s.drawerSearchButtons.map(::a).distinct(), buttonIcons = keys(s.buttonIcons)) to
         items.map { i -> i.copy(user = if (own(i)) m[i.user] ?: i.user else i.user, swipe = i.swipe?.let(::a), swipeDown = i.swipeDown?.let(::a)) }
 }
 

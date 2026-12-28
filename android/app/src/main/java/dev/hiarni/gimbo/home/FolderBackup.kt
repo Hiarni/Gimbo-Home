@@ -49,8 +49,9 @@ internal class FolderBackup(
     /**
      * [adopt]: erstes Schreiben in diesen Ordner; eine vorgefundene Sicherung wird beiseitegelegt. Schreibt danach eine andere Installation
      * (zweites Gerät) in die Hauptdatei, schreibt diese hier in eine eigene Datei ([own]), statt jene zu ersetzen oder bei jedem Mal beiseitezulegen.
+     * [keep]: der jetzige Stand kommt aus einer älteren Sicherung (Daten waren beschädigt); auch die eigene Datei im Ordner, vielleicht neuer, bleibt daneben erhalten.
      */
-    fun save(bytes: ByteArray, own: String?, adopt: Boolean) {
+    fun save(bytes: ByteArray, own: String?, adopt: Boolean, keep: Boolean = false) {
         val name = own ?: MAIN
         val tmpName = name.removeSuffix(".json") + ".neu.json"
         val found = HashMap(dir.find(setOf(name, tmpName)))
@@ -65,19 +66,23 @@ internal class FolderBackup(
         if (own == null && !adopt && (foreign(name) || foreign(tmpName))) {
             val mine = "Gimbo-Home-Sicherung-" + device.take(8) + ".json"
             ownName(mine)
-            return save(bytes, mine, false)
+            return save(bytes, mine, false, keep)
         }
         val asides = ArrayList<String>()
-        if (adopt) for (n in listOf(name, tmpName)) {
+        val mainWhole = keep && found[name]?.let { runCatching { whole(it) }.getOrDefault(false) } == true
+        if (adopt || keep) for (n in listOf(name, tmpName)) {
             val doc = found[n] ?: continue
             // Von diesem Gerät geschrieben (Ordner A → B → A): keine fremde Sicherung, nichts beiseitelegen
-            if (runCatching { deviceOf(doc) }.getOrNull() == device) continue
+            if (!keep && runCatching { deviceOf(doc) }.getOrNull() == device) continue
             val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date())
             val aside = "Gimbo-Home-Sicherung-" + stamp + (if (n == tmpName) "-neu" else "") + ".json"
             // Umbenennen, sonst kopieren; geht beides nicht, lieber gar nicht sichern als die Datei zu ersetzen
             if (doc.canRename && runCatching { dir.rename(doc, aside) }.getOrNull() != null) found.remove(n)
             else {
-                val text = dir.read(doc) ?: error("read")
+                val text = runCatching { dir.read(doc) }.getOrNull()
+                // Neue Datei nicht lesbar (Platzhalter eines Cloud-Anbieters), die Hauptdatei war heil und liegt schon daneben: nicht daran hängenbleiben
+                if (text == null && n == tmpName && mainWhole) continue
+                if (text == null) error("read")
                 val copy = dir.create(aside)
                 // Gescheitert: keine leere Datei zurücklassen, der nächste Versuch legt wieder eine an
                 runCatching { dir.write(copy, text.toByteArray()) }.onFailure { runCatching { dir.delete(copy) }; throw it }
@@ -85,7 +90,7 @@ internal class FolderBackup(
             asides += aside
         }
         // Gleich jetzt als eigen merken und melden: scheitert das Schreiben danach, legt der nächste Versuch keine weitere Kopie an
-        if (adopt) adopted(asides)
+        if (adopt || keep) adopted(asides)
         var old = found[name]
         var leftover = found[tmpName]
         // Vom letzten Mal liegt nur die neue Datei (dort scheiterte das Umbenennen): erst zur Hauptdatei machen, nie leeren
