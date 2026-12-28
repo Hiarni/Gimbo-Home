@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.11.1
+
+- Fixed: the widget picker opens again. In 1.11.0 it closed right away, so no new widgets could be added
+
 ## 1.11.0
 
 - New: two own icon styles, "Dusk" on a night-blue tile and "Floating" without a tile. The most common apps are drawn by hand, all others adapt in the same style

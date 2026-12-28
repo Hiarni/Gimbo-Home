@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.11.1
+
+- Behoben: Die Widget-Auswahl öffnet sich wieder. In 1.11.0 schloss sie sich sofort, neue Widgets ließen sich nicht hinzufügen
+
 ## 1.11.0
 
 - Neu: zwei eigene Symbolstile, „Abendlicht“ auf nachtblauer Kachel und „Schwebend“ ohne Kachel. Die gängigsten Apps sind von Hand gezeichnet, alle anderen passen sich im selben Stil an
