@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.11.0
+
+- Neu: zwei eigene Symbolstile, „Abendlicht“ auf nachtblauer Kachel und „Schwebend“ ohne Kachel. Die gängigsten Apps sind von Hand gezeichnet, alle anderen passen sich im selben Stil an
+- Rechner in der Suche als ruhige Karte mit großem Ergebnis
+- Einstellungen logisch neu geordnet, die Suche hat eine eigene Seite; auf langen Seiten zeigt eine feine Leiste am Rand, wo du gerade bist
+- Tablets und Falt-Handys: mehr Spalten in der App-Übersicht, größere Symbole, Dock und Suchleiste mittig statt auseinandergezogen
+- Oberfläche an große Systemschrift und kleine Handys angepasst
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | App-Namen nutzen bei großer Systemschrift den ganzen Platz, statt nach zwei oder drei Buchstaben abzubrechen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Titel und lange Werte brechen bei großer Schrift nicht mehr mitten im Wort, Knöpfe in Fenstern rücken untereinander |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ein von einer anderen App übernommenes Symbol folgt jetzt auch dem eigenen Stil von Dock und Ordner |
+
+</details>
+
 ## 1.10.0
 
 - Neu: das vertrauliche Profil von Android 15 und neuer steht als eigener Abschnitt in der App-Übersicht, mit Entsperren, Sperren und Installieren

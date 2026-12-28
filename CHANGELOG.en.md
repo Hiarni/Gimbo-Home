@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.11.0
+
+- New: two own icon styles, "Dusk" on a night-blue tile and "Floating" without a tile. The most common apps are drawn by hand, all others adapt in the same style
+- Calculator in search as a calm card with a large result
+- Settings reordered logically, search has its own page; on long pages a thin line at the edge shows where you are
+- Tablets and foldables: more columns in the app drawer, larger icons, dock and search bar centered instead of stretched
+- Interface adapted to large system font sizes and small phones
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | App names use all the space at large system font sizes instead of being cut after two or three letters |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Titles and long values no longer break mid-word at large font sizes, buttons in dialogs move below each other |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | An icon borrowed from another app now follows the dock's and folder's own style too |
+
+</details>
+
 ## 1.10.0
 
 - New: the private space of Android 15 and later has its own section in the app drawer, with unlock, lock and install

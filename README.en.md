@@ -26,12 +26,12 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 ## Highlights
 
 - **Everything familiar, nothing superfluous.** Free grid, up to 12 pages, dock with pages, folders, widget stacks, gestures, icon packs. No pro version.
-- **Everything customizable, everywhere.** Three own icon styles without an icon pack, optionally per dock and folder, rename any icon and pick it freely, designs for dock, app drawer and page transition with preview.
+- **Everything customizable, everywhere.** Five own icon styles without an icon pack, among them "Dusk" and "Floating" with hand-drawn symbols for the most common apps, optionally per dock and folder, rename any icon and pick it freely, designs for dock, app drawer and page transition with preview.
 - **One search for everything.** Apps, folders, app shortcuts, contacts with photo, files with preview, Android and own settings pages, calculator and units ("5 km in mi"), offline and sorted by kind.
 - **Notification dots that are right.** Counted by Android's own settings, without ongoing services, reconnected by itself after a drop. The latest notifications show in the icon's menu.
 - **Frugal.** No always-on service, widgets rest while you don't see them, icons are rendered once and cached.
 - **Your setup moves with you.** Daily backup, manual backup and restore, import from other launchers.
-- **Usable by everyone.** TalkBack announces icons, pages, colors and buttons by name, large touch targets, large fonts and landscape fit.
+- **Usable by everyone.** TalkBack announces icons, pages, colors and buttons by name, large touch targets, large fonts, landscape, tablets and foldables fit. On long settings pages a line at the edge shows where you are.
 
 ## Quick start
 
@@ -53,7 +53,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget, stacks to cycle through, reconnect by themselves after updates, unfreezing or SD card |
 | **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint, private space (Android 15 and later) as its own section |
 | **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings, calculator, percent and units, web search and app store; results in sections with the search term highlighted, filter button in the search field; app drawer search field with own buttons, style, opacity and height |
-| **Icons** | Three built-in styles (Mono in six colours, Pastel, Black & White in five tones), own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, eleven shapes |
+| **Icons** | Five built-in styles (Dusk, Floating, Mono in six colours, Pastel, Black & White in five tones), well-known apps with a hand-drawn symbol, all others adapted automatically, own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, eleven shapes |
 | **Gestures** | One and two fingers, swipe per icon, 19 actions, an app or an app shortcut (e.g. a private browser window) |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors, corner, edge position and size adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar and dock |
@@ -65,7 +65,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 - **Works:** all widgets and app shortcuts, work profile, "Add to home screen" from other apps.
 - **Private space (Android 15 and later):** sits below the app list, as a tab in the “Pages” layout. Nothing in it shows while it is locked. On Android 15, or when Android is set to hide the entry, open it by searching for “Private space”.
 - **Lock, recent apps, screenshot and power menu by gesture** need Gimbo Home's accessibility service. It reads no screen content.
-- **Xiaomi, Huawei & co.:** If the dots stop, allow autostart and turn off battery optimization under Settings › Permissions & battery.
+- **Xiaomi, Huawei & co.:** If the dots stop, allow autostart and turn off battery optimization under Settings › Permissions and battery.
 - **Not possible:** the Google feed page on the left, Google does not allow it for other launchers.
 
 ## You can rely on
