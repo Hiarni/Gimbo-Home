@@ -1718,6 +1718,11 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
         assertTrue(src.contains("if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)"))
         assertTrue(src.contains("if (gone(pkg, myUser, pkg in external)) dropPackage(pkg, me, new)"))
+        // Reine Widget-Apps: nur eigenes Profil, ohne Startsymbol, ohne die eigene Suchleiste
+        fun w(id: Long, p: String, u: Long, c: String = "W") = Item(id, Kind.WIDGET, DESKTOP, 0, 0, 0, pkg = p, cls = c, user = u)
+        assertEquals(setOf("nur.widget"), widgetOnly(listOf(w(1, "nur.widget", 0), w(2, "a", 0), w(3, "arbeit", 10), w(4, "ich", 0, SEARCH_WIDGET), Item(5, Kind.APP, pkg = "b", cls = "B")), setOf("a/A#0", "arbeit/A#0"), 0))
+        assertTrue(src.contains("if (first) for (pkg in widBefore - widNow) if (gone(pkg, myUser, false)) dropPackage(pkg, serial(myUser), sorted)"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText().substringAfter("override fun onStop()").take(700).contains("Apps.noteWidgets()"))
         assertTrue(src.contains(".filterNot { it.key in hidden || it.key in restored }"))
         assertTrue(src.contains("filter { it != me && user(it) == null }"))
     }
@@ -2060,7 +2065,7 @@ class AusbauTest {
 
     @Test fun nachSpeichernUndNummerngrenze() {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
-        assertEquals(3, Regex("Store\\.flush\\(onlyIfSaved = true\\)").findAll(src("Apps.kt")).count())
+        assertEquals(4, Regex("Store\\.flush\\(onlyIfSaved = true\\)").findAll(src("Apps.kt")).count())
         assertTrue(src("Store.kt").contains("if (!onlyIfSaved || saved) t() else afterSave.add(t)"))
         // Eine Sicherung mit sehr großer Nummer: der nächste neue Eintrag (größte + 1) wird beim Laden nicht verworfen
         val big = 1_000_000_000L

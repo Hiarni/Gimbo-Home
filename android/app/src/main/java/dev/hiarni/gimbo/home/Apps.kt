@@ -199,6 +199,9 @@ object Apps {
         externals = extNow
         val nowKeys = st.keys.toSet()
         known = nowKeys
+        val widBefore = widgetPkgs ?: runCatching { widgetFile.takeIf { it.isFile }?.readLines()?.filter { it.isNotEmpty() }?.toSet() }.getOrNull().orEmpty()
+        val widNow = seenWidgets()
+        widgetPkgs = widNow
         main.post {
             val old = list.value
             list.value = sorted
@@ -210,6 +213,9 @@ object Apps {
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
             if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)
+            // Ebenso reine Widget-Apps, sie stehen in keiner der beiden Listen
+            if (first) for (pkg in widBefore - widNow) if (gone(pkg, myUser, false)) dropPackage(pkg, serial(myUser), sorted)
+            if (widNow != widBefore) saveWidgets(widNow)
             // Erst, wenn die umgeschlüsselten Einträge gespeichert sind: sonst sähe der nächste Start keinen Wechsel mehr
             if (extNow != extBefore) Store.flush(onlyIfSaved = true) { writeSynced(externalFile, extNow.joinToString("\n").toByteArray()) }
             // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
@@ -222,6 +228,26 @@ object Apps {
     @Volatile private var known: Set<String>? = null
     @Volatile private var externals: Set<String>? = null
     private val externalFile by lazy { java.io.File(app.filesDir, "apps-external.txt") }
+
+    /** Reine Widget-Apps auf dem Startbildschirm (ohne Startsymbol), zuletzt installiert gesehen; Zugriff in [worker]. */
+    @Volatile private var widgetPkgs: Set<String>? = null
+    private val widgetFile by lazy { java.io.File(app.filesDir, "apps-widgets.txt") }
+
+    /**
+     * Nur wirklich hier installierte: der Platzhalter einer geladenen Sicherung, deren App noch fehlt, bleibt so stehen.
+     * Auf einem anderen Speicher (SD-Karte) lieber nicht merken: sie fehlt vielleicht nur, weil die Karte fehlt.
+     */
+    private fun seenWidgets(): Set<String> = widgetOnly(Store.items.value, known.orEmpty(), serial(myUser)).filterTo(HashSet()) { pkg ->
+        runCatching { la.getApplicationInfo(pkg, 0, myUser)?.storageUuid == android.os.storage.StorageManager.UUID_DEFAULT }.getOrDefault(false)
+    }
+
+    private fun saveWidgets(now: Set<String>) = Store.flush(onlyIfSaved = true) { writeSynced(widgetFile, now.joinToString("\n").toByteArray()) }
+
+    /** Beim Verlassen: ein eben abgelegtes Widget merken, falls der Prozess endet, bevor wieder ein Scan läuft. */
+    fun noteWidgets() {
+        if (widgetPkgs == null) return
+        worker.post { val now = seenWidgets(); if (now != widgetPkgs) { widgetPkgs = now; main.post { saveWidgets(now) } } }
+    }
 
     /** Frisch installierte Apps des Pakets auf den Startbildschirm (wenn „Neue Apps hinzufügen“ an ist). Nur im Hauptthread. */
     private fun addFresh(pkg: String, user: UserHandle, new: List<AppInfo>) {
@@ -674,6 +700,12 @@ internal fun freeRemovedWidgets(before: List<Item>) {
 internal fun catchUpPackages(before: Set<String>, now: Set<String>, me: Long): Pair<Set<String>, Set<String>> {
     fun pkgs(keys: Set<String>) = keys.filter { it.substringAfterLast('#') == me.toString() }.mapTo(HashSet()) { it.substringBefore('/') }
     return pkgs(before) to pkgs(now)
+}
+
+/** Pakete mit Widget im eigenen Profil [me], aber ohne Startsymbol in [known] (Schlüssel Paket/Klasse#Profil). */
+internal fun widgetOnly(items: List<Item>, known: Set<String>, me: Long): Set<String> {
+    val apps = known.filter { it.endsWith("#$me") }.mapTo(HashSet()) { it.substringBefore('/') }
+    return items.filter { it.kind == Kind.WIDGET && !it.isSearchBar && it.user == me && it.pkg !in apps }.mapNotNullTo(HashSet()) { it.pkg }
 }
 
 /** Zwei Sätze angehefteter Verknüpfungen je Paket und Profil vereinen. */
