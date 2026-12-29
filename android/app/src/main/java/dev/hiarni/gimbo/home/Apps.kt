@@ -523,7 +523,9 @@ object Apps {
         removing = null
         val user = user(serial) ?: return
         if (gone(pkg, user, false)) return
-        toast(ctx, t("Android hat das Deinstallieren abgelehnt, bitte hier über die App-Info", "Android refused to uninstall, please use the app info here"))
+        // Ein echter Toast: die eigene Leiste läge hinter der App-Info
+        android.widget.Toast.makeText(ctx.applicationContext, t("Android hat das Deinstallieren abgelehnt, bitte hier über die App-Info", "Android refused to uninstall, please use the app info here"),
+            android.widget.Toast.LENGTH_LONG).show()
         val cls = (list.value + Spaces.apps.value).firstOrNull { it.pkg == pkg && it.serial == serial }?.cls ?: return
         details(ctx, pkg, cls, serial)
     }

@@ -1006,6 +1006,9 @@ class AusbauTest {
         assertFalse("gelöscht", uninstallRefused(android.app.Activity.RESULT_OK, 1, 2000))
         val home = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText()
         assertTrue(home.contains("if (requestCode == REQ_UNINSTALL) return Apps.uninstallDone(this, resultCode, data)"))
+        // Der Hinweis gehört über die App-Info, nicht in die Leiste des Startbildschirms dahinter
+        val refused = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText().substringAfter("private fun refused(").substringBefore("fun isSystem(")
+        assertTrue(refused.contains("Toast.makeText(ctx.applicationContext") && !refused.contains(" toast(ctx"))
     }
 
     /** Verknüpfungen aus dem Arbeitsprofil tragen das Koffer-Abzeichen; Rückfall-Symbol nur aus dem eigenen Profil. */
