@@ -54,6 +54,19 @@ class OverlayTest {
         }
         val b = IconStyle.glyph(pale, 96)
         org.junit.Assert.assertEquals(255, b.getPixel(48, 48) ushr 24); org.junit.Assert.assertEquals(0, b.getPixel(48, 28) ushr 24)
+        // Mit kleinem kräftigem Punkt daneben: weiter das Logo, nicht nur der vergrößerte Punkt
+        val dotted = object : android.graphics.drawable.Drawable() {
+            override fun draw(c: android.graphics.Canvas) {
+                pale.draw(c)
+                c.drawRect(66f, 28f, 72f, 34f, android.graphics.Paint().apply { color = 0xFFE02020.toInt() })
+            }
+            override fun setAlpha(a: Int) {}
+            override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+            @Deprecated("") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+        }
+        val g = IconStyle.glyph(dotted, 96)
+        org.junit.Assert.assertTrue("Logo links unten", g.getPixel(28, 54) ushr 24 > 200)
+        org.junit.Assert.assertEquals("frei links oben", 0, g.getPixel(28, 36) ushr 24)
     }
 
     @Test fun schleierImSymbol() {

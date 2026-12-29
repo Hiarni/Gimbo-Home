@@ -110,7 +110,7 @@ object Icons {
     private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
 
     /** Bei jeder Änderung an der Darstellung erhöhen, sonst zeigt die Platte nach dem Update alte Bilder. */
-    private const val RENDER = 8 // 8: blasse Logos auf fast gleicher Platte
+    private const val RENDER = 9 // 9: blasse Logos auch mit kräftigem Punkt
 
     private fun diskName(key: String, app: String, stamp: Long, id: String, dk: Boolean): String {
         val s = Store.settings.value
