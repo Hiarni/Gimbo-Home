@@ -996,6 +996,15 @@ class AusbauTest {
     }
 
     /** Lehnt Android das Deinstallieren ab, führt Gimbo Home zur App-Info; Abbrechen und Erfolg öffnen nichts. */
+    @Test fun versteckteAppBehaeltEintraege() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        val removed = src.substringAfter("override fun onPackageRemoved(").substringBefore("override fun onPackageChanged(")
+        assertTrue(removed.contains("if (gone(pkg, user, false)) dropPackage(pkg, serial(user), new) else Widgets.packagesChanged(listOf(pkg))"))
+        // Jeder andere Weg zu dropPackage fragt ebenfalls vorher
+        assertEquals(3, Regex("if \\(gone\\(pkg, \\w+, [^)]*\\)\\) dropPackage\\(").findAll(src).count())
+        assertEquals(4, Regex("dropPackage\\(").findAll(src).count())
+    }
+
     @Test fun deinstallierenAbgelehnt() {
         val failed = android.app.Activity.RESULT_FIRST_USER
         assertTrue("Geräteadministrator", uninstallRefused(failed, -2, 4000))

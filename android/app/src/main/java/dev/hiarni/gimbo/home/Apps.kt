@@ -453,7 +453,8 @@ object Apps {
 
         override fun onPackageRemoved(pkg: String, user: UserHandle) = soon { _, new ->
             Icons.forget(pkg)
-            dropPackage(pkg, serial(user), new)
+            // Vom App-Einfrierer nur versteckt meldet Android genauso: dann wie beim Deaktivieren alles stehen lassen
+            if (gone(pkg, user, false)) dropPackage(pkg, serial(user), new) else Widgets.packagesChanged(listOf(pkg))
         }
 
         override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg); Widgets.packagesChanged(listOf(pkg)) }
