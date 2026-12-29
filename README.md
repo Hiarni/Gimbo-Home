@@ -107,7 +107,7 @@ JDK 17 und Android SDK:
 cd android; ./gradlew assembleRelease
 ```
 
-Tests und README-Bilder: `./gradlew testDebugUnitTest` und `./gradlew :app:recordPaparazziDebug --tests '*PhoneShots.deutsch'` (ebenso `.english` und `*CardShots`, jeweils einzeln).
+Tests und README-Bilder (mit JDK 21 oder neuer): `./gradlew testDebugUnitTest` und `./gradlew :app:recordPaparazziDebug --tests '*PhoneShots.deutsch'` (ebenso `.english` und `*CardShots`, jeweils einzeln).
 
 ---
 

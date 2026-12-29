@@ -12,6 +12,28 @@
 
 </div>
 
+## 1.11.3
+
+- Uninstalling from the home screen and the app drawer: if Android refuses, the app info opens so you can continue there
+- Frozen apps keep their place, and if one is uninstalled, no icon is left behind
+- Future in-app updates run at full speed right away (Android 12 and later, takes effect with the next update after this one)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-6.svg" alt="6 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Uninstalling: if Android refuses, the app info opens with a note instead of nothing happening |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Frozen apps keep their icon, widget and position even if the app freezer merely hides them |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | If a frozen app is uninstalled while Gimbo Home isn't running, its icon disappears too |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Icon styles: pale logos with one bold dot show the whole logo instead of just the dot |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Your apps stay visible even if Android can't provide the app list for a while |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | After future in-app updates, Gimbo Home runs at full speed right away and uses less processing time (Android 12 and later) |
+
+</details>
+
 ## 1.11.2
 
 - Thoroughly checked: backups and moving to a new phone now carry over work profile apps correctly

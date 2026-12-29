@@ -12,6 +12,28 @@
 
 </div>
 
+## 1.11.3
+
+- Deinstallieren vom Startbildschirm und aus der Übersicht: lehnt Android es ab, öffnet sich die App-Info, und dort geht es weiter
+- Eingefrorene Apps behalten ihren Platz, und wird eine deinstalliert, bleibt kein Symbol zurück
+- Künftige Updates aus der App laufen sofort mit voller Geschwindigkeit (ab Android 12, wirkt erst beim nächsten Update nach diesem)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Deinstallieren: lehnt Android es ab, öffnet sich die App-Info mit einem Hinweis, statt dass nichts passiert |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Eingefrorene Apps behalten Symbol, Widget und Platz auch dann, wenn der App-Einfrierer sie nur versteckt |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Wird eine eingefrorene App deinstalliert, während Gimbo Home nicht läuft, verschwindet auch ihr Symbol |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Symbolstile: blasse Logos mit einem kräftigen Punkt zeigen das ganze Logo statt nur den Punkt |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Die Apps bleiben auch dann sichtbar, wenn Android die App-Liste länger nicht liefern kann |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Nach künftigen Updates aus der App läuft Gimbo Home sofort mit voller Geschwindigkeit und braucht weniger Rechenzeit (ab Android 12) |
+
+</details>
+
 ## 1.11.2
 
 - Gründlich geprüft: Sicherung und Umzug auf ein neues Handy nehmen auch Apps aus dem Arbeitsprofil richtig mit
