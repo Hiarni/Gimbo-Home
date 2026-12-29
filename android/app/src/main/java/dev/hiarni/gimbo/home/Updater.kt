@@ -268,6 +268,8 @@ object Updater {
     }
 
     private fun commit(ctx: Context, file: File) {
+        // Noch vom letzten Update gesetzt: ein Fehler vor dem Profil (Speicher voll) darf es nicht für immer abschalten
+        prefs(ctx).edit().putBoolean(WITH_PROFILE, false).apply()
         val installer = ctx.packageManager.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {

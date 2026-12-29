@@ -2347,6 +2347,9 @@ class AusbauTest {
         // Startprofil: vor dem Übergeben gemerkt und nach einem Fehler weggelassen, sonst scheiterte jedes weitere Update daran
         assertTrue(u.indexOf("putBoolean(WITH_PROFILE, dm != null)") in 1 until u.indexOf("openWrite(\"base.dm\""))
         assertEquals(2, Regex("""\n +noteFailure\(ctx, """).findAll(u).count())
+        // Der Merker vom vorigen Update gilt nicht mehr, wenn schon die APK nicht in die Sitzung passt
+        val com = u.substringAfter("private fun commit(ctx: Context, file: File) {")
+        assertTrue(com.indexOf("putBoolean(WITH_PROFILE, false)") in 1 until com.indexOf("installer.createSession("))
         assertFalse(Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_STORAGE) == Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED))
         assertFalse(Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT) == Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE))
         val st = src("SettingsActivity.kt")
