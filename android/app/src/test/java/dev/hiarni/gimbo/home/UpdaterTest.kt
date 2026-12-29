@@ -26,6 +26,19 @@ class UpdaterTest {
         assertEquals(listOf("Ordner kopieren", "S1 · F2 sind gut"), Updater.notes(body))
     }
 
+    @Test fun startprofilAusDerApk() {
+        fun apk(vararg entries: Pair<String, ByteArray>) = java.io.File.createTempFile("gimbo", ".apk").apply {
+            deleteOnExit()
+            java.util.zip.ZipOutputStream(outputStream()).use { z -> entries.forEach { (n, b) -> z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(b); z.closeEntry() } }
+        }
+        val dm = byteArrayOf(80, 75, 3, 4)
+        org.junit.Assert.assertArrayEquals(dm, Updater.profileOf(apk("classes.dex" to byteArrayOf(1), "assets/startprofil.dm" to dm)))
+        // Ohne, leer oder keine APK: das Update läuft wie bisher ohne Profil
+        org.junit.Assert.assertNull(Updater.profileOf(apk("classes.dex" to byteArrayOf(1))))
+        org.junit.Assert.assertNull(Updater.profileOf(apk("assets/startprofil.dm" to ByteArray(0))))
+        org.junit.Assert.assertNull(Updater.profileOf(java.io.File.createTempFile("gimbo", ".apk").apply { deleteOnExit(); writeText("kaputt") }))
+    }
+
     private fun keys(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
 
     /** Wie das Signier-Werkzeug (.NET): Signatur als r||s, nicht DER. */

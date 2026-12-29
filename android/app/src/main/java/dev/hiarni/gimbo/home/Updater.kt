@@ -282,14 +282,36 @@ object Updater {
                     file.inputStream().use { it.copyTo(out) }
                     session.fsync(out)
                 }
+                // Mit dem Startprofil übersetzt Android den Code gleich beim Installieren. Sonst liefe der Launcher nach jedem Update langsamer
+                // und mit mehr Rechenzeit, bis das Handy irgendwann nachts am Ladegerät nachholt
+                val dm = if (Build.VERSION.SDK_INT >= 31 && !prefs(ctx).getBoolean(NO_PROFILE, false)) profileOf(file) else null
+                prefs(ctx).edit().putBoolean(WITH_PROFILE, dm != null).apply()
+                if (dm != null) session.openWrite("base.dm", 0, dm.size.toLong()).use { out -> out.write(dm); session.fsync(out) }
                 // Mutable, damit das System Status und Bestätigungs-Abfrage eintragen kann
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                 session.commit(PendingIntent.getBroadcast(ctx, id, Intent(ctx, UpdateReceiver::class.java).setAction(ACTION), flags).intentSender)
             }
         } catch (e: Exception) {
             runCatching { installer.abandonSession(id) }
+            noteFailure(ctx, PackageInstaller.STATUS_FAILURE)
             throw e
         }
+    }
+
+    private const val PROFILE = "assets/startprofil.dm"
+    private const val WITH_PROFILE = "updateWithProfile"
+    private const val NO_PROFILE = "updateNoProfile"
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("home", Context.MODE_PRIVATE)
+
+    /** Das Startprofil aus der geladenen (schon geprüften) APK; ältere Versionen haben keins. */
+    internal fun profileOf(apk: File): ByteArray? = runCatching {
+        java.util.zip.ZipFile(apk).use { z -> z.getEntry(PROFILE)?.let { e -> z.getInputStream(e).use { it.readBytes() } } }
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+    /** Lehnt ein Gerät das Paket mit Profil als ungültig ab, geht es beim nächsten Versuch ohne: das Update darf daran nie scheitern. */
+    private fun noteFailure(ctx: Context, status: Int) {
+        if (status != PackageInstaller.STATUS_FAILURE_INVALID && status != PackageInstaller.STATUS_FAILURE) return
+        if (prefs(ctx).getBoolean(WITH_PROFILE, false)) prefs(ctx).edit().putBoolean(NO_PROFILE, true).apply()
     }
 
     /** Grund einer abgelehnten Installation in Worten: nicht jeder Fehler ist ein Abbruch durch den Nutzer. */
@@ -318,7 +340,11 @@ object Updater {
                         else UpdateState.Failed(t("Bestätigung ließ sich nicht öffnen", "Couldn't open the confirmation"), info)
                 }
                 PackageInstaller.STATUS_SUCCESS -> Unit
-                else -> state = UpdateState.Failed(failure(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)), infoOf(state))
+                else -> {
+                    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                    noteFailure(ctx, status)
+                    state = UpdateState.Failed(failure(status), infoOf(state))
+                }
             }
         }
     }

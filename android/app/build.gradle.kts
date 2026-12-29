@@ -86,6 +86,22 @@ val docAssets = tasks.register<DocAssets>("docAssets") {
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(docAssets, DocAssets::out) }
 
+// Startprofil im Format für Android 12+ mit in die APK: der Updater gibt es beim Installieren mit, dann übersetzt Android den Code sofort.
+// Das Profil hängt nur am fertigen Code (nach R8), nicht an den Assets; findet sich die Datei nach einem AGP-Wechsel nicht mehr, bricht der Bau ab.
+abstract class ProfileAsset : DefaultTask() {
+    @get:InputFile abstract val dm: RegularFileProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun copy() {
+        dm.get().asFile.copyTo(out.get().asFile.resolve("startprofil.dm"), overwrite = true)
+    }
+}
+val profileAsset = tasks.register<ProfileAsset>("profileAsset") {
+    dependsOn("compileReleaseArtProfile")
+    dm.set(layout.buildDirectory.file("intermediates/dex_metadata_directory/release/compileReleaseArtProfile/0/.dm"))
+}
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { it.sources.assets?.addGeneratedSourceDirectory(profileAsset, ProfileAsset::out) }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)

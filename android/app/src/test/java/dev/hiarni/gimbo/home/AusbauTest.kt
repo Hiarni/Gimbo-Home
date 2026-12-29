@@ -2339,7 +2339,11 @@ class AusbauTest {
         val u = src("Updater.kt")
         val inst = u.substringAfter("fun install(ctx: Context) {").substringBefore("private fun installNow")
         assertTrue(inst.indexOf("check(ctx)") in 1 until inst.indexOf("installNow(ctx)"))
-        assertTrue(u.contains("state = UpdateState.Failed(failure(intent.getIntExtra(PackageInstaller.EXTRA_STATUS"))
+        assertTrue(u.contains("val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)"))
+        assertTrue(u.contains("state = UpdateState.Failed(failure(status), infoOf(state))"))
+        // Startprofil: vor dem Übergeben gemerkt und nach einem Fehler weggelassen, sonst scheiterte jedes weitere Update daran
+        assertTrue(u.indexOf("putBoolean(WITH_PROFILE, dm != null)") in 1 until u.indexOf("openWrite(\"base.dm\""))
+        assertEquals(2, Regex("""\n +noteFailure\(ctx, """).findAll(u).count())
         assertFalse(Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_STORAGE) == Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED))
         assertFalse(Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT) == Updater.failure(android.content.pm.PackageInstaller.STATUS_FAILURE))
         val st = src("SettingsActivity.kt")
