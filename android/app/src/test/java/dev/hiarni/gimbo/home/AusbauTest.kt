@@ -995,6 +995,19 @@ class AusbauTest {
         assertTrue(src.contains("drawerOrder = s.drawerOrder.filterNot"))
     }
 
+    /** Lehnt Android das Deinstallieren ab, führt Gimbo Home zur App-Info; Abbrechen und Erfolg öffnen nichts. */
+    @Test fun deinstallierenAbgelehnt() {
+        val failed = android.app.Activity.RESULT_FIRST_USER
+        assertTrue("Geräteadministrator", uninstallRefused(failed, -2, 4000))
+        assertTrue("Dialog zeigte sich nie", uninstallRefused(failed, null, 120))
+        assertFalse("abgebrochen, neuer Dialog", uninstallRefused(failed, null, 3000))
+        assertFalse("abgebrochen mit Grund", uninstallRefused(failed, -5, 3000))
+        assertFalse("abgebrochen, alter Dialog", uninstallRefused(android.app.Activity.RESULT_CANCELED, null, 100))
+        assertFalse("gelöscht", uninstallRefused(android.app.Activity.RESULT_OK, 1, 2000))
+        val home = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText()
+        assertTrue(home.contains("if (requestCode == REQ_UNINSTALL) return Apps.uninstallDone(this, resultCode, data)"))
+    }
+
     /** Verknüpfungen aus dem Arbeitsprofil tragen das Koffer-Abzeichen; Rückfall-Symbol nur aus dem eigenen Profil. */
     @Test fun verknuepfungMitAbzeichen() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText()

@@ -1,6 +1,5 @@
 package dev.hiarni.gimbo.home
 
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -498,10 +497,35 @@ object Apps {
         runCatching { la.startAppDetailsActivity(ComponentName(pkg, cls), user, null, null) }
     }
 
+    /** Gerade zum Deinstallieren angefragt: Paket, Profil und wann der Dialog geöffnet wurde. Nur im Hauptthread. */
+    private var removing: Triple<String, Long, Long>? = null
+
+    /** Android fragt nach und löscht selbst; das Ergebnis kommt über [HomeActivity] in [uninstallDone] an. */
     fun uninstall(ctx: Context, pkg: String, serial: Long) {
-        val i = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val i = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)).putExtra(Intent.EXTRA_RETURN_RESULT, true)
         user(serial)?.let { i.putExtra(Intent.EXTRA_USER, it) }
-        try { ctx.startActivity(i) } catch (e: ActivityNotFoundException) { toast(ctx, t("Deinstallieren nicht möglich", "Can't uninstall")) }
+        removing = Triple(pkg, serial, android.os.SystemClock.elapsedRealtime())
+        try {
+            if (ctx is android.app.Activity) ctx.startActivityForResult(i, REQ_UNINSTALL) else ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { refused(ctx) } // kein Dialog auf dem Gerät oder vom Hersteller gesperrt
+    }
+
+    /** Antwort des Dialogs. Abgelehnt (Geräteadministrator, Sperre des Herstellers …): nicht stumm stehen lassen, sondern den Weg über die App-Info öffnen. */
+    fun uninstallDone(ctx: Context, code: Int, data: Intent?) {
+        val asked = removing ?: return
+        val reason = runCatching { data?.takeIf { it.hasExtra(DELETE_RESULT) }?.getIntExtra(DELETE_RESULT, 0) }.getOrNull()
+        if (uninstallRefused(code, reason, android.os.SystemClock.elapsedRealtime() - asked.third)) refused(ctx) else removing = null
+    }
+
+    /** Die App-Info darf mehr als ein Startbildschirm: dort bietet Android auch das Abschalten eines Geräteadministrators an. */
+    private fun refused(ctx: Context) {
+        val (pkg, serial) = removing ?: return
+        removing = null
+        val user = user(serial) ?: return
+        if (gone(pkg, user, false)) return
+        toast(ctx, t("Android hat das Deinstallieren abgelehnt, bitte hier über die App-Info", "Android refused to uninstall, please use the app info here"))
+        val cls = (list.value + Spaces.apps.value).firstOrNull { it.pkg == pkg && it.serial == serial }?.cls ?: return
+        details(ctx, pkg, cls, serial)
     }
 
     fun isSystem(pkg: String, serial: Long) = (list.value + Spaces.apps.value).firstOrNull { it.pkg == pkg && it.serial == serial }?.system ?: true
@@ -727,3 +751,14 @@ internal fun writeSynced(f: java.io.File, bytes: ByteArray): Boolean {
         java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
     }.onFailure { tmp.delete() }.isSuccess
 }
+
+internal const val REQ_UNINSTALL = 14
+/** Grund des Dialogs (in Android nicht öffentlich benannt): 1 = gelöscht, -5 = vom Nutzer abgebrochen, sonst abgelehnt. */
+private const val DELETE_RESULT = "android.intent.extra.INSTALL_RESULT"
+
+/**
+ * Hat Android das Deinstallieren abgelehnt? Neuere Dialoge melden auch „Abbrechen“ als [android.app.Activity.RESULT_FIRST_USER], dann ohne Grund.
+ * Kam die Antwort sofort, hat der Dialog sich gar nicht erst gezeigt.
+ */
+internal fun uninstallRefused(code: Int, reason: Int?, ms: Long): Boolean =
+    code == android.app.Activity.RESULT_FIRST_USER && if (reason != null) reason != 1 && reason != -5 else ms < 500

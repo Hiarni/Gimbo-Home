@@ -415,6 +415,7 @@ class HomeActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_UNINSTALL) return Apps.uninstallDone(this, resultCode, data)
         // Wurde der Startbildschirm in der Zwischenzeit neu gestartet, das gesicherte Vorhaben übernehmen (Anbieterliste im Hintergrund)
         if (pending == null && (requestCode == REQ_BIND || requestCode == REQ_CONFIG)) {
             uiScope.launch {
