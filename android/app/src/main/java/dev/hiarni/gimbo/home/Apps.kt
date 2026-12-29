@@ -764,4 +764,4 @@ private const val DELETE_RESULT = "android.intent.extra.INSTALL_RESULT"
  * Kam die Antwort sofort, hat der Dialog sich gar nicht erst gezeigt.
  */
 internal fun uninstallRefused(code: Int, reason: Int?, ms: Long): Boolean =
-    code == android.app.Activity.RESULT_FIRST_USER && if (reason != null) reason != 1 && reason != -5 else ms < 500
+    code == android.app.Activity.RESULT_FIRST_USER && if (reason != null) reason != 1 && reason != -5 else ms < 800

@@ -1009,6 +1009,7 @@ class AusbauTest {
         val failed = android.app.Activity.RESULT_FIRST_USER
         assertTrue("Geräteadministrator", uninstallRefused(failed, -2, 4000))
         assertTrue("Dialog zeigte sich nie", uninstallRefused(failed, null, 120))
+        assertTrue("Dialog zeigte sich nie, langsames Handy mit kaltem Paketinstaller", uninstallRefused(failed, null, 700))
         assertFalse("abgebrochen, neuer Dialog", uninstallRefused(failed, null, 3000))
         assertFalse("abgebrochen mit Grund", uninstallRefused(failed, -5, 3000))
         assertFalse("abgebrochen, alter Dialog", uninstallRefused(android.app.Activity.RESULT_CANCELED, null, 100))
