@@ -1000,9 +1000,8 @@ class AusbauTest {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
         val removed = src.substringAfter("override fun onPackageRemoved(").substringBefore("override fun onPackageChanged(")
         assertTrue(removed.contains("if (gone(pkg, user, false)) dropPackage(pkg, serial(user), new) else Widgets.packagesChanged(listOf(pkg))"))
-        // Jeder andere Weg zu dropPackage fragt ebenfalls vorher
-        assertEquals(3, Regex("if \\(gone\\(pkg, \\w+, [^)]*\\)\\) dropPackage\\(").findAll(src).count())
-        assertEquals(4, Regex("dropPackage\\(").findAll(src).count())
+        // Der einzige andere Weg zu dropPackage bekommt nur, was gone() schon bestätigt hat
+        assertEquals(3, Regex("dropPackage\\(").findAll(src).count())
     }
 
     /** Lehnt Android das Deinstallieren ab, führt Gimbo Home zur App-Info; Abbrechen und Erfolg öffnen nichts. */
@@ -1738,17 +1737,42 @@ class AusbauTest {
         assertTrue(src("Finder.kt").contains("f.mime.substringBefore('/'), f.name, i)"))
     }
 
+    /** Eigene Apps nicht lesbar: nie „keine Apps“, auch nicht nach dem letzten Versuch; ein gesperrtes Arbeitsprofil stört nicht. */
+    @Test fun eigeneAppsNichtLesbar() {
+        val fail = { _: Int -> error("System überlastet") }
+        assertEquals(null, readProfiles<Int, String>(listOf(0, 10), 0) { if (it == 0) fail(it) else listOf("b") })
+        assertEquals(listOf(0 to listOf("a"), 10 to emptyList()), readProfiles(listOf(0, 10), 0) { if (it == 10) fail(it) else listOf("a") })
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
+        assertTrue(src.contains("{ la.getActivityList(null, it) } ?: return again(then)"))
+        val again = src.substringAfter("private fun again(").substringBefore("private fun load(")
+        assertTrue(again.contains("then?.let(waiting::add)") && !again.contains("list.value"))
+        assertTrue(src.contains("late.forEach { it(old, sorted) }"))
+        assertTrue(src.contains("if (gaveUp) { gaveUp = false; return reload() }"))
+    }
+
     @Test fun appAbgleichNachNeustart() {
         val (was, now) = catchUpPackages(setOf("a/A#0", "b/B#0", "w/W#10"), setOf("a/A2#0", "c/C#0"), 0L)
         assertEquals(setOf("a", "b"), was)
         assertEquals(setOf("a", "c"), now)
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText()
-        assertTrue(src.contains("if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)"))
-        assertTrue(src.contains("if (gone(pkg, myUser, pkg in external)) dropPackage(pkg, me, new)"))
+        assertTrue(src.contains("if (first && before != null) catchUp(before, nowKeys, sorted)"))
+        assertTrue(src.contains("{ gone(it, myUser, it in extNow) }"))
+        // Reine Widget-App auf der SD-Karte: vor dem Vergleich vermerkt, sonst gälte sie ohne Karte als deinstalliert
+        assertTrue(src.indexOf("if (onCard(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) == true) ext += pkg") in 1 until src.indexOf("= missingApps(wasPkgs + seen"))
+        assertTrue(src.contains("(placed - isPkgs - widNow).filter(::installed)"))
+        // Versteckt oder deaktiviert bleibt über Neustarts gemerkt; später deinstalliert fällt es dann noch auf
+        val installed = hashSetOf("da", "versteckt")
+        val gone = { p: String -> p !in installed }
+        val (lost, away) = missingApps(setOf("da", "versteckt", "weg"), setOf("da"), gone)
+        assertEquals(setOf("weg"), lost); assertEquals(setOf("versteckt"), away)
+        assertEquals("Neustart, weiter versteckt", emptySet<String>() to setOf("versteckt"), missingApps(setOf("da") + away, setOf("da"), gone))
+        assertEquals("aufgetaut", emptySet<String>() to emptySet<String>(), missingApps(setOf("da") + away, setOf("da", "versteckt"), gone))
+        installed -= "versteckt"
+        assertEquals("deinstalliert", setOf("versteckt") to emptySet<String>(), missingApps(setOf("da") + away, setOf("da"), gone))
         // Reine Widget-Apps: nur eigenes Profil, ohne Startsymbol, ohne die eigene Suchleiste
         fun w(id: Long, p: String, u: Long, c: String = "W") = Item(id, Kind.WIDGET, DESKTOP, 0, 0, 0, pkg = p, cls = c, user = u)
         assertEquals(setOf("nur.widget"), widgetOnly(listOf(w(1, "nur.widget", 0), w(2, "a", 0), w(3, "arbeit", 10), w(4, "ich", 0, SEARCH_WIDGET), Item(5, Kind.APP, pkg = "b", cls = "B")), setOf("a/A#0", "arbeit/A#0"), 0))
-        assertTrue(src.contains("if (first) for (pkg in widBefore - widNow) if (gone(pkg, myUser, false)) dropPackage(pkg, serial(myUser), sorted)"))
+        assertTrue("bei jedem Scan", src.contains("\n            for (pkg in lost) dropPackage(pkg, me, sorted)"))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText().substringAfter("override fun onStop()").take(700).contains("Apps.noteWidgets()"))
         assertTrue(src.contains(".filterNot { it.key in hidden || it.key in restored }"))
         assertTrue(src.contains("filter { it != me && user(it) == null }"))
@@ -1828,7 +1852,7 @@ class AusbauTest {
         assertFalse(a.contains("!ai.enabled"))
         assertTrue(a.contains("override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg); Widgets.packagesChanged(listOf(pkg)) }"))
         assertTrue(a.contains("storageUuid != android.os.storage.StorageManager.UUID_DEFAULT) ext += ai.pkg"))
-        assertTrue(a.contains("val extNow = ext + extBefore.filter { it !in present }"))
+        assertTrue(a.contains("val extNow = ext + extBefore.filter { it !in present && onCard(it) != false }"))
         assertTrue(src("Home.kt").contains("role = androidx.compose.ui.semantics.Role.Button; onClick { onButton(b); true }"))
         assertTrue(src("HomeState.kt").contains("if (!label.isNullOrBlank()) contentDescription = label"))
     }
@@ -2092,7 +2116,7 @@ class AusbauTest {
 
     @Test fun nachSpeichernUndNummerngrenze() {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
-        assertEquals(4, Regex("Store\\.flush\\(onlyIfSaved = true\\)").findAll(src("Apps.kt")).count())
+        assertEquals(5, Regex("Store\\.flush\\(onlyIfSaved = true\\)").findAll(src("Apps.kt")).count())
         assertTrue(src("Store.kt").contains("if (!onlyIfSaved || saved) t() else afterSave.add(t)"))
         // Eine Sicherung mit sehr großer Nummer: der nächste neue Eintrag (größte + 1) wird beim Laden nicht verworfen
         val big = 1_000_000_000L
@@ -2873,7 +2897,7 @@ class AusbauTest {
         val direct = dir.listFiles()!!.filter { it.name != "Space.kt" && Regex("""\bla\.profiles\b|userProfiles""").containsMatchIn(it.readText()) }
         assertEquals(emptyList<String>(), direct.map { it.name })
         val apps = text("Apps.kt")
-        assertTrue(apps.contains("for (user in Spaces.others()) {") && apps.contains("Spaces.others().flatMap { u ->"))
+        assertTrue(apps.contains("readProfiles(Spaces.others(), myUser) {") && apps.contains("Spaces.others().flatMap { u ->"))
         assertTrue(apps.contains("if (!Spaces.isPrivate(serial)) Usage.record("))
         assertTrue(apps.contains("Intent.ACTION_PROFILE_UNAVAILABLE && (user == null || user == Spaces.now.value?.user)) Spaces.closed()"))
         assertTrue(text("Widgets.kt").contains("fun providers(): List<AppWidgetProviderInfo> = Spaces.others()"))

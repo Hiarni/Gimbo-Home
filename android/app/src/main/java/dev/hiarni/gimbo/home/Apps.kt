@@ -111,6 +111,7 @@ object Apps {
 
     /** Bei der Rückkehr: neu Standard geworden oder „gesperrt verbergen“ umgestellt, das meldet Android nicht. Nur bei einer Änderung neu lesen. */
     fun checkSpace() {
+        if (gaveUp) { gaveUp = false; return reload() }
         if (android.os.Build.VERSION.SDK_INT >= 35 && loaded) worker.post { if (Spaces.find() != Spaces.now.value) load(null) }
     }
 
@@ -149,19 +150,28 @@ object Apps {
 
     /** Fehlversuche von [load] in Folge (nur in [worker]). */
     private var tries = 0
+    /** Aufgegeben: beim nächsten Öffnen des Startbildschirms noch einmal, siehe [checkSpace]. */
+    @Volatile private var gaveUp = false
+
+    /** Aufgaben, die auf die nächste lesbare Liste warten (nur in [worker]). */
+    private val waiting = ArrayList<(List<AppInfo>, List<AppInfo>) -> Unit>()
+
+    /** Liste nicht lesbar: bis zu fünfmal erneut, danach bleibt die alte stehen und [then] wartet auf den nächsten geglückten Scan. */
+    private fun again(then: ((List<AppInfo>, List<AppInfo>) -> Unit)?) {
+        if (tries++ < 5) { worker.postDelayed({ load(then) }, 2000); return }
+        tries = 0
+        gaveUp = true
+        then?.let(waiting::add)
+    }
 
     private fun load(then: ((List<AppInfo>, List<AppInfo>) -> Unit)?) {
         val map = HashMap<String, LauncherActivityInfo>()
         val st = HashMap<String, Long>()
         val out = ArrayList<AppInfo>()
         val ext = HashSet<String>()
-        for (user in Spaces.others()) {
-            // Ein gesperrtes oder pausiertes Arbeitsprofil liefert nichts oder wirft: dann ohne dieses Profil
-            // Scheitert das eigene Profil (System überlastet), gilt weiter die alte Liste: „keine Apps“ wäre falsch und würde gespeichert
-            val acts = runCatching { la.getActivityList(null, user) }.getOrElse {
-                if (user == myUser && tries++ < 5) { worker.postDelayed({ load(then) }, 2000); return }
-                emptyList()
-            }
+        // Scheitert das eigene Profil (System überlastet), gilt weiter die alte Liste, auch nach dem letzten Versuch
+        val profiles = readProfiles(Spaces.others(), myUser) { la.getActivityList(null, it) } ?: return again(then)
+        for ((user, acts) in profiles) {
             val serial = serial(user)
             for (a in acts) {
                 val ai = AppInfo(a.componentName.packageName, a.componentName.className, user, serial, a.label?.toString().orEmpty().trim(),
@@ -194,13 +204,27 @@ object Apps {
         val extBefore = externals ?: runCatching { externalFile.takeIf { it.isFile }?.readLines()?.toSet() }.getOrNull().orEmpty()
         // Gemerkt bleibt auch, was gerade fehlt: sonst gälte eine App auf herausgenommener Karte beim nächsten Start als deinstalliert
         val present = out.filter { it.user == myUser }.mapTo(HashSet()) { it.pkg }
-        val extNow = ext + extBefore.filter { it !in present }
-        externals = extNow
         val nowKeys = st.keys.toSet()
         known = nowKeys
         val widBefore = widgetPkgs ?: runCatching { widgetFile.takeIf { it.isFile }?.readLines()?.filter { it.isNotEmpty() }?.toSet() }.getOrNull().orEmpty()
         val widNow = seenWidgets()
         widgetPkgs = widNow
+        // Was fehlt: wirklich deinstalliert oder nur versteckt bzw. deaktiviert. Letzteres bleibt gemerkt, bis es wieder da ist: sonst fiele
+        // nicht mehr auf, wenn es später deinstalliert wird, während Gimbo Home beendet ist
+        val awayBefore = away ?: runCatching { awayFile.takeIf { it.isFile }?.readLines()?.filter { it.isNotEmpty() }?.toSet() }.getOrNull().orEmpty()
+        val me = serial(myUser)
+        val (wasPkgs, isPkgs) = catchUpPackages(before.orEmpty(), nowKeys, me)
+        // Auch, was schon versteckt war, bevor es diese Liste gab; Platzhalter einer Sicherung, deren App nie da war, zählen nicht
+        val placed = Store.items.value.filter { it.user == me }.mapNotNullTo(HashSet()) { it.pkg }
+        val seen = awayBefore + widBefore.filter { it in placed } + (placed - isPkgs - widNow).filter(::installed)
+        // Reine Widget-Apps und Verstecktes auf der SD-Karte stehen nicht in der Liste oben
+        for (pkg in seen - isPkgs) if (onCard(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) == true) ext += pkg
+        val extNow = ext + extBefore.filter { it !in present && onCard(it) != false }
+        externals = extNow
+        val (lost, awayNow) = missingApps(wasPkgs + seen, isPkgs + widNow) { gone(it, myUser, it in extNow) }
+        away = awayNow
+        val late = waiting.toList()
+        waiting.clear()
         main.post {
             val old = list.value
             list.value = sorted
@@ -210,16 +234,18 @@ object Apps {
             st.filter { (k, v) -> prev[k].let { it != null && it != v } }.keys.map { it.substringBefore('/') }.toSet().forEach(Icons::forget)
             // Erster Start mit dieser Datei: nichts zu vergleichen (sonst wäre jede App „neu“)
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
+            // Bei jedem Scan: war Gimbo Home beendet oder die Liste nicht lesbar, holt sonst niemand das Aufräumen nach
+            for (pkg in lost) dropPackage(pkg, me, sorted)
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
-            if (first && before != null) catchUp(before, nowKeys, sorted, extBefore)
-            // Ebenso reine Widget-Apps, sie stehen in keiner der beiden Listen
-            if (first) for (pkg in widBefore - widNow) if (gone(pkg, myUser, false)) dropPackage(pkg, serial(myUser), sorted)
+            if (first && before != null) catchUp(before, nowKeys, sorted)
+            if (awayNow != awayBefore) Store.flush(onlyIfSaved = true) { writeSynced(awayFile, awayNow.joinToString("\n").toByteArray()) }
             if (widNow != widBefore) saveWidgets(widNow)
             // Erst, wenn die umgeschlüsselten Einträge gespeichert sind: sonst sähe der nächste Start keinen Wechsel mehr
             if (extNow != extBefore) Store.flush(onlyIfSaved = true) { writeSynced(externalFile, extNow.joinToString("\n").toByteArray()) }
             // Den neuen Stand erst nach dem Umschlüsseln festhalten: endet der Prozess dazwischen, holt der nächste Start es nach
             if (nowKeys != before) Store.flush(onlyIfSaved = true) { writeSynced(knownFile, nowKeys.joinToString("\n").toByteArray()) }
             if (st != prev) Store.flush(onlyIfSaved = true) { writeSynced(stampFile, st.entries.joinToString("\n") { "${it.key}\t${it.value}" }.toByteArray()) }
+            late.forEach { it(old, sorted) }
             then?.invoke(old, sorted)
         }
     }
@@ -227,6 +253,10 @@ object Apps {
     @Volatile private var known: Set<String>? = null
     @Volatile private var externals: Set<String>? = null
     private val externalFile by lazy { java.io.File(app.filesDir, "apps-external.txt") }
+
+    /** Eigenes Profil: installiert, aber gerade nicht in der Liste (vom App-Einfrierer versteckt oder deaktiviert); Zugriff in [worker]. */
+    @Volatile private var away: Set<String>? = null
+    private val awayFile by lazy { java.io.File(app.filesDir, "apps-away.txt") }
 
     /** Reine Widget-Apps auf dem Startbildschirm (ohne Startsymbol), zuletzt installiert gesehen; Zugriff in [worker]. */
     @Volatile private var widgetPkgs: Set<String>? = null
@@ -236,9 +266,16 @@ object Apps {
      * Nur wirklich hier installierte: der Platzhalter einer geladenen Sicherung, deren App noch fehlt, bleibt so stehen.
      * Auf einem anderen Speicher (SD-Karte) lieber nicht merken: sie fehlt vielleicht nur, weil die Karte fehlt.
      */
-    private fun seenWidgets(): Set<String> = widgetOnly(Store.items.value, known.orEmpty(), serial(myUser)).filterTo(HashSet()) { pkg ->
-        runCatching { la.getApplicationInfo(pkg, 0, myUser)?.storageUuid == android.os.storage.StorageManager.UUID_DEFAULT }.getOrDefault(false)
-    }
+    private fun seenWidgets(): Set<String> = widgetOnly(Store.items.value, known.orEmpty(), serial(myUser)).filterTo(HashSet()) { onCard(it) == false }
+
+    /** Liegt die App auf einem anderen Speicher (SD-Karte)? null, wenn sie gerade nicht zu sehen ist; Versteckte nur mit [flags] MATCH_UNINSTALLED_PACKAGES. */
+    private fun onCard(pkg: String, flags: Int = 0): Boolean? =
+        runCatching { la.getApplicationInfo(pkg, flags, myUser)?.let { it.storageUuid != android.os.storage.StorageManager.UUID_DEFAULT } }.getOrNull()
+
+    /** Nachweislich hier installiert, auch versteckt oder deaktiviert; im Zweifel nein (Gegenstück zu [gone]). */
+    private fun installed(pkg: String): Boolean = runCatching {
+        la.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES, myUser)?.let { it.flags and ApplicationInfo.FLAG_INSTALLED != 0 }
+    }.getOrNull() == true
 
     private fun saveWidgets(now: Set<String>) = Store.flush(onlyIfSaved = true) { writeSynced(widgetFile, now.joinToString("\n").toByteArray()) }
 
@@ -319,13 +356,12 @@ object Apps {
     } catch (e: android.content.pm.PackageManager.NameNotFoundException) { !external } catch (e: Exception) { false }
 
     /**
-     * Nach dem ersten Scan eines neuen Prozesses: Änderungen, während Gimbo Home beendet war, nachholen (deinstalliert, deaktiviert,
-     * frisch installiert, Arbeitsprofil entfernt). Nur das eigene Profil je Paket: ein pausiertes Arbeitsprofil liefert gar nichts.
+     * Nach dem ersten Scan eines neuen Prozesses: Änderungen, während Gimbo Home beendet war, nachholen (frisch
+     * installiert, Arbeitsprofil entfernt; Deinstalliertes räumt [load] vorher weg). Nur das eigene Profil je Paket: ein pausiertes Arbeitsprofil liefert gar nichts.
      */
-    private fun catchUp(before: Set<String>, now: Set<String>, new: List<AppInfo>, external: Set<String>) {
+    private fun catchUp(before: Set<String>, now: Set<String>, new: List<AppInfo>) {
         val me = serial(myUser)
         val (was, isNow) = catchUpPackages(before, now, me)
-        for (pkg in was - isNow) if (gone(pkg, myUser, pkg in external)) dropPackage(pkg, me, new)
         for (pkg in isNow - was) addFresh(pkg, myUser, new)
         // Nur Profile, die dieses Gerät kannte: Einträge einer fremden Sicherung (anderes Profil) bleiben wie bisher stehen
         val dead = before.mapNotNull { it.substringAfterLast('#').toLongOrNull() }.toSet().filter { it != me && user(it) == null }.toSet()
@@ -722,6 +758,14 @@ internal fun freeRemovedWidgets(before: List<Item>) {
     val now = Store.items.value.map { it.id }.toSet()
     before.filter { b -> b.kind == Kind.WIDGET && b.widget >= 0 && b.id !in now }.forEach { Widgets.delete(it.widget) }
 }
+
+/** Früher gesehene Pakete, die jetzt fehlen: deinstalliert (nach [gone]) und nur gerade nicht sichtbar. */
+internal fun missingApps(was: Set<String>, present: Set<String>, gone: (String) -> Boolean): Pair<Set<String>, Set<String>> =
+    (was - present).partition(gone).let { (lost, away) -> lost.toSet() to away.toSet() }
+
+/** Je Profil lesen; ein fremdes, das wirft (gesperrt, pausiert), bleibt leer. null, wenn das eigene nicht lesbar ist: „keine Apps“ wäre falsch. */
+internal fun <U, A> readProfiles(users: List<U>, own: U, read: (U) -> List<A>): List<Pair<U, List<A>>>? =
+    users.map { u -> u to (runCatching { read(u) }.getOrElse { if (u == own) return null else emptyList() }) }
 
 /** Pakete des eigenen Profils [me] vorher und jetzt (Schlüssel Paket/Klasse#Profil). */
 internal fun catchUpPackages(before: Set<String>, now: Set<String>, me: Long): Pair<Set<String>, Set<String>> {
