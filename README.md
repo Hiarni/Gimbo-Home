@@ -26,7 +26,7 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 ## Highlights
 
 - **Alles Gewohnte, nichts Überflüssiges.** Freies Raster, bis zu 12 Seiten, Dock mit Seiten, Ordner, Widgets als Stapel, Gesten, Icon-Pakete. Keine Pro-Version.
-- **Alles anpassbar, überall.** Fünf eigene Symbolstile ohne Icon-Paket, darunter „Abendlicht“ und „Schwebend“ mit gezeichneten Zeichen für die gängigsten Apps, auf Wunsch je Dock und Ordner, jedes Symbol umbenennen und einzeln wählen (auch das Original), Designs für Dock, App-Übersicht und Seitenwechsel mit Vorschau.
+- **Alles anpassbar, überall.** Fünf eigene Symbolstile ohne Icon-Paket, darunter „Abendlicht“ und „Schwebend“ mit gezeichneten Zeichen für die gängigsten Apps, auf Wunsch je Dock und Ordner. Jedes Symbol einzeln wählbar: Original, Stil, Icon-Paket oder eigenes Bild, mit eigener Form, Farbe und Größe. Designs für Dock, App-Übersicht und Seitenwechsel mit Vorschau.
 - **Eine Suche für alles.** Apps, Ordner, App-Verknüpfungen, Kontakte mit Foto, Dateien mit Vorschau, Seiten der Android- und eigenen Einstellungen, Rechner und Einheiten („5 km in mi“), offline und nach Art sortiert.
 - **Benachrichtigungsmarken, die stimmen.** Gezählt nach den Einstellungen von Android, ohne laufende Dienste, nach einem Abbruch von selbst wieder verbunden. Die letzten Meldungen stehen im Menü des Symbols.
 - **Sparsam.** Kein ständig laufender Dienst, Widgets ruhen, wenn man sie nicht sieht, Symbole werden einmal gerendert und zwischengespeichert.
@@ -58,7 +58,7 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 2. Die Home-Taste drücken und **Gimbo Home** wählen oder in der Begrüßung „Als Startbildschirm festlegen“ tippen.
 3. Für die Marken den **Benachrichtigungszugriff** erlauben. Alles andere fragt die App erst, wenn du die Funktion einschaltest.
 
-Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine freie Stelle oder zwei Finger auseinanderziehen.
+Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine freie Stelle oder zwei Finger auseinanderziehen. Querformat am Handy: Einstellungen › Raster und Namen › **Querformat erlauben**, auf Tablets ist es immer an.
 
 > Play Protect: *Trotzdem installieren*. Ist der Benachrichtigungszugriff ausgegraut (ab Android 13): **App-Info › ⋮ › Eingeschränkte Einstellungen zulassen**.
 
@@ -66,16 +66,17 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, frei platzierbare Suchleiste (auch über dem Dock, Breite wählbar) mit bis zu vier Knöpfen samt eigenem Zeichen (auch Filter für die Suche), Deckkraft, Höhe und Datum, Layout sperren |
+| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen, bis 12 Seiten mit Übersicht, sechs Übergänge, endlos blättern, Namen in sechs Schriftarten, frei platzierbare Suchleiste (auch über dem Dock, Breite wählbar) mit bis zu vier Knöpfen samt eigenem Zeichen (auch Filter für die Suche), Deckkraft, Höhe und Datum, Layout sperren |
 | **Ordner** | Sieben Darstellungen, drei Öffnungsarten, Apps per langem Druck auswählen (auch ausgeblendete), Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln, eigene Farbe oder eigenes Symbol, per Ziehen umsortieren, auch im Dock |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
-| **Widgets** | Auswahl je App, auch aus dem Arbeitsprofil, Größe frei ändern, Rand je Widget, Stapel zum Durchschalten, verbinden sich nach Updates, Auftauen oder SD-Karte selbst neu |
-| **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt, vertrauliches Profil (ab Android 15) als eigener Abschnitt |
+| **Widgets** | Auswahl je App, auch aus dem Arbeitsprofil, Größe frei ändern, Rand je Widget, Stapel zum Durchschalten, auch von selbst, verbinden sich nach Updates, Auftauen oder SD-Karte selbst neu |
+| **App-Übersicht** | Raster, Liste oder Seiten, zuletzt benutzte oder meistgenutzte Apps oben, eigene und automatische Gruppen als Tabs oder Ordner, Buchstabenleiste, Kennzeichen für neue Apps, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen, ausgeblendete Apps mit Fingerabdruck geschützt, vertrauliches Profil (ab Android 15) als eigener Abschnitt |
 | **Suche** | Apps auch nach Anfangsbuchstaben, Ordner, App-Verknüpfungen, Kontakte, Dateien, Android- und eigene Einstellungen, Rechner, Prozent und Einheiten, Websuche und App-Store; Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld; Suchfeld der App-Übersicht mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
-| **Symbole** | Fünf eingebaute Stile (Abendlicht, Schwebend, Einfarbig in sechs Farben, Pastell, Schwarz-Weiß in fünf Tönen), bekannte Apps mit gezeichnetem Zeichen, alle anderen automatisch angepasst, eigener Stil für Dock und Ordner, Icon-Pakete anderer Launcher samt Kalendersymbol; je App Original, Stil, Icon-Paket oder eigenes Bild, mit eigener Form, Hintergrund und Größe, überall oder nur an einer Stelle, auch für mehrere Apps auf einmal; umbenennen, elf Formen |
-| **Gesten** | Ein und zwei Finger, Wischen je Symbol, 19 Aktionen, eine App oder eine App-Verknüpfung (z. B. privates Fenster im Browser) |
+| **Symbole** | Fünf eingebaute Stile: Abendlicht, Schwebend, Einfarbig (sechs Farben), Pastell, Schwarz-Weiß (fünf Töne). Bekannte Apps mit gezeichnetem Zeichen, alle anderen automatisch angepasst. Icon-Pakete anderer Launcher samt Kalendersymbol, elf Formen, eigener Stil für Dock und Ordner |
+| **Einzelne Symbole** | Je App Original, Stil, Icon-Paket, Symbol einer anderen App oder eigenes Bild, dazu Form, Hintergrund, Größe und Name; überall oder nur an einer Stelle, auch für mehrere Apps auf einmal mit Rückgängig |
+| **Gesten** | Wischen, doppelt tippen, vier Gesten mit zwei Fingern, die Home-Taste und Wischen je Symbol, belegbar mit 19 Aktionen, einer App oder einer App-Verknüpfung (z. B. privates Fenster im Browser) |
 | **Marken** | Punkt oder Zahl, vier Füllungen, drei Formen, zwölf Farben, Ecke, Lage am Rand und Größe einstellbar, letzte Meldungen im Menü des Symbols |
-| **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste und Dock |
+| **Hintergrund** | Foto aus der Galerie zuschneiden, Abdunkeln, Verläufe hinter Statusleiste, Dock und Navigationsleiste, bewegt sich auf Wunsch beim Blättern mit |
 | **Sicherung** | Täglich (7 Tage, löschbar), Stand vor jedem Laden oder Umzug, eigener Ordner, Datei samt eigener Bilder, Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
 | **Updates** | Von GitHub, mit einem Tipp, Changelog in der App |
 
@@ -91,6 +92,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 - Änderungen werden gebündelt und atomar gespeichert, ein Absturz hinterlässt nichts halb Geschriebenes.
 - Vor dem Laden einer Sicherung oder einem Umzug wird der jetzige Stand aufgehoben.
+- Sind die gespeicherten Daten beschädigt, springt die letzte automatische Sicherung ein.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert.
 - Geschützte ausgeblendete Apps bleiben überall verborgen: in Suche, Gesten, Widgets, Auswahl-Fenstern, Vorschauen und Bildschirmfotos.
 - Kein Konto, keine Telemetrie. Benachrichtigungen und Kontakte bleiben im Speicher des Geräts, nichts wird gespeichert oder gesendet. Verbindet sich nur mit GitHub (Updates).
