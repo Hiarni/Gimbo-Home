@@ -1532,7 +1532,7 @@ class AusbauTest {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Badges.kt").contains("n.visibility == Notification.VISIBILITY_PUBLIC) n else n.publicVersion"))
         assertTrue(src("Finder.kt").contains("AND \$mime != '\$APK'"))
-        assertTrue(src("SettingsActivity.kt").contains("Apps.list.value.count { it.key in s.icons && !(locked && it.key in s.hidden) }"))
+        assertTrue(src("SettingsActivity.kt").contains("ownIconApps(s, Store.items.value, locked).let { own -> Apps.list.value.count { it.key in own } }"))
     }
 
 

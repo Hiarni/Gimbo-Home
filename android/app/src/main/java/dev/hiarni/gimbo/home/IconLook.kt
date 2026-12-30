@@ -92,8 +92,29 @@ data class IconLook(val base: String = AUTO, val shape: String? = null, val bg: 
             }
             return out
         }
+
+        /** Wie [assign], dazu der Rückweg; null, wenn sich nichts ändert (ein zweites Antippen soll den Rückweg nicht überschreiben). */
+        fun change(icons: Map<String, String>, keys: List<String>, base: String): Pair<Map<String, String>, IconUndo>? =
+            assign(icons, keys, base).takeIf { it != icons }?.let { it to IconUndo(keys, icons.filterKeys { k -> k in keys }) }
     }
 }
+
+/** Eigene Symbole der zuletzt gemeinsam geänderten Apps, wie sie vorher waren. */
+data class IconUndo(val keys: List<String>, val before: Map<String, String>) {
+    fun restore(icons: Map<String, String>) = icons - keys.toSet() + before
+
+    companion object {
+        /** Für Drehen und Hell/Dunkel-Wechsel. Nur Listen: der Name einer eigenen Klasse ist im fertigen Build nach einem Update ein anderer. */
+        val Saver = androidx.compose.runtime.saveable.Saver<IconUndo?, ArrayList<ArrayList<String>>>(
+            save = { u -> u?.let { arrayListOf(ArrayList(it.keys), ArrayList(it.before.keys), ArrayList(it.before.values)) } },
+            restore = { l -> IconUndo(l[0], l[1].zip(l[2]).toMap()) },
+        )
+    }
+}
+
+/** Apps mit eigenem Symbol, überall oder „Nur hier“; [locked]: ohne die geschützten ausgeblendeten. */
+internal fun ownIconApps(s: Settings, items: List<Item>, locked: Boolean): Set<String> =
+    (s.icons.keys.filter { !it.startsWith("group:") } + items.filter { it.kind == Kind.APP && it.icon != null }.map { it.appKey }).filterTo(HashSet()) { !(locked && it in s.hidden) }
 
 /** Kurzer Name eines Aussehens oder einer anderen Quelle. */
 internal fun lookName(base: String, packs: List<Pair<String, String>> = emptyList()): String = when {

@@ -1324,12 +1324,12 @@ private fun IconsPage(tick: Int, go: (String) -> Unit) {
     Group(t("Eigene Symbole", "Custom icons")) {
         // Nur installierte, gesperrt ohne geschützte (wie die Zahl der Ausgeblendeten)
         val locked = hiddenLocked()
-        val n = remember(s.icons, s.hidden, locked, Apps.list.value) { Apps.list.value.count { it.key in s.icons && !(locked && it.key in s.hidden) } }
+        // Auch „Nur hier“ gewählte Symbole
+        val placed = Store.items.value.any { it.kind == Kind.APP && it.icon != null && !(locked && it.appKey in s.hidden) }
+        val n = remember(s.icons, s.hidden, locked, Apps.list.value, Store.items.value) { ownIconApps(s, Store.items.value, locked).let { own -> Apps.list.value.count { it.key in own } } }
         Note(t("${amount(n, "App", "Apps")} mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen immer das Original, jeder Gimbo-Stil und jedes Icon-Paket, dazu über 70 Gimbo-Zeichen, das Symbol einer anderen App und eigene Bilder; Form, Hintergrund und Größe je Symbol.",
             "${amount(n, "app", "apps")} with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. You can always pick the original, any Gimbo style and any icon pack, plus over 70 Gimbo signs, another app's icon and your own images; with shape, background and size per icon."))
         Nav(Ic.Apps, title("manyicons"), t("Einen Stil für ausgewählte Apps, etwa allen das Original", "One style for the apps you pick, such as the original for all")) { go("manyicons") }
-        // Auch „Nur hier“ gewählte Symbole
-        val placed = Store.items.value.any { it.kind == Kind.APP && it.icon != null && !(locked && it.appKey in s.hidden) }
         // Entsperrt auch, wenn nur deinstallierte oder ausgeblendete Apps eins haben: sonst ließe es sich hier nie mehr zurücksetzen
         if (n > 0 || placed || (!locked && s.icons.keys.any { !it.startsWith("group:") })) {
             var asking by remember { mutableStateOf(false) }
@@ -1354,8 +1354,7 @@ private fun ManyIconsPage(side: Dp) {
     // Übersteht Drehen und den Hell/Dunkel-Wechsel
     var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(emptyList<String>()) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    // Vorheriger Stand der zuletzt geänderten Apps
-    var undo by remember { mutableStateOf<Pair<List<String>, Map<String, String>>?>(null) }
+    var undo by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = IconUndo.Saver) { mutableStateOf<IconUndo?>(null) }
     val packs by androidx.compose.runtime.produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
     val apps = remember(Apps.list.value, s.names, hiddenLocked()) { pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }) }
     val q = query.trim().lowercase()
@@ -1363,15 +1362,21 @@ private fun ManyIconsPage(side: Dp) {
     // Wieder gesperrte oder deinstallierte zählen nicht mehr mit
     val all = remember(apps) { apps.mapTo(HashSet()) { it.key } }
     val chosen = picked.filter { it in all }
-    fun icons(keys: List<String>, f: (Map<String, String>) -> Map<String, String>) {
-        undo = keys to s.icons.filterKeys { it in keys }
-        set { it.copy(icons = f(it.icons)) }
-        Icons.refresh(); cleanupCustomIcons()
+    fun assign(base: String) {
+        val (after, back) = IconLook.change(s.icons, chosen, base) ?: return
+        undo = back
+        set { it.copy(icons = after) }
+        // Eigene Bilder hier nicht aufräumen: „Rückgängig“ braucht sie noch, das nächste Speichern eines Symbols holt es nach
+        Icons.refresh()
     }
     Column(Modifier.fillMaxSize().padding(horizontal = side).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).windowInsetsPadding(WindowInsets.ime)) {
-        OutlinedTextField(query, { query = it.take(40) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp))
+        val search = @Composable { OutlinedTextField(query, { query = it.take(40) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) }
+        // Quer am Handy rollt das Suchfeld mit, sonst bliebe für die Apps kaum eine Reihe
+        val low = isLow()
+        if (!low) search()
         val spec = IconSpec(48.dp, (48 * density.density).roundToInt())
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(78.dp), Modifier.weight(1f).fillMaxWidth()) {
+            if (low) item(key = "search", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { search() }
             items(shown.size, key = { shown[it].key }) { i ->
                 val a = shown[i]
                 val on = a.key in chosen
@@ -1392,11 +1397,13 @@ private fun ManyIconsPage(side: Dp) {
             }
         }
         Column(Modifier.padding(vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(24.dp)).padding(vertical = 12.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Umbrechend: bei großer Schrift bliebe neben „Rückgängig“ sonst kein Platz für die Zahl
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 14.dp), itemVerticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (chosen.isEmpty()) t("Apps antippen", "Tap apps") else t("${chosen.size} gewählt", "${chosen.size} picked"), color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
                 val button = androidx.compose.ui.semantics.Role.Button
-                undo?.let { (keys, before) -> Pill(t("Rückgängig", "Undo"), false, button) { set { it.copy(icons = it.icons - keys.toSet() + before) }; undo = null; Icons.refresh() } }
+                undo?.let { u -> Pill(t("Rückgängig", "Undo"), false, button) { set { it.copy(icons = u.restore(it.icons)) }; undo = null; Icons.refresh() } }
                 // Bei einer Suche nur, was gerade zu sehen ist
                 Pill(t("Alle", "All"), false, button) { picked = (picked + shown.map { it.key }).distinct() }
                 Pill(t("Keine", "None"), false, button) { picked = emptyList() }
@@ -1406,7 +1413,7 @@ private fun ManyIconsPage(side: Dp) {
                 items(looks.size) { i ->
                     Pill(lookName(looks[i], packs), false, androidx.compose.ui.semantics.Role.Button) {
                         if (chosen.isEmpty()) android.widget.Toast.makeText(ctx, t("Erst Apps antippen", "Tap some apps first"), android.widget.Toast.LENGTH_SHORT).show()
-                        else icons(chosen) { m -> IconLook.assign(m, chosen, looks[i]) }
+                        else assign(looks[i])
                     }
                 }
             }

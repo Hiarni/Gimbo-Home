@@ -54,6 +54,33 @@ class IconLookTest {
         assertEquals(mapOf("a" to "look:auto|circle|-|90", "group:x" to "#FFFFFF"), IconLook.assign(orig, listOf("a", "b", "c"), IconLook.AUTO))
     }
 
+    @Test fun rueckgaengigUeberstehtZweitesAntippenUndNeuaufbau() {
+        val before = mapOf("a" to "file:0123456789abcdef.png|circle|-|90", "c" to "app:p/p.A")
+        val (after, undo) = IconLook.change(before, listOf("a", "b"), IconLook.ORIGINAL)!!
+        assertNull("nichts geändert: kein neuer Rückweg", IconLook.change(after, listOf("a", "b"), IconLook.ORIGINAL))
+        // Drehen: nur einfache Listen im gespeicherten Zustand
+        val saved = with(IconUndo.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(undo) }!!
+        val back = IconUndo.Saver.restore(saved)!!
+        assertEquals(before, back.restore(after))
+        // Inzwischen an anderer Stelle Geändertes bleibt
+        assertEquals("look:orig", back.restore(after + ("c" to "look:orig"))["c"])
+    }
+
+    @Test fun eigeneSymboleZaehlenAuchNurHier() {
+        val s = Settings(icons = mapOf("a/a.M#0" to "look:orig", "group:x" to "#FFFFFF"), hidden = setOf("b/b.M#0"))
+        val items = listOf(Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "b", cls = "b.M", icon = "look:orig"), Item(2, Kind.APP, DESKTOP, 0, 1, 0, pkg = "c", cls = "c.M"),
+            Item(3, Kind.SHORTCUT, DESKTOP, 0, 2, 0, pkg = "d", shortcut = "x", icon = "look:orig"))
+        assertEquals(setOf("a/a.M#0", "b/b.M#0"), ownIconApps(s, items, false))
+        assertEquals("gesperrt nie eine geschützte App verraten", setOf("a/a.M#0"), ownIconApps(s, items, true))
+    }
+
+    @Test fun mehrereAppsRaeumtNichtAufUndBrichtUm() {
+        // Eigene Bilder braucht „Rückgängig“ noch; bei großer Schrift muss die Leiste umbrechen
+        val page = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().substringAfter("fun ManyIconsPage").substringBefore("\n@Composable")
+        assertFalse(page.contains("cleanupCustomIcons()"))
+        assertTrue(page.substringBefore("Apps antippen").substringAfterLast("Umbrechend").contains("FlowRow("))
+    }
+
     @Test fun sicherungUndUmbenennen() {
         val s = Settings(icons = mapOf("a.b/a.b.M#0" to "look:orig|leaf|none|120", "q/q.M#0" to "app:p/p.A1|circle|-|90"))
         assertEquals(s.icons, Settings.fromJson(JSONObject(s.toJson().toString())).icons)
