@@ -58,19 +58,16 @@ object Updater {
     val ready: UpdateInfo? get() = when (val s = state) { is UpdateState.Available -> s.info; is UpdateState.Failed -> s.info; else -> null }
 
     /** Ist gerade ein Fenster von Gimbo Home vorn? Aus dem Hintergrund lässt Android den Bestätigungsdialog stillschweigend weg. */
-    @Volatile private var front = false
-    private var waiting: Intent? = null
+    private val prompt = Prompt<Intent>()
 
     /** Fenster kommt nach vorn (Hauptthread): die Rückfrage nachholen, die unterwegs ankam. */
     fun resumed(activity: android.app.Activity) {
-        front = true
-        val confirm = waiting ?: return
-        waiting = null
+        val confirm = prompt.resumed() ?: return
         if (runCatching { activity.startActivity(confirm) }.isFailure) state = UpdateState.Failed(t("Bestätigung ließ sich nicht öffnen", "Couldn't open the confirmation"), infoOf(state))
     }
-    fun paused() { front = false }
+    fun paused() = prompt.paused()
     /** Es beginnt ein neuer Versuch (Hauptthread): die Rückfrage des alten wäre gleich wirkungslos. */
-    fun forgetPrompt() { waiting = null }
+    fun forgetPrompt() = prompt.forget()
 
     /** Laufende Installations-Sitzung: verworfene ältere melden ihren Abbruch oft erst, wenn die neue schon läuft. -1 = nach einem Neustart unbekannt. */
     @Volatile private var session = -1
@@ -155,7 +152,7 @@ object Updater {
         val ok = runCatching { download(info, file) }.isSuccess
         if (!ok) {
             file.delete()
-            state = UpdateState.Failed(reason(app.cacheDir.usableSpace, info.size, t("Download fehlgeschlagen", "Download failed")), info)
+            state = UpdateState.Failed(reason(free(app), info.size, t("Download fehlgeschlagen", "Download failed")), info)
             return
         }
         // Nur ein neueres Gimbo Home; die Signatur prüft Android beim Installieren selbst (fremd signiert = abgelehnt)
@@ -173,7 +170,7 @@ object Updater {
         val done = runCatching { commit(app, file, info.version) }
         // Android hat die Datei in die Installations-Sitzung kopiert: die APK im Cache wird nicht mehr gebraucht
         file.delete()
-        if (done.isFailure) state = UpdateState.Failed(reason(app.cacheDir.usableSpace, info.size, t("Installation fehlgeschlagen", "Installation failed")), info)
+        if (done.isFailure) state = UpdateState.Failed(reason(free(app), info.size, t("Installation fehlgeschlagen", "Installation failed")), info)
     }
 
     /** Gebraucht wird die Datei zweimal: im Cache und in der Installations-Sitzung. */
@@ -297,7 +294,7 @@ object Updater {
         // Noch vom letzten Update gesetzt: ein Fehler vor dem Profil (Speicher voll) darf es nicht für immer abschalten
         prefs(ctx).edit().remove(WITH_PROFILE).apply()
         session = NONE
-        android.os.Handler(android.os.Looper.getMainLooper()).post { waiting = null }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { prompt.forget() }
         val installer = ctx.packageManager.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -372,8 +369,7 @@ object Updater {
                     @Suppress("DEPRECATION")
                     val info = infoOf(state)
                     val confirm = runCatching { intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) }.getOrNull()
-                    if (confirm != null && info != null && !front) {
-                        waiting = confirm
+                    if (confirm != null && info != null && prompt.hold(confirm)) {
                         state = UpdateState.Available(info)
                         return
                     }
@@ -391,4 +387,19 @@ object Updater {
             }
         }
     }
+}
+
+/** Geschrieben wird in den Zwischenspeicher: es zählt, was jetzt frei ist, nicht was Android erst räumen könnte. */
+@android.annotation.SuppressLint("UsableSpace")
+private fun free(ctx: Context) = ctx.cacheDir.usableSpace
+
+/** Rückfrage des Installers, die ankam, während kein Fenster vorn war: genau einmal bei der Rückkehr (nur im Hauptthread). */
+internal class Prompt<T : Any> {
+    private var front = false
+    private var waiting: T? = null
+    /** true: aufgehoben; false: ein Fenster ist vorn, gleich zeigen. */
+    fun hold(p: T): Boolean { if (!front) waiting = p; return !front }
+    fun resumed(): T? { front = true; return waiting.also { waiting = null } }
+    fun paused() { front = false }
+    fun forget() { waiting = null }
 }

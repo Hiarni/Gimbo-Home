@@ -202,6 +202,8 @@ private val RestoreScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.
 private object BackupHold {
     val pending = mutableStateOf<Pair<Settings, List<Item>>?>(null)
     val pendingImages = mutableStateOf<Map<String, ByteArray>>(emptyMap())
+    /** Beim Sichern installierte Apps ([Store.appsFrom]), gehört zu [pending]. */
+    var apps: Set<String> = emptySet()
     val foreign = mutableStateOf<LauncherImport.Result?>(null)
     val reading = mutableStateOf(false)
     /** Die Rückfrage zum Umzug war offen, als die Einstellungen verlassen wurden; [again] steigt bei der Rückkehr. */
@@ -1200,8 +1202,8 @@ private fun HiddenPage(side: Dp, tick: Int) {
     }
     val bottom = WindowInsets.safeBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 24.dp)) {
-    item { Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen. Mit „Liste schützen“ bleiben sie nur noch auf dem Startbildschirm und in Ordnern.",
-        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups. With “Protect the list” they only stay on the home screen and in folders.")) }
+    item { Note(t("Ausgeblendete Apps fehlen in der Liste der App-Übersicht. Auf dem Startbildschirm, in Ordnern und Gruppen, denen du sie zuordnest, bleiben sie; in der Suche, solange „Ausgeblendete Apps“ dort an ist. Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen. Mit „Liste schützen“ bleiben sie nur noch auf dem Startbildschirm und in Ordnern. Gesten und Knöpfe, die du selbst auf so eine App legst, öffnen sie ohne Entsperren.",
+        "Hidden apps are missing from the drawer list. They stay on the home screen and in folders and groups you assign them to; in search while “Hidden apps” is on there. Hidden by long press, they also leave their groups. With “Protect the list” they only stay on the home screen and in folders. Gestures and buttons you assign to such an app open it without unlocking.")) }
     item { HiddenProtect(tick) }
     item { HiddenSort(sort) { sort = it } }
     item { Spacer(Modifier.height(10.dp)) }
@@ -1882,12 +1884,13 @@ private fun BackupPage() {
                         out.toString(Charsets.UTF_8.name())
                     }
                 }
-                text.map { b -> Store.parseBackup(b)?.let { it to Store.imagesFrom(b) } }
+                text.map { b -> Store.parseBackup(b)?.let { Triple(it, Store.imagesFrom(b), Store.appsFrom(b)) } }
             }
             if (g != BackupHold.gen) return@launch
             // Nicht lesbar (etwa aus der Cloud ohne Netz) ist etwas anderes als ungültig: die Sicherung kann heil sein
             val data = got.getOrNull()
             pendingImages = data?.second ?: emptyMap()
+            BackupHold.apps = data?.third ?: emptySet()
             pending = data?.first ?: run { Apps.toast(ctx, if (got.isFailure) unreadable() else t("Keine gültige Gimbo-Home-Sicherung", "Not a valid Gimbo Home backup")); null }
         }
     }
@@ -1942,7 +1945,7 @@ private fun BackupPage() {
     // Die Datei enthält die Liste ausgeblendeter Apps: bei geschützter Liste erst entsperren, wie beim Laden
     val save = rememberUnlock { opening(ctx) { export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json") } }
     Group(t("Von Hand", "Manual")) {
-        Nav(Ic.Upload, t("Sicherung speichern", "Save backup"), t("Startbildschirm, alle Einstellungen und eigene Symbole in eine Datei", "Home screen, all settings and custom icons to a file")) {
+        Nav(Ic.Upload, t("Sicherung speichern", "Save backup"), t("Startbildschirm, alle Einstellungen, eigene Symbole und die Liste deiner Apps in eine Datei", "Home screen, all settings, custom icons and your app list to a file")) {
             if (Store.settings.value.protectHidden) save() else opening(ctx) { export.launch("Gimbo-Home-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date()) + ".json") }
         }
         Nav(Ic.Download, t("Sicherung laden", "Load backup"), t("Ersetzt Startbildschirm und Einstellungen", "Replaces home screen and settings")) {
@@ -2027,10 +2030,11 @@ private fun BackupPage() {
                     // Bis 8 MB: im Hintergrund lesen und prüfen; inzwischen geschlossen: verwerfen, sonst stünde die Rückfrage beim nächsten Öffnen da
                     val g = BackupHold.gen
                     RestoreScope.launch {
-                        val got = withContext(Dispatchers.IO) { Store.readBackup(f)?.let { Store.parseBackup(it) } }
+                        val got = withContext(Dispatchers.IO) { Store.readBackup(f)?.let { b -> Store.parseBackup(b)?.let { it to Store.appsFrom(b) } } }
                         if (g != BackupHold.gen) return@launch
                         pendingImages = emptyMap()
-                        pending = got ?: run { Apps.toast(ctx, t("Stand ließ sich nicht lesen", "Couldn't read this state")); null }
+                        BackupHold.apps = got?.second ?: emptySet()
+                        pending = got?.first ?: run { Apps.toast(ctx, t("Stand ließ sich nicht lesen", "Couldn't read this state")); null }
                     }
                 }
             }
@@ -2062,6 +2066,7 @@ private fun BackupPage() {
     // Übernehmen ersetzt auch die ausgeblendeten Apps und ihren Schutz: bei geschützter Liste erst entsperren
     val restoreNow: () -> Unit = {
         val (data, images) = RestoreHold.take()
+        val known = BackupHold.apps
         // Eigener Rahmen: wird die Seite währenddessen neu aufgebaut (Drehen beim Entsperren), läuft das Laden trotzdem
         if (data != null) RestoreScope.launch {
             // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen; geht das nicht, wird nichts ersetzt
@@ -2070,7 +2075,7 @@ private fun BackupPage() {
             if (!saved) { Apps.toast(ctx, t("Jetziger Stand ließ sich nicht sichern (Speicher voll?): nichts übernommen", "Couldn't back up the current state (storage full?): nothing restored")); return@launch }
             val pre = Apps.staleRefs()
             // Auf einem frischen Gerät kommt die Begrüßung mit den Rechten trotzdem
-            Store.restore(adoptUsers(data, Apps.serial(Apps.myUser), Spaces.others().map(Apps::serial)), onboarded = Store.settings.value.onboarded); Apps.reconcile(pre); Apps.markRestored(); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
+            Store.restore(adoptUsers(data, Apps.serial(Apps.myUser), Spaces.others().map(Apps::serial)), onboarded = Store.settings.value.onboarded); Apps.reconcile(pre); Apps.markRestored(known); Widgets.rebind(); Widgets.cleanup(); Icons.clear(); Badges.refresh()
             pinNow()
             list = withContext(Dispatchers.IO) { Store.autoBackups() }
             Apps.toast(ctx, if (lost == 0) t("Übernommen", "Restored")

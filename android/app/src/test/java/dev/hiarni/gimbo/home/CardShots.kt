@@ -72,8 +72,21 @@ class CardShots : ReadmeShots() {
         // Suche: Rechner, Einheiten, Kontakte und Dateien
         save("suche", card(listOf(
             home(dusk) { drawer = 1f; query = if (en) "249.90-20%" else "249,90-20%" },
-            found(dusk, en),
+            found(dusk, "an", files(en)),
         ), 0f, 0.6f, 1100))
+
+        // Suche: Kontakt mit Route und Adresse, Termin am Ort, Befehl
+        val none = android.net.Uri.EMPTY
+        fun line(a: String, b: String = "") = ContactSearch.Line(a, b)
+        val anna = ContactSearch.Contact("Anna Berger", none, phones = listOf(line("0660 5550100", if (en) "Mobile" else "Mobil")), places = listOf(line("Lindenweg 8, 8010 Graz", if (en) "Home" else "Privat")),
+            mails = listOf(line("anna@example.org")), birthday = 12)
+        val nine = java.time.LocalDate.now().plusDays(1).atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val visit = EventSearch.Hit(1, if (en) "Dentist check-up" else "Zahnarzt Kontrolle", nine, nine + 3_600_000, false, "Ringstraße 5, Graz")
+        save("suchen", card(listOf(
+            found(dusk, "anna", Found(contacts = listOf(anna), maps = true, query = "anna")),
+            (if (en) "dentist" else "zahnarzt").let { found(dusk, it, Found(events = listOf(visit), maps = true, query = it)) },
+            "timer 10 min".let { found(dusk, it, Found(query = it)) },
+        ), 0f, 0.62f, 1900))
 
         // Langer Druck: letzte Meldungen im Menü des Symbols, Symbolstil auf freier Stelle
         val mail = Store.items.value.first { it.pkg == pkg(10) && it.onDesktop }
@@ -139,16 +152,19 @@ class CardShots : ReadmeShots() {
         }
     }
 
-    /** Suchtreffer mit Kontakten und Dateien: die gibt es ohne Gerät nicht, darum hier vorgegeben. */
-    private fun found(s: Settings, en: Boolean): BufferedImage = shot(s) {
+    private fun files(en: Boolean): Found {
+        val none = android.net.Uri.EMPTY
+        return Found(
+            contacts = listOf(ContactSearch.Contact("Anna Berger", none), ContactSearch.Contact("Anton Huber", none)),
+            files = if (en) listOf(FileSearch.Hit("Plan garden.pdf", none, "application/pdf", "Documents"), FileSearch.Hit("Island.jpg", none, "image/jpeg", "Pictures"))
+                else listOf(FileSearch.Hit("Angebot Küche.pdf", none, "application/pdf", "Dokumente"), FileSearch.Hit("Strand.jpg", none, "image/jpeg", "Bilder")),
+        )
+    }
+
+    /** Suchtreffer mit Kontakten, Terminen und Dateien: die gibt es ohne Gerät nicht, darum hier vorgegeben. */
+    private fun found(s: Settings, q: String, hits: Found): BufferedImage = shot(s) {
         HomeTheme(dark = true) {
-            val state = remember { HomeState().apply { drawer = 1f; query = "an" } }
-            val none = android.net.Uri.EMPTY
-            val hits = Found(
-                contacts = listOf(ContactSearch.Contact("Anna Berger", none), ContactSearch.Contact("Anton Huber", none)),
-                files = if (en) listOf(FileSearch.Hit("Plan garden.pdf", none, "application/pdf", "Documents"), FileSearch.Hit("Island.jpg", none, "image/jpeg", "Pictures"))
-                    else listOf(FileSearch.Hit("Angebot Küche.pdf", none, "application/pdf", "Dokumente"), FileSearch.Hit("Strand.jpg", none, "image/jpeg", "Bilder")),
-            )
+            val state = remember { HomeState().apply { drawer = 1f; query = q } }
             Box(Modifier.fillMaxSize().background(Color(0xFF0B1020))) {
                 Column(Modifier.fillMaxSize().padding(top = top)) {
                     SearchField(state, emptyList(), remember { FocusRequester() }, Color.White, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), {}, {})

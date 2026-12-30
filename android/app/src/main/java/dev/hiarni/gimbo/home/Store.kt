@@ -269,6 +269,8 @@ object Store {
         // Der eigene Ordner gilt nur auf diesem Gerät (Android gibt das Recht nicht weiter)
         put("settings", s.toJson().apply { remove("backupFolder"); remove("onboarded") })
         put("items", Layout.toJson(list))
+        // Auch Apps ohne eigene Einstellung: auf dem neuen Handy kommen sie nach und nach und gelten sonst als neu. Nie das vertrauliche Profil
+        ownApps(Apps.list.value.filter { it.serial == Apps.serial(Apps.myUser) }).takeIf { it.isNotEmpty() }?.let { put("apps", org.json.JSONArray(it)) }
         if (images) {
             val names = (s.icons.values + list.mapNotNull { it.icon }).filter { CustomIcon.valid(it) }.mapNotNull(CustomIcon::fileOf).toSet()
             val o = JSONObject()
@@ -287,6 +289,14 @@ object Store {
             counts?.let { it[0] = left; it[1] = left + o.length() }
         }
     }
+
+    internal fun ownApps(list: List<AppInfo>): List<String> = list.map { "${it.pkg}/${it.cls}" }.distinct().sorted()
+
+    /** Beim Sichern installierte Apps (Paket/Klasse, nur eigenes Profil); leer bei Sicherungen bis 1.12.0. */
+    fun appsFrom(text: String): Set<String> = runCatching {
+        val a = JSONObject(text).optJSONArray("apps") ?: return emptySet()
+        (0 until minOf(a.length(), 5000)).mapNotNullTo(LinkedHashSet()) { i -> a.optString(i).takeIf { it.length < 512 && it.count { c -> c == '/' } == 1 && '#' !in it } }
+    }.getOrDefault(emptySet())
 
     /** Vertrauensgrenze: nur gültige Dateinamen, nur echte PNG bis 512 KB und 1024 px; schreibt nichts. */
     fun imagesFrom(text: String): Map<String, ByteArray> = runCatching {

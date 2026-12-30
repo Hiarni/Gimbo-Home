@@ -190,7 +190,7 @@ object Actions {
         Action.CALENDAR -> Ic.Calendar
         Action.STORE -> Ic.Store
         Action.BROWSER -> Ic.Globe
-        else -> if (a.startsWith(Action.SHORTCUT)) Ic.Link else Ic.Home
+        else -> if (a.startsWith(Action.SHORTCUT)) Ic.Link else if (a.startsWith(Action.APP)) Ic.Apps else Ic.Home
     }
 
 

@@ -361,20 +361,31 @@ object Chooser {
             val all = runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList()).map { it.activityInfo.packageName }
             // Fest gewählte Standard-App (die Auswahl von Android selbst gehört zu keinem der Treffer)
             val def = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
-            val usable = all.filter { it !in blocked }
             main.post {
                 if ((ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post
                 // Ersatz (DuckDuckGo, Sprachbefehl) ebenso geschützt öffnen, nie direkt über die Auswahl von Android
                 fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none = none) else none()
-                when {
-                    saved != null && saved in usable -> open(ctx, key, title, intent, done = done)
-                    // Nichts Sichtbares (geschützte Apps sind immer sichtbar): wie bisher versuchen, dann der Ersatz
-                    all.isEmpty() -> if (!direct()) other()
-                    usable.isEmpty() -> other()
-                    usable.size == all.size || (def != null && def in usable) -> if (!direct()) other()
-                    else -> open(ctx, key, title, intent, done = done)
+                when (way(all, blocked, def, saved)) {
+                    Way.PICK -> open(ctx, key, title, intent, done = done)
+                    Way.DIRECT -> if (!direct()) other()
+                    Way.OTHER -> other()
                 }
             }
+        }
+    }
+
+    internal enum class Way { PICK, DIRECT, OTHER }
+
+    /** Wie öffnen? [all] passende Pakete, [blocked] geschützte, [def] Standard-App von Android, [saved] eigene gemerkte Wahl. */
+    internal fun way(all: List<String>, blocked: Set<String>, def: String?, saved: String?): Way {
+        val usable = all.filter { it !in blocked }
+        return when {
+            saved != null && saved in usable -> Way.PICK
+            // Nichts Sichtbares (geschützte Apps sind immer sichtbar): wie bisher versuchen, dann der Ersatz
+            all.isEmpty() -> Way.DIRECT
+            usable.isEmpty() -> Way.OTHER
+            usable.size == all.size || (def != null && def in usable) -> Way.DIRECT
+            else -> Way.PICK
         }
     }
 

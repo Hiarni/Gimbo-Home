@@ -1729,7 +1729,7 @@ class AusbauTest {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val sh = src("Sheets.kt")
         assertTrue(sh.contains("fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none = none) else none()"))
-        assertTrue(sh.contains("else -> open(ctx, key, title, intent, done = done)\n") || sh.replace("\r\n", "\n").contains("else -> open(ctx, key, title, intent, done = done)\n"))
+        assertTrue(sh.contains("Way.PICK -> open(ctx, key, title, intent, done = done)") && sh.contains("else -> Way.PICK"))
         assertFalse(sh.contains("Actions.open(ctx, fallback))) none() }"))
         val set = src("SettingsActivity.kt")
         assertTrue(set.contains("d.filterValues { it !in hide }"))
@@ -1880,7 +1880,7 @@ class AusbauTest {
         val a = src("Apps.kt")
         assertFalse(a.contains("val known = Store.settings.value.appKeys()"))
         assertTrue(a.contains("Store.setRestoredApps(restored - fresh.mapTo(HashSet()) { it.key })"))
-        assertTrue(src("SettingsActivity.kt").contains("Apps.reconcile(pre); Apps.markRestored();"))
+        assertTrue(src("SettingsActivity.kt").contains("Apps.reconcile(pre); Apps.markRestored(known);"))
     }
 
     @Test fun menueNachLadenDrehenUndNummerNull() {
@@ -2344,7 +2344,7 @@ class AusbauTest {
         // „Immer“ gilt auch ohne Sperre und mit sichtbaren Apps
         val sh = src("Sheets.kt")
         assertTrue(sh.contains("if (!locked && saved == null)"))
-        assertTrue(sh.contains("saved != null && saved in usable -> open(ctx, key, title, intent, done = done)"))
+        assertTrue(sh.contains("saved != null && saved in usable -> Way.PICK"))
     }
 
     @Test fun nachpruefungSuchleisteDatumStapel() {

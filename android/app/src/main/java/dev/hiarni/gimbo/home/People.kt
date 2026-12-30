@@ -268,13 +268,17 @@ object Reach {
         Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE).putExtra(ContactsContract.Intents.Insert.PHONE, number))
 
     internal fun geo(place: String) = Intent(Intent.ACTION_VIEW, ("geo:0,0?q=" + Uri.encode(place)).toUri())
-    fun map(ctx: Context, place: String) = go(ctx, "maps", t("Karten", "Maps"), geo(place))
+    /** Ohne Karten-App, oder wenn sie geschützt ist: die Karte im Browser. */
+    private fun webMap(ctx: Context, place: String) = web(ctx, "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(place))
+    fun map(ctx: Context, place: String) = Chooser.openGuarded(ctx, "maps", t("Karten", "Maps"), geo(place)) { webMap(ctx, place) }
     /** Navigation gleich starten (Google Maps und andere, die es verstehen), sonst der Ort auf der Karte. */
-    fun route(ctx: Context, place: String) = go(ctx, "navi", t("Route", "Directions"), Intent(Intent.ACTION_VIEW, ("google.navigation:q=" + Uri.encode(place)).toUri()), geo(place))
+    fun route(ctx: Context, place: String) = Chooser.openGuarded(ctx, "navi", t("Route", "Directions"),
+        Intent(Intent.ACTION_VIEW, ("google.navigation:q=" + Uri.encode(place)).toUri()), geo(place)) { webMap(ctx, place) }
 
     fun web(ctx: Context, url: String) = go(ctx, "web", t("Im Browser öffnen", "Open in browser"), page(url),
         // Gehört die Adresse fest einer geschützten App, nennt Android nur sie: dann gezielt ein Browser
-        page(url).apply { selector = page("http://") })
+        browser(url))
+    internal fun browser(url: String) = page(url).apply { selector = page("http://") }
     private fun page(url: String) = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
 
     /** Messenger, sofern installiert und nicht gerade geschützt ausgeblendet. */
@@ -307,7 +311,8 @@ object Reach {
     fun site(ctx: Context, c: Cmd.Site) {
         when (c.site.id) {
             "maps" -> map(ctx, c.term)
-            "store" -> Chooser.open(ctx, Chooser.MARKET, t("App-Store", "App store"), storeSearch(c.term))
+            "store" -> Chooser.open(ctx, Chooser.MARKET, t("App-Store", "App store"), storeSearch(c.term),
+                browser("https://play.google.com/store/search?q=" + Uri.encode(c.term) + "&c=apps"))
             "web" -> webSearch(ctx, c.term)
             else -> Sites.url(c.site, Uri.encode(c.term), java.util.Locale.getDefault().language == "de")?.let { web(ctx, it) }
         }
@@ -353,8 +358,16 @@ object Recent {
         if (namesSpace(q)) return true
         // App-Liste noch nicht da: welche Namen geschützt sind, ist unbekannt
         if (s.protectHidden && s.hidden.isNotEmpty() && Apps.list.value.isEmpty()) return true
-        val apps = Spaces.apps.value + if (s.protectHidden) Apps.list.value.filter { it.key in s.hidden } else emptyList()
-        return apps.isNotEmpty() && names(q, apps.flatMap { listOf(it.label, Apps.label(it)) })
+        return names(q, secretApps(s, Apps.list.value, Spaces.apps.value).flatMap { listOf(it.label, Apps.label(it)) })
+    }
+
+    internal fun secretApps(s: Settings, apps: List<AppInfo>, space: List<AppInfo>) = space + if (s.protectHidden) apps.filter { it.key in s.hidden } else emptyList()
+
+    /** Deinstalliert, vielleicht ins vertrauliche Profil umgezogen: dort ist ihr Name gesperrt nicht mehr bekannt, also gleich vergessen. */
+    fun forget(gone: List<AppInfo>) {
+        if (gone.isEmpty() || list.value.isEmpty()) return
+        val labels = gone.flatMap { listOf(it.label, Apps.label(it)) }
+        list.value.filterNot { names(it, labels) }.let { if (it.size < list.value.size) put(it) }
     }
 
     /** Nennt die Suche eine der Apps: ganz, als Teil, vertippt oder in einem ihrer Wörter („whatsapp anna“)? */

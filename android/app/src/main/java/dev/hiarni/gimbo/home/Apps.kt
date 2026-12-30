@@ -239,6 +239,7 @@ object Apps {
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Bei jedem Scan: war Gimbo Home beendet oder die Liste nicht lesbar, holt sonst niemand das Aufräumen nach
             for (pkg in lost) dropPackage(pkg, me, sorted)
+            Recent.forget(old.filter { it.serial == me && it.pkg in lost })
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
             if (first && before != null) catchUp(before, nowKeys, sorted)
             if (awayNow != awayBefore) Store.flush(onlyIfSaved = true) { writeSynced(awayFile, awayNow.joinToString("\n").toByteArray()) }
@@ -327,11 +328,12 @@ object Apps {
     }
 
     /** Nach dem Laden einer Sicherung (Hauptthread): Apps, die sie kennt, die hier aber fehlen, kommen beim Installieren nicht auf den Startbildschirm. */
-    fun markRestored() {
+    /** [known]: beim Sichern installierte Apps des eigenen Profils ([Store.appsFrom]). */
+    fun markRestored(known: Set<String> = emptySet()) {
         val installed = list.value.mapTo(HashSet()) { it.key }
         // Auch Plätze auf dem Startbildschirm: kommt die App mit anderem Startsymbol, gehört der Platz ihr
         val placed = Store.items.value.filter { it.kind == Kind.APP && it.pkg != null && it.cls != null }.map { "${it.pkg}/${it.cls}#${it.user}" }
-        Store.setRestoredApps(restoredMissing(Store.settings.value.appKeys() + placed, installed))
+        Store.setRestoredApps(restoredMissing(Store.settings.value.appKeys() + placed + known.map { "$it#${serial(myUser)}" }, installed))
     }
 
     /** Paket ist weg (deinstalliert oder deaktiviert): Einträge, Reihenfolge und Zähler aufräumen. Nur im Hauptthread. */
@@ -497,10 +499,11 @@ object Apps {
             Widgets.packagesChanged(listOf(pkg))
         }
 
-        override fun onPackageRemoved(pkg: String, user: UserHandle) = soon { _, new ->
+        override fun onPackageRemoved(pkg: String, user: UserHandle) = soon { old, new ->
             Icons.forget(pkg)
             // Vom App-Einfrierer nur versteckt meldet Android genauso: dann wie beim Deaktivieren alles stehen lassen
             if (gone(pkg, user, false)) dropPackage(pkg, serial(user), new) else Widgets.packagesChanged(listOf(pkg))
+            if (new.none { it.pkg == pkg && it.serial == serial(user) }) Recent.forget(old.filter { it.pkg == pkg && it.serial == serial(user) })
         }
 
         override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg); Widgets.packagesChanged(listOf(pkg)) }

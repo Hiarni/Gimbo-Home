@@ -308,4 +308,40 @@ class BefehleTest {
         assertFalse(EventSearch.genuine(null, 0))
         assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/People.kt").readText().contains("selector = page(\"http://\")"))
     }
+
+    @Test fun wieEineGeschützteAppUmgangenWird() {
+        val yt = "youtube"; val web = "chrome"
+        assertEquals(Chooser.Way.OTHER, Chooser.way(listOf(yt), setOf(yt), yt, null))
+        assertEquals(Chooser.Way.OTHER, Chooser.way(listOf(yt), setOf(yt), yt, yt))
+        assertEquals(Chooser.Way.PICK, Chooser.way(listOf(yt, web), setOf(yt), yt, null))
+        assertEquals(Chooser.Way.DIRECT, Chooser.way(listOf(yt, web), setOf(yt), web, null))
+        assertEquals(Chooser.Way.DIRECT, Chooser.way(listOf(yt, web), emptySet(), null, null))
+        assertEquals(Chooser.Way.PICK, Chooser.way(listOf(yt, web), emptySet(), web, yt))
+        assertEquals(Chooser.Way.DIRECT, Chooser.way(emptyList(), setOf(yt), null, null))
+    }
+
+    @Test fun rückfrageKommtGenauEinmal() {
+        val p = Prompt<String>()
+        p.resumed(); assertFalse(p.hold("vorn"))
+        p.paused(); assertTrue(p.hold("a"))
+        assertEquals("a", p.resumed()); assertEquals(null, p.resumed())
+        p.paused(); p.hold("alt"); p.forget(); assertEquals(null, p.resumed())
+    }
+
+    @Test fun appListeInDerSicherung() {
+        fun app(pkg: String, serial: Long = 0) = AppInfo(pkg, "$pkg.Main", android.os.Process.myUserHandle(), serial, pkg, false)
+        assertEquals(listOf("a.b/a.b.Main", "c.d/c.d.Main"), Store.ownApps(listOf(app("c.d"), app("a.b"), app("a.b"))))
+        assertEquals(setOf("a.b/X"), Store.appsFrom("""{"apps":["a.b/X","kaputt","a/b#7","a/b/c"]}"""))
+        assertEquals(emptySet<String>(), Store.appsFrom("""{"app":"Gimbo Home"}""")); assertEquals(emptySet<String>(), Store.appsFrom("kein json"))
+        // Fehlt noch auf dem neuen Handy: gemerkt, landet beim Installieren nicht auf dem Startbildschirm
+        assertEquals(setOf("a.b/X#0"), restoredMissing(setOf("a.b/X#0", "c.d/Y#0"), setOf("c.d/Y#0")))
+    }
+
+    @Test fun werImVerlaufGeschütztIst() {
+        fun app(pkg: String) = AppInfo(pkg, "M", android.os.Process.myUserHandle(), 0, pkg, false)
+        val apps = listOf(app("a"), app("b")); val s = Settings(hidden = setOf("a/M#0"))
+        assertEquals(emptyList<AppInfo>(), Recent.secretApps(s, apps, emptyList()))
+        assertEquals(listOf("a"), Recent.secretApps(s.copy(protectHidden = true), apps, emptyList()).map { it.pkg })
+        assertEquals(listOf("x"), Recent.secretApps(s, apps, listOf(app("x"))).map { it.pkg })
+    }
 }
