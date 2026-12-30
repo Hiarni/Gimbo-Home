@@ -64,8 +64,8 @@ internal fun rememberCommand(query: String): Cmd? {
 /** Eine Zeile unter dem Suchfeld, die etwas tut; die erste startet auch die Eingabetaste. */
 internal class Do(val icon: ImageVector, val title: String, val sub: String?, val run: () -> Unit)
 
-/** Braucht der Befehl Kontakte, die für diese Eingabe noch gesucht werden? */
-internal fun waits(cmd: Cmd, query: String, found: Found?) = (cmd is Cmd.Person || cmd is Cmd.Route) && Store.settings.value.searchContacts && found?.query != query
+/** Braucht der Befehl etwas, das für diese Eingabe noch gesucht wird: Kontakte, bei der Route auch, ob es eine Karten-App gibt? */
+internal fun waits(cmd: Cmd, query: String, found: Found?) = found?.query != query && (cmd is Cmd.Route || cmd is Cmd.Person && Store.settings.value.searchContacts)
 
 /** Was der Befehl anbietet; leer, wenn er ins Leere geht (Kontakt nicht gefunden, keine Karten-App). */
 internal fun actionsOf(ctx: Context, cmd: Cmd, query: String, found: Found?): List<Do> {
@@ -197,7 +197,7 @@ private fun PersonCard(c: ContactSearch.Contact, query: String, maps: Boolean, t
         }
     }
     for (l in c.places.take(2)) Detail(Ic.Place, l.value, listOf(l.label, if (maps) t("in Karten ansehen", "view in maps") else "").filter { it.isNotBlank() }.joinToString(" · "), text,
-        if (maps) { { RowButton(Ic.Navigation, t("Route hierher", "Directions here"), go { Reach.route(ctx, l.value) }) } } else null, if (maps) go { Reach.map(ctx, l.value) } else null)
+        if (maps) { { RowButton(Ic.Navigation, t("Route hierher", "Directions here"), go { Reach.route(ctx, l.value) }) } } else null, if (maps) go { Reach.map(ctx, l.value) } else { { copy(ctx, l.value) } })
     for (l in c.phones.take(3)) Detail(Ic.Phone, l.value, l.label, text, null, go { Reach.dial(ctx, l.value) })
     for (l in c.mails.take(1)) Detail(Ic.Mail, l.value, l.label, text, null, go { Reach.mail(ctx, l.value) })
     val b = c.birthday

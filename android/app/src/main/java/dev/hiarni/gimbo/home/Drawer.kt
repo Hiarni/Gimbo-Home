@@ -456,14 +456,25 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         val cellDp = windowW / density.density / cols
         // Beim Suchen stehen die Apps in derselben Spalte wie die übrigen Treffer
         val hitCols = (cols * (1f - 2 * inset.value * density.density / windowW.coerceAtLeast(1))).roundToInt().coerceAtLeast(3)
+        // Eingabetaste, bevor Kontakte und Karten-App feststehen: gemerkt und gleich danach ausgeführt
+        var entered by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(entered, found, state.query, cmd) {
+            val q = entered ?: return@LaunchedEffect
+            if (q == state.query && cmd != null && waits(cmd, q, found)) return@LaunchedEffect
+            entered = null
+            if (q != state.query || cmd == null) return@LaunchedEffect
+            val run = actionsOf(ctx, cmd, q, found).firstOrNull()?.run
+            if (run != null) run() else if (s.searchWeb && !namesSpace(q)) { Recent.add(q); webSearch(ctx, q) }
+        }
         val search = @Composable {
             SearchField(state, if (spaceShown == null || namesSpace(state.query)) shown else shown + spaceApps, focus, text, Modifier.padding(horizontal = inset + 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }, { a ->
                 Apps.launch(ctx, a.pkg, a.cls, a.serial); state.closeDrawer(scope)
             }) {
                 when {
                     cmd == null -> false
-                    // Nur eine Auskunft, oder der Kontakt wird noch gesucht: Tastatur weg, die Karte steht da oder kommt gleich
-                    cmd is Cmd.Info || waits(cmd, state.query, found) -> true
+                    // Nur eine Auskunft: Tastatur weg, die Karte steht da
+                    cmd is Cmd.Info -> true
+                    waits(cmd, state.query, found) -> { entered = state.query; true }
                     else -> actionsOf(ctx, cmd, state.query, found).firstOrNull()?.run?.invoke() != null
                 }
             }
@@ -477,7 +488,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).imePadding()) {
                 val where = if (s.drawerSearch == "off") (if (wanted || state.query.isNotEmpty()) "top" else "off") else s.drawerSearch
                 val chips = @Composable {
-                    val last = Recent.list.value
+                    val last = Recent.shown()
                     if (s.searchRecent && last.isNotEmpty() && state.searchFocused && !searching && scope0 == SearchScope.ALL) RecentChips(last, text, Modifier.padding(horizontal = inset)) { state.query = it }
                 }
                 if (where == "top") { search(); chips() }

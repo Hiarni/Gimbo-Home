@@ -205,4 +205,61 @@ class BefehleTest {
         assertTrue(src.contains("collect { typedLast[0] = it; if (it != state.query) state.query = it }"))
         assertTrue(src.contains("if (state.query != typedLast[0]) field.setTextAndPlaceCursorAtEnd(state.query)"))
     }
+
+    @Test fun englischeMinuten() {
+        for (q in listOf("timer 10 minutes", "10 minutes timer", "timer 10 minute", "timer 600 seconds")) assertEquals(q, Cmd.Timer(600), p(q))
+        assertEquals(Cmd.Alarm(14, 25, false), p("alarm in 5 minutes"))
+    }
+
+    @Test fun keineFalschenTreffer() {
+        assertNull(Commands.phone("192.168.0.1"))
+        assertNotNull(Commands.phone("0660.555.01.00"))
+        assertNull(p("kw 2027"))
+        assertNotNull(info("kw 5 2027"))
+        assertNotNull(info("kw"))
+    }
+
+    @Test fun zweiTageWeiter() {
+        // Pago Pago 23:30 am 30., Kiritimati schon 1. Jänner 00:30
+        val spät = ZonedDateTime.of(2026, 12, 30, 23, 30, 0, 0, ZoneId.of("Pacific/Pago_Pago"))
+        assertTrue((Commands.parse("uhrzeit kiritimati", now = spät) as Cmd.Info).title.contains("übermorgen"))
+        val früh = ZonedDateTime.of(2027, 1, 1, 0, 30, 0, 0, ZoneId.of("Pacific/Kiritimati"))
+        assertTrue((Commands.parse("uhrzeit pago pago", now = früh) as Cmd.Info).title.contains("vorgestern"))
+    }
+
+    @Test fun verlaufVerrätNichts() {
+        val geschützt = listOf("WhatsApp", "Tagebuch", "Photo Vault")
+        for (q in listOf("whatsapp", "whats", "whatsapp anna", "Tagebuch", "tagebuhc", "vault", "photo vault öffnen")) assertTrue(q, Recent.names(q, geschützt))
+        for (q in listOf("anna", "graz", "timer 10 min", "zahnarzt")) assertFalse(q, Recent.names(q, geschützt))
+        assertFalse(Recent.names("anna", emptyList()))
+        // Auch beim Anzeigen gefiltert, und mit einer Sicherung ohne Verlauf gelöscht
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText().contains("Recent.shown()"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Store.kt").readText().contains("if (!data.first.searchRecent) Recent.clear()"))
+    }
+
+    @Test fun eingabetasteWartet() {
+        val route = p("navi graz")!!
+        assertTrue(waits(route, "navi graz", null))
+        assertTrue(waits(route, "navi graz", Found(query = "navi gra")))
+        assertFalse(waits(route, "navi graz", Found(query = "navi graz")))
+        assertFalse(waits(Cmd.Timer(60), "timer 1", null))
+    }
+
+    @Test fun zweiterVorname() {
+        assertEquals(0, ContactSearch.rank("Anna Huber", "anna huber"))
+        assertEquals(3, ContactSearch.rank("Anna Maria Huber", "Anna Huber"))
+        assertEquals(3, ContactSearch.rank("Huber, Anna", "anna huber"))
+        assertEquals(4, ContactSearch.rank("Anna Berger", "anna huber"))
+        assertEquals(4, ContactSearch.rank("Anna Berger", "graz"))
+    }
+
+    @Test fun ganztägigVorbei() {
+        val wien = ZoneId.of("Europe/Vienna")
+        fun tag(d: Int, ende: Int = d + 1) = EventSearch.Hit(d.toLong(), "T$d", utc(d), utc(ende), true, "")
+        val got = EventSearch.pick(listOf(tag(29), tag(30), tag(28)), now.toInstant().toEpochMilli(), 10, wien)
+        assertEquals(listOf(30L, 29L, 28L), got.map { it.id })
+        // Fehlerhaft ohne Dauer: heute zählt trotzdem als heute
+        assertEquals(30L, EventSearch.pick(listOf(tag(29), tag(30, 30)), now.toInstant().toEpochMilli(), 10, wien).first().id)
+    }
+    private fun utc(day: Int) = LocalDate.of(2026, 12, day).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
 }

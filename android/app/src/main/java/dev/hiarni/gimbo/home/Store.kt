@@ -499,6 +499,8 @@ object Store {
         val cur = settings.value
         settings.value = data.first.copy(backupFolder = cur.backupFolder, onboarded = onboarded)
         items.value = Layout.fit(Spaces.outside(data.second), data.first.grid, data.first.dockCapacity)
+        // Mit der Sicherung ausgeschaltet heißt auch hier gelöscht
+        if (!data.first.searchRecent) Recent.clear()
         save()
     }
 

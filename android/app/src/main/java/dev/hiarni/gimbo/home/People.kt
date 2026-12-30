@@ -91,15 +91,26 @@ object ContactSearch {
         }
         if (hits.isEmpty()) return emptyList()
         // Namen vor Wohnort und Firma; innerhalb gleich gut bleibt die Reihenfolge des Adressbuchs
-        val best = hits.values.sortedBy { Search.rank(it.name, q).let { r -> if (r < 0) 3 else r } }.take(max)
+        val best = hits.values.sortedBy { rank(it.name, q) }.take(max)
         val rows = details(ctx, best.map { it.id }, signal)
         return best.map { b ->
             val d = rows[b.id] ?: Rows()
-            val named = Search.rank(b.name, q) >= 0
+            val named = rank(b.name, q) < OTHER
             Contact(b.name, ContactsContract.Contacts.getLookupUri(b.id, b.key), b.photo?.let { if (signal?.isCanceled == true) null else thumb(ctx, it.toUri()) },
                 d.phones.distinctBy { digits(it.value) }, d.places.distinct(), d.mails.distinctBy { it.value.lowercase() }, d.org, d.birthday, d.chats.distinctBy { it.pkg },
                 if (named) null else reason(q, d.places, d.org, d.phones, d.mails))
         }
+    }
+
+    private const val OTHER = 4
+
+    /** Wie gut der Name passt: wie bei den Apps, dann jedes Wort irgendwo im Namen („Anna Huber“ in „Anna Maria Huber“), sonst [OTHER]. */
+    internal fun rank(name: String, q: String): Int {
+        val r = Search.rank(name, q)
+        if (r >= 0) return r
+        val n = Search.norm(name)
+        val words = q.split(' ', ',').map(Search::norm).filter { it.isNotBlank() }
+        return if (words.isNotEmpty() && words.all { it in n }) 3 else OTHER
     }
 
     private fun digits(s: String) = s.filter { it.isDigit() || it == '+' }
@@ -175,9 +186,11 @@ object EventSearch {
 
     fun device(ctx: Context) = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    /** Gimbo Kalender ist da und kann gefragt werden (ab der Version mit Suche). */
+    /** Gimbo Kalender ist da und kann gefragt werden (ab der Version mit Suche). Nur der echte: eine fremde App unter dieser Adresse bekäme sonst jede Eingabe. */
     fun gimbo(ctx: Context) = runCatching {
-        ctx.packageManager.resolveContentProvider("$GIMBO.search", 0) != null && ContextCompat.checkSelfPermission(ctx, GIMBO_PERMISSION) == PackageManager.PERMISSION_GRANTED
+        val pm = ctx.packageManager
+        pm.resolveContentProvider("$GIMBO.search", 0)?.packageName == GIMBO && pm.checkSignatures(ctx.packageName, GIMBO) == PackageManager.SIGNATURE_MATCH &&
+            ContextCompat.checkSelfPermission(ctx, GIMBO_PERMISSION) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
     fun allowed(ctx: Context) = device(ctx) || gimbo(ctx)
@@ -193,9 +206,13 @@ object EventSearch {
         val to = now.plusDays(AHEAD).toInstant().toEpochMilli()
         val out = ArrayList<Hit>()
         if (device(ctx)) runCatching {
-            val uri = CalendarContract.Instances.CONTENT_SEARCH_URI.buildUpon().appendPath(from.toString()).appendPath(to.toString()).appendPath(q).build()
             val cols = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION)
-            ctx.contentResolver.query(uri, cols, CalendarContract.Instances.VISIBLE + " = 1", null, CalendarContract.Instances.BEGIN, signal)?.use { c -> read(c, out, signal, false) }
+            // Kommendes und Vergangenes getrennt: tägliche Serien verbrauchten sonst alle gelesenen Zeilen schon vor heute
+            val at = now.toInstant().toEpochMilli()
+            for ((a, b, order) in listOf(Triple(at, to, " ASC"), Triple(from, at, " DESC"))) {
+                val uri = CalendarContract.Instances.CONTENT_SEARCH_URI.buildUpon().appendPath(a.toString()).appendPath(b.toString()).appendPath(q).build()
+                ctx.contentResolver.query(uri, cols, CalendarContract.Instances.VISIBLE + " = 1", null, CalendarContract.Instances.BEGIN + order, signal)?.use { c -> read(c, out, signal, false) }
+            }
         }
         // Geschützte ausgeblendete Apps verraten auch hier nichts
         if (gimbo(ctx) && !(hiddenLocked() && GIMBO in Chooser.lockedPackages())) runCatching {
@@ -212,9 +229,10 @@ object EventSearch {
     }
 
     /** Kommende zuerst, dann die letzten; von einer Serie nur der nächste Termin, aus zwei Kalendern derselbe nur einmal. */
-    internal fun pick(all: List<Hit>, now: Long, max: Int): List<Hit> {
-        // Ganztägig steht in UTC: bis zu 14 Stunden Unterschied, ein heutiger zählt noch als kommend
-        fun over(h: Hit) = h.end + (if (h.allDay) 14 * 3_600_000L else 0L) <= now
+    internal fun pick(all: List<Hit>, now: Long, max: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<Hit> {
+        // Ganztägig steht in UTC und meint den Tag, nicht die Uhrzeit: vorbei, sobald hier der Tag danach begonnen hat
+        val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        fun over(h: Hit) = if (h.allDay) java.time.Instant.ofEpochMilli(maxOf(h.end, h.begin + 86_400_000L)).atZone(java.time.ZoneOffset.UTC).toLocalDate() <= today else h.end <= now
         val (past, next) = all.partition(::over)
         return (next.sortedBy { it.begin } + past.sortedByDescending { it.begin })
             .distinctBy { (it.key != null) to it.id }.distinctBy { Triple(it.title.lowercase(), it.begin, it.allDay) }.take(max)
@@ -270,8 +288,9 @@ object Reach {
     /** Die Uhr läuft ohne eigenes Fenster an: der Hinweis sagt, dass es geklappt hat, aber nur, wenn es eine Uhr gibt. */
     private fun clock(ctx: Context, title: String, done: String, i: Intent) {
         if (i.resolveActivity(ctx.packageManager) == null) return noApp(ctx)
-        Apps.toast(ctx, done)
-        go(ctx, "clock", title, i.putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+        // Fragt Android erst, welche Uhr es sein soll, ist noch nichts gestellt
+        val asks = i.resolveActivity(ctx.packageManager)?.packageName == "android"
+        Chooser.openGuarded(ctx, "clock", title, i.putExtra(AlarmClock.EXTRA_SKIP_UI, true), done = { picked -> if (picked || !asks) Apps.toast(ctx, done) }) { noApp(ctx) }
     }
 
     fun timer(ctx: Context, seconds: Int) = clock(ctx, t("Timer", "Timer"), t("Timer: ", "Timer: ") + Commands.spoken(seconds),
@@ -316,10 +335,32 @@ object Recent {
 
     fun add(q: String) {
         val s = Store.settings.value
-        // Der Zugang zum vertraulichen Profil und geschützte ausgeblendete Apps hinterlassen keine Spur
-        if (!s.searchRecent || namesSpace(q) || s.protectHidden && Apps.list.value.any { it.key in s.hidden && Search.rank(it.label, q) >= 0 }) return
+        if (!s.searchRecent || secret(q)) return
         put(merged(list.value, q))
     }
+
+    /** Was davon gezeigt werden darf: eine App kann auch erst nach der Suche geschützt worden sein. */
+    fun shown(): List<String> = list.value.filterNot(::secret)
+
+    /** Der Zugang zum vertraulichen Profil, dessen Apps und geschützte ausgeblendete Apps hinterlassen keine Spur. */
+    private fun secret(q: String): Boolean {
+        val s = Store.settings.value
+        if (namesSpace(q)) return true
+        val apps = Spaces.apps.value + if (s.protectHidden) Apps.list.value.filter { it.key in s.hidden } else emptyList()
+        return apps.isNotEmpty() && names(q, apps.flatMap { listOf(it.label, Apps.label(it)) })
+    }
+
+    /** Nennt die Suche eine der Apps: ganz, als Teil, vertippt oder in einem ihrer Wörter („whatsapp anna“)? */
+    internal fun names(q: String, labels: Collection<String>): Boolean {
+        val whole = Search.norm(q.trim())
+        val words = whole.split(' ').filter { it.length >= 3 }
+        return labels.distinct().any { l ->
+            val n = Search.norm(l)
+            n.isNotBlank() && (Search.rank(l, q) >= 0 || n.length >= 3 && n in whole || Search.near(l, q) != null ||
+                n.split(' ', '-').any { part -> words.any { part.startsWith(it) } })
+        }
+    }
+
     fun remove(q: String) = put(list.value - q)
     fun clear() { cleared = true; put(emptyList()) }
 

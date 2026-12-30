@@ -60,7 +60,7 @@ object Commands {
         Regex("(?:timer|countdown|eieruhr|kurzzeitwecker|kurzzeitmesser)(?: (?:auf|für|for|of|mit|stellen))? (.+)"),
         Regex("(.+) (?:timer|countdown)"),
     )
-    private val PART = Regex("(\\d+(?:[.,]\\d+)?) ?(stunden|stunde|std|hours|hour|hrs|hr|h|minuten|minute|minutes|mins|min|m|sekunden|sekunde|seconds|second|sek|sec|s)?")
+    private val PART = Regex("(\\d+(?:[.,]\\d+)?) ?(stunden|stunde|std|hours|hour|hrs|hr|h|minuten|minutes|minute|mins|min|m|sekunden|sekunde|seconds|second|sek|sec|s)?")
     private const val DAY = 86_400
 
     private fun timer(l: String): Cmd? = TIMER.firstNotNullOfOrNull { it.matchEntire(l) }?.let { m -> duration(m.groupValues[1]) }?.takeIf { it in 1..DAY }?.let { Cmd.Timer(it) }
@@ -151,12 +151,13 @@ object Commands {
     private val PHONE = Regex("[+(]?[0-9(][0-9 ()/.\\-]*[0-9]")
     private val MAIL = Regex("[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+")
 
-    /** Eine Telefonnummer: 6 bis 15 Ziffern, keine Rechnung, kein Datum, keine Zahl mit Tausenderpunkten. */
+    /** Eine Telefonnummer: 6 bis 15 Ziffern, keine Rechnung, kein Datum, keine Zahl mit Tausenderpunkten, keine IP-Adresse. */
     internal fun phone(q: String): Cmd? {
         val digits = q.count { it.isDigit() }
         if (digits !in 6..15 || !PHONE.matches(q)) return null
         if (Regex("\\d{1,3}(?:[. ]\\d{3})+").matches(q) && q[0] != '0' || Regex("\\d+\\.\\d+").matches(q)) return null
         if (Regex("\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{4}[./-]\\d{1,2}[./-]\\d{1,2}").matches(q)) return null
+        if (Regex("\\d{1,3}(?:\\.\\d{1,3}){3}").matches(q)) return null
         if (Calc.eval(q) != null) return null
         return Cmd.Phone(q)
     }
@@ -190,7 +191,8 @@ object Commands {
             val there = now.withZoneSameInstant(zone)
             val diff = there.offset.totalSeconds - now.offset.totalSeconds
             val days = ChronoUnit.DAYS.between(now.toLocalDate(), there.toLocalDate())
-            val day = when (days) { 0L -> t("heute", "today"); 1L -> t("morgen", "tomorrow"); else -> t("gestern", "yesterday") }
+            val day = when (days) { 0L -> t("heute", "today"); 1L -> t("morgen", "tomorrow"); -1L -> t("gestern", "yesterday")
+                in 2L..Long.MAX_VALUE -> t("übermorgen", "in 2 days"); else -> t("vorgestern", "2 days ago") }
             val hours = abs(diff) / 3600.0
             val h = java.text.NumberFormat.getInstance().apply { maximumFractionDigits = 2 }.format(hours)
             val gap = when { diff == 0 -> t("gleiche Zeit", "same time"); diff > 0 -> t("$h Std. später", "$h h ahead"); else -> t("$h Std. früher", "$h h behind") }
@@ -376,6 +378,8 @@ internal object Dates {
         }
         WEEK.matchEntire(l)?.let { m ->
             val n = m.groupValues[1].toIntOrNull()
+            // Ein Jahr ohne Woche („kw 2027“) meint nicht die laufende
+            if (n == null && m.groupValues[2].isNotEmpty()) return null
             val y = m.groupValues[2].toIntOrNull() ?: today.get(IsoFields.WEEK_BASED_YEAR)
             val monday = (if (n == null) today else {
                 // 4. Jänner liegt immer in der ersten Woche

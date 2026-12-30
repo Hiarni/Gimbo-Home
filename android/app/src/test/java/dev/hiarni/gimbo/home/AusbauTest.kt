@@ -1428,7 +1428,7 @@ class AusbauTest {
     @Test fun umschluesselnFolgefehler() {
         val a = java.io.File("src/main/java/dev/hiarni/gimbo/home/Apps.kt").readText().replace("\r\n", "\n")
         assertTrue(a.contains("val old = (before + recent + if (absent) referenced(pkg, serial) else emptySet()).distinct()"))
-        assertTrue(a.contains("was.orEmpty(), absent)"))
+        assertTrue(a.contains("cls, was ?: late, absent)"))
         assertTrue(a.contains("if (!loaded) { waiting += from to to; return }"))
         val load = a.substringAfter("val nowKeys = st.keys.toSet()").substringBefore("then?.invoke")
         assertTrue(load.indexOf("retargetChanged(before, nowKeys)") < load.indexOf("Store.flush(onlyIfSaved = true) {"))
@@ -1520,7 +1520,7 @@ class AusbauTest {
     @Test fun schutzStartpunktUndWiederherstellen() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val a = src("Apps.kt")
-        assertTrue(a.contains("was.all { \"\${app.first}/\$it#\$serial\" in hidden }"))
+        assertTrue(a.contains("prior.all { \"\${app.first}/\$it#\$serial\" in hidden }"))
         assertTrue(a.contains("s.copy(hidden = s.hidden + add)"))
         assertTrue(a.contains("fun reconcile(before: Map<Pair<String, String>, Set<String>>)"))
         assertEquals(2, Regex("Apps\\.reconcile\\(pre\\)").findAll(src("SettingsActivity.kt")).count())
@@ -1728,8 +1728,8 @@ class AusbauTest {
     @Test fun folgefehlerF44() {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val sh = src("Sheets.kt")
-        assertTrue(sh.contains("fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none) else none()"))
-        assertTrue(sh.contains("else -> open(ctx, key, title, intent)\n") || sh.replace("\r\n", "\n").contains("else -> open(ctx, key, title, intent)\n"))
+        assertTrue(sh.contains("fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none = none) else none()"))
+        assertTrue(sh.contains("else -> open(ctx, key, title, intent, done = done)\n") || sh.replace("\r\n", "\n").contains("else -> open(ctx, key, title, intent, done = done)\n"))
         assertFalse(sh.contains("Actions.open(ctx, fallback))) none() }"))
         val set = src("SettingsActivity.kt")
         assertTrue(set.contains("d.filterValues { it !in hide }"))
@@ -1873,6 +1873,9 @@ class AusbauTest {
     @Test fun neuinstallierteAppWiederHinzu() {
         val got = restoredMissing(setOf("a/A#0", "b/B#0", "group:Spiele", "c/C#10"), setOf("a/A#0"))
         assertEquals(setOf("b/B#0", "c/C#10"), got)
+        // Danach mit anderem Startsymbol installiert: die gemerkten Klassen genau dieser App und dieses Profils
+        assertEquals(listOf("a.b.Alt"), restoredClasses(setOf("a.b/a.b.Alt#0", "a.b/a.b.Alt#10", "a.bc/X#0"), "a.b", 0))
+        assertEquals("a.b.Neu", Layout.retargetTo(listOf("a.b.Neu"), restoredClasses(setOf("a.b/a.b.Alt#0"), "a.b", 0)))
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         val a = src("Apps.kt")
         assertFalse(a.contains("val known = Store.settings.value.appKeys()"))
@@ -2341,7 +2344,7 @@ class AusbauTest {
         // „Immer“ gilt auch ohne Sperre und mit sichtbaren Apps
         val sh = src("Sheets.kt")
         assertTrue(sh.contains("if (!locked && saved == null)"))
-        assertTrue(sh.contains("saved != null && saved in usable -> open(ctx, key, title, intent)"))
+        assertTrue(sh.contains("saved != null && saved in usable -> open(ctx, key, title, intent, done = done)"))
     }
 
     @Test fun nachpruefungSuchleisteDatumStapel() {
@@ -2804,7 +2807,7 @@ class AusbauTest {
     @Test fun widgetsSymboleUndHaken() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n") }
         assertTrue(src("Widgets.kt").contains("super.setAppWidget(appWidgetId, info)\n            setPadding(0, 0, 0, 0)\n        }"))
-        assertTrue(src("Sheets.kt").contains("openGuarded(ctx, \"websearch\", title, fallback, null, none)"))
+        assertTrue(src("Sheets.kt").contains("openGuarded(ctx, \"websearch\", title, fallback, null, none = none)"))
         assertTrue(src("Editing.kt").contains("Layout.shownInStack(all, it, stackIndex[it.id] ?: 0).widget"))
         assertFalse(src("Sheets.kt").substringAfter("fun open(ctx: Context, key").substringBefore("/** Schlüssel von").contains("Actions.open("))
         val ed = src("Editing.kt")

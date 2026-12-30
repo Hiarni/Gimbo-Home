@@ -256,7 +256,7 @@ fun NewsHost(bottom: Dp) {
 /** Eigene Auswahl statt der Systemauswahl: welche App öffnet etwas, auf Wunsch „Immer“ (in den Einstellungen änderbar). */
 object Chooser {
     class Option(val pkg: String, val cls: String, val label: String, val icon: ImageBitmap?)
-    class Ask(val key: String, val title: String, val intent: Intent, val options: List<Option>)
+    class Ask(val key: String, val title: String, val intent: Intent, val options: List<Option>, val done: (Boolean) -> Unit = {})
 
     const val MARKET = "market"
     const val WALLPAPER = "wallpaper"
@@ -292,7 +292,7 @@ object Chooser {
     }
 
     /** Gespeicherte Wahl, einzige App oder Auswahl; ohne passende App [fallback]. */
-    fun open(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null) {
+    fun open(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null, done: (Boolean) -> Unit = {}) {
         val savedPkg = Store.settings.value.defaults[key]
         val main = Handler(Looper.getMainLooper())
         // Systemabfragen und Symbole im Hintergrund: mit mehreren Stores oder Hintergrund-Apps sonst spürbares Stocken
@@ -304,13 +304,13 @@ object Chooser {
                 // Inzwischen verlassen: nichts mehr starten oder zeigen (die Auswahl erschiene sonst später im nächsten Fenster)
                 if ((ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post
                 when {
-                    pick != null -> launch(ctx, intent, pick)
+                    pick != null -> launch(ctx, intent, pick, done)
                     shown.isEmpty() -> {
                         val none = { Apps.toast(ctx, t("Keine passende App gefunden", "No suitable app found")); Unit }
                         // Geschützt wie die Trefferliste: den Web-Link des Ersatzes nähme sonst gerade die eben ausgelassene App an
-                        if (fallback == null) none() else openGuarded(ctx, "websearch", title, fallback, null, none)
+                        if (fallback == null) none() else openGuarded(ctx, "websearch", title, fallback, null, none = none)
                     }
-                    else -> ask.value = Ask(key, title, intent, shown)
+                    else -> ask.value = Ask(key, title, intent, shown, done)
                 }
             }
         }
@@ -345,13 +345,14 @@ object Chooser {
 
     /**
      * Wie [Actions.open] (Standard-App von Android, sonst deren Auswahl), außer die Auswahl von Android zeigte eine geschützte App:
-     * dann die eigene Auswahl ohne sie. Kein Treffer: [fallback], sonst [none].
+     * dann die eigene Auswahl ohne sie. Kein Treffer: [fallback], sonst [none]. [done] nach dem Start von [intent], mit true, wenn die App feststand.
      */
-    fun openGuarded(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null, none: () -> Unit) {
+    fun openGuarded(ctx: Context, key: String, title: String, intent: Intent, fallback: Intent? = null, done: (Boolean) -> Unit = {}, none: () -> Unit) {
+        fun direct() = Actions.open(ctx, intent).also { if (it) done(false) }
         // Gemerkte Wahl („Immer“ in der eigenen Auswahl): gilt, solange die App da und nicht gesperrt ist, auch ohne Sperre
         val saved = Store.settings.value.defaults[key]
         val locked = hiddenLocked()
-        if (!locked && saved == null) { if (!Actions.open(ctx, intent) && (fallback == null || !Actions.open(ctx, fallback))) none(); return }
+        if (!locked && saved == null) { if (!direct() && (fallback == null || !Actions.open(ctx, fallback))) none(); return }
         val main = Handler(Looper.getMainLooper())
         kotlin.concurrent.thread(name = "gimbo-chooser") {
             val pm = ctx.packageManager
@@ -363,22 +364,22 @@ object Chooser {
             main.post {
                 if ((ctx as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == false) return@post
                 // Ersatz (DuckDuckGo, Sprachbefehl) ebenso geschützt öffnen, nie direkt über die Auswahl von Android
-                fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none) else none()
+                fun other() = if (fallback != null) openGuarded(ctx, key, title, fallback, null, none = none) else none()
                 when {
-                    saved != null && saved in usable -> open(ctx, key, title, intent)
+                    saved != null && saved in usable -> open(ctx, key, title, intent, done = done)
                     // Nichts Sichtbares (geschützte Apps sind immer sichtbar): wie bisher versuchen, dann der Ersatz
-                    all.isEmpty() -> if (!Actions.open(ctx, intent)) other()
+                    all.isEmpty() -> if (!direct()) other()
                     usable.isEmpty() -> other()
-                    usable.size == all.size || (def != null && def in usable) -> if (!Actions.open(ctx, intent)) other()
-                    else -> open(ctx, key, title, intent)
+                    usable.size == all.size || (def != null && def in usable) -> if (!direct()) other()
+                    else -> open(ctx, key, title, intent, done = done)
                 }
             }
         }
     }
 
-    fun launch(ctx: Context, intent: Intent, o: Option) {
+    fun launch(ctx: Context, intent: Intent, o: Option, done: (Boolean) -> Unit = {}) {
         val i = Intent(intent).setClassName(o.pkg, o.cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { ctx.startActivity(i) }.onFailure { Apps.toast(ctx, t("App lässt sich nicht öffnen", "Can't open the app")) }
+        runCatching { ctx.startActivity(i) }.onSuccess { done(true) }.onFailure { Apps.toast(ctx, t("App lässt sich nicht öffnen", "Can't open the app")) }
     }
 
     fun remember(key: String, pkg: String?) = Store.update { s -> s.copy(defaults = if (pkg == null) s.defaults - key else s.defaults + (key to pkg)) }
@@ -397,8 +398,8 @@ fun ChooserHost() {
     val ctx = LocalContext.current
     val close = { Chooser.ask.value = null }
     GimboSheet(close) {
-        ChooserContent(a.title, a.options, onOnce = { o -> close(); Chooser.launch(ctx, a.intent, o) }) { o ->
-            close(); Chooser.remember(a.key, o.pkg); Chooser.launch(ctx, a.intent, o)
+        ChooserContent(a.title, a.options, onOnce = { o -> close(); Chooser.launch(ctx, a.intent, o, a.done) }) { o ->
+            close(); Chooser.remember(a.key, o.pkg); Chooser.launch(ctx, a.intent, o, a.done)
         }
     }
 }
