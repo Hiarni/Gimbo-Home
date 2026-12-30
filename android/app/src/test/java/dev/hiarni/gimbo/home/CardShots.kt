@@ -168,6 +168,7 @@ class CardShots : ReadmeShots() {
             Box(Modifier.fillMaxSize().background(Color(0xFF0B1020))) {
                 Column(Modifier.fillMaxSize().padding(top = top)) {
                     SearchField(state, emptyList(), remember { FocusRequester() }, Color.White, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), {}, {})
+                    rememberCommand(q)?.let { Box(Modifier.padding(horizontal = 8.dp)) { CommandCard(it, q, hits, Color.White) } }
                     Box(Modifier.padding(horizontal = 8.dp)) { SearchExtras(state.query, hits, Color.White, state, rememberCoroutineScope()) }
                 }
                 StatusBar(Color.White)

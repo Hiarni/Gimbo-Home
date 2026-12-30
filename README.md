@@ -27,7 +27,7 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 
 - **Alles Gewohnte, nichts Überflüssiges.** Freies Raster, bis zu 12 Seiten, Dock mit Seiten, Ordner, Widgets als Stapel, Gesten, Icon-Pakete. Keine Pro-Version.
 - **Alles anpassbar, überall.** Fünf eigene Symbolstile ohne Icon-Paket, darunter „Abendlicht“ und „Schwebend“ mit gezeichneten Zeichen für die gängigsten Apps, auf Wunsch je Dock und Ordner. Jedes Symbol einzeln wählbar. Designs für Dock, App-Übersicht und Seitenwechsel mit Vorschau.
-- **Eine Suche für alles.** Apps, Ordner, App-Verknüpfungen, Kontakte mit Foto, Dateien mit Vorschau, Seiten der Android- und eigenen Einstellungen, Rechner und Einheiten („5 km in mi“), offline und nach Art sortiert.
+- **Eine Suche für alles.** Apps, Kontakte, Termine, Dateien, Einstellungen, Rechner und Einheiten, offline und nach Art sortiert. Ein Name bringt Nummer, Adresse und Route, und „timer 10 min“ oder „navi graz“ wird gleich erledigt. Tippfehler machen nichts.
 - **Benachrichtigungsmarken, die stimmen.** Gezählt nach den Einstellungen von Android, ohne laufende Dienste, nach einem Abbruch von selbst wieder verbunden. Die letzten Meldungen stehen im Menü des Symbols.
 - **Sparsam.** Kein ständig laufender Dienst, Widgets ruhen, wenn man sie nicht sieht, Symbole werden einmal gerendert und zwischengespeichert.
 - **Deine Einrichtung zieht mit um.** Tägliche Sicherung, Sichern und Laden von Hand, Umzug aus anderen Launchern.
@@ -38,6 +38,8 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 <p align="center"><img src="docs/karten/stile.png" width="960" alt="Derselbe Startbildschirm in Abendlicht, Schwebend, Pastell, Einfarbig und Schwarz-Weiß"><br><b>Fünf eigene Symbolstile</b><br><sub>mit einem Tipp gewechselt, ohne Icon-Paket</sub></p>
 
 <p align="center"><img src="docs/karten/symbole.png" width="960" alt="Bearbeiten einer App mit Original, Stilen, Form und Hintergrund, gemischter Startbildschirm, mehrere Apps auf einmal ändern"><br><b>Jedes Symbol für sich</b><br><sub>Original, Stil oder Icon-Paket je App, mit eigener Form, Farbe und Größe, auch für mehrere auf einmal</sub></p>
+
+<p align="center"><img src="docs/karten/suchen.png" width="960" alt="Suche nach einem Namen mit Nummer, Adresse und Route, Termin mit Ort, Timer per Eingabe"><br><b>Suchen und gleich erledigen</b><br><sub>Kontakt mit Route, Termin mit Ort, Timer, Wecker und Navigation direkt aus dem Suchfeld</sub></p>
 
 <table>
 <tr>
@@ -73,13 +75,13 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | **Widgets** | Auswahl je App, auch aus dem Arbeitsprofil, Größe frei ändern, Rand je Widget<br>Stapel zum Durchschalten, auch von selbst<br>Verbinden sich nach Updates, Auftauen oder SD-Karte selbst neu |
 | **App-Übersicht** | Raster, Liste oder Seiten, Buchstabenleiste, Kennzeichen für neue Apps<br>Zuletzt benutzte oder meistgenutzte Apps oben, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen<br>Eigene und automatische Gruppen als Tabs oder Ordner<br>Suchfeld mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
 | **Verborgene Apps** | Ausgeblendete Apps mit Fingerabdruck geschützt<br>Vertrauliches Profil (ab Android 15) als eigener Abschnitt |
-| **Suche** | Apps auch nach Anfangsbuchstaben, Ordner, App-Verknüpfungen, Kontakte, Dateien, Android- und eigene Einstellungen<br>Rechner, Prozent und Einheiten, Websuche und App-Store<br>Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld |
+| **Suche** | Apps auch nach Anfangsbuchstaben und mit Tippfehlern, Ordner, App-Verknüpfungen, Dateien, Android- und eigene Einstellungen<br>Kontakte auch über Ort, Firma oder Nummer: anrufen, schreiben, Route, Geburtstag; Adressen direkt auf Karte oder Route<br>Termine aus den Kalendern des Handys (in den Einstellungen einschalten), aus Gimbo Kalender ab der Version, die das unterstützt<br>Befehle: „timer 10 min“, „wecker 6:30“, „anna anrufen“, „navi graz“, „uhrzeit tokio“, „tage bis ostern“<br>Kürzel: „yt katzen“, „wiki wien“, dazu Karten, App-Store, Spotify, Amazon, eBay und Übersetzer<br>Rechner, Prozent und Einheiten, Websuche und App-Store, letzte Suchen (abschaltbar)<br>Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld |
 | **Symbole** | Fünf eingebaute Stile: Abendlicht, Schwebend, Einfarbig (sechs Farben), Pastell, Schwarz-Weiß (fünf Töne)<br>Bekannte Apps mit gezeichnetem Zeichen, alle anderen automatisch angepasst<br>Icon-Pakete anderer Launcher samt Kalendersymbol, elf Formen, eigener Stil für Dock und Ordner |
 | **Einzelne Symbole** | Je App Original, Stil, Icon-Paket, Symbol einer anderen App oder eigenes Bild<br>Dazu Form, Hintergrund, Größe und Name, überall oder nur an einer Stelle<br>Auch für mehrere Apps auf einmal, mit Rückgängig |
 | **Gesten** | Wischen, doppelt tippen, vier Gesten mit zwei Fingern, die Home-Taste und Wischen je Symbol<br>Belegbar mit 19 Aktionen, einer App oder einer App-Verknüpfung (z. B. privates Fenster im Browser) |
 | **Marken** | Punkt oder Zahl, vier Füllungen, drei Formen, zwölf Farben<br>Ecke, Lage am Rand und Größe einstellbar, letzte Meldungen im Menü des Symbols |
 | **Hintergrund** | Foto aus der Galerie zuschneiden und abdunkeln, bewegt sich auf Wunsch beim Blättern mit<br>Verläufe hinter Statusleiste, Dock und Navigationsleiste |
-| **Sicherung** | Täglich (7 Tage, löschbar), eigener Ordner, Datei samt eigener Bilder<br>Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
+| **Sicherung** | Täglich (7 Tage, löschbar), eigener Ordner, Datei samt eigener Bilder<br>Auf dem neuen Handy bleibt der Startbildschirm, wie er war, auch wenn Apps erst später dazukommen<br>Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
 | **Updates** | Von GitHub, mit einem Tipp, Changelog in der App |
 
 ## Was geht, was nicht
@@ -96,8 +98,8 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 - Vor dem Laden einer Sicherung oder einem Umzug wird der jetzige Stand aufgehoben.
 - Sind die gespeicherten Daten beschädigt, springt die letzte automatische Sicherung ein.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert.
-- Geschützte ausgeblendete Apps bleiben überall verborgen: in Suche, Gesten, Widgets, Auswahl-Fenstern, Vorschauen und Bildschirmfotos.
-- Kein Konto, keine Telemetrie. Benachrichtigungen und Kontakte bleiben im Speicher des Geräts, nichts wird gespeichert oder gesendet. Verbindet sich nur mit GitHub (Updates).
+- Geschützte ausgeblendete Apps bleiben überall verborgen: in Suche, Gesten, Widgets, Auswahl-Fenstern, Vorschauen und Bildschirmfotos. Nur Gesten und Knöpfe, die du selbst auf so eine App legst, öffnen sie ohne Entsperren.
+- Kein Konto, keine Telemetrie. Benachrichtigungen, Kontakte und Termine werden nur gelesen, nie gespeichert oder gesendet. Die letzten Suchen bleiben auf dem Gerät und kommen in keine Sicherung. Gimbo Home selbst verbindet sich nur mit GitHub (Updates); Karten, Web und Kürzel öffnet erst dein Tippen in der jeweiligen App oder im Browser.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Home"></p>
 

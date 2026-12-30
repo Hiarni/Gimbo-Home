@@ -27,7 +27,7 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 
 - **Everything familiar, nothing superfluous.** Free grid, up to 12 pages, dock with pages, folders, widget stacks, gestures, icon packs. No pro version.
 - **Everything customizable, everywhere.** Five own icon styles without an icon pack, among them "Dusk" and "Floating" with hand-drawn symbols for the most common apps, optionally per dock and folder. Pick every icon individually. Designs for dock, app drawer and page transition with preview.
-- **One search for everything.** Apps, folders, app shortcuts, contacts with photo, files with preview, Android and own settings pages, calculator and units ("5 km in mi"), offline and sorted by kind.
+- **One search for everything.** Apps, contacts, events, files, settings, calculator and units, offline and sorted by kind. A name brings up number, address and directions, and "timer 10 min" or "navi graz" is done right away. Typos are fine.
 - **Notification dots that are right.** Counted by Android's own settings, without ongoing services, reconnected by itself after a drop. The latest notifications show in the icon's menu.
 - **Frugal.** No always-on service, widgets rest while you don't see them, icons are rendered once and cached.
 - **Your setup moves with you.** Daily backup, manual backup and restore, import from other launchers.
@@ -38,6 +38,8 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 <p align="center"><img src="docs/en/karten/stile.png" width="960" alt="The same home screen in Dusk, Floating, Pastel, Mono and Black &amp; White"><br><b>Five own icon styles</b><br><sub>switched with one tap, no icon pack needed</sub></p>
 
 <p align="center"><img src="docs/en/karten/symbole.png" width="960" alt="Editing an app with original, styles, shape and background, a mixed home screen, changing several apps at once"><br><b>Every icon on its own</b><br><sub>original, style or icon pack per app, with its own shape, color and size, also for several at once</sub></p>
+
+<p align="center"><img src="docs/en/karten/suchen.png" width="960" alt="Searching a name with number, address and directions, an event with its place, a timer by typing"><br><b>Search and get it done</b><br><sub>contact with directions, event with its place, timer, alarm and navigation right from the search field</sub></p>
 
 <table>
 <tr>
@@ -73,13 +75,13 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget<br>Stacks to cycle through, by themselves too<br>Reconnect by themselves after updates, unfreezing or SD card |
 | **App drawer** | Grid, list or pages, letter index, mark for new apps<br>Recently or most used apps on top, sort by usage or your own order by dragging<br>Own and automatic groups as tabs or folders<br>Search field with own buttons, style, opacity and height |
 | **Hidden apps** | Hidden apps protected by fingerprint<br>Private space (Android 15 and later) as its own section |
-| **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings<br>Calculator, percent and units, web search and app store<br>Results in sections with the search term highlighted, filter button in the search field |
+| **Search** | Apps also by initials and with typos, folders, app shortcuts, files, Android and own settings<br>Contacts also by place, company or number: call, write, directions, birthday; addresses straight to map or directions<br>Events from the calendars on the phone (turn on in settings), from Gimbo Calendar once its version supports it<br>Commands: "timer 10 min", "alarm 6:30", "call anna", "navi graz", "time in tokyo", "days until easter"<br>Shortcuts: "yt cats", "wiki vienna", plus maps, app store, Spotify, Amazon, eBay and translator<br>Calculator, percent and units, web search and app store, recent searches (can be turned off)<br>Results in sections with the search term highlighted, filter button in the search field |
 | **Icons** | Five built-in styles: Dusk, Floating, Mono (six colors), Pastel, Black & White (five tones)<br>Well-known apps with a hand-drawn symbol, all others adapted automatically<br>Icon packs for other launchers incl. calendar icon, eleven shapes, own style for dock and folders |
 | **Single icons** | Per app the original, a style, an icon pack, another app's icon or your own picture<br>Plus shape, background, size and name, everywhere or in one place only<br>Also for several apps at once, with undo |
 | **Gestures** | Swipes, double tap, four two-finger gestures, the home button and swipes per icon<br>Assignable to 19 actions, an app or an app shortcut (e.g. a private browser window) |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors<br>Corner, edge position and size adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop and dim a photo from the gallery, optionally moves along when changing pages<br>Gradients behind status bar, dock and navigation bar |
-| **Backup** | Daily (7 days, deletable), own folder, file including own pictures<br>Import from other launchers (backup, layout export, database) |
+| **Backup** | Daily (7 days, deletable), own folder, file including own pictures<br>On the new phone the home screen stays as it was, even when apps arrive later<br>Import from other launchers (backup, layout export, database) |
 | **Updates** | From GitHub, one tap, changelog in the app |
 
 ## What works, what doesn't
@@ -96,8 +98,8 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 - Before loading a backup or importing, the current state is kept.
 - If the saved data is damaged, the latest automatic backup steps in.
 - Updates are installed only after checking checksum and signature.
-- Protected hidden apps stay hidden everywhere: in search, gestures, widgets, pickers, previews and screenshots.
-- No account, no telemetry. Notifications and contacts stay in the device's memory, nothing is stored or sent. Connects only to GitHub (updates).
+- Protected hidden apps stay hidden everywhere: in search, gestures, widgets, pickers, previews and screenshots. Only gestures and buttons you assign to such an app yourself open it without unlocking.
+- No account, no telemetry. Notifications, contacts and events are only read, never stored or sent. Recent searches stay on the device and are in no backup. Gimbo Home itself connects only to GitHub (updates); maps, web and shortcuts open in their app or the browser only when you tap.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Home"></p>
 

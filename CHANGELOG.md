@@ -12,6 +12,35 @@
 
 </div>
 
+## 1.13.0
+
+- Suche nach einem Namen zeigt Nummer, Adresse und Geburtstag, mit Anrufen, Nachricht und Route; auch über Ort, Firma oder Nummer gefunden
+- Adressen direkt in die Karte oder als Route, Termine mit Ort aus deinen Kalendern (in den Einstellungen einschalten)
+- Befehle im Suchfeld: „timer 10 min“, „wecker 6:30“, „anna anrufen“, „navi graz“, „uhrzeit tokio“, „tage bis ostern“
+- Kürzel wie „yt katzen“ oder „wiki wien“, „Meintest du“ bei Tippfehlern und die letzten Suchen (abschaltbar)
+- Sicherungen merken sich deine installierten Apps: auf dem neuen Handy bleibt der Startbildschirm, wie er war
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-11.svg" alt="11 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Beim schnellen Tippen gehen im Suchfeld keine Buchstaben mehr verloren |
+| <picture><img src="https://img.shields.io/badge/App--%C3%9Cbersicht-F59E0B?style=flat-square" alt="App-Übersicht"></picture> | Das Symbol einer geschützten App ist auch auf Knöpfen in Suchfeld und Suchleiste verborgen, solange gesperrt ist |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Apps, die erst nach dem Laden einer Sicherung installiert werden und inzwischen ein anderes Startsymbol haben, behalten Ausblenden, Name, Symbol und Platz |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Eine nicht lesbare Datei (etwa aus der Cloud ohne Internet) heißt nicht mehr „ungültige Sicherung“ |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Die Rückfrage zum Installieren kommt auch, wenn du währenddessen in einer anderen App warst |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | „Installieren“ in der Benachrichtigung lädt auch bei noch offenen Einstellungen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Die Abbruch-Meldung eines alten Versuchs stört den neuen nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Nach einem gescheiterten Update sind spätere wieder gleich schnell übersetzt |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Bei vollem Speicher steht das auch da |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Punkt und Hinweis bleiben nach einem abgebrochenen Update stehen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Nach einem Umzug landen Apps, die erst nachträglich installiert werden, nicht mehr alle auf dem Startbildschirm (mit einer Sicherung ab 1.13.0) |
+
+</details>
+
 ## 1.12.0
 
 - Jedes Symbol einzeln wählbar: Original, jeder Gimbo-Stil oder das Bild aus einem Icon-Paket, egal was sonst eingestellt ist

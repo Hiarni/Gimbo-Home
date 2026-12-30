@@ -12,6 +12,35 @@
 
 </div>
 
+## 1.13.0
+
+- Searching a name shows number, address and birthday, with call, message and directions; also found by place, company or number
+- Addresses straight to the map or as directions, events with their place from your calendars (turn on in settings)
+- Commands in the search field: "timer 10 min", "alarm 6:30", "call anna", "navi graz", "time in tokyo", "days until easter"
+- Shortcuts like "yt cats" or "wiki vienna", "Did you mean" for typos and recent searches (can be turned off)
+- Backups remember your installed apps: on the new phone the home screen stays as it was
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-11.svg" alt="11 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | Fast typing in the search field no longer drops letters |
+| <picture><img src="https://img.shields.io/badge/App_drawer-F59E0B?style=flat-square" alt="App drawer"></picture> | While locked, a protected app's icon is hidden on search field and search bar buttons too |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Apps installed after restoring a backup keep hiding, name, icon and spot even if their launcher icon entry changed |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | An unreadable file (e.g. in the cloud without internet) is no longer called an invalid backup |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The install prompt also appears if you were in another app meanwhile |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | “Install” in the notification works with settings still open |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A late cancel message from an old attempt no longer disturbs the new one |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | After one failed update, later ones are optimized right away again |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Low storage is now named as the reason |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Dot and hint stay after a cancelled update |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | After moving to a new phone, apps installed later no longer all land on the home screen (with a backup from 1.13.0 on) |
+
+</details>
+
 ## 1.12.0
 
 - Pick every icon on its own: the original, any Gimbo style or the image from an icon pack, whatever is set overall
