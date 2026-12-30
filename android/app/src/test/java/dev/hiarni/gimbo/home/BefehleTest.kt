@@ -283,4 +283,12 @@ class BefehleTest {
         assertTrue(h.indexOf("Actions.concealed(b)") < h.indexOf("shortcutIcon("))
         assertTrue(src("People.kt").contains("s.hidden.isNotEmpty() && Apps.list.value.isEmpty()) return true"))
     }
+
+    @Test fun eigeneWahlFürAdressen() {
+        assertTrue(Chooser.guarded("web"))
+        assertFalse(java.io.File("src/main/java/dev/hiarni/gimbo/home/People.kt").readText().contains("\"websearch\""))
+        // Verknüpfung eines Pakets, von dem nur ein Startsymbol geschützt ist
+        assertTrue(Actions.partlyHidden("a.b", 0, setOf("a.b/X#0")))
+        assertFalse(Actions.partlyHidden("a.b", 0, setOf("a.bc/X#0", "a.b/X#10")))
+    }
 }

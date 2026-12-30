@@ -299,7 +299,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val open by remember(state) { derivedStateOf { state.drawer > 0f } }
     // Zu (auch per Wischen oder Home-Taste): beim nächsten Öffnen nicht wieder im Bearbeiten-Modus
     var wasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(open) { if (!open && wasOpen) { state.drawerEdit = false; state.searchScope = SearchScope.ALL; state.scopeFromHome = false }; wasOpen = open }
+    LaunchedEffect(open) { if (!open && wasOpen) { state.drawerEdit = false; state.searchScope = SearchScope.ALL; state.scopeFromHome = false; state.searchFocused = false }; wasOpen = open }
     if (!open && state.drag?.fromDrawer != true) return
     val s = Store.settings.value
     val ctx = LocalContext.current

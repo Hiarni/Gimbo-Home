@@ -48,7 +48,7 @@ object LauncherImport {
         private var total = 0L
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             val n = super.read(b, off, len)
-            if (n > 0) { total += n; if (total > MAX_UNZIPPED) throw java.io.IOException("zu groß") }
+            if (n > 0) { total += n; if (total > MAX_UNZIPPED) throw java.util.zip.ZipException("zu groß") }
             return n
         }
     }
@@ -317,6 +317,10 @@ object LauncherImport {
             return null
         } catch (e: Unreadable) {
             throw e
+        } catch (e: java.util.zip.ZipException) {
+            return null
+        } catch (e: java.io.IOException) {
+            throw Unreadable() // mitten im Lesen abgebrochen
         } catch (e: Exception) {
             return null
         } finally {

@@ -69,6 +69,8 @@ object Updater {
         if (runCatching { activity.startActivity(confirm) }.isFailure) state = UpdateState.Failed(t("Bestätigung ließ sich nicht öffnen", "Couldn't open the confirmation"), infoOf(state))
     }
     fun paused() { front = false }
+    /** Es beginnt ein neuer Versuch (Hauptthread): die Rückfrage des alten wäre gleich wirkungslos. */
+    fun forgetPrompt() { waiting = null }
 
     /** Laufende Installations-Sitzung: verworfene ältere melden ihren Abbruch oft erst, wenn die neue schon läuft. -1 = nach einem Neustart unbekannt. */
     @Volatile private var session = -1

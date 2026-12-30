@@ -102,7 +102,14 @@ object Actions {
     }
 
     /** Zeigt die Aktion auf eine App, die gesperrt nicht verraten werden darf? Dieselbe Regel wie beim Namen. */
-    fun concealed(a: String) = hiddenLocked() && (a.startsWith(Action.APP) || a.startsWith(Action.SHORTCUT)) && label(a) == t("Geschützte App", "Protected app")
+    fun concealed(a: String): Boolean {
+        if (!hiddenLocked() || !a.startsWith(Action.APP) && !a.startsWith(Action.SHORTCUT)) return false
+        if (label(a) == t("Geschützte App", "Protected app")) return true
+        // Zu welchem Startsymbol eine Verknüpfung gehört, steht erst nach der Abfrage fest: bis dahin vorsichtshalber verborgen
+        val (pkg, _, serial) = Action.parseShortcut(a) ?: return false
+        return shortcutLabels[a]?.first != labelStamp(pkg) && partlyHidden(pkg, serial, Store.settings.value.hidden)
+    }
+    internal fun partlyHidden(pkg: String, serial: Long, hidden: Set<String>) = hidden.any { it.startsWith("$pkg/") && it.endsWith("#$serial") }
 
     /** Kurzer Name unter einem Aktions-Symbol (passt in eine Rasterzelle). */
     fun short(a: String): String = when (a) {

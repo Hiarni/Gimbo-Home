@@ -155,6 +155,7 @@ class SettingsActivity : ComponentActivity() {
         runCatching { androidx.core.app.NotificationManagerCompat.from(this).cancel(HomeActivity.UPDATE_ID) }
         val app = applicationContext
         // Fragt vor dem Laden selbst neu bei GitHub (auch, wenn die App inzwischen beendet war)
+        Updater.forgetPrompt()
         thread(name = "gimbo-update") { Updater.install(app) }
     }
 

@@ -270,7 +270,7 @@ object Reach {
     /** Navigation gleich starten (Google Maps und andere, die es verstehen), sonst der Ort auf der Karte. */
     fun route(ctx: Context, place: String) = go(ctx, "navi", t("Route", "Directions"), Intent(Intent.ACTION_VIEW, ("google.navigation:q=" + Uri.encode(place)).toUri()), geo(place))
 
-    fun web(ctx: Context, url: String) = go(ctx, "websearch", t("Im Browser öffnen", "Open in browser"), page(url),
+    fun web(ctx: Context, url: String) = go(ctx, "web", t("Im Browser öffnen", "Open in browser"), page(url),
         // Gehört die Adresse fest einer geschützten App, nennt Android nur sie: dann gezielt ein Browser
         page(url).apply { selector = page("http://") })
     private fun page(url: String) = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
