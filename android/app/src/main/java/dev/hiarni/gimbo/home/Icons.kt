@@ -390,7 +390,8 @@ object Icons {
             fromPack != null -> fixed(fromPack, n, o)
             IconStyle.builtIn(id) -> IconStyle.render(d, n, shape, id, dk, component, ground)
             // Fehlt die App im Paket: mit dessen Hintergrund, Maske und Rahmen angleichen (Standard von ADW)
-            pack != null && pack.dresses && ground == null -> pack.dress(shaped(d, n, shape), component, n)
+            // Eine eigene Form gilt auch hier, sonst läge die Maske des Pakets darüber
+            pack != null && pack.dresses && ground == null -> pack.dress(shaped(d, n, shape), component, n).let { b -> o?.shape?.let { cut(b, it) } ?: b }
             else -> shaped(d, n, shape, ground)
         }
         // Arbeitsprofil: Koffer-Abzeichen vom System
