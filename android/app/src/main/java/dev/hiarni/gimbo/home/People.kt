@@ -270,7 +270,10 @@ object Reach {
     /** Navigation gleich starten (Google Maps und andere, die es verstehen), sonst der Ort auf der Karte. */
     fun route(ctx: Context, place: String) = go(ctx, "navi", t("Route", "Directions"), Intent(Intent.ACTION_VIEW, ("google.navigation:q=" + Uri.encode(place)).toUri()), geo(place))
 
-    fun web(ctx: Context, url: String) = go(ctx, "websearch", t("Im Browser öffnen", "Open in browser"), Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+    fun web(ctx: Context, url: String) = go(ctx, "websearch", t("Im Browser öffnen", "Open in browser"), page(url),
+        // Gehört die Adresse fest einer geschützten App, nennt Android nur sie: dann gezielt ein Browser
+        page(url).apply { selector = page("http://") })
+    private fun page(url: String) = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
 
     /** Messenger, sofern installiert und nicht gerade geschützt ausgeblendet. */
     fun chat(c: ContactSearch.Contact, wanted: String = ""): ContactSearch.Chat? {
@@ -346,6 +349,8 @@ object Recent {
     private fun secret(q: String): Boolean {
         val s = Store.settings.value
         if (namesSpace(q)) return true
+        // App-Liste noch nicht da: welche Namen geschützt sind, ist unbekannt
+        if (s.protectHidden && s.hidden.isNotEmpty() && Apps.list.value.isEmpty()) return true
         val apps = Spaces.apps.value + if (s.protectHidden) Apps.list.value.filter { it.key in s.hidden } else emptyList()
         return apps.isNotEmpty() && names(q, apps.flatMap { listOf(it.label, Apps.label(it)) })
     }

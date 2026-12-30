@@ -805,6 +805,8 @@ fun buttonGlyph(b: String, icons: Map<String, String>): ImageVector? = icons[b]?
 fun SearchButtonFace(b: String, icons: Map<String, String>, tint: Color, size: Dp, label: String? = Actions.label(b)) {
     val glyph = buttonGlyph(b, icons)
     if (glyph != null) { Icon(glyph, label, tint = tint, modifier = Modifier.size(size)); return }
+    // Gesperrt verrät auch das Symbol nichts, wie der Name
+    if (Actions.concealed(b)) { Icon(Actions.icon(b), label, tint = tint, modifier = Modifier.size(size)); return }
     val app = Apps.list.value.firstOrNull { it.key == b.removePrefix(Action.APP) }
     val px = with(LocalDensity.current) { (size * 1.1f).roundToPx() }
     val sc = Action.parseShortcut(b)

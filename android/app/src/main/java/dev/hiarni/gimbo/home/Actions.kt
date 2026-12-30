@@ -101,6 +101,9 @@ object Actions {
         return known?.second?.takeIf { !locked } ?: app ?: t("Verknüpfung", "Shortcut")
     }
 
+    /** Zeigt die Aktion auf eine App, die gesperrt nicht verraten werden darf? Dieselbe Regel wie beim Namen. */
+    fun concealed(a: String) = hiddenLocked() && (a.startsWith(Action.APP) || a.startsWith(Action.SHORTCUT)) && label(a) == t("Geschützte App", "Protected app")
+
     /** Kurzer Name unter einem Aktions-Symbol (passt in eine Rasterzelle). */
     fun short(a: String): String = when (a) {
         Action.DRAWER -> t("Apps", "Apps")

@@ -275,4 +275,12 @@ class BefehleTest {
         assertEquals("x", Updater.reason(10, 5, "x"))
         assertEquals("Zu wenig Speicher für das Update", Updater.reason(9, 5, "x"))
     }
+
+    @Test fun gesperrtVerrätDerKnopfNichts() {
+        val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
+        val h = src("Home.kt").substringAfter("fun SearchButtonFace(")
+        assertTrue(h.indexOf("Actions.concealed(b)") in 1 until h.indexOf("appIcon("))
+        assertTrue(h.indexOf("Actions.concealed(b)") < h.indexOf("shortcutIcon("))
+        assertTrue(src("People.kt").contains("s.hidden.isNotEmpty() && Apps.list.value.isEmpty()) return true"))
+    }
 }
