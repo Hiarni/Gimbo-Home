@@ -69,7 +69,8 @@ class IconLookTest {
     @Test fun eigeneSymboleZaehlenAuchNurHier() {
         val s = Settings(icons = mapOf("a/a.M#0" to "look:orig", "group:x" to "#FFFFFF"), hidden = setOf("b/b.M#0"))
         val items = listOf(Item(1, Kind.APP, DESKTOP, 0, 0, 0, pkg = "b", cls = "b.M", icon = "look:orig"), Item(2, Kind.APP, DESKTOP, 0, 1, 0, pkg = "c", cls = "c.M"),
-            Item(3, Kind.SHORTCUT, DESKTOP, 0, 2, 0, pkg = "d", shortcut = "x", icon = "look:orig"))
+            Item(3, Kind.SHORTCUT, DESKTOP, 0, 2, 0, pkg = "d", shortcut = "x", icon = "look:orig"),
+            Item(4, Kind.APP, DESKTOP, 0, 3, 0, pkg = "e", cls = "e.M", icon = IconLook.AUTO))
         assertEquals(setOf("a/a.M#0", "b/b.M#0"), ownIconApps(s, items, false))
         assertEquals("gesperrt nie eine geschützte App verraten", setOf("a/a.M#0"), ownIconApps(s, items, true))
     }
@@ -78,6 +79,11 @@ class IconLookTest {
         // Eigene Bilder braucht „Rückgängig“ noch; bei großer Schrift muss die Leiste umbrechen
         val page = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().substringAfter("fun ManyIconsPage").substringBefore("\n@Composable")
         assertFalse(page.contains("cleanupCustomIcons()"))
+        // Quer mit offener Tastatur weicht die Leiste dem Suchfeld
+        assertTrue(page.contains("if (!low || WindowInsets.ime.getBottom(density) == 0) Column("))
+        assertTrue(page.contains("rememberSaveable(stateSaver = IconUndo.Saver)"))
+        // Eigene Form: Maske und Hintergrund des Icon-Pakets bleiben weg
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/Icons.kt").readText().contains("ground == null && o?.shape == null -> pack.dress("))
         assertTrue(page.substringBefore("Apps antippen").substringAfterLast("Umbrechend").contains("FlowRow("))
     }
 

@@ -114,7 +114,7 @@ data class IconUndo(val keys: List<String>, val before: Map<String, String>) {
 
 /** Apps mit eigenem Symbol, überall oder „Nur hier“; [locked]: ohne die geschützten ausgeblendeten. */
 internal fun ownIconApps(s: Settings, items: List<Item>, locked: Boolean): Set<String> =
-    (s.icons.keys.filter { !it.startsWith("group:") } + items.filter { it.kind == Kind.APP && it.icon != null }.map { it.appKey }).filterTo(HashSet()) { !(locked && it in s.hidden) }
+    (s.icons.keys.filter { !it.startsWith("group:") } + items.filter { it.kind == Kind.APP && it.icon != null && it.icon != IconLook.AUTO }.map { it.appKey }).filterTo(HashSet()) { !(locked && it in s.hidden) }
 
 /** Kurzer Name eines Aussehens oder einer anderen Quelle. */
 internal fun lookName(base: String, packs: List<Pair<String, String>> = emptyList()): String = when {

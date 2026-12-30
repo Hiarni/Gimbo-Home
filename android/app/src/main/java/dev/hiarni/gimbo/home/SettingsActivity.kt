@@ -1396,7 +1396,8 @@ private fun ManyIconsPage(side: Dp) {
                 }
             }
         }
-        Column(Modifier.padding(vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(24.dp)).padding(vertical = 12.dp)) {
+        // Quer mit Tastatur reicht die Höhe nur für das Suchfeld
+        if (!low || WindowInsets.ime.getBottom(density) == 0) Column(Modifier.padding(vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(24.dp)).padding(vertical = 12.dp)) {
             // Umbrechend: bei großer Schrift bliebe neben „Rückgängig“ sonst kein Platz für die Zahl
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 14.dp), itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
