@@ -54,6 +54,26 @@ object Updater {
         else -> null
     }
 
+    /** Bereitstehendes Update, auch nach einem gescheiterten oder abgebrochenen Versuch. */
+    val ready: UpdateInfo? get() = when (val s = state) { is UpdateState.Available -> s.info; is UpdateState.Failed -> s.info; else -> null }
+
+    /** Ist gerade ein Fenster von Gimbo Home vorn? Aus dem Hintergrund lässt Android den Bestätigungsdialog stillschweigend weg. */
+    @Volatile private var front = false
+    private var waiting: Intent? = null
+
+    /** Fenster kommt nach vorn (Hauptthread): die Rückfrage nachholen, die unterwegs ankam. */
+    fun resumed(activity: android.app.Activity) {
+        front = true
+        val confirm = waiting ?: return
+        waiting = null
+        if (runCatching { activity.startActivity(confirm) }.isFailure) state = UpdateState.Failed(t("Bestätigung ließ sich nicht öffnen", "Couldn't open the confirmation"), infoOf(state))
+    }
+    fun paused() { front = false }
+
+    /** Laufende Installations-Sitzung: verworfene ältere melden ihren Abbruch oft erst, wenn die neue schon läuft. -1 = nach einem Neustart unbekannt. */
+    @Volatile private var session = -1
+    internal fun concerns(id: Int, current: Int) = current == -1 || id == current
+
     private val busy get() = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
 
     /** Beim Öffnen der App: höchstens alle 3 Stunden bei GitHub fragen (blockiert, im Thread aufrufen). */
@@ -133,7 +153,7 @@ object Updater {
         val ok = runCatching { download(info, file) }.isSuccess
         if (!ok) {
             file.delete()
-            state = UpdateState.Failed(t("Download fehlgeschlagen", "Download failed"), info)
+            state = UpdateState.Failed(reason(app.cacheDir.usableSpace, info.size, t("Download fehlgeschlagen", "Download failed")), info)
             return
         }
         // Nur ein neueres Gimbo Home; die Signatur prüft Android beim Installieren selbst (fremd signiert = abgelehnt)
@@ -148,10 +168,14 @@ object Updater {
             return
         }
         state = UpdateState.Installing(info)
-        runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(t("Installation fehlgeschlagen", "Installation failed"), info) }
+        val done = runCatching { commit(app, file, info.version) }
         // Android hat die Datei in die Installations-Sitzung kopiert: die APK im Cache wird nicht mehr gebraucht
         file.delete()
+        if (done.isFailure) state = UpdateState.Failed(reason(app.cacheDir.usableSpace, info.size, t("Installation fehlgeschlagen", "Installation failed")), info)
     }
+
+    /** Gebraucht wird die Datei zweimal: im Cache und in der Installations-Sitzung. */
+    internal fun reason(free: Long, size: Long, other: String) = if (free < size * 2) failure(PackageInstaller.STATUS_FAILURE_STORAGE) else other
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 10_000
@@ -267,9 +291,11 @@ object Updater {
         }
     }
 
-    private fun commit(ctx: Context, file: File) {
+    private fun commit(ctx: Context, file: File, version: String) {
         // Noch vom letzten Update gesetzt: ein Fehler vor dem Profil (Speicher voll) darf es nicht für immer abschalten
-        prefs(ctx).edit().putBoolean(WITH_PROFILE, false).apply()
+        prefs(ctx).edit().remove(WITH_PROFILE).apply()
+        session = NONE
+        android.os.Handler(android.os.Looper.getMainLooper()).post { waiting = null }
         val installer = ctx.packageManager.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -278,6 +304,7 @@ object Updater {
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
+        session = id
         try {
             installer.openSession(id).use { session ->
                 session.openWrite("base.apk", 0, file.length()).use { out ->
@@ -286,8 +313,8 @@ object Updater {
                 }
                 // Mit dem Startprofil übersetzt Android den Code gleich beim Installieren. Sonst liefe der Launcher nach jedem Update langsamer
                 // und mit mehr Rechenzeit, bis das Handy irgendwann nachts am Ladegerät nachholt
-                val dm = if (Build.VERSION.SDK_INT >= 31 && !prefs(ctx).getBoolean(NO_PROFILE, false)) profileOf(file) else null
-                prefs(ctx).edit().putBoolean(WITH_PROFILE, dm != null).apply()
+                val dm = if (Build.VERSION.SDK_INT >= 31 && withProfile(version, prefs(ctx).getString(FAILED_WITH, null), prefs(ctx).getBoolean(REJECTED, false))) profileOf(file) else null
+                prefs(ctx).edit().putString(WITH_PROFILE, version.takeIf { dm != null }).apply()
                 if (dm != null) session.openWrite("base.dm", 0, dm.size.toLong()).use { out -> out.write(dm); session.fsync(out) }
                 // Mutable, damit das System Status und Bestätigungs-Abfrage eintragen kann
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
@@ -301,8 +328,10 @@ object Updater {
     }
 
     private const val PROFILE = "assets/startprofil.dm"
-    private const val WITH_PROFILE = "updateWithProfile"
-    private const val NO_PROFILE = "updateNoProfile"
+    private const val WITH_PROFILE = "updateProfileOf"
+    private const val FAILED_WITH = "updateProfileFailed"
+    private const val REJECTED = "updateProfileRejected"
+    private const val NONE = -2
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("home", Context.MODE_PRIVATE)
 
     /** Das Startprofil aus der geladenen (schon geprüften) APK; ältere Versionen haben keins. */
@@ -310,10 +339,14 @@ object Updater {
         java.util.zip.ZipFile(apk).use { z -> z.getEntry(PROFILE)?.let { e -> z.getInputStream(e).use { it.readBytes() } } }
     }.getOrNull()?.takeIf { it.isNotEmpty() }
 
+    /** Ohne Profil nur die Version, die damit scheiterte, außer das Gerät lehnte es ausdrücklich als ungültig ab. */
+    internal fun withProfile(version: String, failed: String?, rejected: Boolean) = !rejected && version != failed
+
     /** Lehnt ein Gerät das Paket mit Profil als ungültig ab, geht es beim nächsten Versuch ohne: das Update darf daran nie scheitern. */
     private fun noteFailure(ctx: Context, status: Int) {
         if (status != PackageInstaller.STATUS_FAILURE_INVALID && status != PackageInstaller.STATUS_FAILURE) return
-        if (prefs(ctx).getBoolean(WITH_PROFILE, false)) prefs(ctx).edit().putBoolean(NO_PROFILE, true).apply()
+        val version = prefs(ctx).getString(WITH_PROFILE, null) ?: return
+        prefs(ctx).edit().putString(FAILED_WITH, version).apply { if (status == PackageInstaller.STATUS_FAILURE_INVALID) putBoolean(REJECTED, true) }.apply()
     }
 
     /** Grund einer abgelehnten Installation in Worten: nicht jeder Fehler ist ein Abbruch durch den Nutzer. */
@@ -331,11 +364,17 @@ object Updater {
     /** Rückmeldung des Installers: Bestätigung öffnen oder Fehler zeigen. Erfolg beendet die App ohnehin (neue Version startet). */
     class UpdateReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
+            if (!concerns(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1), session)) return
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
                     val info = infoOf(state)
                     val confirm = runCatching { intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) }.getOrNull()
+                    if (confirm != null && info != null && !front) {
+                        waiting = confirm
+                        state = UpdateState.Available(info)
+                        return
+                    }
                     val shown = confirm != null && runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                     // Verlässt man den Dialog mit Home, meldet Android nichts mehr: wieder den Knopf zeigen statt endlos „Wird installiert“
                     state = if (shown && info != null) UpdateState.Available(info)

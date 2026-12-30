@@ -262,4 +262,17 @@ class BefehleTest {
         assertEquals(30L, EventSearch.pick(listOf(tag(29), tag(30, 30)), now.toInstant().toEpochMilli(), 10, wien).first().id)
     }
     private fun utc(day: Int) = LocalDate.of(2026, 12, day).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+
+    @Test fun updateNachFehlversuch() {
+        // Ein Fehlschlag mit Startprofil gilt nur für diese Version, eine ausdrückliche Ablehnung für alle
+        assertFalse(Updater.withProfile("1.13.0", "1.13.0", false))
+        assertTrue(Updater.withProfile("1.13.1", "1.13.0", false))
+        assertTrue(Updater.withProfile("1.13.0", null, false))
+        assertFalse(Updater.withProfile("1.13.1", null, true))
+        // Meldungen verworfener Sitzungen zählen nicht, nach einem Neustart der App ist die Nummer unbekannt
+        assertTrue(Updater.concerns(7, 7)); assertTrue(Updater.concerns(7, -1))
+        assertFalse(Updater.concerns(6, 7)); assertFalse(Updater.concerns(6, -2))
+        assertEquals("x", Updater.reason(10, 5, "x"))
+        assertEquals("Zu wenig Speicher für das Update", Updater.reason(9, 5, "x"))
+    }
 }

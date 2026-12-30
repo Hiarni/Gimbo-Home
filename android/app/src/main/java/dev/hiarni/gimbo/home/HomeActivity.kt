@@ -225,8 +225,14 @@ class HomeActivity : ComponentActivity() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) { Icons.checkDay(); dayTick.intValue++ }
     }
 
+    override fun onPause() {
+        super.onPause()
+        Updater.paused()
+    }
+
     override fun onResume() {
         super.onResume()
+        Updater.resumed(this)
         state.resumed++
         dayTick.intValue++
         // Angeheftete Verknüpfungen abgleichen: solange Android sie noch nicht annahm (eben Standard geworden) bei jeder Rückkehr,
@@ -447,7 +453,9 @@ class HomeActivity : ComponentActivity() {
         if (!nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(NotificationChannel(UPDATE_CHANNEL, t("Updates", "Updates"), NotificationManager.IMPORTANCE_LOW))
         // Eigene Actions: ein Intent wie beim normalen Öffnen holte nur die laufenden Einstellungen nach vorn, ohne Seite und ohne Installieren
+        // Und die alte Aufgabe ersetzen: begann sie selbst mit derselben Action, käme sie sonst ebenso nur nach vorn
         val about = Intent(this, SettingsActivity::class.java).setAction("$packageName.ABOUT").putExtra("page", "about")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(this, 0, about, flags)
         val install = PendingIntent.getActivity(this, 1, Intent(about).setAction("$packageName.INSTALL").putExtra("install", installToken(this)), flags)

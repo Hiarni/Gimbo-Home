@@ -158,8 +158,14 @@ class SettingsActivity : ComponentActivity() {
         thread(name = "gimbo-update") { Updater.install(app) }
     }
 
+    override fun onPause() {
+        super.onPause()
+        Updater.paused()
+    }
+
     override fun onResume() {
         super.onResume()
+        Updater.resumed(this)
         resumed.intValue++
         if (BackupHold.relock) { BackupHold.relock = false; BackupHold.again.intValue++ }
         Badges.ensure(this)
@@ -458,14 +464,14 @@ private fun Main(go: (String) -> Unit, tick: Int, isHome: Boolean?) {
     val home = androidx.compose.runtime.produceState(isHome ?: Seen.home ?: true, tick) {
         value = isHome ?: withContext(Dispatchers.IO) { Actions.isDefaultHome(ctx) }.also { Seen.home = it }
     }.value
-    val update = Updater.state
+    val update = Updater.ready
     if (!home) Box(Modifier.padding(top = 10.dp)) {
         Hint(Ic.Home, t("Gimbo Home ist noch nicht dein Startbildschirm", "Gimbo Home isn't your home screen yet"), t("Festlegen", "Set")) {
             setHome()
         }
     }
-    if (update is UpdateState.Available) Box(Modifier.padding(top = 10.dp)) {
-        Hint(Ic.Download, t("Version ${update.info.version} ist da", "Version ${update.info.version} is available"), t("Ansehen", "View")) { go("about") }
+    if (update != null) Box(Modifier.padding(top = 10.dp)) {
+        Hint(Ic.Download, t("Version ${update.version} ist da", "Version ${update.version} is available"), t("Ansehen", "View")) { go("about") }
     }
     // Was man auf dem Startbildschirm sieht, dann Finden, Aussehen und zuletzt Bedienung und Gerät
     Group(t("Startbildschirm", "Home screen")) {

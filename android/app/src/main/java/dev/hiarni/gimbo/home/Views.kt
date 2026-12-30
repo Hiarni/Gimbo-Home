@@ -203,7 +203,7 @@ fun IconPic(icon: Icon, modifier: Modifier) =
 /** Punkt in der Akzentfarbe, solange ein Update von Gimbo Home bereitsteht. */
 @Composable
 fun androidx.compose.foundation.layout.BoxScope.UpdateDot(iconDp: Dp) {
-    if (Updater.state !is UpdateState.Available) return
+    if (Updater.ready == null) return
     Box(Modifier.align(Alignment.TopEnd).size(iconDp * 0.26f).clip(CircleShape).background(Color(0xFF4A68C9)).border(1.5.dp, Color.White, CircleShape))
 }
 
