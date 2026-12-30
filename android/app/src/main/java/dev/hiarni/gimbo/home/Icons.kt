@@ -110,7 +110,7 @@ object Icons {
     private val disk by lazy { java.io.File(app.cacheDir, "icons").apply { mkdirs() } }
 
     /** Bei jeder Änderung an der Darstellung erhöhen, sonst zeigt die Platte nach dem Update alte Bilder. */
-    private const val RENDER = 9 // 9: blasse Logos auch mit kräftigem Punkt
+    private const val RENDER = 10 // 10: fehlerhafte Zeichen neu, Logo auf Scheibe bleibt sichtbar
 
     private fun diskName(key: String, app: String, stamp: Long, id: String, dk: Boolean): String {
         val s = Store.settings.value
@@ -192,7 +192,7 @@ object Icons {
                 BitmapDrawable(app.resources, android.graphics.BitmapFactory.decodeFile(f.path) ?: return null)
             }
         }
-        val bmp = plain(d, px)
+        val bmp = if (d is AdaptiveIconDrawable) shaped(d, px, Store.settings.value.shape) else plain(d, px)
         return Icon(bmp.asImageBitmap(), dominant(bmp))
     }
 
@@ -322,7 +322,7 @@ object Icons {
     fun previewCached(id: String, pkg: String, cls: String, serial: Long, px: Int): Icon? = cache.get("pv|$id|$dark|${IconStyle.tone(Store.settings.value)}|$pkg/$cls#$serial|$px")
 
     /** Wie viele der Apps das Paket selbst zeichnet; null bei Stilen oder wenn es sich nicht laden lässt. */
-    fun coverage(id: String, apps: List<AppInfo>): Int? = packOf(id)?.let { p -> apps.count { p.covers("${it.pkg}/${it.cls}") } }
+    fun coverage(id: String, apps: List<AppInfo>): Int? = packOf(id)?.let { p -> apps.count { p.covers("${it.pkg}/${it.cls}", Apps.alone(it.pkg)) } }
 
     fun packSize(id: String): Int? = packOf(id)?.size
 
@@ -337,10 +337,11 @@ object Icons {
             else Icon(plain(app.packageManager.getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources), user), px).asImageBitmap(), ic.color)
         } }
         val component = "$pkg/$cls"
-        val fromPack = pack?.drawable(component)
+        val fromPack = pack?.drawable(component, Apps.alone(pkg))
         val d = fromPack ?: info?.getIcon(app.resources.displayMetrics.densityDpi) ?: return null
         var bmp = when {
-            fromPack != null -> plain(fromPack, px)
+            // Fertiges Bild bleibt, wie es ist; nur ein adaptives hat keine eigene Form und bekommt die gewählte
+            fromPack != null -> if (fromPack is AdaptiveIconDrawable) shaped(fromPack, px, s.shape) else plain(fromPack, px)
             IconStyle.builtIn(id) -> IconStyle.render(d, px, s.shape, id, dk, component)
             // Fehlt die App im Paket: mit dessen Hintergrund, Maske und Rahmen angleichen (Standard von ADW)
             pack != null && pack.dresses -> pack.dress(shaped(d, px, s.shape), component, px)
@@ -503,7 +504,13 @@ object IconPacks {
     class Filter(
         val map: Map<String, String>, val calendars: Map<String, String> = emptyMap(),
         val backs: List<String> = emptyList(), val mask: String? = null, val upon: String? = null, val scale: Float = 1f,
-    )
+    ) {
+        /** Je Paket das Bild, wenn alle seine Einträge dasselbe nennen. */
+        private val byPkg by lazy { map.entries.groupBy({ it.key.substringBefore('/') }, { it.value }).mapNotNull { (p, v) -> v.distinct().singleOrNull()?.let { p to it } }.toMap() }
+
+        /** Bildname; [alone]: die App hat nur einen Eintrag im Menü, dann gilt das Bild auch, wenn sie ihre Startklasse umbenannt hat. */
+        fun named(component: String, alone: Boolean): String? = map[component] ?: if (alone) byPkg[component.substringBefore('/')] else null
+    }
 
     class Pack(private val res: Resources, private val pkg: String, private val f: Filter) {
         val size get() = f.map.size
@@ -511,19 +518,15 @@ object IconPacks {
         val dresses get() = f.backs.isNotEmpty() || f.mask != null || f.upon != null
         /** Alle Bildnamen des Pakets, sortiert. */
         val names: List<String> get() = f.map.values.distinct().sorted()
-        fun covers(component: String) = component in f.map || component in f.calendars
+        fun covers(component: String, alone: Boolean = false) = f.named(component, alone) != null || component in f.calendars
         fun daily(component: String) = component in f.calendars
 
-        fun drawable(component: String): Drawable? {
-            val name = f.calendars[component]?.let { it + java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) } ?: f.map[component] ?: return null
-            return byName(name) ?: f.map[component]?.let(::byName)
+        fun drawable(component: String, alone: Boolean = false): Drawable? {
+            val name = f.calendars[component]?.let { it + java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) }
+            return name?.let(::byName) ?: f.named(component, alone)?.let(::byName)
         }
 
-        private fun byName(name: String): Drawable? {
-            @Suppress("DiscouragedApi")
-            val id = res.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return null
-            return runCatching { res.getDrawable(id, null) }.getOrNull()
-        }
+        private fun byName(name: String): Drawable? = image(res, pkg, name)
 
         /** Symbol verkleinern, Maske ausstanzen, Hintergrund darunter, Rahmen darüber. */
         fun dress(icon: Bitmap, component: String, px: Int): Bitmap {
@@ -547,20 +550,25 @@ object IconPacks {
     }
 
     fun drawableByName(ctx: Context, pkg: String, name: String): Drawable? = runCatching {
-        val res = ctx.packageManager.getResourcesForApplication(pkg)
-        @Suppress("DiscouragedApi")
-        val id = res.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return null
-        res.getDrawable(id, null)
+        image(ctx.packageManager.getResourcesForApplication(pkg), pkg, name)
     }.getOrNull()
+
+    /** Bild eines Pakets; manche legen ihre Bilder unter mipmap statt drawable ab. */
+    @Suppress("DiscouragedApi")
+    private fun image(res: Resources, pkg: String, name: String): Drawable? = listOf("drawable", "mipmap").firstNotNullOfOrNull { type ->
+        res.getIdentifier(name, type, pkg).takeIf { it != 0 }?.let { runCatching { res.getDrawable(it, null) }.getOrNull() }
+    }
 
     fun load(ctx: Context, pkg: String): Pack? = runCatching {
         val res = ctx.packageManager.getResourcesForApplication(pkg)
         @Suppress("DiscouragedApi")
         val xmlId = res.getIdentifier("appfilter", "xml", pkg)
-        if (xmlId != 0) res.getXml(xmlId).use { Pack(res, pkg, parse(it)) }
-        else ctx.createPackageContext(pkg, 0).assets.open("appfilter.xml").use { stream ->
-            Pack(res, pkg, parse(android.util.Xml.newPullParser().apply { setInput(stream, "UTF-8") }))
-        }
+        val own = if (xmlId != 0) runCatching { res.getXml(xmlId).use { parse(it) } }.getOrNull() else null
+        // Leere Vorlage unter res/xml: die Zuordnungen stehen dann nur unter assets
+        val filter = own?.takeIf { it.map.isNotEmpty() } ?: runCatching {
+            ctx.createPackageContext(pkg, 0).assets.open("appfilter.xml").use { stream -> parse(android.util.Xml.newPullParser().apply { setInput(stream, "UTF-8") }) }
+        }.getOrNull() ?: own
+        filter?.let { Pack(res, pkg, it) }
     }.getOrNull()
 
     /** appfilter.xml lesen: höchstens 20000 Einträge (fremde Datei). */
@@ -579,7 +587,7 @@ object IconPacks {
                 if (ev == XmlPullParser.START_TAG) when (parser.name) {
                     "item" -> {
                         val c = component(parser.getAttributeValue(null, "component"))
-                        val d = parser.getAttributeValue(null, "drawable")
+                        val d = parser.getAttributeValue(null, "drawable")?.trim()
                         if (c != null && !d.isNullOrBlank()) map.putIfAbsent(c, d)
                     }
                     "calendar" -> {

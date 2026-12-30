@@ -120,6 +120,9 @@ object Apps {
     fun user(serial: Long): UserHandle? = um.getUserForSerialNumber(serial)
     fun info(key: String): LauncherActivityInfo? = infos[key]
 
+    /** Nur ein Eintrag im App-Menü (Profile zählen nicht extra). */
+    fun alone(pkg: String): Boolean = "$pkg/".let { own -> infos.keys.filter { it.startsWith(own) } }.map { it.substringBefore('#') }.distinct().size == 1
+
     /** Seit Gimbo Home da ist installiert, in den letzten 3 Tagen, noch nie geöffnet. */
     fun recent(a: AppInfo): Boolean = a.installed > selfInstalled && System.currentTimeMillis() - a.installed < 3L * 24 * 3600 * 1000
 

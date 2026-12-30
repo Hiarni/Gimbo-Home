@@ -66,6 +66,13 @@ class SymbolTest {
         )) assertEquals(c, want, k(c)?.substringBefore('/'))
     }
 
+    /** Icon-Paket kennt nur die alte Startklasse: das Bild gilt trotzdem, außer es ist nicht eindeutig oder die App hat mehrere Einträge. */
+    @Test fun paketMitAlterStartklasse() {
+        val f = IconPacks.Filter(mapOf("a.b/a.b.Alt" to "ab", "a.b/a.b.Aelter" to "ab", "c.d/c.d.Telefon" to "tel", "c.d/c.d.Kontakte" to "kon"))
+        assertEquals("ab", f.named("a.b/a.b.Neu", true)); assertNull(f.named("a.b/a.b.Neu", false)); assertEquals("ab", f.named("a.b/a.b.Alt", false))
+        assertNull(f.named("c.d/c.d.Neu", true)); assertEquals("tel", f.named("c.d/c.d.Telefon", true)); assertNull(f.named("x.y/x.y.Z", true))
+    }
+
     @Test fun farbfamilien() {
         assertEquals("slate", GimboIcons.family(null))
         assertEquals(listOf("rose", "sand", "mint", "blue", "violet", "rose"), listOf(4f, 40f, 140f, 215f, 270f, 340f).map { GimboIcons.family(it) })
