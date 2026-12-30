@@ -189,9 +189,11 @@ object EventSearch {
     /** Gimbo Kalender ist da und kann gefragt werden (ab der Version mit Suche). Nur der echte: eine fremde App unter dieser Adresse bekäme sonst jede Eingabe. */
     fun gimbo(ctx: Context) = runCatching {
         val pm = ctx.packageManager
-        pm.resolveContentProvider("$GIMBO.search", 0)?.packageName == GIMBO && pm.checkSignatures(ctx.packageName, GIMBO) == PackageManager.SIGNATURE_MATCH &&
+        genuine(pm.resolveContentProvider("$GIMBO.search", 0)?.packageName, pm.checkSignatures(ctx.packageName, GIMBO)) &&
             ContextCompat.checkSelfPermission(ctx, GIMBO_PERMISSION) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
+
+    internal fun genuine(owner: String?, signatures: Int) = owner == GIMBO && signatures == PackageManager.SIGNATURE_MATCH
 
     fun allowed(ctx: Context) = device(ctx) || gimbo(ctx)
 
@@ -361,8 +363,8 @@ object Recent {
         val words = whole.split(' ').filter { it.length >= 3 }
         return labels.distinct().any { l ->
             val n = Search.norm(l)
-            n.isNotBlank() && (Search.rank(l, q) >= 0 || n.length >= 3 && n in whole || Search.near(l, q) != null ||
-                n.split(' ', '-').any { part -> words.any { part.startsWith(it) } })
+            n.isNotBlank() && (Search.rank(l, q) >= 0 || n.length >= 3 && n in whole || Search.near(l, q) != null || n in whole.split(' ') ||
+                n.split(' ', '-').any { part -> words.any { part.startsWith(it) } } || words.any { Search.near(l, it) != null })
         }
     }
 

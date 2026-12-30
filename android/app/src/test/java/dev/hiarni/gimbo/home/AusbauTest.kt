@@ -1520,7 +1520,7 @@ class AusbauTest {
     @Test fun schutzStartpunktUndWiederherstellen() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         val a = src("Apps.kt")
-        assertTrue(a.contains("prior.all { \"\${app.first}/\$it#\$serial\" in hidden }"))
+        assertTrue(a.contains("hiddenToo(app.first, serial, prior, cls, hidden)"))
         assertTrue(a.contains("s.copy(hidden = s.hidden + add)"))
         assertTrue(a.contains("fun reconcile(before: Map<Pair<String, String>, Set<String>>)"))
         assertEquals(2, Regex("Apps\\.reconcile\\(pre\\)").findAll(src("SettingsActivity.kt")).count())

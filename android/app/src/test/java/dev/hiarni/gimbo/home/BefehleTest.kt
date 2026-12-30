@@ -228,8 +228,8 @@ class BefehleTest {
     }
 
     @Test fun verlaufVerrätNichts() {
-        val geschützt = listOf("WhatsApp", "Tagebuch", "Photo Vault")
-        for (q in listOf("whatsapp", "whats", "whatsapp anna", "Tagebuch", "tagebuhc", "vault", "photo vault öffnen")) assertTrue(q, Recent.names(q, geschützt))
+        val geschützt = listOf("WhatsApp", "Tagebuch", "Photo Vault", "VK")
+        for (q in listOf("whatsapp", "whats", "whatsapp anna", "Tagebuch", "tagebuhc", "vault", "photo vault öffnen", "watsapp anna", "vk anna")) assertTrue(q, Recent.names(q, geschützt))
         for (q in listOf("anna", "graz", "timer 10 min", "zahnarzt")) assertFalse(q, Recent.names(q, geschützt))
         assertFalse(Recent.names("anna", emptyList()))
         // Auch beim Anzeigen gefiltert, und mit einer Sicherung ohne Verlauf gelöscht
@@ -290,5 +290,22 @@ class BefehleTest {
         // Verknüpfung eines Pakets, von dem nur ein Startsymbol geschützt ist
         assertTrue(Actions.partlyHidden("a.b", 0, setOf("a.b/X#0")))
         assertFalse(Actions.partlyHidden("a.b", 0, setOf("a.bc/X#0", "a.b/X#10")))
+    }
+
+    @Test fun ausgeblendetErbtSich() {
+        val hidden = setOf("a.b/Alt#0", "a.b/Zwei#0")
+        assertEquals(listOf("a.b/Neu#0"), hiddenToo("a.b", 0, listOf("Alt"), listOf("Neu"), hidden))
+        assertEquals(listOf("a.b/N1#0", "a.b/N2#0"), hiddenToo("a.b", 0, listOf("Alt", "Zwei"), listOf("Alt", "N1", "N2"), hidden))
+        assertEquals(emptyList<String>(), hiddenToo("a.b", 0, listOf("Alt", "Offen"), listOf("Neu"), hidden))
+        assertEquals(emptyList<String>(), hiddenToo("a.b", 10, listOf("Alt"), listOf("Neu"), hidden))
+        assertEquals(emptyList<String>(), hiddenToo("a.b", 0, emptyList(), listOf("Neu"), hidden))
+    }
+
+    @Test fun nurDerEchteKalender() {
+        assertTrue(EventSearch.genuine("dev.hiarni.gimbo.calendar", 0))
+        assertFalse(EventSearch.genuine("fremd.app", 0))
+        assertFalse(EventSearch.genuine("dev.hiarni.gimbo.calendar", -3))
+        assertFalse(EventSearch.genuine(null, 0))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/People.kt").readText().contains("selector = page(\"http://\")"))
     }
 }

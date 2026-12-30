@@ -406,10 +406,8 @@ object Apps {
             // Waren alle bisherigen Start-Aktivitäten ausgeblendet, gilt das auch für neue (zweites Symbol per Alias, erst an, dann alt aus):
             // sonst stünde eine geschützte App ohne Entsperren in Übersicht und Suche
             val prior = was ?: late
-            if (prior.isNotEmpty() && prior.all { "${app.first}/$it#$serial" in hidden }) {
-                val add = (cls - prior.toSet()).map { "${app.first}/$it#$serial" }
-                if (add.isNotEmpty()) Store.update { s -> s.copy(hidden = s.hidden + add) }
-            }
+            val add = hiddenToo(app.first, serial, prior, cls, hidden)
+            if (add.isNotEmpty()) Store.update { s -> s.copy(hidden = s.hidden + add) }
         }
         return any
     }
@@ -794,6 +792,10 @@ internal fun widgetOnly(items: List<Item>, known: Set<String>, me: Long): Set<St
 /** Zwei Sätze angehefteter Verknüpfungen je Paket und Profil vereinen. */
 internal fun mergePins(a: Map<Pair<String, Long>, Set<String>>, b: Map<Pair<String, Long>, Set<String>>): Map<Pair<String, Long>, Set<String>> =
     if (b.isEmpty()) a else (a.keys + b.keys).associateWith { a[it].orEmpty() + b[it].orEmpty() }
+
+/** Neue Start-Aktivitäten [now], die verborgen bleiben müssen, weil alle bisherigen [prior] ausgeblendet waren. */
+internal fun hiddenToo(pkg: String, serial: Long, prior: List<String>, now: List<String>, hidden: Set<String>): List<String> =
+    if (prior.isEmpty() || !prior.all { "$pkg/$it#$serial" in hidden }) emptyList() else (now - prior.toSet()).map { "$pkg/$it#$serial" }
 
 /** Start-Aktivitäten einer App, die eine geladene Sicherung kannte ([keys] = Paket/Klasse#Profil). */
 internal fun restoredClasses(keys: Set<String>, pkg: String, serial: Long): List<String> =
