@@ -113,14 +113,17 @@ internal object GimboIcons {
         else -> Ink(mix(tone.light, Color.WHITE, 0.15f), mix(tone.light, tone.mid, 0.20f), mix(tone.mid, tone.dark, 0.65f), tone.dark)
     }
 
-    fun render(d: Drawable, px: Int, shape: String, style: String, component: String?): Bitmap {
+    /** [ground]: eigene Farbe der Kachel statt des Verlaufs. */
+    fun render(d: Drawable, px: Int, shape: String, style: String, component: String?, ground: Int? = null): Bitmap {
         val tile = style == IconStyle.DUSK
         val dark = style != IconStyle.FLOAT_DEEP
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        if (tile) tile(c, px, shape)
+        // Helle Kachel: vorn kräftig statt weiß, wie „Schwebend“ auf hellem Grund
+        val pale = tile && ground != null && Color.luminance(ground) > 0.5f
+        if (tile) tile(c, px, shape, ground)
         val sym = component?.let { keyFor(it) }?.let { symbol(it) }
-        if (sym != null) draw(c, sym, px, tile, dark) else adopt(c, d, px, shape, tile, dark)
+        if (sym != null) draw(c, sym, px, tile, dark, pale) else adopt(c, d, px, shape, tile, dark, pale)
         return out
     }
 
@@ -128,17 +131,18 @@ internal object GimboIcons {
     val DUSK = intArrayOf(0xFF2B2558.toInt(), 0xFF171A3A.toInt(), 0xFF1B2F63.toInt())
     val DUSK_AT = floatArrayOf(0f, 0.55f, 1f)
 
-    private fun tile(c: Canvas, px: Int, shape: String) {
+    private fun tile(c: Canvas, px: Int, shape: String, ground: Int?) {
         val s = px.toFloat()
-        c.drawPath(Icons.shapePath(shape, s), Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, s, s, DUSK, DUSK_AT, Shader.TileMode.CLAMP) })
+        c.drawPath(Icons.shapePath(shape, s), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            if (ground != null) color = ground else shader = LinearGradient(0f, 0f, s, s, DUSK, DUSK_AT, Shader.TileMode.CLAMP) })
         // Feine helle Kante: die dunkle Kachel verschwindet sonst auf dunklem Grund
         val edge = maxOf(1f, s / 80f)
         c.drawPath(Icons.shapePath(shape, s - edge).apply { offset(edge / 2, edge / 2) }, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = edge; color = Color.WHITE; alpha = 34 })
     }
 
-    private fun draw(c: Canvas, sym: Symbol, px: Int, tile: Boolean, dark: Boolean) {
+    private fun draw(c: Canvas, sym: Symbol, px: Int, tile: Boolean, dark: Boolean, pale: Boolean) {
         val tone = TONES[sym.tone] ?: TONES.getValue("blue")
-        val ink = ink(tone, tile, dark, sym.tone == "slate")
+        val ink = ink(tone, tile && !pale, dark && !pale, sym.tone == "slate")
         val k = px * (if (tile) 0.0268f else 0.0385f)
         c.save()
         c.translate((px - 24 * k) / 2, (px - 24 * k) / 2)
@@ -191,10 +195,10 @@ internal object GimboIcons {
     }
 
     /** Eine App ohne eigenes Zeichen: ihr Logo zweifarbig wie die gezeichneten; ein ganzes Bild (Spiele) als Verlauf im selben Ton. */
-    private fun adopt(c: Canvas, d: Drawable, px: Int, shape: String, tile: Boolean, dark: Boolean) {
+    private fun adopt(c: Canvas, d: Drawable, px: Int, shape: String, tile: Boolean, dark: Boolean, pale: Boolean) {
         val name = Icons.plain(d, 24).let { b -> family(IconStyle.hue(b)).also { b.recycle() } }
         val tone = TONES.getValue(name)
-        val ink = ink(tone, tile, dark, name == "slate")
+        val ink = ink(tone, tile && !pale, dark && !pale, name == "slate")
         val whole = { full: Bitmap -> picture(c, full, px, if (tile) shape else "rounded", tone, if (tile) 1f else 0.88f) }
         val raw = mark(d, px) ?: return whole(flat(d, px))
         val mark = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)

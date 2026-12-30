@@ -835,7 +835,7 @@ class AusbauTest {
     /** Einstellungsseiten: Icon-Pakete nach Rückkehr neu, Update-Text bei abgeschalteter Prüfung, Hinweistexte, Systemabfragen im Hintergrund. */
     @Test fun einstellungsseiten() {
         val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
-        assertTrue(src.contains("\"icons\" -> IconsPage(tick)"))
+        assertTrue(src.contains("\"icons\" -> IconsPage(tick, go)"))
         assertTrue(src.contains("Automatische Prüfung ist aus."))
         assertTrue(src.contains("Zugriff fehlt: zweimal antippen und „Zugriff auf alle Dateien“"))
         assertTrue(src.contains("Per langem Druck ausgeblendet, verlassen sie auch ihre Gruppen."))
@@ -1587,7 +1587,7 @@ class AusbauTest {
     @Test fun abschlussPruefungC67() {
         val src = { f: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText() }
         assertTrue(src("Apps.kt").contains("retarget(app.first, serial, cls, stale.toList(), false)"))
-        assertTrue(src("SettingsActivity.kt").contains("if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith(\"group:\") }))"))
+        assertTrue(src("SettingsActivity.kt").contains("if (n > 0 || placed || (!locked && s.icons.keys.any { !it.startsWith(\"group:\") }))"))
         assertEquals("A", Layout.retargetTo(listOf("A"), listOf("C")))
     }
 
@@ -2424,7 +2424,7 @@ class AusbauTest {
         val v = src("Views.kt")
         val appIcon = v.substringAfter("fun appIcon(").substringBefore("return icon")
         assertFalse(appIcon.contains("val apps = Apps.list.value"))
-        assertTrue(appIcon.contains("px, area)), px, gen, ver, area) {"))
+        assertTrue(appIcon.contains("px, area, item)), px, gen, ver, area, item) {"))
         assertTrue(src("Icons.kt").contains("else if (removed.isNotEmpty() || Apps.list.value.any { it.pkg == pkg }) versions[pkg] = version(pkg) + 1"))
     }
 

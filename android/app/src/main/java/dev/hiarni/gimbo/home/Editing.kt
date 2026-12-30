@@ -115,7 +115,7 @@ fun saveCustomImage(ctx: android.content.Context, uri: Uri): String? = runCatchi
 /** Ungenutzte Bilder erst nach 8 Tagen löschen: die automatischen Sicherungen (7 Tage) verweisen noch darauf. */
 fun cleanupCustomIcons() {
     val used = (Store.settings.value.icons.values + Store.items.value.mapNotNull { it.icon })
-        .filter { it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
+        .mapNotNull(CustomIcon::fileOf).toSet()
     // Erst nach dem anstehenden Schreiben (im Speicher-Thread): die Tagessicherung entsteht dabei und verweist vielleicht
     // noch auf das eben ersetzte Bild, sonst wäre es schon gelöscht, wenn sie es braucht
     Store.flush {
@@ -133,7 +133,7 @@ fun cleanupCustomIcons() {
 
 /** Namen eigener Symbol-Bilder („file:…“), auf die der Text einer Sicherung verweist. */
 internal fun iconFilesIn(text: String): Set<String> =
-    Regex("\"file:([A-Za-z0-9._-]{1,80})\"").findAll(text).map { it.groupValues[1] }.toSet()
+    Regex("\"file:([A-Za-z0-9._-]{1,80})[\"|]").findAll(text).map { it.groupValues[1] }.toSet()
 
 @Composable
 fun EditDialog(e: Edit, onClose: () -> Unit) {
@@ -158,7 +158,9 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
         else -> ""
     }
     var name by remember { mutableStateOf(when { group != null -> group; app != null -> Apps.label(app); else -> itemLabel(item!!) }) }
-    var icon by remember { mutableStateOf(when { group != null -> s.icons[groupKey(group)]; app != null -> s.icons[app.key]; else -> item?.icon }) }
+    var icon by remember { mutableStateOf(when { group != null -> s.icons[groupKey(group)]; app != null -> item?.icon ?: s.icons[app.key]; else -> item?.icon }) }
+    // Nur an dieser Stelle (eine App auf Startbildschirm, Dock oder im Ordner) oder überall
+    var here by remember { mutableStateOf(app != null && item?.icon != null) }
     var swipe by remember { mutableStateOf(item?.swipe) }
     var swipeDown by remember { mutableStateOf(item?.swipeDown) }
     var cover by remember { mutableStateOf(item?.cover == true) }
@@ -169,7 +171,16 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
     var appPick by remember { mutableStateOf(false) }
     // null = wird noch geprüft (dann keine der beiden Zeilen, sonst springt die Liste)
     var hasPacks by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(Unit) { hasPacks = withContext(Dispatchers.IO) { shownPacks(IconPacks.installed(ctx)).isNotEmpty() } }
+    // Icon-Pakete mit einem Bild für diese App (oder die sie angleichen)
+    var packs by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val all = withContext(Dispatchers.IO) { shownPacks(IconPacks.installed(ctx)) }
+        hasPacks = all.isNotEmpty()
+        if (app != null) packs = withContext(Dispatchers.IO) { all.filter { Icons.fits(it.first, app) } }
+    }
+    // Neue Quelle: Form, Hintergrund und Größe bleiben; ganz wie sonst braucht keinen Eintrag
+    fun pick(look: IconLook) { icon = look.takeIf { it != IconLook() }?.spec() }
+    fun pick(base: String) = pick((icon?.takeIf { !Layout.COLOR.matches(it) }?.let(IconLook::parse) ?: IconLook()).copy(base = base))
     val scope = rememberCoroutineScope()
     // Im Hintergrund: Fotos aus der Cloud können dauern
     val image = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -177,7 +188,7 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
         if (uri != null) scope.launch {
             val saved = withContext(Dispatchers.IO) { saveCustomImage(ctx, uri) }
             // Toast statt Hinweis: der Hinweis läge unter der Abdunklung des offenen Dialogs
-            if (saved != null) icon = saved else android.widget.Toast.makeText(ctx, t("Bild lässt sich nicht verwenden", "Can't use this image"), android.widget.Toast.LENGTH_SHORT).show()
+            if (saved != null) pick(saved) else android.widget.Toast.makeText(ctx, t("Bild lässt sich nicht verwenden", "Can't use this image"), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
     val px = (64 * density.density).roundToInt()
@@ -205,11 +216,13 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                 Store.update { st ->
                     st.copy(
                         names = if (label.isEmpty() || label == app.label) st.names - app.key else st.names + (app.key to label.take(40)),
-                        icons = if (icon == null) st.icons - app.key else st.icons + (app.key to icon!!),
+                        icons = if (here) st.icons else if (icon == null || icon == IconLook.AUTO) st.icons - app.key else st.icons + (app.key to icon!!),
                     )
                 }
-                if (item != null && (swipe != item.swipe || swipeDown != item.swipeDown))
-                    Store.edit { l -> l.map { if (Layout.same(it, item)) it.copy(swipe = swipe, swipeDown = swipeDown) else it } }
+                // Nur hier „wie eingestellt“: ausdrücklich, sonst gälte wieder das eigene Symbol der App
+                val own = if (here) icon ?: IconLook.AUTO else null
+                if (item != null && (swipe != item.swipe || swipeDown != item.swipeDown || own != item.icon))
+                    Store.edit { l -> l.map { if (Layout.same(it, item)) it.copy(swipe = swipe, swipeDown = swipeDown, icon = own) else it } }
             }
             item != null -> Store.edit { l ->
                 l.map {
@@ -232,8 +245,11 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
             onDismissRequest = onClose,
             title = { Text(t("Bearbeiten", "Edit")) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                // Vorschau und Name bleiben oben stehen, während man unten Form und Größe ändert; quer am Handy fehlt dafür der Platz
+                val scroll = Modifier.verticalScroll(rememberScrollState())
+                val low = isLow()
+                Column(if (low) scroll else Modifier) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
                         // Vorschau im Stil des Bereichs (Dock, Ordner), wie das Symbol dort aussieht
                         val area = item?.let { areaStyle(it, Store.items.value, s) }.orEmpty()
                         androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides area) {
@@ -241,18 +257,20 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         when {
                             group != null -> groupFolder(group, groupApps, icon).let { (f, kids) -> FolderIcon(f, kids, spec, 0) }
                             folder -> FolderIcon(item!!.copy(icon = icon), Store.items.value, spec, 0)
+                            app != null && icon != null -> IconImage(appIcon(app.pkg, app.cls, app.serial, px, icon), spec)
+                            item?.kind == Kind.SHORTCUT -> IconImage(shortcutFace(item.copy(icon = icon), px), spec)
                             icon != null -> IconImage(customIcon(icon, px), spec)
                             // Eben „Standard-Symbol“ gewählt, gespeichert ist aber ein eigenes: das Symbol ohne das eigene zeigen
                             app != null && s.icons[app.key] != null -> IconImage(androidx.compose.runtime.produceState<Icon?>(null, app.key) {
                                 value = Icons.previewWith(IconStyle.onLight(IconStyle.resolve(area, s.iconPack), light), app.pkg, app.cls, app.serial, px) }.value, spec)
                             app != null -> IconImage(Icons.cached(Icons.appKey(app.pkg, app.cls, app.serial, px, iconArea())) ?: appIcon(app.pkg, app.cls, app.serial, px), spec)
                             item?.kind == Kind.ACTION -> ActionIcon(item.copy(icon = null), spec)
-                            item != null -> IconImage(shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px), spec)
                         }
                         }
                         OutlinedTextField(name, { name = it.take(if (group != null) 30 else 40) }, singleLine = true, enabled = renamable, label = { Text(t("Name", "Name")) },
                             modifier = Modifier.padding(start = 14.dp))
                     }
+                    Column(if (low) Modifier else scroll) {
                     if (folder) {
                         Text(t("Farbe", "Colour"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -264,9 +282,26 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                             for (col in FOLDER_COLORS.drop(4)) Swatch(col, icon == col) { icon = col }
                         }
                     }
+                    val colored = folder && icon?.let(Layout.COLOR::matches) == true
+                    val look = icon?.takeIf { !colored }?.let(IconLook::parse) ?: IconLook()
+                    if (app != null || item?.kind == Kind.SHORTCUT) {
+                        Text(if (app != null) t("Symbol dieser App", "Icon of this app") else t("Symbol", "Icon"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                        val area = item?.let { areaStyle(it, Store.items.value, s) }.orEmpty()
+                        // Ein fremdes Bild oder ein entferntes Icon-Paket ist gewählt: als eigene Kachel dabei, damit immer genau eine markiert ist
+                        val looks = lookChoices(packs)
+                        LookTiles(if (look.base in looks) looks else looks + look.base, look.base, packs, { pick(it) }) { b ->
+                            val size = 44.dp
+                            val p = (44 * density.density).roundToInt()
+                            androidx.compose.runtime.CompositionLocalProvider(LocalIconStyle provides area) {
+                                if (!b.startsWith(IconLook.LOOK)) IconImage(customIcon(b, p), IconSpec(size, p))
+                                else if (app != null) PreviewIcon(IconLook(b).style(IconStyle.resolve(area, s.iconPack)), app, size)
+                                else IconImage(shortcutIcon(item!!.pkg, item.shortcut.orEmpty(), item.user, p, b), IconSpec(size, p))
+                            }
+                        }
+                    }
                     run {
-                        Text(if (folder) t("Oder eigenes Symbol", "Or an own icon") else t("Symbol", "Icon"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-                        Line(Ic.Star, t("Gimbo-Symbol wählen", "Pick a Gimbo icon")) { glyphPick = true }
+                        Text(if (folder) t("Oder eigenes Symbol", "Or an own icon") else if (item?.kind == Kind.ACTION) t("Symbol", "Icon") else t("Weitere Quellen", "More sources"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                        Line(Ic.Star, t("Gimbo-Zeichen in eigener Farbe", "Gimbo sign in your colour")) { glyphPick = true }
                         if (hasPacks == true) Line(Ic.Palette, t("Aus Icon-Paket wählen", "Pick from icon pack")) { packPick = true }
                         Line(Ic.Apps, t("Symbol einer anderen App", "Another app's icon")) { appPick = true }
                         Line(Ic.Wallpaper, t("Eigenes Bild", "Own image")) {
@@ -277,7 +312,16 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                             }
                         }
                         if (hasPacks == false) Line(Ic.Download, t("Icon-Paket holen (Play Store)", "Get an icon pack (Play Store)")) { openPackStore(ctx) }
-                        if (icon != null && !(folder && Layout.COLOR.matches(icon!!))) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
+                        if (icon != null && !colored) Line(Ic.Refresh, t("Standard-Symbol", "Default icon")) { icon = null }
+                    }
+                    // Ordner und Aktionen zeichnen ihr eigenes Zeichen selbst: anpassen lässt sich nur ein gewähltes Bild
+                    if (app != null || item?.kind == Kind.SHORTCUT || (icon != null && !colored)) LookExtras(look) { pick(it) }
+                    if (app != null && item != null) {
+                        Text(t("Gilt für", "Applies to"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Pill(t("Überall", "Everywhere"), !here) { here = false }
+                            Pill(t("Nur hier", "Only here"), here) { here = true }
+                        }
                     }
                     if (item != null && !item.inFolder && item.kind != Kind.WIDGET) {
                         Text(t("Gesten auf diesem Symbol", "Gestures on this icon"), color = c.onSurfaceVariant, fontSize = 13.sp,
@@ -300,19 +344,21 @@ fun EditDialog(e: Edit, onClose: () -> Unit) {
                         }
                     }
                     if (app != null) Text(
-                        t("Name und Symbol gelten für die App überall: Startbildschirm, Dock, Ordner und App-Übersicht.",
+                        if (here) t("Der Name gilt für die App überall, das Symbol nur an dieser Stelle.", "The name applies to the app everywhere, the icon only in this place.")
+                        else t("Name und Symbol gelten für die App überall: Startbildschirm, Dock, Ordner und App-Übersicht.",
                             "Name and icon apply to the app everywhere: home screen, dock, folders and drawer."),
                         color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp),
                     )
+                    }
                 }
             },
             confirmButton = { DialogButton(t("Speichern", "Save"), onClick = ::save) },
             dismissButton = { DialogButton(t("Abbrechen", "Cancel"), primary = false, onClick = onClose) },
             scroll = false,
         )
-        if (packPick) IconPackPicker(onDismiss = { packPick = false }) { icon = it; packPick = false }
-        if (glyphPick) GlyphPicker(onDismiss = { glyphPick = false }) { icon = it; glyphPick = false }
-        if (appPick) AppIconPicker(onDismiss = { appPick = false }) { icon = it; appPick = false }
+        if (packPick) IconPackPicker(app, onDismiss = { packPick = false }) { pick(it); packPick = false }
+        if (glyphPick) GlyphPicker(onDismiss = { glyphPick = false }) { pick(it); glyphPick = false }
+        if (appPick) AppIconPicker(onDismiss = { appPick = false }) { pick(it); appPick = false }
         val first = if (folder) listOf(Action.FIRST) else emptyList()
         if (swipePick) ActionPicker(withApps = true, none = t("Wie Startbildschirm", "Same as home screen"), extra = first, onDismiss = { swipePick = false }) {
             swipe = it.takeIf { v -> v != Action.NONE }; swipePick = false
@@ -369,14 +415,7 @@ fun GlyphPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((k, name) in GLYPH_STYLE_NAMES) {
-                        val on = k == style
-                        Box(
-                            Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (on) c.primary else c.outlineVariant, RoundedCornerShape(50))
-                                .background(if (on) c.primary.copy(alpha = 0.12f) else Color.Transparent).selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { style = k }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        ) { Text(name, color = if (on) c.primary else c.onSurface, fontSize = 13.sp) }
-                    }
+                    for ((k, name) in GLYPH_STYLE_NAMES) Pill(name, k == style) { style = k }
                 }
                 for (row in Glyphs.COLORS.chunked(5)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
                     for (hex in row) {
@@ -466,7 +505,7 @@ fun AppIconPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
 }
 
 @Composable
-fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+fun IconPackPicker(app: AppInfo? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val ctx = LocalContext.current
     // Paketsuche fragt das System mehrfach: im Hintergrund, nicht beim Aufbau des Fensters
     val found by androidx.compose.runtime.produceState<List<Pair<String, String>>?>(null) { value = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
@@ -475,9 +514,14 @@ fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     LaunchedEffect(found) { if (pack == null) packs.singleOrNull()?.let { pack = it.first } }
     var query by remember { mutableStateOf("") }
     var names by remember(pack) { mutableStateOf<List<String>?>(null) }
+    // Was zur App passen könnte, zuerst
+    var fitting by remember(pack) { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(pack) {
         val p = pack ?: return@LaunchedEffect
-        names = withContext(Dispatchers.IO) { IconPacks.load(ctx, p)?.names ?: emptyList() }
+        val loaded = withContext(Dispatchers.IO) { IconPacks.load(ctx, p) }
+        val all = loaded?.names ?: emptyList()
+        if (app != null) fitting = withContext(Dispatchers.Default) { IconPacks.fitting(all, loaded?.nameOf("${app.pkg}/${app.cls}", Apps.alone(app.pkg)), app.pkg, app.label) }
+        names = all
     }
     val c = MaterialTheme.colorScheme
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { packCells.evictAll() } }
@@ -498,6 +542,11 @@ fun IconPackPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                     val q = query.trim().lowercase().replace(' ', '_')
                     val shown = remember(list, q) { if (q.isEmpty()) list else list.filter { q in it } }
                     LazyVerticalGrid(GridCells.Adaptive(56.dp), Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
+                        if (q.isEmpty() && fitting.isNotEmpty()) {
+                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Text(t("Passend", "Suggested"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(4.dp)) }
+                            items(fitting, key = { "+$it" }) { n -> PackCell(pack!!, n) { onPick(CustomIcon.pack(pack!!, n)) } }
+                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Text(t("Alle", "All"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(4.dp)) }
+                        }
                         items(shown.take(3000), key = { it }) { n -> PackCell(pack!!, n) { onPick(CustomIcon.pack(pack!!, n)) } }
                     }
                 }

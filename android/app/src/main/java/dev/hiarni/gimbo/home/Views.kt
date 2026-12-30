@@ -64,11 +64,11 @@ val LocalOnLight = androidx.compose.runtime.staticCompositionLocalOf { false }
 /** Hell genug, dass „Schwebend“ kräftige Farben braucht. */
 fun lightGround(c: Color) = c.alpha >= 0.5f && c.luminance() > 0.5f
 
-/** Symbolstil dieses Bereichs für die Symbol-Lader; null = wie überall. */
+/** Symbolstil dieses Bereichs für die Symbol-Lader; null = wie überall. [own]: eigenes Symbol, dessen Aussehen hier ebenso auf hellem Grund liegen kann. */
 @Composable
-fun iconArea(): String? {
+fun iconArea(own: String? = null): String? {
     val area = LocalIconStyle.current
-    val style = IconStyle.resolve(area, Store.settings.value.iconPack)
+    val style = IconStyle.resolve(area, Store.settings.value.iconPack).let { if (own == null) it else IconLook.parse(own).style(it) }
     return IconStyle.onLight(style, LocalOnLight.current).takeIf { it != style } ?: area.ifEmpty { null }
 }
 
@@ -86,31 +86,39 @@ fun itemLabel(item: Item): String = when (item.kind) {
     Kind.WIDGET -> ""
 }
 
+/** [item]: eigenes Symbol nur an dieser Stelle ([Item.icon]), geht dem der App vor. */
 @Composable
-fun appIcon(pkg: String, cls: String, serial: Long, px: Int): Icon? {
+fun appIcon(pkg: String, cls: String, serial: Long, px: Int, item: String? = null): Icon? {
     val gen = Icons.generation.intValue
     // Nur der Stand dieses Pakets, nicht die ganze App-Liste: ein Update einer App startet nicht jeden Symbol-Lader neu
     val ver = Icons.version(pkg)
-    val area = iconArea()
+    val area = iconArea(item ?: Store.settings.value.icons["$pkg/$cls#$serial"])
     // Das alte Bild bleibt nur bei derselben App stehen (Stil, Update): rückt an diesen Platz eine andere, gehört es ihr nicht
-    val icon by androidx.compose.runtime.key(pkg, cls, serial) { produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area)), px, gen, ver, area) {
-        value = Icons.app(pkg, cls, serial, px, area) ?: value
+    val icon by androidx.compose.runtime.key(pkg, cls, serial) { produceState(Icons.cached(Icons.appKey(pkg, cls, serial, px, area, item)), px, gen, ver, area, item) {
+        value = Icons.app(pkg, cls, serial, px, area, item) ?: value
         // Noch kein Symbol (App noch nicht gefunden, Arbeitsprofil gesperrt): mit jeder neuen App-Liste noch einmal versuchen
-        if (value == null) androidx.compose.runtime.snapshotFlow { Apps.list.value }.drop(1).first { Icons.app(pkg, cls, serial, px, area)?.also { value = it } != null }
+        if (value == null) androidx.compose.runtime.snapshotFlow { Apps.list.value }.drop(1).first { Icons.app(pkg, cls, serial, px, area, item)?.also { value = it } != null }
     } }
     return icon
 }
 
 @Composable
-fun shortcutIcon(pkg: String, id: String, serial: Long, px: Int): Icon? {
+fun shortcutIcon(pkg: String, id: String, serial: Long, px: Int, look: String? = null): Icon? {
     val gen = Icons.generation.intValue
     val ver = Apps.shortcutsVersion.intValue
     val own = Icons.version(pkg)
-    val area = iconArea()
-    val icon by androidx.compose.runtime.key(pkg, id, serial) { produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area)), px, gen, ver, own, area) {
-        value = Icons.shortcut(pkg, id, serial, px, area) ?: value
+    val area = iconArea(look)
+    val icon by androidx.compose.runtime.key(pkg, id, serial) { produceState(Icons.cached(Icons.shortcutKey(pkg, id, serial, px, area, look)), px, gen, ver, own, area, look) {
+        value = Icons.shortcut(pkg, id, serial, px, area, look) ?: value
     } }
     return icon
+}
+
+/** Symbol einer Verknüpfung: fremdes Bild, eigenes Aussehen oder das der App. */
+@Composable
+fun shortcutFace(item: Item, px: Int): Icon? {
+    val look = item.icon?.takeIf { it.startsWith(IconLook.LOOK) }
+    return customIcon(item.icon.takeIf { look == null }, px) ?: shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, px, look)
 }
 
 @Composable
@@ -121,7 +129,7 @@ fun customIcon(spec: String?, px: Int): Icon? = customIconOrGone(spec, px).first
 fun customIconOrGone(spec: String?, px: Int): Pair<Icon?, Boolean> {
     // Immer gleich viele Compose-Aufrufe (kein frühes return davor); aus dem Speicher sofort, sonst im Hintergrund laden
     val gen = Icons.generation.intValue
-    val area = iconArea()
+    val area = iconArea(spec)
     var icon by remember(spec, px, area) { mutableStateOf(spec?.let { Icons.cached(Icons.customKey(it, px, area)) }) }
     var gone by remember(spec, px) { mutableStateOf(false) }
     LaunchedEffect(spec, px, area, gen) { if (spec != null) { val i = Icons.custom(spec, px, area); if (i != null) icon = i; gone = i == null } }
@@ -181,11 +189,16 @@ private val shapes = java.util.concurrent.ConcurrentHashMap<String, androidx.com
 @Composable
 fun IconImage(icon: Icon?, spec: IconSpec, badge: Int = 0) {
     Box(Modifier.size(spec.dp)) {
-        if (icon != null) Image(icon.bitmap, null, Modifier.fillMaxSize())
+        if (icon != null) IconPic(icon, Modifier.fillMaxSize())
         else Box(Modifier.fillMaxSize().padding(spec.dp * 0.08f).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
         if (badge > 0) Badge(badge, icon?.color?.let { Color(it) }, spec.dp)
     }
 }
+
+/** Bild eines Symbols in seiner eigenen Größe; über 100 % ragt es über den Platz hinaus, statt ihn zu verschieben. */
+@Composable
+fun IconPic(icon: Icon, modifier: Modifier) =
+    Image(icon.bitmap, null, if (icon.scale == 1f) modifier else modifier.graphicsLayer { scaleX = icon.scale; scaleY = icon.scale })
 
 /** Punkt in der Akzentfarbe, solange ein Update von Gimbo Home bereitsteht. */
 @Composable
@@ -313,16 +326,16 @@ fun ItemFace(item: Item, items: List<Item>, spec: IconSpec, label: Boolean, modi
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         when (item.kind) {
             Kind.APP -> Box(Modifier.size(spec.dp)) {
-                IconImage(appIcon(item.pkg, item.cls, item.user, spec.px), spec, badge)
+                IconImage(appIcon(item.pkg, item.cls, item.user, spec.px, item.icon), spec, badge)
                 if (badge == 0 && item.pkg == BuildConfig.APPLICATION_ID) UpdateDot(spec.dp)
             }
             Kind.SHORTCUT -> {
-                val ic = customIcon(item.icon, spec.px) ?: shortcutIcon(item.pkg, item.shortcut.orEmpty(), item.user, spec.px)
+                val ic = shortcutFace(item, spec.px)
                 Box(Modifier.size(spec.dp)) {
                     IconImage(ic, spec, badge)
                     // Kleines App-Symbol unten rechts (wie Pixel) kennzeichnet eine Verknüpfung
                     val owner = Apps.entryOf(item.pkg, item.user)
-                    if (owner != null && item.icon == null) appIcon(owner.pkg, owner.cls, owner.serial, spec.px)?.let {
+                    if (owner != null && (item.icon == null || item.icon.startsWith(IconLook.LOOK))) appIcon(owner.pkg, owner.cls, owner.serial, spec.px)?.let {
                         Image(it.bitmap, null, Modifier.size(spec.dp * 0.38f).align(Alignment.BottomEnd))
                     }
                 }
@@ -382,8 +395,8 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
     val bg = folderPlate(folder, s)
     @Composable
     fun kidIcon(k: Item, px: Int): Icon? = when (k.kind) {
-        Kind.SHORTCUT -> customIcon(k.icon, px) ?: shortcutIcon(k.pkg, k.shortcut.orEmpty(), k.user, px)
-        else -> appIcon(k.pkg, k.cls, k.user, px)
+        Kind.SHORTCUT -> shortcutFace(k, px)
+        else -> appIcon(k.pkg, k.cls, k.user, px, k.icon)
     }
     val plate = Modifier.fillMaxSize().clip(shape).background(bg)
         .then(if (s.folderBorder) Modifier.border(1.dp, Color.White.copy(alpha = 0.65f), shape) else Modifier)
@@ -397,12 +410,12 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
             // Gibt es das eigene Bild nicht mehr, sieht der Ordner aus wie ohne (sonst bliebe nur das kleine Zeichen)
             val (image, gone) = customIconOrGone(own, spec.px)
             if (own != null && !gone) {
-                image?.let { Image(it.bitmap, null, Modifier.fillMaxSize()) }
+                image?.let { IconPic(it, Modifier.fillMaxSize()) }
                 Box(Modifier.align(Alignment.BottomEnd).size(d * 0.36f).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                     Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.22f))
                 }
             } else if (cover != null) {
-                kidIcon(cover, spec.px)?.let { Image(it.bitmap, null, Modifier.fillMaxSize()) }
+                kidIcon(cover, spec.px)?.let { IconPic(it, Modifier.fillMaxSize()) }
                 Box(Modifier.align(Alignment.BottomEnd).size(d * 0.36f).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                     Icon(Ic.Folder, null, tint = Color.White, modifier = Modifier.size(d * 0.22f))
                 }
@@ -413,7 +426,7 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
                     val mid = (minOf(kids.size, 3) - 1) / 2f
                     for ((i, k) in kids.take(3).withIndex().reversed()) {
                         val ic = kidIcon(k, spec.px)
-                        if (ic != null) Image(ic.bitmap, null, Modifier.size(d * 0.72f).align(Alignment.Center)
+                        if (ic != null) IconPic(ic, Modifier.size(d * 0.72f).align(Alignment.Center)
                             .offset(x = d * (0.13f * (i - mid)), y = d * (0.07f * (mid - i))).graphicsAlpha(1f - 0.25f * i))
                     }
                 }
@@ -427,23 +440,23 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
                     for ((i, k) in shown.withIndex().reversed()) {
                         val ic = kidIcon(k, spec.px) ?: continue
                         val o = i - mid
-                        Image(ic.bitmap, null, Modifier.size(d * 0.44f).align(Alignment.Center)
+                        IconPic(ic, Modifier.size(d * 0.44f).align(Alignment.Center)
                             .offset(x = d * 0.2f * o, y = d * (0.04f + 0.07f * abs(o)))
                             .graphicsLayer { rotationZ = 16f * o })
                     }
                 }
                 // Groß und klein: die erste App groß, drei weitere klein daneben
                 "big" -> Box(plate.padding(d * 0.12f)) {
-                    kids.firstOrNull()?.let { k -> kidIcon(k, spec.px)?.let { Image(it.bitmap, null, Modifier.size(d * 0.48f).align(Alignment.TopStart)) } }
+                    kids.firstOrNull()?.let { k -> kidIcon(k, spec.px)?.let { IconPic(it, Modifier.size(d * 0.48f).align(Alignment.TopStart)) } }
                     val spots = listOf(Alignment.TopEnd, Alignment.BottomEnd, Alignment.BottomStart)
                     for ((i, k) in kids.drop(1).take(3).withIndex()) kidIcon(k, spec.px)?.let {
-                        Image(it.bitmap, null, Modifier.size(d * 0.25f).align(spots[i]))
+                        IconPic(it, Modifier.size(d * 0.25f).align(spots[i]))
                     }
                 }
                 // Paar: zwei Symbole schräg übereinander, das erste vorne
                 "pair" -> Box(plate.padding(d * 0.13f)) {
-                    kids.getOrNull(1)?.let { k -> kidIcon(k, spec.px)?.let { Image(it.bitmap, null, Modifier.size(d * 0.48f).align(Alignment.BottomEnd)) } }
-                    kids.firstOrNull()?.let { k -> kidIcon(k, spec.px)?.let { Image(it.bitmap, null, Modifier.size(d * 0.48f).align(Alignment.TopStart)) } }
+                    kids.getOrNull(1)?.let { k -> kidIcon(k, spec.px)?.let { IconPic(it, Modifier.size(d * 0.48f).align(Alignment.BottomEnd)) } }
+                    kids.firstOrNull()?.let { k -> kidIcon(k, spec.px)?.let { IconPic(it, Modifier.size(d * 0.48f).align(Alignment.TopStart)) } }
                 }
                 else -> {
                     val n = if (s.folderStyle == "grid9") 3 else 2
@@ -453,7 +466,7 @@ private fun FolderIconBody(folder: Item, items: List<Item>, spec: IconSpec, badg
                             for (row in rows) Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize().weight(1f)) {
                                 for (k in row) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
                                     val ic = kidIcon(k, spec.px)
-                                    if (ic != null) Image(ic.bitmap, null, Modifier.size(d * (if (n == 3) 0.22f else 0.32f)))
+                                    if (ic != null) IconPic(ic, Modifier.size(d * (if (n == 3) 0.22f else 0.32f)))
                                 }
                                 repeat(n - row.size) { Box(Modifier.weight(1f)) }
                             }

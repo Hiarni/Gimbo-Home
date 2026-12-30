@@ -30,8 +30,8 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** Bild in Zielgröße, Hauptfarbe für die Marke, Name nur bei Verknüpfungen. */
-class Icon(val bitmap: ImageBitmap, val color: Int, val label: String? = null)
+/** Bild in Zielgröße, Hauptfarbe für die Marke, Name nur bei Verknüpfungen. [scale]: eigene Größe dieses Symbols, gezeichnet über den Platz hinaus. */
+class Icon(val bitmap: ImageBitmap, val color: Int, val label: String? = null, val scale: Float = 1f)
 
 /** Einmal in Zielgröße rendern und behalten; laden nur im Hintergrund, höchstens 4 gleichzeitig (flüssiges Scrollen). */
 object Icons {
@@ -46,12 +46,20 @@ object Icons {
     private val packs = object : LinkedHashMap<String, Lazy<IconPacks.Pack?>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Lazy<IconPacks.Pack?>>): Boolean {
             if (size <= 6) return false
-            val s = Store.settings.value
-            val used = setOf(s.iconPack, s.dockIcons, s.folderIcons)
+            val used = used()
             if (eldest.key !in used) return true
             // Das älteste ist in Gebrauch: stattdessen das älteste unbenutzte verdrängen (sonst wüchse der Speicher ohne Ende)
             keys.firstOrNull { it !in used }?.let { remove(it) }
             return false
+        }
+    }
+
+    /** Alle Stile und Icon-Pakete, die gerade irgendwo gelten: überall, in Dock und Ordnern oder für einzelne Symbole. */
+    private fun used(): Set<String> = Store.settings.value.let { s ->
+        buildSet {
+            add(s.iconPack); add(s.dockIcons); add(s.folderIcons)
+            for (v in s.icons.values) if (v.startsWith(IconLook.LOOK)) add(IconLook.parse(v).style(""))
+            for (i in Store.items.value) i.icon?.let { v -> if (v.startsWith(IconLook.LOOK)) add(IconLook.parse(v).style("")) }
         }
     }
 
@@ -70,7 +78,7 @@ object Icons {
     fun setDark(d: Boolean) {
         if (d == dark) return
         dark = d
-        Store.settings.value.let { s -> if (IconStyle.themed(s.iconPack) || IconStyle.themed(s.dockIcons) || IconStyle.themed(s.folderIcons)) refresh() }
+        if (used().any(IconStyle::themed)) refresh()
     }
 
     @Volatile private var day = -1
@@ -79,7 +87,7 @@ object Icons {
     fun checkDay() {
         val d = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
         val s = Store.settings.value
-        if (day != -1 && d != day && listOf(s.iconPack, s.dockIcons, s.folderIcons).any { loadedPack(it)?.hasCalendars == true }) refresh()
+        if (day != -1 && d != day && used().any { loadedPack(it)?.hasCalendars == true }) refresh()
         day = d
         // „Wie System“: hat der Nutzer die Symbolform im System geändert, alle App-Symbole neu zeichnen. Nur dann die Maske ausmessen
         // (bei jeder Rückkehr auf dem Hauptthread); bei anderer Form vergessen, ein Wechsel der Form zeichnet ohnehin neu
@@ -112,10 +120,12 @@ object Icons {
     /** Bei jeder Änderung an der Darstellung erhöhen, sonst zeigt die Platte nach dem Update alte Bilder. */
     private const val RENDER = 10 // 10: fehlerhafte Zeichen neu, Logo auf Scheibe bleibt sichtbar
 
-    private fun diskName(key: String, app: String, stamp: Long, id: String, dk: Boolean): String {
+    private fun diskName(key: String, app: String, stamp: Long, area: String, dk: Boolean, item: String? = null): String {
         val s = Store.settings.value
+        val own = item ?: s.icons[app]
+        // Eigenes Aussehen dieser App: dessen Farben und dessen Paket zählen
+        val id = own?.let { IconLook.parse(it).style(area) } ?: area
         val tone = if (IconStyle.themed(id)) "|$dk|${IconStyle.tone(s)}" else ""
-        val own = s.icons[app]
         // Stand der Pakete im Namen: die Dateien überdauern einen Wechsel, ein Update des Pakets soll sie trotzdem ablösen
         val ver = "${packStamp(id)}|${own?.takeIf { it.startsWith("pack:") }?.split(':')?.getOrNull(1)?.let(::packStamp)}"
         // „Wie System“: die Form gehört zum Namen, sonst kämen nach einem Wechsel im System alte Bilder von der Platte
@@ -130,14 +140,14 @@ object Icons {
     private fun packStamp(id: String): Long = if (id.isEmpty() || IconStyle.builtIn(id)) 0L
         else packStamps.getOrPut(id) { runCatching { app.packageManager.getPackageInfo(id, 0).lastUpdateTime }.getOrDefault(0L) }
 
-    private fun fromDisk(name: String): Icon? = runCatching {
+    private fun fromDisk(name: String, scale: Float): Icon? = runCatching {
         val f = java.io.File(disk, name)
         if (!f.exists()) return null
         val b = android.graphics.BitmapFactory.decodeFile(f.path) ?: return null
         // Aufräumen geht nach Dateizeit: gebrauchte Symbole auffrischen (höchstens einmal am Tag), damit selten genutzte zuerst gehen
         val now = System.currentTimeMillis()
         if (now - f.lastModified() > 86_400_000L) f.setLastModified(now)
-        Icon(b.asImageBitmap(), dominant(b))
+        Icon(b.asImageBitmap(), dominant(b), scale = scale)
     }.getOrNull()
 
     private fun toDisk(name: String, icon: Icon) = runCatching {
@@ -171,29 +181,50 @@ object Icons {
     /** Nur das Symbol einer anderen App hängt vom Stil des Bereichs ab (Dock, Ordner, heller Grund). */
     fun customKey(spec: String, px: Int, area: String?): String = if (area != null && spec.startsWith("app:")) "cu|$spec|$area|$px" else "cu|$spec|$px"
 
+    /** Fremdes Bild ([spec]); null auch für das eigene Aussehen einer App ([IconLook.own]), das zeichnet [renderApp]. */
     private fun renderCustom(spec: String, px: Int, id: String = Store.settings.value.iconPack, dk: Boolean = dark): Icon? {
         if (!CustomIcon.valid(spec)) return null
+        val look = IconLook.parse(spec)
+        val base = look.base
+        val n = look.pixels(px)
         val d: Drawable = when {
-            spec.startsWith("glyph:") -> {
-                val b = Glyphs.render(spec, px, Store.settings.value.shape) ?: return null
-                return Icon(b.asImageBitmap(), dominant(b))
+            look.own -> return null
+            base.startsWith("glyph:") -> {
+                val b = Glyphs.render(base, n, look.shape ?: Store.settings.value.shape, look.ground) ?: return null
+                return Icon(b.asImageBitmap(), dominant(b), scale = look.scale)
             }
             // Ohne eigenes Symbol jener App rendern, sonst könnten zwei Apps einander im Kreis verweisen
-            spec.startsWith("app:") -> {
-                val (pkg, cls) = spec.removePrefix("app:").split('/')
-                return renderApp(pkg, cls, Apps.serial(Apps.myUser), px, custom = false, id = id, dk = dk)
+            base.startsWith("app:") -> {
+                val (pkg, cls) = base.removePrefix("app:").split('/')
+                return renderApp(pkg, cls, Apps.serial(Apps.myUser), px, custom = false, area = id, dk = dk, look = look)
             }
-            spec.startsWith("pack:") -> {
-                val (pkg, name) = spec.removePrefix("pack:").split(':')
+            base.startsWith("pack:") -> {
+                val (pkg, name) = base.removePrefix("pack:").split(':')
                 IconPacks.drawableByName(app, pkg, name) ?: return null
             }
             else -> {
-                val f = java.io.File(customDir, spec.removePrefix("file:"))
+                val f = java.io.File(customDir, base.removePrefix("file:"))
                 BitmapDrawable(app.resources, android.graphics.BitmapFactory.decodeFile(f.path) ?: return null)
             }
         }
-        val bmp = if (d is AdaptiveIconDrawable) shaped(d, px, Store.settings.value.shape) else plain(d, px)
-        return Icon(bmp.asImageBitmap(), dominant(bmp))
+        val bmp = fixed(d, n, look)
+        return Icon(bmp.asImageBitmap(), dominant(bmp), scale = look.scale)
+    }
+
+    /** Fertiges Bild (Icon-Paket, Foto): bleibt, wie es ist, außer für dieses Symbol sind Form oder Hintergrund gewählt; adaptive bekommen immer eine Form. */
+    private fun fixed(d: Drawable, px: Int, look: IconLook?): Bitmap {
+        val ground = look?.ground
+        if (d is AdaptiveIconDrawable || (ground != null && ground != 0)) return shaped(d, px, look?.shape ?: Store.settings.value.shape, ground)
+        val b = plain(d, px)
+        return look?.shape?.let { cut(b, it) } ?: b
+    }
+
+    private fun cut(b: Bitmap, shape: String): Bitmap {
+        val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+        // Über den Bildausschnitt statt clipPath: so bleibt der Rand glatt
+        Canvas(out).drawPath(shapePath(shape, b.width.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) })
+        return out
     }
 
     /** Nur für die README-Bilder in den Tests: Beispielsymbole ohne Paketverwaltung. */
@@ -228,8 +259,7 @@ object Icons {
         // Das gewählte Icon-Paket selbst wurde aktualisiert oder entfernt: alle Symbole neu (Speicher und Platte)
         synchronized(packs) { packs.remove(pkg) }
         packStamps.remove(pkg)
-        val s = Store.settings.value
-        if (pkg.isNotEmpty() && (pkg == s.iconPack || pkg == s.dockIcons || pkg == s.folderIcons)) { clear(); return }
+        if (pkg.isNotEmpty() && pkg in used()) { clear(); return }
         // Auch alles, was das Symbol dieser App nur übernommen hat („app:…“)
         // und Apps mit einem einzelnen Symbol aus diesem Icon-Paket („pack:<Paket>:…“)
         val borrowed = { v: String? -> v != null && (v.startsWith("app:$pkg/") || v.startsWith("pack:$pkg:")) }
@@ -252,12 +282,13 @@ object Icons {
     /** Nur die Verknüpfungssymbole einer App vergessen (das App-Symbol bleibt, nichts wird neu gezeichnet). */
     fun forgetShortcuts(pkg: String) = cache.snapshot().keys.filter { it.startsWith("sc|$pkg|") }.forEach { cache.remove(it) }
 
-    /** [id] nur für einen eigenen Stil im Dock oder in Ordnern; die Größe bleibt am Ende (README-Bilder lesen sie dort). */
-    fun appKey(pkg: String, cls: String, serial: Long, px: Int, id: String? = null) = if (id == null) "app|$pkg/$cls#$serial|$px" else "app|$pkg/$cls#$serial|$id|$px"
-    fun shortcutKey(pkg: String, id: String, serial: Long, px: Int, area: String? = null) = if (area == null) "sc|$pkg|$id#$serial|$px" else "sc|$pkg|$id#$serial|$area|$px"
+    /** [id] nur für einen eigenen Stil im Dock oder in Ordnern, [own] nur für ein eigenes Symbol an dieser Stelle; die Größe bleibt am Ende (README-Bilder lesen sie dort). */
+    fun appKey(pkg: String, cls: String, serial: Long, px: Int, id: String? = null, own: String? = null) = if (own != null) "app|$pkg/$cls#$serial|${id.orEmpty()}|$own|$px" else if (id == null) "app|$pkg/$cls#$serial|$px" else "app|$pkg/$cls#$serial|$id|$px"
+    fun shortcutKey(pkg: String, id: String, serial: Long, px: Int, area: String? = null, own: String? = null) = if (own != null) "sc|$pkg|$id#$serial|${area.orEmpty()}|$own|$px" else if (area == null) "sc|$pkg|$id#$serial|$px" else "sc|$pkg|$id#$serial|$area|$px"
 
-    suspend fun app(pkg: String, cls: String, serial: Long, px: Int, area: String? = null): Icon? {
-        val key = appKey(pkg, cls, serial, px, area)
+    /** [item]: eigenes Symbol nur an dieser Stelle, geht dem der App vor. */
+    suspend fun app(pkg: String, cls: String, serial: Long, px: Int, area: String? = null, item: String? = null): Icon? {
+        val key = appKey(pkg, cls, serial, px, area, item)
         val ep = epoch.get()
         val id = IconStyle.resolve(area, Store.settings.value.iconPack)
         cache.get(key)?.let { return it }
@@ -266,23 +297,27 @@ object Icons {
             val dk = dark
             cache.get(key) ?: run {
                 val stamp = Apps.stamp("$pkg/$cls#$serial")
-                val name = diskName(key, "$pkg/$cls#$serial", stamp, id, dk)
+                val name = diskName(key, "$pkg/$cls#$serial", stamp, id, dk, item)
+                val own = item ?: Store.settings.value.icons["$pkg/$cls#$serial"]
+                val look = own?.let(IconLook::parse)
                 // Symbol einer anderen App: nicht auf die Platte, es hängt an jener App (Installation, Update)
-                val borrowed = Store.settings.value.icons["$pkg/$cls#$serial"]?.startsWith("app:") == true
+                val borrowed = own?.startsWith("app:") == true
                 // Kalendersymbole wechseln täglich und kommen nie auf die Platte; so muss ein Treffer dort nicht aufs Paket warten
-                fromDisk(name) ?: runCatching { renderApp(pkg, cls, serial, px, id = id, dk = dk) }.getOrNull()?.also {
-                    val daily = packOf(id)?.daily("$pkg/$cls") == true
+                fromDisk(name, look?.scale ?: 1f) ?: runCatching { renderApp(pkg, cls, serial, px, area = id, dk = dk, item = item) }.getOrNull()?.also {
+                    val daily = packOf(look?.style(id) ?: id)?.daily("$pkg/$cls") == true
                     // Form oder eigenes Symbol während des Zeichnens geändert: nicht unter dem alten Namen ablegen
-                    if (stamp != 0L && !borrowed && !daily && diskName(key, "$pkg/$cls#$serial", stamp, id, dk) == name) toDisk(name, it)
+                    // Fehlt das eigene Bild, steht hier das normale Symbol in voller Größe: nicht unter dessen Namen (und Größe) ablegen
+                    if (stamp != 0L && !borrowed && !daily && it.scale == (look?.scale ?: 1f) && diskName(key, "$pkg/$cls#$serial", stamp, id, dk, item) == name) toDisk(name, it)
                 }
-            }?.also { if (dk == dark || !IconStyle.themed(id)) keep(key, it, ep) }
+            }?.also { if (dk == dark) keep(key, it, ep) }
         }
     }
 
-    suspend fun shortcut(pkg: String, id: String, serial: Long, px: Int, area: String? = null): Icon? {
-        val key = shortcutKey(pkg, id, serial, px, area)
+    suspend fun shortcut(pkg: String, id: String, serial: Long, px: Int, area: String? = null, own: String? = null): Icon? {
+        val key = shortcutKey(pkg, id, serial, px, area, own)
+        val look = own?.let(IconLook::parse)
         val ep = epoch.get()
-        val style = IconStyle.resolve(area, Store.settings.value.iconPack)
+        val style = IconStyle.resolve(area, Store.settings.value.iconPack).let { look?.style(it) ?: it }
         cache.get(key)?.let { return it }
         return withContext(loader) {
             val dk = dark
@@ -290,11 +325,12 @@ object Icons {
                 val info = Apps.pinned(pkg, id, serial) ?: return@runCatching null
                 val d = Apps.la.getShortcutIconDrawable(info, app.resources.displayMetrics.densityDpi)
                     ?: Apps.entryOf(pkg, serial)?.let { Apps.info(it.key)?.getIcon(0) } ?: return@runCatching null
-                val s = Store.settings.value
-                var bmp = if (IconStyle.builtIn(style)) IconStyle.render(d, px, s.shape, style, dk) else shaped(d, px, s.shape)
+                val shape = look?.shape ?: Store.settings.value.shape
+                val n = look?.pixels(px) ?: px
+                var bmp = if (IconStyle.builtIn(style)) IconStyle.render(d, n, shape, style, dk, ground = look?.ground) else shaped(d, n, shape, look?.ground)
                 // Android liefert Verknüpfungs-Symbole ohne Profil-Abzeichen: wie bei Apps den Koffer ergänzen
-                if (info.userHandle != Apps.myUser) bmp = plain(app.packageManager.getUserBadgedIcon(bmp.toDrawable(app.resources), info.userHandle), px)
-                Icon(bmp.asImageBitmap(), dominant(bmp), (info.shortLabel ?: info.longLabel)?.toString())
+                if (info.userHandle != Apps.myUser) bmp = plain(app.packageManager.getUserBadgedIcon(bmp.toDrawable(app.resources), info.userHandle), n)
+                Icon(bmp.asImageBitmap(), dominant(bmp), (info.shortLabel ?: info.longLabel)?.toString(), look?.scale ?: 1f)
             }.getOrNull()?.also { if (dk == dark) keep(key, it, ep) }
         }
     }
@@ -314,7 +350,7 @@ object Icons {
                     val b = IconStyle.render(BitmapDrawable(null as Resources?, demo.bitmap.asAndroidBitmap()), px, Store.settings.value.shape, id, dk, "$pkg/$cls")
                     return@runCatching Icon(b.asImageBitmap(), dominant(b))
                 }
-                renderApp(pkg, cls, serial, px, custom = false, id = id, dk = dk)
+                renderApp(pkg, cls, serial, px, custom = false, area = id, dk = dk)
             }.getOrNull()?.also { keep(key, it, ep) }
         }
     }
@@ -324,35 +360,45 @@ object Icons {
     /** Wie viele der Apps das Paket selbst zeichnet; null bei Stilen oder wenn es sich nicht laden lässt. */
     fun coverage(id: String, apps: List<AppInfo>): Int? = packOf(id)?.let { p -> apps.count { p.covers("${it.pkg}/${it.cls}", Apps.alone(it.pkg)) } }
 
+    /** Hat das Paket ein Bild für diese App oder gleicht es sie wenigstens an? Sonst zeigte es nur das Original. */
+    fun fits(id: String, app: AppInfo): Boolean = packOf(id)?.let { it.covers("${app.pkg}/${app.cls}", Apps.alone(app.pkg)) || it.dresses } == true
+
     fun packSize(id: String): Int? = packOf(id)?.size
 
-    private fun renderApp(pkg: String, cls: String, serial: Long, px: Int, custom: Boolean = true, id: String = Store.settings.value.iconPack, dk: Boolean = dark): Icon? {
+    private fun renderApp(pkg: String, cls: String, serial: Long, px: Int, custom: Boolean = true, area: String = Store.settings.value.iconPack, dk: Boolean = dark, item: String? = null, look: IconLook? = null): Icon? {
         val s = Store.settings.value
-        val pack = packOf(id)
         val info = Apps.info("$pkg/$cls#$serial")
         val user = Apps.user(serial)
         // Eigenes Symbol: im Arbeitsprofil trotzdem mit Koffer-Abzeichen, sonst sähe es aus wie die private App
-        if (custom) s.icons["$pkg/$cls#$serial"]?.let { spec -> renderCustom(spec, px, id, dk)?.let { ic ->
+        val own = if (custom) item ?: s.icons["$pkg/$cls#$serial"] else null
+        if (own != null) renderCustom(own, px, area, dk)?.let { ic ->
             return if (user == null || user == Apps.myUser) ic
-            else Icon(plain(app.packageManager.getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources), user), px).asImageBitmap(), ic.color)
-        } }
+            else Icon(plain(app.packageManager.getUserBadgedIcon(ic.bitmap.asAndroidBitmap().toDrawable(app.resources), user), ic.bitmap.width).asImageBitmap(), ic.color, scale = ic.scale)
+        }
+        // Ein fremdes Bild, das es nicht mehr gibt, nimmt auch seine Form und Größe mit
+        val o = look ?: own?.let(IconLook::parse)?.takeIf { it.own }
+        val id = o?.style(area) ?: area
+        val pack = packOf(id)
+        val shape = o?.shape ?: s.shape
+        val ground = o?.ground
+        val n = o?.pixels(px) ?: px
         val component = "$pkg/$cls"
         val fromPack = pack?.drawable(component, Apps.alone(pkg))
         val d = fromPack ?: info?.getIcon(app.resources.displayMetrics.densityDpi) ?: return null
         var bmp = when {
             // Fertiges Bild bleibt, wie es ist; nur ein adaptives hat keine eigene Form und bekommt die gewählte
-            fromPack != null -> if (fromPack is AdaptiveIconDrawable) shaped(fromPack, px, s.shape) else plain(fromPack, px)
-            IconStyle.builtIn(id) -> IconStyle.render(d, px, s.shape, id, dk, component)
+            fromPack != null -> fixed(fromPack, n, o)
+            IconStyle.builtIn(id) -> IconStyle.render(d, n, shape, id, dk, component, ground)
             // Fehlt die App im Paket: mit dessen Hintergrund, Maske und Rahmen angleichen (Standard von ADW)
-            pack != null && pack.dresses -> pack.dress(shaped(d, px, s.shape), component, px)
-            else -> shaped(d, px, s.shape)
+            pack != null && pack.dresses && ground == null -> pack.dress(shaped(d, n, shape), component, n)
+            else -> shaped(d, n, shape, ground)
         }
         // Arbeitsprofil: Koffer-Abzeichen vom System
         if (user != null && user != Apps.myUser) {
             val badged = app.packageManager.getUserBadgedIcon(BitmapDrawable(app.resources, bmp), user)
-            bmp = plain(badged, px)
+            bmp = plain(badged, n)
         }
-        return Icon(bmp.asImageBitmap(), dominant(bmp))
+        return Icon(bmp.asImageBitmap(), dominant(bmp), scale = o?.scale ?: 1f)
     }
 
     fun plain(d: Drawable, px: Int): Bitmap {
@@ -362,9 +408,10 @@ object Icons {
         return b
     }
 
-    /** Adaptive Symbole in die gewählte Form schneiden; alte (nicht adaptive) bei eigener Form auf eine weiße Fläche setzen. */
-    fun shaped(d: Drawable, px: Int, shape: String): Bitmap {
-        if (shape == "system") return plain(d, px)
+    /** Adaptive Symbole in die gewählte Form schneiden; alte (nicht adaptive) bei eigener Form auf eine weiße Fläche setzen.
+     *  [ground]: eigener Hintergrund dieses Symbols, 0 = keiner ([IconLook.ground]). */
+    fun shaped(d: Drawable, px: Int, shape: String, ground: Int? = null): Bitmap {
+        if (ground == null && shape == "system" || ground == 0 && d !is AdaptiveIconDrawable) return plain(d, px)
         val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val path = shapePath(shape, px.toFloat())
@@ -373,17 +420,26 @@ object Icons {
         if (d is AdaptiveIconDrawable) {
             // Die Ebenen sind 108 dp groß, sichtbar sind die inneren 72 dp: um ein Viertel über den Rand hinaus zeichnen
             val o = px / 4
-            d.background?.apply { setBounds(-o, -o, px + o, px + o); draw(c) }
+            // Steckt das Logo im Hintergrund und vorn ist nichts, bliebe ohne ihn eine leere Fläche
+            if (ground == null || blank(d.foreground)) d.background?.apply { setBounds(-o, -o, px + o, px + o); draw(c) } else if (ground != 0) c.drawColor(ground)
             d.foreground?.apply { setBounds(-o, -o, px + o, px + o); draw(c) }
         } else {
             // Alte Symbole auf ihre eigene Randfarbe setzen, sonst auf Weiß
-            c.drawColor(edgeColor(d))
+            c.drawColor(ground ?: edgeColor(d))
             val m = (px * 0.16f).toInt()
             d.setBounds(m, m, px - m, px - m)
             d.draw(c)
         }
         c.restore()
         return b
+    }
+
+    private fun blank(l: Drawable?): Boolean {
+        if (l == null) return true
+        val n = 48
+        val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        l.setBounds(-n / 4, -n / 4, n + n / 4, n + n / 4); l.draw(Canvas(b))
+        return (IconStyle.cover(b) < 0.01f).also { b.recycle() }
     }
 
     /** Häufigste deckende Farbe am Rand eines alten Symbols, wenn klar eine überwiegt. */
@@ -519,6 +575,8 @@ object IconPacks {
         /** Alle Bildnamen des Pakets, sortiert. */
         val names: List<String> get() = f.map.values.distinct().sorted()
         fun covers(component: String, alone: Boolean = false) = f.named(component, alone) != null || component in f.calendars
+        /** Bildname für diese App; null, wenn das Paket sie nicht zeichnet. */
+        fun nameOf(component: String, alone: Boolean = false) = f.named(component, alone)
         fun daily(component: String) = component in f.calendars
 
         fun drawable(component: String, alone: Boolean = false): Drawable? {
@@ -548,6 +606,21 @@ object IconPacks {
             return out
         }
     }
+
+    /** Bilder, die zu einer App passen könnten: das zugeordnete, dann Namen mit einem Wort aus App-Namen oder Paket. */
+    internal fun fitting(names: List<String>, own: String?, pkg: String, label: String, max: Int = 12): List<String> {
+        fun words(s: String) = s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 && it !in COMMON }
+        val wanted = (words(label) + words(pkg)).distinct()
+        if (wanted.isEmpty()) return listOfNotNull(own)
+        val scored = names.mapNotNull { n ->
+            val parts = n.split('_')
+            val hits = wanted.sumOf { w -> (if (w in parts) 3 else if (w.length >= 4 && w in n) 1 else 0).toInt() }
+            if (hits > 0) n to hits else null
+        }
+        return (listOfNotNull(own) + scored.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.length }.thenBy { it.first }).map { it.first }).distinct().take(max)
+    }
+
+    private val COMMON = setOf("com", "org", "net", "app", "apps", "android", "google", "mobile", "client", "the", "und", "for", "free", "pro", "lite")
 
     fun drawableByName(ctx: Context, pkg: String, name: String): Drawable? = runCatching {
         image(ctx.packageManager.getResourcesForApplication(pkg), pkg, name)

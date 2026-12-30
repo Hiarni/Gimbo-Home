@@ -478,7 +478,7 @@ object Apps {
         s.appKeys().forEach { k -> cls(k)?.let(out::add) }
         if (usage) Usage.data.value.keys.forEach { k -> cls(k)?.let(out::add) }
         if (serial == serial(myUser)) (s.icons.values + Store.items.value.mapNotNull { it.icon })
-            .forEach { v -> v.removePrefix("app:").takeIf { v.startsWith("app:$pkg/") }?.removePrefix(head)?.let(out::add) }
+            .forEach { v -> v.removePrefix("app:").takeIf { v.startsWith("app:$pkg/") }?.removePrefix(head)?.substringBefore('|')?.let(out::add) }
         return out
     }
 

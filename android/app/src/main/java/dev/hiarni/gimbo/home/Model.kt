@@ -34,7 +34,7 @@ data class Item(
     val label: String? = null,
     val shortcut: String? = null,
     val widget: Int = -1,
-    /** Eigenes Symbol für Verknüpfung oder Aktion ([CustomIcon]); bei Ordnern die Farbe als Hex „#RRGGBB“. */
+    /** Eigenes Symbol für Verknüpfung oder Aktion ([CustomIcon]), bei Apps nur an dieser Stelle (sonst gilt das der App); bei Ordnern die Farbe als Hex „#RRGGBB“. */
     val icon: String? = null,
     /** Wischen nach oben ([Action] oder „app:…“); null = Geste des Startbildschirms. */
     val swipe: String? = null,
@@ -110,7 +110,7 @@ object Layout {
         val lent = if (borrowed) stale.map { "app:$pkg/$it" }.toSet() else emptySet()
         val out = items.map {
             var moved = if (it.kind == Kind.APP && it.pkg == pkg && it.user == user && it.cls in stale) it.copy(cls = to) else it
-            if (moved.icon in lent) moved = moved.copy(icon = "app:$pkg/$to")
+            moved.icon?.let { i -> IconLook.rebase(i, lent, "app:$pkg/$to") }?.let { i -> if (i != moved.icon) moved = moved.copy(icon = i) }
             if (moved.swipe in acts || moved.swipeDown in acts) moved.copy(swipe = act(moved.swipe), swipeDown = act(moved.swipeDown)) else moved
         }
         return if (out == items) items else out

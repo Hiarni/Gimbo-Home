@@ -270,7 +270,7 @@ object Store {
         put("settings", s.toJson().apply { remove("backupFolder"); remove("onboarded") })
         put("items", Layout.toJson(list))
         if (images) {
-            val names = (s.icons.values + list.mapNotNull { it.icon }).filter { CustomIcon.valid(it) && it.startsWith("file:") }.map { it.removePrefix("file:") }.toSet()
+            val names = (s.icons.values + list.mapNotNull { it.icon }).filter { CustomIcon.valid(it) }.mapNotNull(CustomIcon::fileOf).toSet()
             val o = JSONObject()
             var total = 0
             var left = 0

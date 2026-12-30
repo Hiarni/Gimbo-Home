@@ -119,15 +119,21 @@ object Glyphs {
         return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
-    /** Als Bild in [px] und Symbolform [shape] (wie die App-Symbole). */
-    fun render(spec: String, px: Int, shape: String): Bitmap? {
+    /** [fg], wenn es auf [bg] zu lesen ist, sonst Weiß oder das dunkle Grau der Gimbo-Symbole. */
+    internal fun readable(bg: Int, fg: Int): Int = if (contrast(bg, fg) >= 3f) fg else if (contrast(bg, 0xFFFFFFFF.toInt()) >= 3f) 0xFFFFFFFF.toInt() else DARK
+
+    /** Als Bild in [px] und Symbolform [shape] (wie die App-Symbole); [ground]: eigener Hintergrund, 0 = keiner ([IconLook.ground]). */
+    fun render(spec: String, px: Int, shape: String, ground: Int? = null): Bitmap? {
         val (vec, color, style) = parse(spec) ?: return null
-        val (bg, fg) = colors(color, style)
+        val own = colors(color, style)
+        val bg = ground ?: own.first
+        // Ohne Fläche trägt das Zeichen die gewählte Farbe, sonst bliebe von „Farbig“ nur Weiß
+        val fg = when { ground == null -> own.second; ground == 0 -> if (style == "fill") color else own.second; else -> readable(bg, own.second) }
         val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = bg }
-        c.drawPath(Icons.shapePath(shape, px.toFloat()), paint)
-        val g = px * 0.54f
+        if (ground != 0) c.drawPath(Icons.shapePath(shape, px.toFloat()), paint)
+        val g = px * (if (ground == 0) 0.84f else 0.54f)
         c.save()
         c.translate((px - g) / 2f, (px - g) / 2f)
         c.scale(g / vec.viewportWidth, g / vec.viewportHeight)

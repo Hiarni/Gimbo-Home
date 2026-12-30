@@ -42,15 +42,16 @@ object IconStyle {
     fun tone(s: Settings) = "${s.monoColor}|${s.bwTone}"
 
     /** [component] („paket/klasse“) nur für App-Symbole: danach wählen Abendlicht und Schwebend ihr gezeichnetes Zeichen. */
-    fun render(d: Drawable, px: Int, shape: String, style: String, dark: Boolean, component: String? = null): Bitmap = when (style) {
-        DUSK, FLOAT, FLOAT_DEEP -> GimboIcons.render(d, px, shape, style, component)
-        GRAY -> bw(Store.settings.value.bwTone, dark).let { (bg, fg) -> tile(glyph(d, px, component), px, shape, bg, fg) }
+    fun render(d: Drawable, px: Int, shape: String, style: String, dark: Boolean, component: String? = null,
+        /** Eigener Hintergrund dieses Symbols, 0 = keiner ([IconLook.ground]). */ ground: Int? = null): Bitmap = when (style) {
+        DUSK, FLOAT, FLOAT_DEEP -> GimboIcons.render(d, px, shape, style, component, ground)
+        GRAY -> bw(Store.settings.value.bwTone, dark).let { (bg, fg) -> tile(glyph(d, px, component), px, shape, bg, fg, ground) }
         PASTEL -> {
             val hue = hue(Icons.plain(d, 24))
             val (bg, fg) = pastel(hue)
-            tile(glyph(d, px, component), px, shape, bg, fg)
+            tile(glyph(d, px, component), px, shape, bg, fg, ground)
         }
-        else -> mono(Store.settings.value.monoColor, dark).let { (bg, fg) -> tile(glyph(d, px, component), px, shape, bg, fg) }
+        else -> mono(Store.settings.value.monoColor, dark).let { (bg, fg) -> tile(glyph(d, px, component), px, shape, bg, fg, ground) }
     }
 
     /** Fläche und Zeichen von „Schwarz-Weiß“; „auto“ folgt hell und dunkel. */
@@ -78,7 +79,20 @@ object IconStyle {
             Color.HSVToColor(floatArrayOf(h, if (neutral) 0.18f else 0.68f, if (neutral) 0.34f else 0.52f))
     }
 
-    private fun tile(mask: Bitmap, px: Int, shape: String, bg: Int, fg: Int): Bitmap {
+    /** Nur das Zeichen, ohne Fläche entsprechend größer. */
+    private fun bare(mask: Bitmap, px: Int, fg: Int): Bitmap {
+        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val k = box(mask)?.let { (0.94f * px / maxOf(it[2], it[3])).coerceIn(1f, 1.7f) } ?: 1f
+        Canvas(out).apply { scale(k, k, px / 2f, px / 2f) }
+            .drawBitmap(mask, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN) })
+        mask.recycle()
+        return out
+    }
+
+    private fun tile(mask: Bitmap, px: Int, shape: String, styleBg: Int, styleFg: Int, ground: Int?): Bitmap {
+        if (ground == 0) return bare(mask, px, styleFg)
+        val bg = ground ?: styleBg
+        val fg = if (ground == null) styleFg else Glyphs.readable(bg, styleFg)
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         val path = Icons.shapePath(shape, px.toFloat())

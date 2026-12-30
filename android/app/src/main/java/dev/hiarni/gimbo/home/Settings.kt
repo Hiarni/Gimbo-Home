@@ -88,7 +88,7 @@ fun Settings.rekeyed(from: Set<String>, to: String, borrowed: Boolean = false): 
     val buttons = (buttonIcons.filterKeys { it in acts }.values.firstOrNull()?.let { mapOf(toAct to it) } ?: emptyMap()) + buttonIcons.filterKeys { it !in acts }
     val lent = if (borrowed) from.map { "app:" + it.substringBefore('#') }.toSet() else emptySet()
     val lentTo = "app:" + to.substringBefore('#')
-    return copy(names = moved(names), icons = moved(icons).mapValues { (_, v) -> if (v in lent) lentTo else v }, hidden = swap(hidden),
+    return copy(names = moved(names), icons = moved(icons).mapValues { (_, v) -> IconLook.rebase(v, lent, lentTo) }, hidden = swap(hidden),
         drawerOrder = drawerOrder.map { if (it in from) to else it }.distinct(), groups = groups.map { (n, k) -> n to swap(k) },
         swipeUp = act(swipeUp), swipeDown = act(swipeDown), twoUp = act(twoUp), twoDown = act(twoDown), doubleTap = act(doubleTap),
         pinch = act(pinch), spread = act(spread), homePress = act(homePress),
@@ -535,7 +535,16 @@ object CustomIcon {
     private val GLYPH = Regex("glyph:[a-z0-9]{1,30}:[0-9A-Fa-f]{6}:(fill|tonal|dark)")
     fun pack(pkg: String, drawable: String) = "pack:$pkg:$drawable"
     fun file(name: String) = "file:$name"
-    fun valid(v: String): Boolean = when {
+    /** Form, Hintergrund und Größe dürfen hinter jeder Quelle stehen ([IconLook]). */
+    fun valid(v: String): Boolean = v.split('|').let { p -> base(p[0]) && (p.size == 1 || (p.size == 4 && IconLook.extrasValid(p.drop(1)))) }
+
+    /** Dateiname eines eigenen Bilds, sonst null. */
+    fun fileOf(v: String): String? = if (v.startsWith("file:")) v.removePrefix("file:").substringBefore('|') else null
+
+    private fun base(v: String): Boolean = when {
+        v == IconLook.AUTO || v == IconLook.ORIGINAL -> true
+        // Die App selbst in einem Gimbo-Stil oder mit ihrem Bild aus einem Icon-Paket
+        v.startsWith(IconLook.LOOK) -> v.removePrefix(IconLook.LOOK).let { it in IconStyle.ALL || ('.' in it && PKG.matches(it)) }
         v.startsWith("pack:") -> v.removePrefix("pack:").split(':').let { it.size == 2 && PKG.matches(it[0]) && RES.matches(it[1]) }
         v.startsWith("file:") -> FILE.matches(v.removePrefix("file:"))
         // Eingebautes Symbol oder das einer anderen App im eigenen Profil

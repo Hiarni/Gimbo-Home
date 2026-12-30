@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.widthIn
 import android.Manifest
 import android.content.Intent
@@ -81,6 +82,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.lazy.LazyRow
@@ -292,11 +294,11 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
         // Gruppen zählen beim Tiefenmesser rechts; je Seite neu
         val depth = remember(page, scroll) { Depth(scroll) }
         if (page == "main") Header(title(page), onBack = back)
-        else Header(title(page), onBack = back, parent = t("Einstellungen", "Settings"), end = { DepthLabel(depth) })
+        else Header(title(page), onBack = back, parent = if (page == "manyicons") title("icons") else t("Einstellungen", "Settings"), end = { DepthLabel(depth) })
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = sidePad(maxWidth)
         // Lange Liste: nur die sichtbaren Zeilen bauen; gesperrt nichts davon zeichnen, auch nicht im ersten Bild nach der Rückkehr
-        if (page == "hidden") { if (!hiddenLocked()) HiddenPage(side, tick) } else
+        if (page == "hidden") { if (!hiddenLocked()) HiddenPage(side, tick) } else if (page == "manyicons") ManyIconsPage(side) else
         {
         androidx.compose.runtime.CompositionLocalProvider(LocalDepth provides if (page == "main") null else depth) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).padding(horizontal = side).padding(bottom = 24.dp)) {
@@ -309,7 +311,7 @@ internal fun SettingsUi(start: String, tick: Int, isHome: Boolean? = null, onClo
                 "dock" -> DockPage()
                 "drawer" -> DrawerPage(go)
                 "search" -> SearchPage(tick)
-                "icons" -> IconsPage(tick)
+                "icons" -> IconsPage(tick, go)
                 "folders" -> FoldersPage()
                 "gestures" -> GesturesPage()
                 "badges" -> BadgesPage(tick)
@@ -345,6 +347,7 @@ private fun title(p: String) = when (p) {
     "dock" -> t("Dock", "Dock")
     "drawer" -> t("App-Übersicht", "App drawer")
     "icons" -> t("Symbole", "Icons")
+    "manyicons" -> t("Mehrere Apps ändern", "Change several apps")
     "folders" -> t("Ordner", "Folders")
     "gestures" -> t("Gesten", "Gestures")
     "badges" -> t("Benachrichtigungsmarken", "Notification dots")
@@ -394,14 +397,14 @@ private fun Toggle(title: String, sub: String? = null, value: Boolean, onChange:
 }
 
 @Composable
-private fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, format: (Int) -> String = { it.toString() }, onChange: (Int) -> Unit) {
+internal fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, format: (Int) -> String = { it.toString() }, pad: Dp = 18.dp, onChange: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     // Nach dem Loslassen neu: wurde der Wert begrenzt (z. B. Seiten mit Symbolen), springt der Regler auf den gültigen
     var reset by remember { mutableIntStateOf(0) }
     val st = remember(value, range, step, reset) {
         androidx.compose.material3.SliderState(value.toFloat(), (range.last - range.first) / step - 1, range.first.toFloat()..range.last.toFloat())
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = 10.dp)) {
         TitleValue(Modifier.fillMaxWidth(), { Text(title, color = c.onSurface, fontSize = 16.sp) }) {
             Text(format(st.value.roundToInt()), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -543,6 +546,8 @@ private val BADGE_COLOR_NAMES get() = listOf("app" to t("Farbe der App", "App co
 private val BADGE_SHAPE_NAMES get() = listOf("circle" to t("Rund", "Round"), "rounded" to t("Eckig-rund", "Rounded square"), "square" to t("Eckig", "Square"))
 private val BADGE_STYLE_NAMES get() = listOf("filled" to t("Voll", "Filled"), "soft" to t("Zart", "Soft"), "outline" to t("Umriss", "Outline"), "glow" to t("Leuchtend", "Glow"))
 private val BADGE_EDGE_NAMES get() = listOf("inside" to t("Innen", "Inside"), "edge" to t("Auf dem Rand", "On the edge"), "outside" to t("Außen", "Outside"))
+/** Auch im Bearbeiten-Dialog für ein einzelnes Symbol. */
+internal fun shapeNames() = SHAPE_NAMES
 private val SHAPE_NAMES get() = listOf("system" to t("Wie das System", "System"), "circle" to t("Kreis", "Circle"), "squircle" to "Squircle",
     "rounded" to t("Abgerundet", "Rounded"), "square" to t("Quadrat", "Square"), "teardrop" to t("Tropfen", "Teardrop"), "leaf" to t("Blatt", "Leaf"),
     "pebble" to t("Kiesel", "Pebble"), "hexagon" to t("Sechseck", "Hexagon"), "octagon" to t("Achteck", "Octagon"), "flower" to t("Blume", "Flower"))
@@ -1244,7 +1249,7 @@ fun styleLabel(id: String, packs: List<Pair<String, String>> = emptyList()) = wh
 }
 
 @Composable
-private fun IconsPage(tick: Int) {
+private fun IconsPage(tick: Int, go: (String) -> Unit) {
     val ctx = LocalContext.current
     val s = Store.settings.value
     var found by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
@@ -1320,15 +1325,90 @@ private fun IconsPage(tick: Int) {
         // Nur installierte, gesperrt ohne geschützte (wie die Zahl der Ausgeblendeten)
         val locked = hiddenLocked()
         val n = remember(s.icons, s.hidden, locked, Apps.list.value) { Apps.list.value.count { it.key in s.icons && !(locked && it.key in s.hidden) } }
-        Note(t("${amount(n, "App", "Apps")} mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen über 70 eingebaute Gimbo-Symbole in Farbe und Stil nach Wunsch, das Symbol einer anderen App, Icon-Pakete und eigene Bilder.",
-            "${amount(n, "app", "apps")} with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. Choose from over 70 built-in Gimbo icons in any colour and style, another app's icon, icon packs or your own images."))
+        Note(t("${amount(n, "App", "Apps")} mit eigenem Symbol. Ändern: lange auf ein Symbol drücken (Startbildschirm, Dock, Ordner oder App-Übersicht) › Bearbeiten. Zur Wahl stehen immer das Original, jeder Gimbo-Stil und jedes Icon-Paket, dazu über 70 Gimbo-Zeichen, das Symbol einer anderen App und eigene Bilder; Form, Hintergrund und Größe je Symbol.",
+            "${amount(n, "app", "apps")} with a custom icon. To change: long press any icon (home screen, dock, folder or drawer) › Edit. You can always pick the original, any Gimbo style and any icon pack, plus over 70 Gimbo signs, another app's icon and your own images; with shape, background and size per icon."))
+        Nav(Ic.Apps, title("manyicons"), t("Einen Stil für ausgewählte Apps, etwa allen das Original", "One style for the apps you pick, such as the original for all")) { go("manyicons") }
+        // Auch „Nur hier“ gewählte Symbole
+        val placed = Store.items.value.any { it.kind == Kind.APP && it.icon != null && !(locked && it.appKey in s.hidden) }
         // Entsperrt auch, wenn nur deinstallierte oder ausgeblendete Apps eins haben: sonst ließe es sich hier nie mehr zurücksetzen
-        if (n > 0 || (!locked && s.icons.keys.any { !it.startsWith("group:") })) {
+        if (n > 0 || placed || (!locked && s.icons.keys.any { !it.startsWith("group:") })) {
             var asking by remember { mutableStateOf(false) }
             Nav(Ic.Refresh, t("Alle zurücksetzen", "Reset all")) { asking = true }
             if (asking) ResetDialog(t("Alle eigenen Symbole zurücksetzen?", "Reset all custom icons?"),
                 t("Die Apps bekommen wieder ihr normales Symbol, auch die mit eigenen Bildern.", "Apps get their normal icon back, including those with your own images."), { asking = false }) {
-                set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") || (locked && k in it.hidden) }) }; Icons.refresh(); cleanupCustomIcons()
+                set { it.copy(icons = it.icons.filterKeys { k -> k.startsWith("group:") || (locked && k in it.hidden) }) }
+                Store.edit { l -> l.map { i -> if (i.kind == Kind.APP && i.icon != null && !(locked && i.appKey in s.hidden)) i.copy(icon = null) else i } }
+                Icons.refresh(); cleanupCustomIcons()
+            }
+        }
+    }
+}
+
+/** Ein Aussehen für viele Apps auf einmal: oben antippen, unten wählen. */
+@Composable
+private fun ManyIconsPage(side: Dp) {
+    val ctx = LocalContext.current
+    val s = Store.settings.value
+    val c = MaterialTheme.colorScheme
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Übersteht Drehen und den Hell/Dunkel-Wechsel
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    // Vorheriger Stand der zuletzt geänderten Apps
+    var undo by remember { mutableStateOf<Pair<List<String>, Map<String, String>>?>(null) }
+    val packs by androidx.compose.runtime.produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { IconPacks.installed(ctx) } }
+    val apps = remember(Apps.list.value, s.names, hiddenLocked()) { pickableApps().sortedWith(compareBy(java.text.Collator.getInstance()) { Apps.label(it) }) }
+    val q = query.trim().lowercase()
+    val shown = remember(apps, q) { if (q.isEmpty()) apps else Search.filter(apps, q) { Apps.label(it) } }
+    // Wieder gesperrte oder deinstallierte zählen nicht mehr mit
+    val all = remember(apps) { apps.mapTo(HashSet()) { it.key } }
+    val chosen = picked.filter { it in all }
+    fun icons(keys: List<String>, f: (Map<String, String>) -> Map<String, String>) {
+        undo = keys to s.icons.filterKeys { it in keys }
+        set { it.copy(icons = f(it.icons)) }
+        Icons.refresh(); cleanupCustomIcons()
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = side).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)).windowInsetsPadding(WindowInsets.ime)) {
+        OutlinedTextField(query, { query = it.take(40) }, singleLine = true, label = { Text(t("Suchen", "Search")) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp))
+        val spec = IconSpec(48.dp, (48 * density.density).roundToInt())
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(78.dp), Modifier.weight(1f).fillMaxWidth()) {
+            items(shown.size, key = { shown[it].key }) { i ->
+                val a = shown[i]
+                val on = a.key in chosen
+                Column(
+                    Modifier.padding(2.dp).clip(RoundedCornerShape(16.dp)).background(if (on) c.primary.copy(alpha = 0.12f) else Color.Transparent)
+                        .border(2.dp, if (on) c.primary else Color.Transparent, RoundedCornerShape(16.dp))
+                        .toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox) { picked = if (on) picked - a.key else picked + a.key }.padding(horizontal = 4.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box {
+                        IconImage(appIcon(a.pkg, a.cls, a.serial, spec.px), spec)
+                        if (on) Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(20.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) {
+                            Icon(Ic.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                    Text(Apps.label(a), color = c.onSurface, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                }
+            }
+        }
+        Column(Modifier.padding(vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(24.dp)).padding(vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (chosen.isEmpty()) t("Apps antippen", "Tap apps") else t("${chosen.size} gewählt", "${chosen.size} picked"), color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                val button = androidx.compose.ui.semantics.Role.Button
+                undo?.let { (keys, before) -> Pill(t("Rückgängig", "Undo"), false, button) { set { it.copy(icons = it.icons - keys.toSet() + before) }; undo = null; Icons.refresh() } }
+                // Bei einer Suche nur, was gerade zu sehen ist
+                Pill(t("Alle", "All"), false, button) { picked = (picked + shown.map { it.key }).distinct() }
+                Pill(t("Keine", "None"), false, button) { picked = emptyList() }
+            }
+            LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                val looks = lookChoices(shownPacks(packs))
+                items(looks.size) { i ->
+                    Pill(lookName(looks[i], packs), false, androidx.compose.ui.semantics.Role.Button) {
+                        if (chosen.isEmpty()) android.widget.Toast.makeText(ctx, t("Erst Apps antippen", "Tap some apps first"), android.widget.Toast.LENGTH_SHORT).show()
+                        else icons(chosen) { m -> IconLook.assign(m, chosen, looks[i]) }
+                    }
+                }
             }
         }
     }
@@ -2249,13 +2329,13 @@ private fun StyleOption(id: String, title: String, sub: String?, apps: List<AppI
 }
 
 @Composable
-private fun PreviewIcon(style: String, a: AppInfo) {
+internal fun PreviewIcon(style: String, a: AppInfo, size: Dp = 40.dp) {
     val id = IconStyle.onLight(style, LocalOnLight.current)
-    val px = (40 * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt()
+    val px = (size.value * androidx.compose.ui.platform.LocalDensity.current.density).roundToInt()
     val gen = Icons.generation.intValue
     val dark = isDark()
     val mono = IconStyle.tone(Store.settings.value)
     var icon by remember(id, a.key, mono) { mutableStateOf(Icons.previewCached(id, a.pkg, a.cls, a.serial, px)) }
     LaunchedEffect(id, a.key, gen, dark, mono) { Icons.previewWith(id, a.pkg, a.cls, a.serial, px)?.let { icon = it } }
-    IconImage(icon, IconSpec(40.dp, px))
+    IconImage(icon, IconSpec(size, px))
 }
