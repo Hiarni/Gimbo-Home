@@ -88,6 +88,8 @@ fun GimboDialog(
     scroll: Boolean = true,
 ) {
     val low = isLow()
+    // Ein eigenes Fenster fehlt auf den README-Bildern
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) { DialogCard(title, text, confirmButton, dismissButton, Modifier.padding(horizontal = 20.dp), scroll); return }
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
         androidx.compose.runtime.CompositionLocalProvider(LocalOnLight provides lightGround(MaterialTheme.colorScheme.surface)) {
             DialogCard(title, text, confirmButton, dismissButton, Modifier.windowInsetsPadding(WindowInsets.safeBars)

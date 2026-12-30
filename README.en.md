@@ -26,7 +26,7 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 ## Highlights
 
 - **Everything familiar, nothing superfluous.** Free grid, up to 12 pages, dock with pages, folders, widget stacks, gestures, icon packs. No pro version.
-- **Everything customizable, everywhere.** Five own icon styles without an icon pack, among them "Dusk" and "Floating" with hand-drawn symbols for the most common apps, optionally per dock and folder, rename any icon and pick it freely, designs for dock, app drawer and page transition with preview.
+- **Everything customizable, everywhere.** Five own icon styles without an icon pack, among them "Dusk" and "Floating" with hand-drawn symbols for the most common apps, optionally per dock and folder, rename any icon and pick it individually (the original too), designs for dock, app drawer and page transition with preview.
 - **One search for everything.** Apps, folders, app shortcuts, contacts with photo, files with preview, Android and own settings pages, calculator and units ("5 km in mi"), offline and sorted by kind.
 - **Notification dots that are right.** Counted by Android's own settings, without ongoing services, reconnected by itself after a drop. The latest notifications show in the icon's menu.
 - **Frugal.** No always-on service, widgets rest while you don't see them, icons are rendered once and cached.
@@ -36,6 +36,8 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 ## What it looks like
 
 <p align="center"><img src="docs/en/karten/stile.png" width="960" alt="The same home screen in Dusk, Floating, Pastel, Mono and Black &amp; White"><br><b>Five own icon styles</b><br><sub>switched with one tap, no icon pack needed</sub></p>
+
+<p align="center"><img src="docs/en/karten/symbole.png" width="960" alt="Editing an app with original, styles, shape and background, a mixed home screen, changing several apps at once"><br><b>Every icon on its own</b><br><sub>original, style or icon pack per app, with its own shape, color and size, also for several at once</sub></p>
 
 <table>
 <tr>
@@ -70,7 +72,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget, stacks to cycle through, reconnect by themselves after updates, unfreezing or SD card |
 | **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint, private space (Android 15 and later) as its own section |
 | **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings, calculator, percent and units, web search and app store; results in sections with the search term highlighted, filter button in the search field; app drawer search field with own buttons, style, opacity and height |
-| **Icons** | Five built-in styles (Dusk, Floating, Mono in six colours, Pastel, Black & White in five tones), well-known apps with a hand-drawn symbol, all others adapted automatically, own style for dock and folders, icon packs for other launchers incl. calendar icon, rename, own picture, eleven shapes |
+| **Icons** | Five built-in styles (Dusk, Floating, Mono in six colours, Pastel, Black & White in five tones), well-known apps with a hand-drawn symbol, all others adapted automatically, own style for dock and folders, icon packs for other launchers incl. calendar icon; per app the original, a style, an icon pack or your own picture, with its own shape, background and size, everywhere or in one place only, also for several apps at once; rename, eleven shapes |
 | **Gestures** | One and two fingers, swipe per icon, 19 actions, an app or an app shortcut (e.g. a private browser window) |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors, corner, edge position and size adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar and dock |

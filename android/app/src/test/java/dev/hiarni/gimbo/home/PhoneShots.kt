@@ -122,6 +122,8 @@ abstract class ReadmeShots {
     /** Auch die übrigen eigenen Stile anwenden (Karten); die Seite „Symbole“ braucht dafür die Originale. */
     protected var styled = false
 
+    private val OWN = Regex("""\|(look:[^|]+(?:\|[^|]+\|[^|]+\|\d+)?)\|\d+$""")
+
     protected fun setup(locale: Locale) {
         Locale.setDefault(locale)
         val en = locale.language == "en"
@@ -133,13 +135,17 @@ abstract class ReadmeShots {
             // "app|demo.app7/demo.app7.Main#0|154"
             val i = key.substringAfter("demo.app").substringBefore('/').toIntOrNull()
             val px = key.substringAfterLast('|').toIntOrNull()
-            val style = if (IconStyle.FLOAT_DEEP in key) IconStyle.FLOAT_DEEP else Store.settings.value.iconPack
+            // Eigenes Aussehen dieser App: an dieser Stelle (steht im Schlüssel) oder überall
+            val look = (OWN.find(key)?.groupValues?.get(1) ?: Store.settings.value.icons["${i?.let(::pkg)}/${i?.let(::cls)}#0"])?.let(IconLook::parse)
+            val base = if (IconStyle.FLOAT_DEEP in key) IconStyle.FLOAT_DEEP else Store.settings.value.iconPack
+            val style = look?.style(base) ?: base
+            val shape = look?.shape ?: Store.settings.value.shape
             if (i == null || px == null) null
             // Vorschauen („Symbole“) zeichnen ihren Stil selbst und brauchen das Original
             else if (style != IconStyle.FLOAT_DEEP && (style.isEmpty() || !styled)) icon(demo[i], px)
             else if (style !in listOf(IconStyle.DUSK, IconStyle.FLOAT, IconStyle.FLOAT_DEEP)) IconStyle.render(android.graphics.drawable.BitmapDrawable(null as android.content.res.Resources?, icon(demo[i], px).bitmap.asAndroidBitmap()),
-                px, Store.settings.value.shape, style, Icons.dark, "${pkg(i)}/${cls(i)}").let { Icon(it.asImageBitmap(), Icons.dominant(it)) }
-            else IconStyle.render(android.graphics.drawable.ColorDrawable(0), px, Store.settings.value.shape, style, Icons.dark, "${pkg(i)}/${cls(i)}").let { Icon(it.asImageBitmap(), Icons.dominant(it)) }
+                px, shape, style, Icons.dark, "${pkg(i)}/${cls(i)}").let { Icon(it.asImageBitmap(), Icons.dominant(it)) }
+            else IconStyle.render(android.graphics.drawable.ColorDrawable(0), px, shape, style, Icons.dark, "${pkg(i)}/${cls(i)}", look?.ground).let { Icon(it.asImageBitmap(), Icons.dominant(it)) }
         }
         val app = { i: Int, c: Long, x: Int, y: Int -> Item(100L + i, Kind.APP, c, 0, x, y, pkg = pkg(i), cls = cls(i)) }
         Store.items.value = listOf(

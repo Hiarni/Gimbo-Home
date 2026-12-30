@@ -12,6 +12,14 @@
 
 </div>
 
+## 1.12.0
+
+- Pick every icon on its own: the original, any Gimbo style or the image from an icon pack, whatever is set overall
+- Own shape, background and size (70 to 130 %) per icon, with the preview staying in view while you adjust
+- "Only here": change an icon in one place only, such as the original in the dock and the style in the app drawer
+- Change several apps at once under Settings › Icons, with undo
+- When browsing an icon pack, matching images come first
+
 ## 1.11.4
 
 - All icons checked: 17 symbols in Dusk and Floating redrawn, among them DuckDuckGo, Translate, Chrome and Play Store

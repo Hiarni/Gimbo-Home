@@ -33,7 +33,7 @@ import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
 /**
- * README-Karten (docs/karten, docs/en/karten): Symbolstile, Suche, Menüs, Einstellungen, Ordner, Tablet.
+ * README-Karten (docs/karten, docs/en/karten): Symbolstile, Symbole einzeln, Suche, Menüs, Einstellungen, Ordner, Tablet.
  * Je Sprache einzeln: ./gradlew :app:recordPaparazziDebug --tests '*CardShots.deutsch', danach '*CardShots.english'.
  */
 class CardShots : ReadmeShots() {
@@ -62,8 +62,14 @@ class CardShots : ReadmeShots() {
         )
         save("stile", card(looks.map { (style, w, s) -> home(s.copy(iconPack = style), w) }, 0.545f, 1f, 1900, labels = if (en) listOf("Dusk", "Floating", "Pastel", "Mono", "Black & White") else listOf("Abendlicht", "Schwebend", "Pastell", "Einfarbig", "Schwarz-Weiß")))
 
-        // Suche: Rechner, Einheiten, Kontakte und Dateien
         val dusk = base.copy(iconPack = IconStyle.DUSK)
+        // Symbole einzeln: Auswahl für eine App, gemischter Startbildschirm, mehrere Apps auf einmal
+        fun look(i: Int, v: String) = "${pkg(i)}/${cls(i)}#0" to v
+        val mixed = dusk.copy(icons = mapOf(look(5, IconLook.ORIGINAL), look(6, IconLook.ORIGINAL), look(10, IconLook.ORIGINAL), look(11, IconLook.of(IconStyle.PASTEL)), look(9, "${IconLook.of(IconStyle.DUSK)}|flower|C2410C|100"),
+            look(2, IconLook.of(IconStyle.FLOAT)), look(0, IconLook.of(IconStyle.PASTEL)), look(17, IconLook.ORIGINAL), look(21, IconLook.of(IconStyle.PASTEL)), look(26, IconLook.ORIGINAL)))
+        save("symbole", card(listOf(edit(mixed, 10), home(mixed, looks[1].second), page("manyicons", false, mixed)), 0f, 1f, 1900))
+
+        // Suche: Rechner, Einheiten, Kontakte und Dateien
         save("suche", card(listOf(
             home(dusk) { drawer = 1f; query = if (en) "249.90-20%" else "249,90-20%" },
             found(dusk, en),
@@ -153,7 +159,23 @@ class CardShots : ReadmeShots() {
         }
     }
 
-    private fun page(id: String, dark: Boolean): BufferedImage = shot(Settings(onboarded = true, seeded = true)) {
+    /** „Bearbeiten“ für die App [i], über dem abgedunkelten Startbildschirm. */
+    private fun edit(s: Settings, i: Int): BufferedImage = shot(s, {
+        val a = Apps.list.value.first { it.pkg == pkg(i) }
+        val px = (44 * 440 / 160f).roundToInt()
+        for (id in listOf("") + IconStyle.ALL + IconStyle.FLOAT_DEEP) kotlinx.coroutines.runBlocking { Icons.previewWith(id, a.pkg, a.cls, a.serial, px) }
+    }) {
+        HomeTheme(dark = false) {
+            Box(Modifier.fillMaxSize().background(Wallpaper).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Box(Modifier.padding(top = 44.dp, bottom = 24.dp)) {
+                    CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) { EditDialog(Edit(item = Store.items.value.first { it.pkg == pkg(i) })) {} }
+                }
+                Box(Modifier.fillMaxSize()) { StatusBar(Color.White) }
+            }
+        }
+    }
+
+    private fun page(id: String, dark: Boolean, s: Settings = Settings(onboarded = true, seeded = true)): BufferedImage = shot(s) {
         HomeTheme(dark = dark) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Column(Modifier.fillMaxSize()) {
@@ -165,10 +187,11 @@ class CardShots : ReadmeShots() {
         }
     }
 
-    private fun shot(s: Settings, content: @Composable () -> Unit): BufferedImage {
+    private fun shot(s: Settings, fill: () -> Unit = {}, content: @Composable () -> Unit): BufferedImage {
         Store.settings.value = s
         // Gespeicherte Symbole gehören zum vorigen Stil
         (Icons::class.java.getDeclaredField("cache").apply { isAccessible = true }.get(Icons) as android.util.LruCache<*, *>).evictAll()
+        fill()
         shots.clear()
         val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
             override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {

@@ -12,6 +12,14 @@
 
 </div>
 
+## 1.12.0
+
+- Jedes Symbol einzeln wählbar: Original, jeder Gimbo-Stil oder das Bild aus einem Icon-Paket, egal was sonst eingestellt ist
+- Eigene Form, eigener Hintergrund und eigene Größe (70 bis 130 %) je Symbol, die Vorschau bleibt beim Einstellen sichtbar
+- „Nur hier“: ein Symbol nur an einer Stelle ändern, etwa im Dock das Original und in der App-Übersicht der Stil
+- Mehrere Apps auf einmal ändern unter Einstellungen › Symbole, mit Rückgängig
+- Beim Stöbern in einem Icon-Paket stehen passende Bilder zuerst
+
 ## 1.11.4
 
 - Alle Symbole geprüft: 17 Zeichen in Abendlicht und Schwebend neu gezeichnet, darunter DuckDuckGo, Übersetzer, Chrome und Play Store
