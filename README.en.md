@@ -41,6 +41,8 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 
 <p align="center"><img src="docs/en/karten/suchen.png" width="960" alt="Searching a name with number, address and directions, an event with its place, a timer by typing"><br><b>Search and get it done</b><br><sub>contact with directions, event with its place, timer, alarm and navigation right from the search field</sub></p>
 
+<p align="center"><img src="docs/en/karten/kuerzel.png" width="960" alt="Shortcut for YouTube, suggestion for a typo, recent searches below the search field"><br><b>Get there faster</b><br><sub>shortcuts like "yt cats", "Did you mean" for typos, recent searches to tap</sub></p>
+
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/en/karten/suche.png" alt="Calculator in search and results from contacts and files"><br><b>Search and calculate</b><br><sub>percent, units, contacts and files in the same field</sub></td>
@@ -68,21 +70,22 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 | Area | What it does |
 |---|---|
-| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells<br>Up to 12 pages with overview, six transitions, endless scrolling<br>Labels in six fonts, lock layout |
+| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells<br>Up to 12 pages with overview, six transitions, endless scrolling<br>Labels in six fonts, lock layout<br>New apps placed automatically if you like, status bar can be hidden, theme light, dark or like the system |
 | **Search bar** | Freely placed, also above the dock, adjustable width, height and opacity, optionally with date<br>Up to four buttons with their own symbols, also as a filter for search |
-| **Folders** | Seven styles, three ways to open, own color or own icon, also in the dock<br>Pick apps by long-pressing (hidden ones too), reorder by dragging<br>Window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming |
+| **Folders** | Seven styles, three ways to open, own color or own icon, also in the dock<br>Pick apps by long-pressing (hidden ones too), reorder by dragging<br>Optionally a tap starts the first app right away<br>Window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
 | **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget<br>Stacks to cycle through, by themselves too<br>Reconnect by themselves after updates, unfreezing or SD card |
-| **App drawer** | Grid, list or pages, letter index, mark for new apps<br>Recently or most used apps on top, sort by usage or your own order by dragging<br>Own and automatic groups as tabs or folders<br>Search field with own buttons, style, opacity and height |
+| **App drawer** | Grid, list or pages, letter index, mark for new apps<br>Recently or most used apps on top, sort by usage or your own order by dragging<br>Own and automatic groups as tabs or folders, work profile as its own tab<br>Search field with own buttons, style, opacity and height |
 | **Hidden apps** | Hidden apps protected by fingerprint<br>Private space (Android 15 and later) as its own section |
-| **Search** | Apps also by initials and with typos, folders, app shortcuts, files, Android and own settings<br>Contacts also by place, company or number: call, write, directions, birthday; addresses straight to map or directions<br>Events from the calendars on the phone (turn on in settings), from Gimbo Calendar once its version supports it<br>Commands: "timer 10 min", "alarm 6:30", "call anna", "navi graz", "time in tokyo", "days until easter"<br>Shortcuts: "yt cats", "wiki vienna", plus maps, app store, Spotify, Amazon, eBay and translator<br>Calculator, percent and units, web search and app store, recent searches (can be turned off)<br>Results in sections with the search term highlighted, filter button in the search field |
+| **Search** | Apps also by initials and with typos, folders, app shortcuts, files, Android and own settings<br>Contacts also by place, company or number: call, write, directions, birthday; addresses straight to map or directions<br>Events from the calendars on the phone (turn on in settings), from Gimbo Calendar once its version supports it<br>Commands: "timer 10 min", "alarm 6:30", "call anna", "navi graz", "time in tokyo", "days until easter", "calendar week 12"<br>Shortcuts: "yt cats", "wiki vienna", plus maps, app store, Spotify, Amazon, eBay and translator<br>Calculator, percent and units, web search and app store, recent searches (can be turned off)<br>Results in sections with the search term highlighted, filter button in the search field |
 | **Icons** | Five built-in styles: Dusk, Floating, Mono (six colors), Pastel, Black & White (five tones)<br>Well-known apps with a hand-drawn symbol, all others adapted automatically<br>Icon packs for other launchers incl. calendar icon, eleven shapes, own style for dock and folders |
 | **Single icons** | Per app the original, a style, an icon pack, another app's icon or your own picture<br>Plus shape, background, size and name, everywhere or in one place only<br>Also for several apps at once, with undo |
+| **Long press** | App shortcuts (drag them out too), latest notifications, edit, app info, hide, uninstall<br>On an empty spot widgets, actions, pages, wallpaper and icon style |
 | **Gestures** | Swipes, double tap, four two-finger gestures, the home button and swipes per icon<br>Assignable to 19 actions, an app or an app shortcut (e.g. a private browser window) |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors<br>Corner, edge position and size adjustable, latest notifications in the icon's menu |
-| **Wallpaper** | Crop and dim a photo from the gallery, optionally moves along when changing pages<br>Gradients behind status bar, dock and navigation bar |
+| **Wallpaper** | Crop and dim a photo from the gallery, optionally moves along when changing pages, live wallpapers too<br>Gradients behind status bar, dock and navigation bar |
 | **Backup** | Daily (7 days, deletable), own folder, file including own pictures<br>On the new phone the home screen stays as it was, even when apps arrive later<br>Import from other launchers (backup, layout export, database) |
-| **Updates** | From GitHub, one tap, changelog in the app |
+| **Updates** | From GitHub, one tap, from the notification too, changelog in the app |
 
 ## What works, what doesn't
 

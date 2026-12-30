@@ -88,6 +88,14 @@ class CardShots : ReadmeShots() {
             "timer 10 min".let { found(dusk, it, Found(query = it)) },
         ), 0f, 0.62f, 1900))
 
+        // Suche: Kürzel, Tippfehler, letzte Suchen
+        val last = if (en) listOf("anna", "navi graz", "yt cats", "dentist") else listOf("anna", "navi graz", "yt katzen", "zahnarzt")
+        save("kuerzel", card(listOf(
+            home(dusk) { drawer = 1f; query = if (en) "yt cats" else "yt katzen" },
+            home(dusk) { drawer = 1f; query = if (en) "calandar" else "kalneder" },
+            found(dusk, "", Found(), last),
+        ), 0f, 0.42f, 1900))
+
         // Langer Druck: letzte Meldungen im Menü des Symbols, Symbolstil auf freier Stelle
         val mail = Store.items.value.first { it.pkg == pkg(10) && it.onDesktop }
         fun note(id: String, a: String, b: String) = Badges.Note(id, a, b, 0, null, true, true)
@@ -162,14 +170,14 @@ class CardShots : ReadmeShots() {
     }
 
     /** Suchtreffer mit Kontakten, Terminen und Dateien: die gibt es ohne Gerät nicht, darum hier vorgegeben. */
-    private fun found(s: Settings, q: String, hits: Found): BufferedImage = shot(s) {
+    private fun found(s: Settings, q: String, hits: Found, last: List<String> = emptyList()): BufferedImage = shot(s) {
         HomeTheme(dark = true) {
             val state = remember { HomeState().apply { drawer = 1f; query = q } }
             Box(Modifier.fillMaxSize().background(Color(0xFF0B1020))) {
                 Column(Modifier.fillMaxSize().padding(top = top)) {
                     SearchField(state, emptyList(), remember { FocusRequester() }, Color.White, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), {}, {})
                     rememberCommand(q)?.let { Box(Modifier.padding(horizontal = 8.dp)) { CommandCard(it, q, hits, Color.White) } }
-                    Box(Modifier.padding(horizontal = 8.dp)) { SearchExtras(state.query, hits, Color.White, state, rememberCoroutineScope()) }
+                    if (last.isNotEmpty()) RecentChips(last, Color.White, Modifier.padding(horizontal = 16.dp)) {} else Box(Modifier.padding(horizontal = 8.dp)) { SearchExtras(state.query, hits, Color.White, state, rememberCoroutineScope()) }
                 }
                 StatusBar(Color.White)
             }

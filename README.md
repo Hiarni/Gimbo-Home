@@ -41,6 +41,8 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 
 <p align="center"><img src="docs/karten/suchen.png" width="960" alt="Suche nach einem Namen mit Nummer, Adresse und Route, Termin mit Ort, Timer per Eingabe"><br><b>Suchen und gleich erledigen</b><br><sub>Kontakt mit Route, Termin mit Ort, Timer, Wecker und Navigation direkt aus dem Suchfeld</sub></p>
 
+<p align="center"><img src="docs/karten/kuerzel.png" width="960" alt="Kürzel für YouTube, Vorschlag bei einem Tippfehler, letzte Suchen unter dem Suchfeld"><br><b>Schneller am Ziel</b><br><sub>Kürzel wie „yt katzen“, „Meintest du“ bei Tippfehlern, letzte Suchen zum Antippen</sub></p>
+
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/karten/suche.png" alt="Rechner in der Suche und Treffer bei Kontakten und Dateien"><br><b>Suchen und rechnen</b><br><sub>Prozent, Einheiten, Kontakte und Dateien im selben Feld</sub></td>
@@ -68,21 +70,22 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen<br>Bis 12 Seiten mit Übersicht, sechs Übergänge, endlos blättern<br>Namen in sechs Schriftarten, Layout sperren |
+| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen<br>Bis 12 Seiten mit Übersicht, sechs Übergänge, endlos blättern<br>Namen in sechs Schriftarten, Layout sperren<br>Neue Apps auf Wunsch gleich ablegen, Statusleiste ausblendbar, Design hell, dunkel oder wie das System |
 | **Suchleiste** | Frei platzierbar, auch über dem Dock, Breite, Höhe und Deckkraft wählbar, auf Wunsch mit Datum<br>Bis zu vier Knöpfe mit eigenem Zeichen, auch als Filter für die Suche |
-| **Ordner** | Sieben Darstellungen, drei Öffnungsarten, eigene Farbe oder eigenes Symbol, auch im Dock<br>Apps per langem Druck auswählen (auch ausgeblendete), per Ziehen umsortieren<br>Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln |
+| **Ordner** | Sieben Darstellungen, drei Öffnungsarten, eigene Farbe oder eigenes Symbol, auch im Dock<br>Apps per langem Druck auswählen (auch ausgeblendete), per Ziehen umsortieren<br>Auf Wunsch startet Antippen gleich die erste App<br>Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
 | **Widgets** | Auswahl je App, auch aus dem Arbeitsprofil, Größe frei ändern, Rand je Widget<br>Stapel zum Durchschalten, auch von selbst<br>Verbinden sich nach Updates, Auftauen oder SD-Karte selbst neu |
-| **App-Übersicht** | Raster, Liste oder Seiten, Buchstabenleiste, Kennzeichen für neue Apps<br>Zuletzt benutzte oder meistgenutzte Apps oben, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen<br>Eigene und automatische Gruppen als Tabs oder Ordner<br>Suchfeld mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
+| **App-Übersicht** | Raster, Liste oder Seiten, Buchstabenleiste, Kennzeichen für neue Apps<br>Zuletzt benutzte oder meistgenutzte Apps oben, Sortierung nach Nutzung oder eigene Reihenfolge per Ziehen<br>Eigene und automatische Gruppen als Tabs oder Ordner, Arbeitsprofil als eigener Tab<br>Suchfeld mit eigenen Knöpfen, Stil, Deckkraft und Höhe |
 | **Verborgene Apps** | Ausgeblendete Apps mit Fingerabdruck geschützt<br>Vertrauliches Profil (ab Android 15) als eigener Abschnitt |
-| **Suche** | Apps auch nach Anfangsbuchstaben und mit Tippfehlern, Ordner, App-Verknüpfungen, Dateien, Android- und eigene Einstellungen<br>Kontakte auch über Ort, Firma oder Nummer: anrufen, schreiben, Route, Geburtstag; Adressen direkt auf Karte oder Route<br>Termine aus den Kalendern des Handys (in den Einstellungen einschalten), aus Gimbo Kalender ab der Version, die das unterstützt<br>Befehle: „timer 10 min“, „wecker 6:30“, „anna anrufen“, „navi graz“, „uhrzeit tokio“, „tage bis ostern“<br>Kürzel: „yt katzen“, „wiki wien“, dazu Karten, App-Store, Spotify, Amazon, eBay und Übersetzer<br>Rechner, Prozent und Einheiten, Websuche und App-Store, letzte Suchen (abschaltbar)<br>Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld |
+| **Suche** | Apps auch nach Anfangsbuchstaben und mit Tippfehlern, Ordner, App-Verknüpfungen, Dateien, Android- und eigene Einstellungen<br>Kontakte auch über Ort, Firma oder Nummer: anrufen, schreiben, Route, Geburtstag; Adressen direkt auf Karte oder Route<br>Termine aus den Kalendern des Handys (in den Einstellungen einschalten), aus Gimbo Kalender ab der Version, die das unterstützt<br>Befehle: „timer 10 min“, „wecker 6:30“, „anna anrufen“, „navi graz“, „uhrzeit tokio“, „tage bis ostern“, „kw 12“<br>Kürzel: „yt katzen“, „wiki wien“, dazu Karten, App-Store, Spotify, Amazon, eBay und Übersetzer<br>Rechner, Prozent und Einheiten, Websuche und App-Store, letzte Suchen (abschaltbar)<br>Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld |
 | **Symbole** | Fünf eingebaute Stile: Abendlicht, Schwebend, Einfarbig (sechs Farben), Pastell, Schwarz-Weiß (fünf Töne)<br>Bekannte Apps mit gezeichnetem Zeichen, alle anderen automatisch angepasst<br>Icon-Pakete anderer Launcher samt Kalendersymbol, elf Formen, eigener Stil für Dock und Ordner |
 | **Einzelne Symbole** | Je App Original, Stil, Icon-Paket, Symbol einer anderen App oder eigenes Bild<br>Dazu Form, Hintergrund, Größe und Name, überall oder nur an einer Stelle<br>Auch für mehrere Apps auf einmal, mit Rückgängig |
+| **Langer Druck** | App-Verknüpfungen (auch herausziehen), letzte Meldungen, Bearbeiten, App-Info, Ausblenden, Deinstallieren<br>Auf freier Stelle Widgets, Aktionen, Seiten, Hintergrund und Symbolstil |
 | **Gesten** | Wischen, doppelt tippen, vier Gesten mit zwei Fingern, die Home-Taste und Wischen je Symbol<br>Belegbar mit 19 Aktionen, einer App oder einer App-Verknüpfung (z. B. privates Fenster im Browser) |
 | **Marken** | Punkt oder Zahl, vier Füllungen, drei Formen, zwölf Farben<br>Ecke, Lage am Rand und Größe einstellbar, letzte Meldungen im Menü des Symbols |
-| **Hintergrund** | Foto aus der Galerie zuschneiden und abdunkeln, bewegt sich auf Wunsch beim Blättern mit<br>Verläufe hinter Statusleiste, Dock und Navigationsleiste |
+| **Hintergrund** | Foto aus der Galerie zuschneiden und abdunkeln, bewegt sich auf Wunsch beim Blättern mit, auch Live-Hintergründe<br>Verläufe hinter Statusleiste, Dock und Navigationsleiste |
 | **Sicherung** | Täglich (7 Tage, löschbar), eigener Ordner, Datei samt eigener Bilder<br>Auf dem neuen Handy bleibt der Startbildschirm, wie er war, auch wenn Apps erst später dazukommen<br>Umzug aus anderen Launchern (Sicherung, Layout-Export, Datenbank) |
-| **Updates** | Von GitHub, mit einem Tipp, Changelog in der App |
+| **Updates** | Von GitHub, mit einem Tipp, auch aus der Benachrichtigung, Changelog in der App |
 
 ## Was geht, was nicht
 
