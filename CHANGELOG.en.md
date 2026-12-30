@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.11.4
+
+- All icons checked: 17 symbols in Dusk and Floating redrawn, among them DuckDuckGo, Translate, Chrome and Play Store
+- Mono, Pastel and Black & White show logos on a disc completely, and the Google clock has its face
+- Icon packs for other launchers: more images are found, even if an app starts differently after an update
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-5.svg" alt="5 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Icons-EC4899?style=flat-square" alt="Icons"></picture> | Dusk and Floating: redrew 17 symbols that were unrecognisable, stuck out or showed seams (e.g. DuckDuckGo, Translate, medication, Chrome, Play Store) |
+| <picture><img src="https://img.shields.io/badge/Icons-EC4899?style=flat-square" alt="Icons"></picture> | Mono, Pastel and Black & White: a logo on a disc showed only the disc, some tiles were empty, the Google clock had no face |
+| <picture><img src="https://img.shields.io/badge/Icons-EC4899?style=flat-square" alt="Icons"></picture> | Automatically adapted icons: no more jagged edges or shadow remains, small parts such as an exclamation mark are kept |
+| <picture><img src="https://img.shields.io/badge/Icons-EC4899?style=flat-square" alt="Icons"></picture> | Some apps by device makers got the wrong symbol, e.g. game mode that of notes |
+| <picture><img src="https://img.shields.io/badge/Icons-EC4899?style=flat-square" alt="Icons"></picture> | Icon packs: images were not found in some packs or after an app update, and adaptive images now take the chosen shape |
+
+</details>
+
 ## 1.11.3
 
 - Uninstalling from the home screen and the app drawer: if Android refuses, the app info opens so you can continue there

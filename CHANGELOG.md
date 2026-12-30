@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.11.4
+
+- Alle Symbole geprüft: 17 Zeichen in Abendlicht und Schwebend neu gezeichnet, darunter DuckDuckGo, Übersetzer, Chrome und Play Store
+- Einfarbig, Pastell und Schwarz-Weiß zeigen Logos auf einer Scheibe vollständig, und die Google-Uhr hat ihr Zifferblatt
+- Icon-Pakete anderer Launcher: mehr Bilder werden gefunden, auch wenn eine App nach einem Update anders startet
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-5.svg" alt="5 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Symbole-EC4899?style=flat-square" alt="Symbole"></picture> | Abendlicht und Schwebend: 17 Zeichen neu gezeichnet, die unkenntlich waren, überstanden oder Nähte zeigten (z. B. DuckDuckGo, Übersetzer, Medikamente, Chrome, Play Store) |
+| <picture><img src="https://img.shields.io/badge/Symbole-EC4899?style=flat-square" alt="Symbole"></picture> | Einfarbig, Pastell und Schwarz-Weiß: von einem Logo auf einer Scheibe blieb nur die Scheibe, manche Kacheln waren leer, der Google-Uhr fehlte das Zifferblatt |
+| <picture><img src="https://img.shields.io/badge/Symbole-EC4899?style=flat-square" alt="Symbole"></picture> | Automatisch angepasste Symbole: keine stufigen Kanten und Schattenreste mehr, kleine Teile wie ein Ausrufezeichen bleiben erhalten |
+| <picture><img src="https://img.shields.io/badge/Symbole-EC4899?style=flat-square" alt="Symbole"></picture> | Einige Apps der Gerätehersteller bekamen ein falsches Zeichen, z. B. der Spielmodus das der Notizen |
+| <picture><img src="https://img.shields.io/badge/Symbole-EC4899?style=flat-square" alt="Symbole"></picture> | Icon-Pakete: Bilder wurden in manchen Paketen oder nach einem App-Update nicht gefunden, und adaptive Bilder nehmen jetzt die gewählte Form an |
+
+</details>
+
 ## 1.11.3
 
 - Deinstallieren vom Startbildschirm und aus der Übersicht: lehnt Android es ab, öffnet sich die App-Info, und dort geht es weiter
