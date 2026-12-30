@@ -317,13 +317,20 @@ object Chooser {
     }
 
     /** Schlüssel von [openGuarded]: ihre gemerkte Wahl lässt sich in den Einstellungen (Gesten) zurücksetzen. */
-    fun guarded(key: String) = key in setOf("websearch", "contact", "camera", "assistant") || key.startsWith("file:")
+    fun guarded(key: String) = key in setOf("websearch", "contact", "camera", "assistant", "dial", "sms", "mail", "maps", "navi", "event", "clock") || key.startsWith("file:")
 
     fun guardedLabel(key: String) = when (key) {
         "websearch" -> t("Websuche", "Web search")
         "contact" -> t("Kontakte", "Contacts")
         "camera" -> t("Kamera", "Camera")
         "assistant" -> t("Assistent", "Assistant")
+        "dial" -> t("Telefon", "Phone")
+        "sms" -> t("Nachrichten", "Messages")
+        "mail" -> t("Mail", "Mail")
+        "maps" -> t("Karten", "Maps")
+        "navi" -> t("Navigation", "Navigation")
+        "event" -> t("Termine", "Events")
+        "clock" -> t("Uhr", "Clock")
         "file:image" -> t("Bilder", "Images")
         "file:video" -> t("Videos", "Videos")
         "file:audio" -> t("Musik", "Music")

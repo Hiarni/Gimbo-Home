@@ -17,6 +17,11 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Nur für die Kontaktsuche, erst nach Einschalten erfragt -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Nur für die Terminsuche, erst nach Einschalten erfragt; die zweite gilt für Gimbo Kalender (nur Apps mit demselben Schlüssel) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="dev.hiarni.gimbo.calendar.permission.SEARCH" />
+    <!-- „timer 10 min“ und „wecker 6:30“ in der Suche -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Nur für die Dateisuche, erst nach Einschalten erfragt; gelesen wird nur der Index (Name, Art, Ordner) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />

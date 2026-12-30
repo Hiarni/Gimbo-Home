@@ -71,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -173,6 +174,38 @@ object Search {
     fun <T> filter(list: List<T>, query: String, label: (T) -> String): List<T> {
         if (query.isBlank()) return list
         return list.map { it to rank(label(it), query) }.filter { it.second >= 0 }.sortedBy { it.second }.map { it.first }
+    }
+
+    /**
+     * Trotz Tippfehler gemeint („watsapp“ → „WhatsApp“, „gmial“ → „Gmail“): ab 5 Zeichen ein Fehler, ab 8 zwei. Verglichen wird mit dem
+     * ganzen Namen und jedem Wort darin, auch nur mit deren Anfang. Kleinere Werte passen besser, null heißt nicht gemeint.
+     */
+    internal fun near(label: String, query: String): Int? {
+        val q = norm(query.trim()).filter { it != ' ' }
+        if (q.length < 5) return null
+        val max = if (q.length >= 8) 2 else 1
+        val l = norm(label)
+        return (l.split(' ', '-', '_', '.').filter { it.isNotEmpty() } + l.filter { it != ' ' }).distinct().mapNotNull { w ->
+            (q.length - max..q.length + max).filter { it in 1..w.length }.plus(w.length).distinct().minOfOrNull { n -> typos(w.substring(0, n), q, max) }
+        }.minOrNull()?.takeIf { it <= max }
+    }
+
+    /** Zahl der Tippfehler (falscher, fehlender, doppelter oder vertauschter Buchstabe); mehr als [max] nur als „zu viele“. */
+    private fun typos(a: String, b: String, max: Int): Int {
+        if (kotlin.math.abs(a.length - b.length) > max) return max + 1
+        var before = IntArray(b.length + 1)
+        var last = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val row = IntArray(b.length + 1)
+            row[0] = i
+            for (j in 1..b.length) {
+                row[j] = minOf(last[j] + 1, row[j - 1] + 1, last[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) row[j] = minOf(row[j], before[j - 2] + 1)
+            }
+            before = last
+            last = row
+        }
+        return last[b.length]
     }
 
     /** Buchstabe für die Leiste rechts: Ziffern und Zeichen unter „#“. */
@@ -326,8 +359,18 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
     val extrasWanted = searching && scope0 != SearchScope.APPS
     // Außerhalb der Liste: Wegscrollen verwirft die Abschnitte nicht und fragt nicht neu ab
     val found = if (extrasWanted) rememberSearchFound(state.query, state) else null
-    val calcWanted = searching && s.searchCalc && scope0 == SearchScope.ALL
-    val appsHead = searching && shown.isNotEmpty()
+    // Befehle („timer 10 min“, „navi anna“) nur ohne Filter; ein Datum oder eine Uhrzeit steht statt des Rechenergebnisses
+    val cmd = if (searching && scope0 == SearchScope.ALL) rememberCommand(state.query) else null
+    val calcWanted = searching && s.searchCalc && scope0 == SearchScope.ALL && cmd !is Cmd.Info
+    // Vertippt? Nur wenn sonst keine App passt und die Eingabe nichts anderes meint
+    val near = remember(list, state.query, s.names, inFolders, s.searchHidden, s.protectHidden, s.hidden, all, appsWanted, s.searchTypos, shown.isEmpty(), spaceApps.isEmpty(), cmd == null) {
+        if (!searching || !appsWanted || !s.searchTypos || shown.isNotEmpty() || spaceApps.isNotEmpty() || cmd != null || namesSpace(state.query)) emptyList()
+        else (if (s.searchHidden && !s.protectHidden) list + all.filter { it.key in s.hidden } else list).filter { it.key !in inFolders }
+            .mapNotNull { a -> Search.near(Apps.label(a), state.query)?.let { a to it } }.sortedBy { it.second }.take(NEAR_MAX).map { it.first }
+    }
+    val hits = shown.ifEmpty { near }
+    val appsHead = searching && hits.isNotEmpty()
+    val appsTitle = if (shown.isEmpty()) t("Meintest du", "Did you mean") else t("Apps", "Apps")
     // In der Liste stehen die Apps oben als Symbolreihen zu fünft, sonst in den Spalten der Übersicht
     val cols = drawerColumns(s)
     val perRow = if (s.drawerStyle == "list") 5 else cols
@@ -414,8 +457,15 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         // Beim Suchen stehen die Apps in derselben Spalte wie die übrigen Treffer
         val hitCols = (cols * (1f - 2 * inset.value * density.density / windowW.coerceAtLeast(1))).roundToInt().coerceAtLeast(3)
         val search = @Composable {
-            SearchField(state, if (spaceShown == null || namesSpace(state.query)) shown else shown + spaceApps, focus, text, Modifier.padding(horizontal = inset + 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }) { a ->
+            SearchField(state, if (spaceShown == null || namesSpace(state.query)) shown else shown + spaceApps, focus, text, Modifier.padding(horizontal = inset + 16.dp, vertical = 10.dp), { b -> Actions.run(ctx, b, state.ui(scope)) }, { a ->
                 Apps.launch(ctx, a.pkg, a.cls, a.serial); state.closeDrawer(scope)
+            }) {
+                when {
+                    cmd == null -> false
+                    // Nur eine Auskunft, oder der Kontakt wird noch gesucht: Tastatur weg, die Karte steht da oder kommt gleich
+                    cmd is Cmd.Info || waits(cmd, state.query, found) -> true
+                    else -> actionsOf(ctx, cmd, state.query, found).firstOrNull()?.run?.invoke() != null
+                }
             }
         }
         Box(
@@ -426,7 +476,11 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
         ) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars).imePadding()) {
                 val where = if (s.drawerSearch == "off") (if (wanted || state.query.isNotEmpty()) "top" else "off") else s.drawerSearch
-                if (where == "top") search()
+                val chips = @Composable {
+                    val last = Recent.list.value
+                    if (s.searchRecent && last.isNotEmpty() && state.searchFocused && !searching && scope0 == SearchScope.ALL) RecentChips(last, text, Modifier.padding(horizontal = inset)) { state.query = it }
+                }
+                if (where == "top") { search(); chips() }
                 if (tabs.isNotEmpty() && !searching) TabRow(tabs, tab, text, s.drawerTabs) { tab = it }
                 Box(Modifier.weight(1f)) {
                     val letters = s.drawerLetters && !searching && shown.size > 30 && s.drawerStyle != "pages" && s.drawerSort == "az"
@@ -443,9 +497,10 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 item { if (s.drawerHeaders) SectionTitle(t("Alle Apps", "All apps"), text) else TopDivider(text) }
                             }
                             if (calcWanted) item(key = "calc") { CalcRow(state.query) }
-                            if (appsHead) item(key = "apps-head") { SearchHeader(t("Apps", "Apps"), text) }
+                            if (cmd != null) item(key = "command") { CommandCard(cmd, state.query, found, text) }
+                            if (appsHead) item(key = "apps-head") { SearchHeader(appsTitle, text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, true, gap, state, cellDp) { b -> groupAt = b; openGroup = name } }
-                            items(shown, key = { it.key }) { app(it, true) }
+                            items(hits, key = { it.key }) { app(it, true) }
                             if (spaceShown != null) {
                                 item(key = "space") { SpaceHeader(spaceShown, text) }
                                 items(spaceApps, key = { "space:" + it.key }) { app(it, true) }
@@ -465,9 +520,10 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                                 item(span = { GridItemSpan(maxLineSpan) }) { if (s.drawerHeaders) SectionTitle(t("Alle Apps", "All apps"), text) else TopDivider(text) }
                             }
                             if (calcWanted) item(key = "calc", span = { GridItemSpan(maxLineSpan) }) { CalcRow(state.query) }
-                            if (appsHead) item(key = "apps-head", span = { GridItemSpan(maxLineSpan) }) { SearchHeader(t("Apps", "Apps"), text) }
+                            if (cmd != null) item(key = "command", span = { GridItemSpan(maxLineSpan) }) { CommandCard(cmd, state.query, found, text) }
+                            if (appsHead) item(key = "apps-head", span = { GridItemSpan(maxLineSpan) }) { SearchHeader(appsTitle, text) }
                             items(tiles, key = { "group:" + it.first }) { (name, apps) -> GroupTile(name, apps, spec, text, false, gap, state, cellDp) { b -> groupAt = b; openGroup = name } }
-                            items(shown, key = { it.key }) { app(it, false) }
+                            items(hits, key = { it.key }) { app(it, false) }
                             if (spaceShown != null) {
                                 item(key = "space", span = { GridItemSpan(maxLineSpan) }) { SpaceHeader(spaceShown, text) }
                                 items(spaceApps, key = { "space:" + it.key }) { app(it, false) }
@@ -477,7 +533,7 @@ fun Drawer(state: HomeState, scope: CoroutineScope) {
                     }
                     if (letters) Letters(shown, lead + tiles.size, grid, listState, s.drawerStyle == "list", scope, text, Modifier.align(Alignment.CenterEnd))
                 }
-                if (where == "bottom") search()
+                if (where == "bottom") { chips(); search() }
             }
             if (state.drawerEdit) {
                 val apps = remember(all, s.hidden) { drawerApps(all, s, groups, "", usage) }
@@ -573,7 +629,7 @@ private fun GroupTile(name: String, apps: List<AppInfo>, spec: IconSpec, text: C
 }
 
 @Composable
-internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequester, text: Color, modifier: Modifier, onButton: (String) -> Unit, onFirst: (AppInfo) -> Unit) {
+internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusRequester, text: Color, modifier: Modifier, onButton: (String) -> Unit, onFirst: (AppInfo) -> Unit, onCommand: () -> Boolean = { false }) {
     val ctx = LocalContext.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val c = MaterialTheme.colorScheme
@@ -641,13 +697,15 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
                     when {
                         state.query.isBlank() -> Unit
                         only != SearchScope.ALL && only != SearchScope.APPS -> focusManager.clearFocus()
+                        // Eine passende App geht vor, dann der Befehl
+                        shown.isEmpty() && onCommand() -> focusManager.clearFocus()
                         else -> shown.firstOrNull()?.let(onFirst) ?: Spaces.now.value?.takeIf { namesSpace(state.query) }.let { sp ->
                             // Der Zugang steht gerade da: ihn öffnen, den Begriff nie ins Web geben
-                            if (sp != null) { if (!sp.open) Spaces.lock(ctx, false) } else if (s.searchWeb && only == SearchScope.ALL) webSearch(ctx, state.query)
+                            if (sp != null) { if (!sp.open) Spaces.lock(ctx, false) } else if (s.searchWeb && only == SearchScope.ALL) { Recent.add(state.query); webSearch(ctx, state.query) }
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { state.searchFocused = it.isFocused }
                     // Nur leer: sonst läse TalkBack den Hinweis statt des getippten Textes
                     .semantics { if (state.query.isEmpty()) contentDescription = SearchScope.hint(only) },
             )
@@ -906,6 +964,9 @@ private fun Letters(
         )
     }
 }
+
+/** So viele Vorschläge höchstens unter „Meintest du“. */
+private const val NEAR_MAX = 4
 
 fun webSearch(ctx: android.content.Context, q: String) {
     if (q.isBlank()) return

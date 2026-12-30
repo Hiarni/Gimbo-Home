@@ -206,6 +206,20 @@ data class Settings(
     /** Dateien auf dem Gerät; braucht Zugriff auf alle Dateien (bis Android 10: Speicher lesen). */
     val searchFiles: Boolean = false,
     val searchStore: Boolean = true,
+    /** Kontakte mit Nummern, Adresse und Knöpfen statt nur dem Namen. */
+    val searchCards: Boolean = true,
+    /** Termine aus dem Kalender (Berechtigung nötig) und aus Gimbo Kalender. */
+    val searchEvents: Boolean = false,
+    /** Adressen erkennen, Route und Karten anbieten. */
+    val searchPlaces: Boolean = true,
+    /** Timer, Wecker, Anrufen, Nummern, Uhrzeit und Datum. */
+    val searchCommands: Boolean = true,
+    /** Kürzel wie „yt katzen“ oder „wiki wien“. */
+    val searchSites: Boolean = true,
+    /** Ähnliche App-Namen bei Tippfehlern. */
+    val searchTypos: Boolean = true,
+    /** Letzte Suchen am leeren Feld; stehen in keiner Sicherung. */
+    val searchRecent: Boolean = true,
     /** Seiten der eigenen Einstellungen („Dock“, „Gesten“ …). */
     val searchOwn: Boolean = true,
     val searchCalc: Boolean = true,
@@ -347,6 +361,7 @@ data class Settings(
         put("drawerSearch", drawerSearch); put("drawerRecent", drawerRecent); put("drawerGroups", drawerGroups); put("drawerGroupHide", drawerGroupHide); put("drawerKeyboard", drawerKeyboard); put("drawerLetters", drawerLetters); put("drawerBlur", drawerBlur)
         put("drawerNew", drawerNew); put("drawerAutoGroups", drawerAutoGroups); put("searchContacts", searchContacts); put("searchHidden", searchHidden); put("searchShortcuts", searchShortcuts)
         put("searchFolders", searchFolders); put("searchFiles", searchFiles); put("searchStore", searchStore); put("searchOwn", searchOwn); put("searchCalc", searchCalc); put("searchSettings", searchSettings)
+        put("searchCards", searchCards); put("searchEvents", searchEvents); put("searchPlaces", searchPlaces); put("searchCommands", searchCommands); put("searchSites", searchSites); put("searchTypos", searchTypos); put("searchRecent", searchRecent)
         put("searchWeb", searchWeb); put("searchStyle", searchStyle); put("searchShape", searchShape); put("searchAlpha", searchAlpha); put("searchHeight", searchHeight); put("searchHint", searchHint); put("searchIcon", searchIcon); put("searchDate", searchDate); put("searchTint", searchTint); put("searchButtons", JSONArray(searchButtons))
         put("searchWidth", searchWidth); put("buttonIcons", JSONObject(buttonIcons.filterKeys { it in searchButtons || it in drawerSearchButtons })); put("drawerSearchAlpha", drawerSearchAlpha); put("drawerSearchHeight", drawerSearchHeight)
         put("drawerSearchHint", drawerSearchHint); put("drawerSearchIcon", drawerSearchIcon); put("drawerSearchTint", drawerSearchTint)
@@ -474,6 +489,7 @@ data class Settings(
                 searchContacts = bool("searchContacts", d.searchContacts), searchHidden = bool("searchHidden", d.searchHidden),
                 searchShortcuts = bool("searchShortcuts", d.searchShortcuts), searchFolders = bool("searchFolders", d.searchFolders),
                 searchFiles = bool("searchFiles", d.searchFiles), searchStore = bool("searchStore", d.searchStore), searchOwn = bool("searchOwn", d.searchOwn), searchCalc = bool("searchCalc", d.searchCalc), searchSettings = bool("searchSettings", d.searchSettings),
+                searchCards = bool("searchCards", d.searchCards), searchEvents = bool("searchEvents", d.searchEvents), searchPlaces = bool("searchPlaces", d.searchPlaces), searchCommands = bool("searchCommands", d.searchCommands), searchSites = bool("searchSites", d.searchSites), searchTypos = bool("searchTypos", d.searchTypos), searchRecent = bool("searchRecent", d.searchRecent),
                 searchWeb = bool("searchWeb", d.searchWeb), searchStyle = pick("searchStyle", d.searchStyle, SEARCH_STYLES),
                 searchShape = pick("searchShape", d.searchShape, BAR_SHAPES),
                 searchAlpha = int("searchAlpha", d.searchAlpha, 0..100), searchHeight = int("searchHeight", d.searchHeight, 36..64),

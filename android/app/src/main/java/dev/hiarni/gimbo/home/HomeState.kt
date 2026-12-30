@@ -102,6 +102,8 @@ class HomeState {
     /** Eine Verknüpfung wird gerade aus dem Menü gezogen: Menü unsichtbar, aber noch da (sonst bricht die Geste ab). */
     var menuDragging by mutableStateOf(false)
     var query by mutableStateOf("")
+    /** Das Suchfeld ist gerade aktiv (dann stehen darunter die letzten Suchen). */
+    var searchFocused by mutableStateOf(false)
     /** Worin gesucht wird: "" = alles, sonst nur eine Art (siehe [SearchScope]). */
     var searchScope by mutableStateOf("")
     /** Steigt, wenn der Filter-Knopf der Suchleiste die Auswahl im Suchfeld der App-Übersicht öffnen soll. */

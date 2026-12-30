@@ -1686,7 +1686,7 @@ class AusbauTest {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
         assertTrue(src("Drawer.kt").contains("Chooser.openGuarded(ctx, \"websearch\""))
         assertTrue(src("Finder.kt").contains("Chooser.openGuarded(ctx, \"file:\""))
-        assertTrue(src("Finder.kt").contains("Chooser.openGuarded(ctx, \"contact\""))
+        assertTrue(src("SearchCards.kt").contains("Chooser.openGuarded(ctx, \"contact\""))
         assertTrue(src("Actions.kt").contains("Chooser.openGuarded(ctx, \"camera\""))
         assertTrue(src("Actions.kt").contains("Chooser.openGuarded(ctx, \"assistant\""))
         assertTrue(src("Finder.kt").contains("s.searchHidden, loaded) {"))
@@ -2337,7 +2337,7 @@ class AusbauTest {
         assertTrue(f.contains("Store.settings.value.hidden.hashCode()) * 2 + if (hiddenLocked()) 1 else 0"))
         // Nur noch angeheftete Verknüpfungen, die nicht mehr liegen, sind keine Treffer
         assertTrue(f.contains("(!it.onlyPinned || placed[it.pkg to it.serial]?.contains(it.id) == true)"))
-        assertTrue(f.contains("{ noApp(ctx) }") && src("Drawer.kt").contains("{ noApp(ctx) }"))
+        assertTrue(src("SearchCards.kt").contains("{ noApp(ctx) }") && src("Drawer.kt").contains("{ noApp(ctx) }"))
         // „Immer“ gilt auch ohne Sperre und mit sichtbaren Apps
         val sh = src("Sheets.kt")
         assertTrue(sh.contains("if (!locked && saved == null)"))

@@ -44,6 +44,7 @@ class HomeApp : Application() {
         Icons.init(this)
         Apps.init(this)
         Usage.load()
+        Recent.load()
         Widgets.init(this)
         kotlin.concurrent.thread(name = "gimbo-cleanup") { Updater.cleanup(this); LauncherImport.cleanup(this) }
     }

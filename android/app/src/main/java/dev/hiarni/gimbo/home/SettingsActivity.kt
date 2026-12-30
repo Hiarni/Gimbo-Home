@@ -1025,6 +1025,24 @@ private fun SearchPage(tick: Int) {
             if (!v) set { it.copy(searchContacts = false) }
             else if (ContactSearch.allowed(ctx)) set { it.copy(searchContacts = true) } else { asked[0] = System.currentTimeMillis(); contacts.launch(android.Manifest.permission.READ_CONTACTS) }
         }
+        if (s.searchContacts) Toggle(t("Kontakte als Karte", "Contacts as a card"), t("Mit Anrufen, Nachricht, Route, Adresse und Geburtstag", "With call, message, directions, address and birthday"), s.searchCards) { v -> set { it.copy(searchCards = v) } }
+        val events = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            // Gimbo Kalender braucht die Erlaubnis nicht: ohne sie werden nur dessen Termine gefunden
+            if (ok || EventSearch.gimbo(ctx)) set { it.copy(searchEvents = true) }
+            else denied(t("Zugriff auf Kalender unter App-Info › Berechtigungen erlauben", "Allow calendar under App info › Permissions"))
+        }
+        val eventsFrom = androidx.compose.runtime.produceState(true to false, tick) { value = withContext(Dispatchers.IO) { EventSearch.device(ctx) to EventSearch.gimbo(ctx) } }.value
+        Toggle(t("Termine", "Events"),
+            when {
+                s.searchEvents && !eventsFrom.first && !eventsFrom.second -> t("Zugriff fehlt: zweimal antippen und erlauben", "Access missing: tap twice and allow")
+                eventsFrom.second && !eventsFrom.first && s.searchEvents -> t("Nur aus Gimbo Kalender; für andere Kalender zweimal antippen und erlauben", "Only from Gimbo Calendar; for other calendars tap twice and allow")
+                eventsFrom.second -> t("Aus Gimbo Kalender und dem Kalender des Geräts; nichts verlässt das Gerät", "From Gimbo Calendar and the device calendar; nothing leaves the device")
+                else -> t("Braucht Zugriff auf Kalender; nichts verlässt das Gerät", "Needs calendar access; nothing leaves the device")
+            }, s.searchEvents) { v ->
+            if (!v) set { it.copy(searchEvents = false) }
+            else if (EventSearch.device(ctx)) set { it.copy(searchEvents = true) } else { asked[0] = System.currentTimeMillis(); events.launch(android.Manifest.permission.READ_CALENDAR) }
+        }
+        Toggle(t("Orte und Adressen", "Places and addresses"), t("„Lindenweg 8 Graz“ oder „navi anna“ zeigt Route und Karte", "“10 Main Street” or “navi anna” offers directions and map"), s.searchPlaces) { v -> set { it.copy(searchPlaces = v) } }
         val filesOk = androidx.compose.runtime.produceState(true, tick) { value = withContext(Dispatchers.IO) { FileSearch.allowed(ctx) } }.value
         val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) set { it.copy(searchFiles = true) }
@@ -1052,6 +1070,13 @@ private fun SearchPage(tick: Int) {
         Toggle(t("Einstellungen von Gimbo Home", "Gimbo Home settings"), t("Etwa „Dock“ oder „Gesten“ direkt öffnen", "Open e.g. “Dock” or “Gestures” directly"), s.searchOwn) { v -> set { it.copy(searchOwn = v) } }
         Toggle(t("Android-Einstellungen", "Android settings"), t("Etwa „WLAN“ oder „Akku“ direkt öffnen", "Open e.g. “Wi-Fi” or “Battery” directly"), s.searchSettings) { v -> set { it.copy(searchSettings = v) } }
         Toggle(t("Rechner und Einheiten", "Calculator and units"), t("„12*7“, „19 % von 240“, „5 km in mi“", "“12*7”, “19 % of 240”, “5 km in mi”"), s.searchCalc) { v -> set { it.copy(searchCalc = v) } }
+        Toggle(t("Befehle", "Commands"), t("„timer 10 min“, „wecker 6:30“, „anna anrufen“, „uhrzeit tokio“, „tage bis 24.12.“, Telefonnummern", "“timer 10 min”, “alarm 6:30”, “call anna”, “time tokyo”, “days until dec 24”, phone numbers"), s.searchCommands) { v -> set { it.copy(searchCommands = v) } }
+        Toggle(t("Kürzel", "Shortcuts for sites"), t("yt, wiki, karten, play, spotify, amazon, ebay, übersetzen und web vor dem Suchwort; gesendet wird erst beim Antippen", "yt, wiki, maps, play, spotify, amazon, ebay, translate and web before the search term; sent only when you tap"), s.searchSites) { v -> set { it.copy(searchSites = v) } }
+        Toggle(t("Tippfehler verzeihen", "Forgive typos"), t("„watsapp“ findet WhatsApp", "“watsapp” finds WhatsApp"), s.searchTypos) { v -> set { it.copy(searchTypos = v) } }
+        Toggle(t("Letzte Suchen", "Recent searches"), t("Unter dem leeren Suchfeld; nur auf diesem Gerät, Ausschalten löscht sie", "Below the empty search field; only on this device, turning off deletes them"), s.searchRecent) { v ->
+            set { it.copy(searchRecent = v) }
+            if (!v) Recent.clear()
+        }
         Toggle(t("Websuche anbieten", "Offer web search"), t("Unter den Treffern und mit der Eingabetaste, wenn keine App passt", "Below the results and with Enter when no app matches"), s.searchWeb) { v -> set { it.copy(searchWeb = v) } }
         Toggle(t("Im App-Store suchen", "Search the app store"), value = s.searchStore) { v -> set { it.copy(searchStore = v) } }
     }
