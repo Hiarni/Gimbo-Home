@@ -62,6 +62,7 @@ internal object GimboIcons {
     private val WORDS = listOf(
         "phone" to "dialer|incallui|=phone|=call|telecom", "contacts" to "contact|=people", "sms" to "messag|=mms|=sms", "recorder" to "voicenote|voicerecord|soundrecord|recorder|voicememo",
         "photoedit" to "photoeditor|mediaeditor|videoeditor", "photos" to "gallery|photo|album", "camera" to "camera|=cam", "clock" to "clock|alarm|=timer", "calendar" to "calendar",
+        "scan" to "photos.scanner", "video" to "screenrecord", "games" to "=gamemode",
         "calc" to "calculator", "files" to "filemanager|fileexplorer|myfiles|documentsui|=files|hidisk|filebrowser", "browser" to "browser", "settings" to "=settings|controlcenter",
         "bag" to "themestore|thememanager|=themes|theme|wallpaper|personaliz", "store" to "appstore|=market|appmarket|samsungapps|galaxyapps|mipicks|gamecenter|=store|=vending",
         "weather" to "weather", "notes" to "note|memo", "tasks" to "=tasks|reminder|todo", "radio" to "fmradio|=fm|radio", "video" to "video|movie", "music" to "music|=player|=audio|walkman",

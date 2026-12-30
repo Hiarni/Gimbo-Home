@@ -66,6 +66,16 @@ class SymbolTest {
         )) assertEquals(c, want, k(c)?.substringBefore('/'))
     }
 
+    /** Stichwörter treffen nur ganze Bedeutungen: Spielmodus ist keine Notiz, Fingerabdruck kein Drucker, Schaltersteuerung keine Sicherung. */
+    @Test fun keineFalschenStichwoerter() {
+        for ((pkg, want) in listOf(
+            "com.motorola.gamemode" to "games", "com.samsung.android.memoryguardian" to null, "com.android.fingerprint" to null, "com.google.android.accessibility.switchaccess" to null,
+            "com.google.android.transport" to null, "com.google.android.apps.photos.scanner" to "scan", "com.miui.screenrecorder" to "video", "com.sonymobile.photopro" to "camera",
+            "com.sony.tvsideview.phone" to "tv", "com.sec.print.mobileprint" to "printer", "com.samsung.android.smartswitchassistant" to "backup", "com.samsung.android.app.memo" to "notes",
+            "com.huawei.search" to "search", "dev.hiarni.gimbo.air" to "backup", "dev.hiarni.ephyro" to "jelly", "com.sec.android.app.voicenote" to "recorder",
+        )) assertEquals(pkg, want, GimboIcons.keyFor("$pkg/x.Y"))
+    }
+
     /** Icon-Paket kennt nur die alte Startklasse: das Bild gilt trotzdem, außer es ist nicht eindeutig oder die App hat mehrere Einträge. */
     @Test fun paketMitAlterStartklasse() {
         val f = IconPacks.Filter(mapOf("a.b/a.b.Alt" to "ab", "a.b/a.b.Aelter" to "ab", "c.d/c.d.Telefon" to "tel", "c.d/c.d.Kontakte" to "kon"))

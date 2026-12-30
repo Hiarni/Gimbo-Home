@@ -122,12 +122,12 @@ film: com.imdb.mobile com.letterboxd.letterboxd com.moviebase com.justwatch.just
 #ZDF/sand: com.zdf.android.mediathek
 #ORF/rose: com.nousguide.android.orftvthek at.orf.sound
 #arte/rose: tv.arte.plus7
-tv: com.zattoo.player de.exaring.waipu tv.pluto.android com.samsung.android.tvplus de.telekom.magentatv.mobile de.telekom.magentatv.tv at.tmobile.android.magentatv com.mautilus.servus
+tv: com.sony.tvsideview.phone com.zattoo.player de.exaring.waipu tv.pluto.android com.samsung.android.tvplus de.telekom.magentatv.mobile de.telekom.magentatv.tv at.tmobile.android.magentatv com.mautilus.servus
 star: com.crunchyroll.crunchyroid de.eventim.mobile.app.Android com.oeticket.mobile.app.Android com.ticketmaster.mobile.android.na
 cone: org.videolan.vlc
 play/rose: com.mxtech.videoplayer.ad com.mxtech.videoplayer.pro is.xyz.mpv dev.anilbeesetti.nextplayer
 plex: com.plexapp.android
-jelly: org.jellyfin.mobile org.jellyfin.androidtv dev.jdtech.jellyfin com.mb.android
+jelly: dev.hiarni.ephyro org.jellyfin.mobile org.jellyfin.androidtv dev.jdtech.jellyfin com.mb.android
 diamonds: org.xbmc.kodi
 soundcloud: com.soundcloud.android
 shazam: com.shazam.android
@@ -192,7 +192,7 @@ calc: com.google.android.calculator com.miui.calculator com.sec.android.app.popu
 printer: com.hp.printercontrol jp.co.canon.bsd.ad.pixmaprint epson.print com.brother.mfc.brprint bbl.intl.bambulab.com de.crysxd.octoapp com.prusa3d.connect com.cxsw.sdprinter
 sound: com.sonos.acr2 com.sonos.acr com.sony.songpal.mdr com.bose.bosemusic com.harman.ble.jbllink com.bose.monet com.sennheiser.control com.oceanwing.soundcore com.samsung.accessory.popcornmgr jbl.stc.com com.jbl.partybox
 broom: com.piriform.ccleaner com.roborock.smart com.irobot.home eu.thedarken.sdm eu.darken.sdmse com.dreame.smartlife com.eco.global.app
-backup: com.sec.android.easyMover com.google.android.apps.restore com.github.catfriend1.syncthingandroid com.keramidas.TitaniumBackup org.swiftapps.swiftbackup
+backup: dev.hiarni.gimbo.air com.sec.android.easyMover com.google.android.apps.restore com.github.catfriend1.syncthingandroid com.keramidas.TitaniumBackup org.swiftapps.swiftbackup
 leaf: org.plantnet com.gardena.smartgarden plant.identification.flower.tree.leaf.identifier.identify.cat.dog.breed.nature cn.danatech.xingseus com.scaleup.plantid
 paw: com.tractive.android.gps com.fressnapf.mobileapp
 gift: com.groupon de.payback.client.android com.shpock.android com.tippingcanoe.mydealz de.shoop.app
@@ -202,5 +202,5 @@ star/violet: com.goodreads
 files/violet: com.rarlab.rar ru.zdevs.zarchiver
 remote: com.duokan.phone.remotecontroller
 download: idm.internet.download.manager com.dv.adm org.proninyaroslav.libretorrent
-camera: com.immediasemi.android.blink com.mcu.reolink
+camera: com.sonymobile.photopro com.immediasemi.android.blink com.mcu.reolink
 """
