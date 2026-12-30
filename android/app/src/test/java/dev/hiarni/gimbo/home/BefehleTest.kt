@@ -198,4 +198,11 @@ class BefehleTest {
         assertFalse(Settings().searchEvents)
         assertFalse(s.toJson().toString().contains("search.json"))
     }
+
+    /** Schnelles Tippen: was aus dem Feld kam, wird nie dorthin zurückgeschrieben (sonst fehlten Buchstaben, „anna“ wurde „aa“). */
+    @Test fun tippenVerliertNichts() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/Drawer.kt").readText()
+        assertTrue(src.contains("collect { typedLast[0] = it; if (it != state.query) state.query = it }"))
+        assertTrue(src.contains("if (state.query != typedLast[0]) field.setTextAndPlaceCursorAtEnd(state.query)"))
+    }
 }

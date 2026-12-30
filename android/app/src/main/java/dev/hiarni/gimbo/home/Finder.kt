@@ -659,7 +659,8 @@ private fun SearchSections(query: String, found: Found, pages: List<SettingsSear
             for (p in pages) ExtraRow(Ic.Settings, highlight(p.label, query), t("Android", "Android"), text) { SettingsSearch.open(ctx, p) }
         }
         val store = found.store && s.searchStore
-        val maps = found.maps && s.searchPlaces && !Commands.isAddress(query) && query.trim().length >= 2
+        // Einen Befehl („timer 10 min“) sucht niemand auf der Karte
+        val maps = found.maps && s.searchPlaces && !Commands.isAddress(query) && query.trim().length >= 2 && Commands.parse(query, s.searchCommands, s.searchSites, true) == null
         if (!many && (s.searchWeb || store || maps)) Section(t("Weitersuchen", "Search elsewhere"), text) {
             if (s.searchWeb) ExtraRow(Ic.Globe, androidx.compose.ui.text.AnnotatedString(t("„$query“ im Web", "“$query” on the web")), null, text) { Recent.add(query); webSearch(ctx, query) }
             if (maps) ExtraRow(Ic.Place, androidx.compose.ui.text.AnnotatedString(t("„$query“ in Karten", "“$query” in maps")), null, text) { Recent.add(query); Reach.map(ctx, query.trim()) }

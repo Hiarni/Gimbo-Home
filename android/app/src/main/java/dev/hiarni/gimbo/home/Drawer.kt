@@ -682,8 +682,10 @@ internal fun SearchField(state: HomeState, shown: List<AppInfo>, focus: FocusReq
             // Nicht über das Prozessende hinaus gemerkt: die Suche selbst ist es auch nicht, sonst stünde der alte Text wieder da
             val field = remember { TextFieldState(state.query) }
             // Beide Richtungen abgleichen: Tippen setzt die Suche, Schließen der Übersicht leert das Feld
-            LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { if (it != state.query) state.query = it } }
-            LaunchedEffect(state.query) { if (field.text.toString() != state.query) field.setTextAndPlaceCursorAtEnd(state.query) }
+            // Zurück ins Feld nur, was nicht von dort kam: beim schnellen Tippen ist das Feld schon weiter, und der Abgleich verschluckte sonst Buchstaben
+            val typedLast = remember { arrayOf(state.query) }
+            LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { typedLast[0] = it; if (it != state.query) state.query = it } }
+            LaunchedEffect(state.query) { if (state.query != typedLast[0]) field.setTextAndPlaceCursorAtEnd(state.query) }
             BasicTextField(
                 field,
                 lineLimits = TextFieldLineLimits.SingleLine,
