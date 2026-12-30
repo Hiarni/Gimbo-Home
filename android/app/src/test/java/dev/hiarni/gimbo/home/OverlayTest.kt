@@ -83,4 +83,53 @@ class OverlayTest {
         val b = IconStyle.glyph(veil, n)
         org.junit.Assert.assertEquals(255, b.getPixel(30, 48) ushr 24); org.junit.Assert.assertEquals(0, b.getPixel(48, 48) ushr 24)
     }
+
+    private fun picture(f: (android.graphics.Canvas) -> Unit) = object : android.graphics.drawable.Drawable() {
+        override fun draw(c: android.graphics.Canvas) = f(c)
+        override fun setAlpha(a: Int) {}
+        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+        @Deprecated("") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    private fun paint(color: Int) = android.graphics.Paint(1).apply { this.color = color }
+
+    /** Gezeichnete Symbole auf Scheibe oder Kachel: vorn ragt nichts über den Grund hinaus, auch keine breite Schrift. */
+    @Test fun nichtsRagtHeraus() {
+        val n = 240; val k = n / 24f
+        val letters = GimboIcons.apps.values.filter { it.startsWith("#") }.distinct() + "#WWWW"
+        val bad = ArrayList<String>()
+        for (key in GimboIcons.symbols.keys + letters) {
+            val s = GimboIcons.symbol(key)!!
+            if (" + " in s.back || s.back[0] !in "oq") continue
+            fun layer(d: String) = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                android.graphics.Canvas(b).apply { scale(k, k); GimboIcons.shapes(this, d, android.graphics.LinearGradient(0f, 0f, 0f, 24f, -1, -1, android.graphics.Shader.TileMode.CLAMP)) }
+            }.let { b -> IntArray(n * n).also { b.getPixels(it, 0, n, 0, 0, n, n) } }
+            val back = layer(s.back); val front = layer(s.front)
+            // Nur Zeichen, die ganz auf ihrem Grund sitzen sollen: mindestens neun Zehntel liegen darauf
+            val on = front.indices.count { front[it] ushr 24 > 128 }; val out = front.indices.count { front[it] ushr 24 > 128 && back[it] ushr 24 < 128 }
+            if (out * 150 > on && out < on / 10) bad += "$key $out/$on"
+            if (key.startsWith("#")) { val x = front.indices.filter { front[it] ushr 24 > 128 }.map { it % n }; if (x.max() - x.min() > 15.3f * k) bad += "$key zu breit" }
+        }
+        org.junit.Assert.assertEquals(emptyList<String>(), bad)
+    }
+
+    /** Stern auf Scheibe, Logo auf ganzer Platte: in jedem Stil ein Bild, und das Logo bleibt neben seiner Scheibe zu sehen. */
+    @Test fun logoAufScheibe() {
+        val disc = picture { c -> c.drawCircle(48f, 48f, 36f, paint(0xFF43A047.toInt())); c.drawRect(38f, 38f, 58f, 58f, paint(-1)) }
+        val plate = picture { c -> c.drawColor(0xFF1E88E5.toInt()); c.drawRect(32f, 32f, 64f, 64f, paint(-1)) }
+        for (d in listOf(disc, plate)) for (st in IconStyle.ALL + IconStyle.FLOAT_DEEP) IconStyle.render(d, 96, "circle", st, false, null)
+        val g = IconStyle.glyph(disc, 96)
+        org.junit.Assert.assertEquals(255, g.getPixel(48, 30) ushr 24); assertTrue(g.getPixel(48, 48) ushr 24 in 40..110)
+        val p = IconStyle.glyph(plate, 96)
+        org.junit.Assert.assertEquals(255, p.getPixel(48, 48) ushr 24); org.junit.Assert.assertEquals(0, p.getPixel(12, 12) ushr 24)
+    }
+
+    /** Uhr, deren einfarbige Ebene nur Zeiger hat: das gezeichnete Zeichen zeigt Zifferblatt und Zeiger in zwei Tönen. */
+    @Test fun uhrMitZifferblatt() {
+        val b = GimboIcons.twoLayers(GimboIcons.symbol("clock")!!, 96)
+        val px = IntArray(96 * 96).also { b.getPixels(it, 0, 96, 0, 0, 96, 96) }
+        IconStyle.twoTone(px)
+        assertTrue(px.count { it ushr 24 == 255 } > 96 * 96 / 4)
+        assertTrue(px.count { it ushr 24 in 40..110 } > 96)
+    }
 }

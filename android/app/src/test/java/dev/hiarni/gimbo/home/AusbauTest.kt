@@ -2447,7 +2447,7 @@ class AusbauTest {
         assertTrue(st.contains("Mit „Liste schützen“ bleiben sie nur noch auf dem Startbildschirm und in Ordnern."))
         assertTrue(st.contains("modifier = Modifier.clip(CircleShape).clickable { removing = name }"))
         assertFalse(st.contains("for (f in current.fixes) Text("))
-        assertTrue(src("IconStyle.kt").contains("fit(logo ?: full, c, px) } else full.recycle()"))
+        assertTrue(src("IconStyle.kt").contains("if (fit(contrast(full), c, px)) full.recycle() else fit(full, c, px)"))
         assertTrue(src("Icons.kt").contains("if (!disk.isDirectory) disk.mkdirs()"))
         assertTrue(src("HomeActivity.kt").contains("Updater.cleanup(this); LauncherImport.cleanup(this)"))
     }

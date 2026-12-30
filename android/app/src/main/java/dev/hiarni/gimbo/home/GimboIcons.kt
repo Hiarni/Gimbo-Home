@@ -5,6 +5,8 @@ import kotlin.math.abs
 import android.graphics.Rect
 import android.os.Build
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -60,18 +62,18 @@ internal object GimboIcons {
 
     /** Stichwörter in Paketen der Gerätehersteller; die erste passende Zeile gilt. „=wort“ nur als ganzer Teil. */
     private val WORDS = listOf(
+        "scan" to "photos.scanner", "video" to "screenrecord", "games" to "=gamemode",
         "phone" to "dialer|incallui|=phone|=call|telecom", "contacts" to "contact|=people", "sms" to "messag|=mms|=sms", "recorder" to "voicenote|voicerecord|soundrecord|recorder|voicememo",
         "photoedit" to "photoeditor|mediaeditor|videoeditor", "photos" to "gallery|photo|album", "camera" to "camera|=cam", "clock" to "clock|alarm|=timer", "calendar" to "calendar",
-        "scan" to "photos.scanner", "video" to "screenrecord", "games" to "=gamemode",
         "calc" to "calculator", "files" to "filemanager|fileexplorer|myfiles|documentsui|=files|hidisk|filebrowser", "browser" to "browser", "settings" to "=settings|controlcenter",
         "bag" to "themestore|thememanager|=themes|theme|wallpaper|personaliz", "store" to "appstore|=market|appmarket|samsungapps|galaxyapps|mipicks|gamecenter|=store|=vending",
-        "weather" to "weather", "notes" to "note|memo", "tasks" to "=tasks|reminder|todo", "radio" to "fmradio|=fm|radio", "video" to "video|movie", "music" to "music|=player|=audio|walkman",
-        "heart" to "health", "fitness" to "fitness|sport", "wallet" to "wallet|=pay|samsungpay|mipay", "shield" to "security|securitycenter|phonemanager|devicecare|=sm|=lool|safecenter|antivirus|=guard",
+        "weather" to "weather", "notes" to "note|=memo|qmemo|memopad", "tasks" to "=tasks|reminder|todo", "radio" to "fmradio|=fm|radio", "video" to "video|movie", "music" to "music|=player|=audio|walkman",
+        "heart" to "health", "fitness" to "fitness|=sport|sports|sporthealth", "wallet" to "wallet|=pay|samsungpay|mipay", "shield" to "security|securitycenter|phonemanager|devicecare|=sm|=lool|safecenter|antivirus|=guard",
         "broom" to "cleaner|cleanmaster|=clean", "battery" to "battery|=power", "compass" to "compass", "torch" to "flashlight|=torch", "scan" to "scanner|qrcode|barcode", "translate" to "translat",
-        "mail" to "email|=mail", "maps" to "=maps|=map", "games" to "=game|games|gamehome|gamespace|gamelauncher", "tv" to "=tv|smarttv", "backup" to "backup|=restore|clonephone|easymover|phoneclone|transfer|=mover|switch",
-        "cloud" to "cloud", "help" to "=help|=tips|support|feedback|usermanual|=voc|members", "download" to "download", "printer" to "print", "watch" to "wearable|=watch",
+        "mail" to "email|=mail", "maps" to "=maps|=map", "games" to "=game|games|gamehome|gamespace|gamelauncher", "tv" to "=tv|smarttv", "backup" to "backup|=restore|clonephone|easymover|phoneclone|transfer|=mover|smartswitch|=switch",
+        "cloud" to "cloud", "help" to "=help|=tips|support|feedback|usermanual|=voc|members", "download" to "download", "printer" to "=print|printer|printservice|printspooler|mobileprint", "watch" to "wearable|=watch",
         "house" to "smarthome|=home2|homekit", "remote" to "remote", "measure" to "measure|=ruler", "book" to "=books|=reader|ebook", "news" to "=news|newspaper", "cast" to "screencast|=cast|mirror",
-        "sim" to "=stk|=stk2|simtoolkit", "lock" to "applock|securefolder|privatespace", "search" to "search|finder|=scout", "draw" to "=draw|pendraw|sketch", "sound" to "dolby|equalizer|soundalive|dts",
+        "sim" to "=stk|=stk2|simtoolkit", "lock" to "applock|securefolder|privatespace", "search" to "=search|searchbox|voicesearch|finder|=scout", "draw" to "=draw|pendraw|sketch", "sound" to "dolby|equalizer|soundalive|dts",
         "key" to "=auth|password", "gimbo" to "gimbo", "phonecare" to "=update|updater|systemupdate", "podcast" to "podcast",
     ).map { (s, w) -> (if (s == "bag") "brush" else s) to w.split('|') }
 
@@ -108,7 +110,7 @@ internal object GimboIcons {
         tile -> Ink(mix(tone.light, tone.mid, 0.12f), mix(tone.mid, tone.dark, 0.12f), 0xFFFFFFFF.toInt(), 0xFFE9ECFA.toInt())
         dark -> Ink(mix(tone.mid, tone.light, 0.12f), mix(tone.mid, tone.dark, 0.35f), if (slate) 0xFFF6F8FF.toInt() else mix(tone.light, Color.WHITE, 0.62f), if (slate) 0xFFDDE3F5.toInt() else mix(tone.light, Color.WHITE, 0.22f))
         // Heller Grund: hinten zart, vorn kräftig, damit das Zeichen ohne Kachel lesbar bleibt
-        else -> Ink(mix(tone.light, tone.mid, 0.10f), mix(tone.light, tone.mid, 0.45f), mix(tone.mid, tone.dark, 0.35f), mix(tone.mid, tone.dark, 0.85f))
+        else -> Ink(mix(tone.light, Color.WHITE, 0.15f), mix(tone.light, tone.mid, 0.20f), mix(tone.mid, tone.dark, 0.65f), tone.dark)
     }
 
     fun render(d: Drawable, px: Int, shape: String, style: String, component: String?): Bitmap {
@@ -146,7 +148,10 @@ internal object GimboIcons {
         c.restore()
     }
 
-    private fun shapes(c: Canvas, layer: String, ink: Shader) {
+    /** Breiteste Schrift auf der 19 breiten Kachel. */
+    private const val TEXT = 15f
+
+    internal fun shapes(c: Canvas, layer: String, ink: Shader) {
         for (s in layer.split(" + ")) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = ink }
             val body = s.trim().substring(1).trim()
@@ -162,7 +167,8 @@ internal object GimboIcons {
                     // Groß messen und verkleinern: bei Schriftgröße 8 rundet Android die Buchstabenabstände
                     p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); p.textSize = 100f
                     val box = android.graphics.Rect().also { p.getTextBounds(text, 0, text.length, it) }
-                    val k = size.toFloat() / 100f
+                    // Höchstens so breit wie die Kachel, auch mit einer breiten Schrift am Handy
+                    val k = minOf(size.toFloat() / 100f, TEXT / box.width().coerceAtLeast(1))
                     val line = Path().also { p.getTextPath(text, 0, text.length, -box.exactCenterX(), -box.exactCenterY(), it) }
                     line.transform(android.graphics.Matrix().apply { setScale(k, k); postTranslate(x.toFloat(), y.toFloat()) })
                     c.drawPath(line, p)
@@ -190,7 +196,7 @@ internal object GimboIcons {
         val tone = TONES.getValue(name)
         val ink = ink(tone, tile, dark, name == "slate")
         val whole = { full: Bitmap -> picture(c, full, px, if (tile) shape else "rounded", tone, if (tile) 1f else 0.88f) }
-        val raw = freeGlyph(d, px) ?: flat(d, px).let { full -> lift(full) ?: return whole(full) }
+        val raw = mark(d, px) ?: return whole(flat(d, px))
         val mark = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         if (!IconStyle.fit(raw, Canvas(mark), px, if (tile) 0.56f else 0.80f)) return whole(flat(d, px)) // nie ein leeres Symbol
         val all = IntArray(px * px)
@@ -218,37 +224,99 @@ internal object GimboIcons {
         for (p in px) if (p ushr 24 > 200) { hist[(lum(p) * 31.99f).toInt()]++; n++ }
         if (n == 0) return null
         val total = hist.indices.sumOf { it.toDouble() * hist[it] }
-        var w = 0; var sum = 0.0; var best = -1.0; var at = 0; var gap = 0.0; var share = 0.0
+        var w = 0; var sum = 0.0; var best = -1.0; var cut = 0.0; var gap = 0.0; var share = 0.0
         for (i in 0 until 31) {
             w += hist[i]; sum += i.toDouble() * hist[i]
             if (w == 0 || w == n) continue
             val lo = sum / w; val hi = (total - sum) / (n - w)
             val between = w.toDouble() * (n - w) * (hi - lo) * (hi - lo)
-            if (between > best) { best = between; at = i; gap = (hi - lo) / 32; share = w.toDouble() / n }
+            if (between > best) { best = between; cut = (lo + hi) / 2; gap = (hi - lo) / 32; share = w.toDouble() / n }
         }
-        return if (gap > 0.2 && share in 0.12..0.88) (at + 1) / 32f else null
+        // Kleine Teile (Ausrufezeichen, Stern auf Scheibe) nur bei deutlichem Unterschied
+        return if (gap > 0.2 && share in 0.12..0.88 || gap > 0.35 && share in 0.04..0.96) ((cut + 0.5) / 32).toFloat() else null
+    }
+
+    /** Das Logo der App in seinen Farben: frei stehend oder von der Platte gehoben; null bei einem ganzen Bild. */
+    internal fun mark(d: Drawable, px: Int): Bitmap? {
+        freeGlyph(d, px)?.let { return it }
+        fun lifted(n: Int) = flat(d, n).let { full -> lift(full).also { full.recycle() } }
+        val m = lifted(px) ?: return null
+        // Kleines Logo auf großer Platte wird gleich vergrößert: doppelt so fein ausschneiden, sonst sind die Kanten stufig
+        val box = IconStyle.box(m) ?: return m
+        return if (maxOf(box[2], box[3]) < px * 0.7f) lifted(px * 2)?.also { m.recycle() } ?: m else m
     }
 
     /** Zeichen, das schon frei steht: einfarbige Ebene, freier Vordergrund oder ein altes Symbol ohne Platte. */
     private fun freeGlyph(d: Drawable, px: Int): Bitmap? {
         if (d is AdaptiveIconDrawable) {
-            // In voller Größe zeichnen: eingepasst wird erst danach, sonst würde das Zeichen zweimal skaliert und unscharf
-            fun layer(l: Drawable?): Bitmap? {
-                val o = px / 4
-                val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-                l?.let { it.setBounds(-o, -o, px + o, px + o); it.draw(Canvas(b)) }
-                if (IconStyle.cover(b) in 0.02f..0.55f) return b
-                b.recycle(); return null
+            // Die einfarbige Ebene zählt nur mit ihrer Deckkraft (so färbt sie auch Android), ihre Farben sagen nichts
+            if (Build.VERSION.SDK_INT >= 33) layer(d.monochrome, px)?.let { zoom(d.monochrome, it, px) }?.let { b ->
+                b.setPixels(IntArray(px * px).also { b.getPixels(it, 0, px, 0, 0, px, px); for (i in it.indices) it[i] = it[i] or 0xFFFFFF }, 0, px, 0, 0, px, px)
+                return b
             }
-            return (if (Build.VERSION.SDK_INT >= 33) layer(d.monochrome) else null) ?: layer(d.foreground)?.also { IconStyle.solid(it) }
+            val front = layer(d.foreground, px) ?: return null
+            if (logoBehind(d, front, px)) { front.recycle(); return null }
+            return zoom(d.foreground, front, px).also { IconStyle.solid(it) }
         }
         val b = Icons.plain(d, px)
         if (IconStyle.cover(b) in 0.02f..0.55f) return b.also { IconStyle.solid(it) }
         b.recycle(); return null
     }
 
+    /** Vorn nur ein kleines Abzeichen (bis [SMALL] bedeckt), das Logo steckt im Hintergrund: dann zählt das ganze Symbol. */
+    private fun logoBehind(d: AdaptiveIconDrawable, front: Bitmap, px: Int): Boolean {
+        val part = IconStyle.cover(front)
+        val back = d.background
+        if (part >= SMALL || back == null || back is ColorDrawable || back is GradientDrawable) return false
+        val logo = lift(Icons.shaped(AdaptiveIconDrawable(back, null), px, "square")) ?: return false
+        return IconStyle.cover(logo).also { logo.recycle() } in part..0.55f
+    }
+
+    private const val SMALL = 0.12f
+    private const val THIN = 0.07f
+
+    /** Die einfarbige Ebene der App sind nur dünne Striche (Zeiger einer Uhr ohne Zifferblatt): das gezeichnete Zeichen in zwei Tönen, falls es eines gibt. */
+    internal fun drawn(d: Drawable, px: Int, component: String): Bitmap? {
+        if (Build.VERSION.SDK_INT < 33 || d !is AdaptiveIconDrawable) return null
+        val m = layer(d.monochrome, px) ?: return null
+        if (IconStyle.cover(m).also { m.recycle() } >= THIN) return null
+        return keyFor(component)?.let { symbol(it) }?.let { twoLayers(it, px) }
+    }
+
+    internal fun twoLayers(sym: Symbol, px: Int): Bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b ->
+        val c = Canvas(b)
+        c.scale(px / 24f, px / 24f)
+        fun flat(color: Int) = LinearGradient(0f, 0f, 0f, 24f, color, color, Shader.TileMode.CLAMP)
+        shapes(c, sym.back, flat(Color.BLACK)); shapes(c, sym.front, flat(Color.WHITE))
+    }
+
+    /** Sichtbarer Teil einer Ebene (innere 72 von 108 dp); null, wenn sie leer ist oder fast alles bedeckt. */
+    private fun layer(l: Drawable?, px: Int): Bitmap? {
+        val o = px / 4
+        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        l?.let { it.setBounds(-o, -o, px + o, px + o); it.draw(Canvas(b)) }
+        if (IconStyle.cover(b) in 0.02f..0.55f) return b
+        b.recycle(); return null
+    }
+
+    /** Kleines Zeichen gleich groß zeichnen statt das fertige Bild zu vergrößern, sonst wird es stufig. */
+    private fun zoom(l: Drawable?, small: Bitmap, px: Int): Bitmap {
+        val (x, y, w, h) = IconStyle.box(small) ?: return small
+        val k = minOf(px * 0.94f / maxOf(w, h), 5f)
+        if (l == null || k < 1.1f) return small
+        val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val dx = px / 2f - (x + w / 2f) * k; val dy = px / 2f - (y + h / 2f) * k
+        val c = Canvas(b)
+        // Was außerhalb des sichtbaren Teils liegt, bleibt draußen
+        c.clipRect(dx, dy, dx + px * k, dy + px * k)
+        l.setBounds((dx - px / 4 * k).toInt(), (dy - px / 4 * k).toInt(), (dx + (px + px / 4) * k).toInt(), (dy + (px + px / 4) * k).toInt())
+        l.draw(c)
+        small.recycle()
+        return b
+    }
+
     /** Das ganze Symbol randlos: alte Symbole ohne ihren durchsichtigen Rand. */
-    private fun flat(d: Drawable, px: Int): Bitmap {
+    internal fun flat(d: Drawable, px: Int): Bitmap {
         if (d is AdaptiveIconDrawable) return Icons.shaped(d, px, "square")
         val src = Icons.plain(d, px)
         val all = IntArray(px * px)
@@ -271,20 +339,24 @@ internal object GimboIcons {
         val all = IntArray(n * n)
         full.getPixels(all, 0, n, 0, 0, n, n)
         val mask = lift(all, n) ?: return null
-        return Bitmap.createBitmap(mask, n, n, Bitmap.Config.ARGB_8888)
+        // Beschreibbar: aus Farbwerten erzeugte Bilder sind schreibgeschützt, der Aufrufer färbt noch um
+        return Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(mask, 0, n, 0, 0, n, n) }
     }
 
     /**
      * Platte = Farbe am Rand, auch als Verlauf: je Kanal eine Ebene a + b·x + c·y durch einen Ring knapp innerhalb der Kante, Ausreißer
      * fallen im zweiten Durchgang weg. Was davon abweicht, ist das Logo. Weicht nichts ab, ist die Form selbst das Zeichen.
      */
-    internal fun lift(px: IntArray, n: Int): IntArray? {
+    internal fun lift(px: IntArray, n: Int): IntArray? = lift(px, n, 0.40..0.45) ?: lift(px, n, 0.455..0.485)
+
+    /** Großes Logo berührt den inneren Ring: dann gilt der äußere knapp an der Kante. */
+    private fun lift(px: IntArray, n: Int, at: ClosedFloatingPointRange<Double>): IntArray? {
         val ring = ArrayList<Int>()
         for (i in px.indices) {
             val x = (i % n + 0.5f) / n - 0.5f; val y = (i / n + 0.5f) / n - 0.5f
             // Zwischen Quadrat und Kreis: trifft runde und eckige Platten innerhalb ihrer Kante
             val r = maxOf(Math.hypot(x.toDouble(), y.toDouble()) * 1.02, maxOf(abs(x), abs(y)).toDouble())
-            if (r in 0.40..0.45 && px[i] ushr 24 > 200) ring.add(i)
+            if (r in at && px[i] ushr 24 > 200) ring.add(i)
         }
         if (ring.size < n) return null
         fun ch(p: Int, k: Int) = (p shr (16 - 8 * k) and 0xFF) / 255.0
@@ -364,6 +436,12 @@ internal object GimboIcons {
             spots.add(part to edge)
         }
         val most = spots.maxOfOrNull { it.first.size } ?: return
+        // Schmale Bögen und Krümel außen sind Reste vom Schatten der Platte
+        for ((part, _) in spots) if (part.size < most * 0.15f) {
+            val l = part.minOf { it % n }; val r = part.maxOf { it % n }; val t = part.minOf { it / n }; val b = part.maxOf { it / n }
+            val far = part.sumOf { Math.hypot(it % n - n / 2.0, it / n - n / 2.0) } / part.size > n * 0.42
+            if (far && (part.size < most * 0.04f || part.size * 3 < (r - l + 1) * (b - t + 1))) for (i in part) px[i] = 0
+        }
         for ((part, edge) in spots) if (edge && (part.size < most * 0.02f || part.size < most * 0.3f && part.sumOf { px[it] ushr 24 } < part.size * 150)) for (i in part) px[i] = 0
     }
 

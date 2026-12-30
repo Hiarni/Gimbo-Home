@@ -83,6 +83,29 @@ class SymbolTest {
         assertNull(f.named("c.d/c.d.Neu", true)); assertEquals("tel", f.named("c.d/c.d.Telefon", true)); assertNull(f.named("x.y/x.y.Z", true))
     }
 
+    /** Logo auf Scheibe in einer Farbe: der kleinere Ton wird blass, der größere bleibt voll; Einfarbiges bleibt unberührt. */
+    @Test fun zweiToeneInEinerFarbe() {
+        val white = -1; val blue = 0xFF1E60C0.toInt()
+        for ((big, small) in listOf(blue to white, white to blue)) {
+            val px = IntArray(100) { if (it < 8) small else big }
+            IconStyle.twoTone(px)
+            assertEquals(255, px[50] ushr 24); assertTrue(px[0] ushr 24 in 50..100)
+        }
+        val one = IntArray(100) { blue }; IconStyle.twoTone(one); assertTrue(one.all { it == blue })
+    }
+
+    /** Reste vom Schatten einer runden Platte (schmale Bögen, Krümel) gehören nicht zum Logo. */
+    @Test fun bogenreste() {
+        val n = 96
+        val m = GimboIcons.lift(IntArray(n * n) { val x = it % n; val y = it / n; val r = Math.hypot(x - 47.5, y - 47.5)
+            if (x in 34..61 && y in 34..61) 0xFF205080.toInt() else if (r in 42.0..43.3 && y > 75) 0xFF808080.toInt() else 0xFFF4F4F4.toInt() }, n)!!
+        assertEquals(255, m[48 * n + 48] ushr 24); assertEquals(0, (72 * n until n * n).count { m[it] ushr 24 > 0 })
+        // Ein Ring, der zum Logo gehört (Podcast), liegt weiter innen und bleibt
+        val p = GimboIcons.lift(IntArray(n * n) { val x = it % n; val y = it / n; val r = Math.hypot(x - 47.5, y - 47.5)
+            if (r < 12 || r in 33.0..36.0 && y < 70) 0xFF205080.toInt() else 0xFFF4F4F4.toInt() }, n)!!
+        assertEquals(255, p[13 * n + 48] ushr 24)
+    }
+
     @Test fun farbfamilien() {
         assertEquals("slate", GimboIcons.family(null))
         assertEquals(listOf("rose", "sand", "mint", "blue", "violet", "rose"), listOf(4f, 40f, 140f, 215f, 270f, 340f).map { GimboIcons.family(it) })
@@ -133,8 +156,9 @@ class SymbolTest {
         val px = intArrayOf(0x40FFFFFF, 0x80112233.toInt(), -1, 0)
         IconStyle.solid(px)
         assertEquals(listOf(0, 85, 255, 0), px.map { it ushr 24 }); assertEquals(0x112233, px[1] and 0xFFFFFF)
-        val style = java.io.File("src/main/java/dev/hiarni/gimbo/home/IconStyle.kt").readText()
-        assertTrue(style.replace("\r", "").contains("f.draw(c) }\n            if (cover(b) in 0.02f..0.55f) return b.also { solid(it) }"))
+        val style = java.io.File("src/main/java/dev/hiarni/gimbo/home/GimboIcons.kt").readText()
+        assertTrue(style.contains("return zoom(d.foreground, front, px).also { IconStyle.solid(it) }"))
+        assertTrue(style.contains("if (IconStyle.cover(b) in 0.02f..0.55f) return b.also { IconStyle.solid(it) }"))
     }
 
     @Test fun schwebendNachDemGrund() {

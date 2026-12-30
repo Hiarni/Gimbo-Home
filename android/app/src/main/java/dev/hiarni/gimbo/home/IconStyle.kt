@@ -44,13 +44,13 @@ object IconStyle {
     /** [component] („paket/klasse“) nur für App-Symbole: danach wählen Abendlicht und Schwebend ihr gezeichnetes Zeichen. */
     fun render(d: Drawable, px: Int, shape: String, style: String, dark: Boolean, component: String? = null): Bitmap = when (style) {
         DUSK, FLOAT, FLOAT_DEEP -> GimboIcons.render(d, px, shape, style, component)
-        GRAY -> bw(Store.settings.value.bwTone, dark).let { (bg, fg) -> tile(glyph(d, px), px, shape, bg, fg) }
+        GRAY -> bw(Store.settings.value.bwTone, dark).let { (bg, fg) -> tile(glyph(d, px, component), px, shape, bg, fg) }
         PASTEL -> {
             val hue = hue(Icons.plain(d, 24))
             val (bg, fg) = pastel(hue)
-            tile(glyph(d, px), px, shape, bg, fg)
+            tile(glyph(d, px, component), px, shape, bg, fg)
         }
-        else -> mono(Store.settings.value.monoColor, dark).let { (bg, fg) -> tile(glyph(d, px), px, shape, bg, fg) }
+        else -> mono(Store.settings.value.monoColor, dark).let { (bg, fg) -> tile(glyph(d, px, component), px, shape, bg, fg) }
     }
 
     /** Fläche und Zeichen von „Schwarz-Weiß“; „auto“ folgt hell und dunkel. */
@@ -103,40 +103,40 @@ object IconStyle {
     )
 
     /**
-     * Das Zeichen der App als Maske: zuerst die einfarbige Ebene (Android 13), dann der Vordergrund,
-     * wenn er frei steht; sonst was sich vom Grundton des Symbols abhebt.
+     * Das Zeichen der App als Maske: das frei stehende oder von seiner Platte gehobene Logo wie bei den Gimbo-Symbolen,
+     * sonst was sich nach Helligkeit vom Grundton abhebt. Ein Logo mit zwei Tönen (Stern auf Scheibe) behält beide.
      */
-    internal fun glyph(d: Drawable, px: Int): Bitmap {
+    internal fun glyph(d: Drawable, px: Int, component: String? = null): Bitmap {
         val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        // Ebenen sind 108 dp, sichtbar die inneren 72 dp: um ein Viertel über den Rand zeichnen
-        val o = px / 4
-        if (d is AdaptiveIconDrawable) {
-            val mono = if (Build.VERSION.SDK_INT >= 33) d.monochrome else null
-            if (mono != null) {
-                val m = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-                mono.setBounds(-o, -o, px + o, px + o); mono.draw(Canvas(m))
-                fit(m, c, px); return b
-            }
-            d.foreground?.let { f -> f.setBounds(-o, -o, px + o, px + o); f.draw(c) }
-            if (cover(b) in 0.02f..0.55f) return b.also { solid(it) }
-            b.eraseColor(0)
-        } else {
-            val src = Icons.plain(d, px)
-            // Altes Symbol mit freier Fläche: seine eigene Form ist das Zeichen
-            if (cover(src) in 0.02f..0.55f) { solid(src); fit(src, c, px); return b }
-            src.recycle()
+        (component?.let { GimboIcons.drawn(d, px, it) } ?: GimboIcons.mark(d, px))?.let { m ->
+            // Fast alles bedeckt: das ist die Form selbst und kein Logo, dann erst nach Helligkeit suchen
+            // Erst einpassen, dann abblassen: sonst fiele der blasse Ton (Ring um ein Zeichen) aus dem Ausschnitt
+            if (cover(m) > 0.8f) m.recycle() else if (fit(m, c, px)) return b.also { twoTone(it) }
         }
-        val full = if (d is AdaptiveIconDrawable) Icons.shaped(d, px, "circle") else Icons.plain(d, px)
-        val m = contrast(full)
-        // Kaum etwas hebt sich nach Helligkeit ab: gehört der kleine kräftige Fleck zu einem blassen Logo, zählt das ganze Logo und nicht nur der Fleck
-        if (cover(m) < 0.012f) GimboIcons.lift(full)?.let { logo ->
-            if (cover(logo) in 0.02f..0.55f) { m.recycle(); full.recycle(); fit(logo, c, px); return b }
-            logo.recycle()
-        }
-        // Einfarbige Fläche mit ausgestanztem oder sehr blassem Logo hat keinen Helligkeitsunterschied: dann das Logo nach der Farbe, sonst die Form selbst, nie eine leere Kachel
-        if (!fit(m, c, px)) GimboIcons.lift(full).let { logo -> if (logo != null) full.recycle(); fit(logo ?: full, c, px) } else full.recycle()
+        val full = GimboIcons.flat(d, px)
+        // Nichts hebt sich ab: die Form selbst, nie eine leere Kachel
+        if (fit(contrast(full), c, px)) full.recycle() else fit(full, c, px)
         return b
+    }
+
+    /** Zweifarbiges Logo in einer Farbe: der kleinere Ton wird blasser, sonst bliebe von „Logo auf Scheibe“ nur die Scheibe. */
+    private fun twoTone(m: Bitmap) {
+        val all = IntArray(m.width * m.height)
+        m.getPixels(all, 0, m.width, 0, 0, m.width, m.height)
+        twoTone(all)
+        m.setPixels(all, 0, m.width, 0, 0, m.width, m.height)
+    }
+
+    internal fun twoTone(px: IntArray) {
+        val cut = GimboIcons.split(px) ?: return
+        val fewLight = px.count { it ushr 24 > 200 && lum(it) > cut } * 2 < px.count { it ushr 24 > 200 }
+        for (i in px.indices) {
+            val k = ((lum(px[i]) - cut) / 0.14f + 0.5f).coerceIn(0f, 1f).let { if (fewLight) it else 1f - it }
+            val a = px[i] ushr 24
+            // Was schon zart ist, bleibt; nur Kräftiges wird abgeblasst
+            px[i] = ((a + (minOf(a, 76) - a) * k).toInt() shl 24) or (px[i] and 0xFFFFFF)
+        }
     }
 
     /** Schatten und Glanz sind ein schwacher Schleier, oft bis in die Ecken, und kein Teil des Zeichens: Deckkraft bis ein Viertel weg, Kanten bleiben weich. */
@@ -153,6 +153,20 @@ object IconStyle {
 
     /** Sichtbaren Teil der Maske auf gut die Hälfte der Kachel bringen, mittig (wie die einfarbigen Symbole von Android). */
     internal fun fit(m: Bitmap, c: Canvas, px: Int, part: Float = 0.48f): Boolean {
+        val (l, t, w, h) = box(m) ?: run { m.recycle(); return false }
+        // Breite Zeichen (Schriftzüge) dürfen etwas breiter werden, damit sie optisch gleich groß wirken
+        val wide = maxOf(w, h).toFloat() / minOf(w, h) - 1f
+        val box = px * (part + 0.08f * wide.coerceIn(0f, 1f) + 0.06f * (wide - 1f).coerceIn(0f, 2f)).coerceAtMost(0.9f)
+        val k = box / maxOf(w, h)
+        val dw = w * k
+        val dh = h * k
+        c.drawBitmap(m, Rect(l, t, l + w, t + h), android.graphics.RectF((px - dw) / 2, (px - dh) / 2, (px + dw) / 2, (px + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+        m.recycle()
+        return true
+    }
+
+    /** Sichtbarer Teil als links, oben, Breite, Höhe; null, wenn nichts zu sehen ist. */
+    internal fun box(m: Bitmap): IntArray? {
         var l = m.width; var t = m.height; var r = -1; var bo = -1
         val mw = m.width
         val all = IntArray(mw * m.height)
@@ -160,18 +174,8 @@ object IconStyle {
         for (y in 0 until m.height step 2) for (x in 0 until mw step 2) if (all[y * mw + x] ushr 24 > 60) {
             if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bo) bo = y
         }
-        if (r < l || bo < t) { m.recycle(); return false }
-        val w = (r - l + 2).coerceAtMost(mw - l)
-        val h = (bo - t + 2).coerceAtMost(m.height - t)
-        // Breite Zeichen (Schriftzüge) dürfen etwas breiter werden, damit sie optisch gleich groß wirken
-        val wide = (maxOf(w, h).toFloat() / minOf(w, h) - 1f).coerceIn(0f, 1f)
-        val box = px * (part + 0.08f * wide)
-        val k = box / maxOf(w, h)
-        val dw = w * k
-        val dh = h * k
-        c.drawBitmap(m, Rect(l, t, l + w, t + h), android.graphics.RectF((px - dw) / 2, (px - dh) / 2, (px + dw) / 2, (px + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
-        m.recycle()
-        return true
+        if (r < l || bo < t) return null
+        return intArrayOf(l, t, (r - l + 2).coerceAtMost(mw - l), (bo - t + 2).coerceAtMost(m.height - t))
     }
 
     /** Anteil deckender Pixel (Stichprobe). */
@@ -197,7 +201,8 @@ object IconStyle {
         val mode = ((hist.indices.maxByOrNull { hist[it] } ?: 0) + 0.5f) / 15.99f
         for (i in px.indices) {
             val p = px[i]
-            val d = if (Color.alpha(p) < 128) 0f else abs(lum(p) - mode)
+            // Weiche Kante der Platte: dort scheint der Grund durch, das ist kein Logo
+            val d = if (Color.alpha(p) < 250) 0f else abs(lum(p) - mode)
             val a = ((d - 0.08f) / 0.17f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
             px[i] = Color.argb((a * 255).toInt(), 255, 255, 255)
         }
