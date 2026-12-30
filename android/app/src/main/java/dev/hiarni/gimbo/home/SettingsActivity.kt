@@ -1874,12 +1874,14 @@ private fun BackupPage() {
                         while (out.size() <= Store.MAX_FILE) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
                         out.toString(Charsets.UTF_8.name())
                     }
-                }.getOrNull()
-                text?.let(Store::parseBackup)?.let { it to Store.imagesFrom(text) }
+                }
+                text.map { b -> Store.parseBackup(b)?.let { it to Store.imagesFrom(b) } }
             }
             if (g != BackupHold.gen) return@launch
-            pendingImages = got?.second ?: emptyMap()
-            pending = got?.first ?: run { Apps.toast(ctx, t("Keine gültige Gimbo-Home-Sicherung", "Not a valid Gimbo Home backup")); null }
+            // Nicht lesbar (etwa aus der Cloud ohne Netz) ist etwas anderes als ungültig: die Sicherung kann heil sein
+            val data = got.getOrNull()
+            pendingImages = data?.second ?: emptyMap()
+            pending = data?.first ?: run { Apps.toast(ctx, if (got.isFailure) unreadable() else t("Keine gültige Gimbo-Home-Sicherung", "Not a valid Gimbo Home backup")); null }
         }
     }
     // Umzug aus einem anderen Launcher: gelesen im Hintergrund, übernommen erst nach Rückfrage
@@ -1911,11 +1913,11 @@ private fun BackupPage() {
         reading = true
         val g = BackupHold.gen
         RestoreScope.launch {
-            val got = withContext(Dispatchers.IO) { LauncherImport.read(ctx, uri) }
+            val got = withContext(Dispatchers.IO) { runCatching { LauncherImport.read(ctx, uri) } }
             if (g != BackupHold.gen) return@launch
             reading = false
-            foreign = got ?: run {
-                Apps.toast(ctx, t("Kein Startbildschirm in der Datei gefunden", "No home screen found in the file")); null
+            foreign = got.getOrNull() ?: run {
+                Apps.toast(ctx, if (got.isFailure) unreadable() else t("Kein Startbildschirm in der Datei gefunden", "No home screen found in the file")); null
             }
         }
     }
@@ -2372,3 +2374,5 @@ internal fun PreviewIcon(style: String, a: AppInfo, size: Dp = 40.dp) {
     LaunchedEffect(id, a.key, gen, dark, mono) { Icons.previewWith(id, a.pkg, a.cls, a.serial, px)?.let { icon = it } }
     IconImage(icon, IconSpec(size, px))
 }
+
+private fun unreadable() = t("Die Datei ließ sich nicht lesen. Liegt sie in der Cloud, braucht es Internet.", "Couldn't read the file. If it's in the cloud, you need internet.")

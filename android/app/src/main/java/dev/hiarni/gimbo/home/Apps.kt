@@ -329,7 +329,9 @@ object Apps {
     /** Nach dem Laden einer Sicherung (Hauptthread): Apps, die sie kennt, die hier aber fehlen, kommen beim Installieren nicht auf den Startbildschirm. */
     fun markRestored() {
         val installed = list.value.mapTo(HashSet()) { it.key }
-        Store.setRestoredApps(restoredMissing(Store.settings.value.appKeys(), installed))
+        // Auch Plätze auf dem Startbildschirm: kommt die App mit anderem Startsymbol, gehört der Platz ihr
+        val placed = Store.items.value.filter { it.kind == Kind.APP && it.pkg != null && it.cls != null }.map { "${it.pkg}/${it.cls}#${it.user}" }
+        Store.setRestoredApps(restoredMissing(Store.settings.value.appKeys() + placed, installed))
     }
 
     /** Paket ist weg (deinstalliert oder deaktiviert): Einträge, Reihenfolge und Zähler aufräumen. Nur im Hauptthread. */
@@ -394,11 +396,18 @@ object Apps {
             val serial = app.second.toLongOrNull() ?: continue
             val hidden = Store.settings.value.hidden
             val absent = was == null && goneAt.remove(app)?.let { at - it < 60_000L } == true
-            any = retarget(app.first, serial, cls, was.orEmpty(), absent) || any
+            // Erst nach dem Laden einer Sicherung installiert, dort aber mit anderem Startsymbol gemerkt: ebenso umschlüsseln, sonst stünde
+            // eine geschützt ausgeblendete App offen da. Kennt die Sicherung die jetzige Start-Aktivität, war die andere ein zweiter Eintrag
+            val late = if (was == null) restoredClasses(Store.restoredApps(), app.first, serial).takeIf { k -> k.none { it in cls } }.orEmpty() else emptyList()
+            if (retarget(app.first, serial, cls, was ?: late, absent)) {
+                any = true
+                if (late.isNotEmpty()) Store.setRestoredApps(Store.restoredApps() - late.map { "${app.first}/$it#$serial" }.toSet() + cls.map { "${app.first}/$it#$serial" })
+            }
             // Waren alle bisherigen Start-Aktivitäten ausgeblendet, gilt das auch für neue (zweites Symbol per Alias, erst an, dann alt aus):
             // sonst stünde eine geschützte App ohne Entsperren in Übersicht und Suche
-            if (!was.isNullOrEmpty() && was.all { "${app.first}/$it#$serial" in hidden }) {
-                val add = (cls - was.toSet()).map { "${app.first}/$it#$serial" }
+            val prior = was ?: late
+            if (prior.isNotEmpty() && prior.all { "${app.first}/$it#$serial" in hidden }) {
+                val add = (cls - prior.toSet()).map { "${app.first}/$it#$serial" }
                 if (add.isNotEmpty()) Store.update { s -> s.copy(hidden = s.hidden + add) }
             }
         }
@@ -785,6 +794,10 @@ internal fun widgetOnly(items: List<Item>, known: Set<String>, me: Long): Set<St
 /** Zwei Sätze angehefteter Verknüpfungen je Paket und Profil vereinen. */
 internal fun mergePins(a: Map<Pair<String, Long>, Set<String>>, b: Map<Pair<String, Long>, Set<String>>): Map<Pair<String, Long>, Set<String>> =
     if (b.isEmpty()) a else (a.keys + b.keys).associateWith { a[it].orEmpty() + b[it].orEmpty() }
+
+/** Start-Aktivitäten einer App, die eine geladene Sicherung kannte ([keys] = Paket/Klasse#Profil). */
+internal fun restoredClasses(keys: Set<String>, pkg: String, serial: Long): List<String> =
+    keys.filter { it.startsWith("$pkg/") && it.endsWith("#$serial") }.map { it.removePrefix("$pkg/").removeSuffix("#$serial") }
 
 /** App-Schlüssel (Paket/Klasse#Profil) aus [keys], die nicht installiert sind; Gruppen- und andere Schlüssel zählen nicht. */
 internal fun restoredMissing(keys: Set<String>, installed: Set<String>): Set<String> =

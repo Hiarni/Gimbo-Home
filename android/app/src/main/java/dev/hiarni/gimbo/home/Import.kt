@@ -282,17 +282,21 @@ object LauncherImport {
     }
 
     /** ZIP, Datenbank oder JSON-Export; im Hintergrund aufrufen, null = nichts Brauchbares gefunden. */
+    /** Die Datei selbst ließ sich nicht öffnen (etwa aus der Cloud ohne Netz): sagt nichts darüber, ob ihr Inhalt passt. */
+    class Unreadable : Exception()
+
+    @Throws(Unreadable::class)
     fun read(ctx: Context, uri: Uri): Result? {
         // Eigener Ordner je Umzug: ein noch laufender früherer (Einstellungen verlassen, neu gewählt) löscht sonst diesen
         cleanup(ctx)
         val work = File(ctx.cacheDir, "import-" + java.util.UUID.randomUUID()).apply { mkdirs() }
         try {
             val dbs = mutableListOf<Pair<String, File>>()
-            val head = ctx.contentResolver.openInputStream(uri)?.use { input ->
+            val head = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { input ->
                 val b = ByteArray(16); var got = 0
                 while (got < b.size) { val n = input.read(b, got, b.size - got); if (n < 0) break; got += n }
                 b.copyOf(got)
-            } ?: return null
+            } }.getOrElse { throw Unreadable() }
             if (head.size >= 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
                 ctx.contentResolver.openInputStream(uri)?.use { raw -> dbs += unzipDbs(raw, work) }
             } else if (String(head, Charsets.ISO_8859_1).trimStart('\uFEFF', '\u00EF', '\u00BB', '\u00BF', ' ', '\n', '\r', '\t').startsWith("{")) {
@@ -311,6 +315,8 @@ object LauncherImport {
             // Die Datenbank mit „launcher“ im Namen zuerst prüfen; eine beschädigte hält die anderen nicht auf
             for ((_, f) in dbs.sortedBy { if ("launcher" in it.first) 0 else 1 }) runCatching { readDb(f) }.getOrNull()?.let { return it }
             return null
+        } catch (e: Unreadable) {
+            throw e
         } catch (e: Exception) {
             return null
         } finally {
