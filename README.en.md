@@ -26,7 +26,7 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 ## Highlights
 
 - **Everything familiar, nothing superfluous.** Free grid, up to 12 pages, dock with pages, folders, widget stacks, gestures, icon packs. No pro version.
-- **Everything customizable, everywhere.** Five own icon styles without an icon pack, among them "Dusk" and "Floating" with hand-drawn symbols for the most common apps, optionally per dock and folder. Pick every icon individually: original, style, icon pack or your own picture, with its own shape, color and size. Designs for dock, app drawer and page transition with preview.
+- **Everything customizable, everywhere.** Five own icon styles without an icon pack, among them "Dusk" and "Floating" with hand-drawn symbols for the most common apps, optionally per dock and folder. Pick every icon individually. Designs for dock, app drawer and page transition with preview.
 - **One search for everything.** Apps, folders, app shortcuts, contacts with photo, files with preview, Android and own settings pages, calculator and units ("5 km in mi"), offline and sorted by kind.
 - **Notification dots that are right.** Counted by Android's own settings, without ongoing services, reconnected by itself after a drop. The latest notifications show in the icon's menu.
 - **Frugal.** No always-on service, widgets rest while you don't see them, icons are rendered once and cached.
@@ -66,18 +66,20 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 | Area | What it does |
 |---|---|
-| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells, up to 12 pages with overview, six transitions, endless scrolling, labels in six fonts, freely placed search bar (also above the dock, adjustable width) with up to four buttons and their own symbols (filter for search too), opacity, height and date, lock layout |
-| **Folders** | Seven styles, three ways to open, pick apps by long-pressing (hidden ones too), window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming, own color or own icon, reorder by dragging, also in the dock |
+| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells<br>Up to 12 pages with overview, six transitions, endless scrolling<br>Labels in six fonts, lock layout |
+| **Search bar** | Freely placed, also above the dock, adjustable width, height and opacity, optionally with date<br>Up to four buttons with their own symbols, also as a filter for search |
+| **Folders** | Seven styles, three ways to open, own color or own icon, also in the dock<br>Pick apps by long-pressing (hidden ones too), reorder by dragging<br>Window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
-| **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget, stacks to cycle through, by themselves too, reconnect by themselves after updates, unfreezing or SD card |
-| **App drawer** | Grid, list or pages, recently or most used apps on top, own and automatic groups as tabs or folders, letter index, mark for new apps, sort by usage or your own order by dragging, hidden apps protected by fingerprint, private space (Android 15 and later) as its own section |
-| **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings, calculator, percent and units, web search and app store; results in sections with the search term highlighted, filter button in the search field; app drawer search field with own buttons, style, opacity and height |
-| **Icons** | Five built-in styles: Dusk, Floating, Mono (six colors), Pastel, Black & White (five tones). Well-known apps with a hand-drawn symbol, all others adapted automatically. Icon packs for other launchers incl. calendar icon, eleven shapes, own style for dock and folders |
-| **Single icons** | Per app the original, a style, an icon pack, another app's icon or your own picture, plus shape, background, size and name; everywhere or in one place only, also for several apps at once with undo |
-| **Gestures** | Swipes, double tap, four two-finger gestures, the home button and swipes per icon, assignable to 19 actions, an app or an app shortcut (e.g. a private browser window) |
-| **Dots** | Dot or number, four fills, three shapes, twelve colors, corner, edge position and size adjustable, latest notifications in the icon's menu |
-| **Wallpaper** | Crop a photo from the gallery, dim, gradients behind status bar, dock and navigation bar, optionally moves along when changing pages |
-| **Backup** | Daily (7 days, deletable), state kept before every load or import, own folder, file including own pictures, import from other launchers (backup, layout export, database) |
+| **Widgets** | Picker per app, also from the work profile, free resizing, margin per widget<br>Stacks to cycle through, by themselves too<br>Reconnect by themselves after updates, unfreezing or SD card |
+| **App drawer** | Grid, list or pages, letter index, mark for new apps<br>Recently or most used apps on top, sort by usage or your own order by dragging<br>Own and automatic groups as tabs or folders<br>Search field with own buttons, style, opacity and height |
+| **Hidden apps** | Hidden apps protected by fingerprint<br>Private space (Android 15 and later) as its own section |
+| **Search** | Apps also by initials, folders, app shortcuts, contacts, files, Android and own settings<br>Calculator, percent and units, web search and app store<br>Results in sections with the search term highlighted, filter button in the search field |
+| **Icons** | Five built-in styles: Dusk, Floating, Mono (six colors), Pastel, Black & White (five tones)<br>Well-known apps with a hand-drawn symbol, all others adapted automatically<br>Icon packs for other launchers incl. calendar icon, eleven shapes, own style for dock and folders |
+| **Single icons** | Per app the original, a style, an icon pack, another app's icon or your own picture<br>Plus shape, background, size and name, everywhere or in one place only<br>Also for several apps at once, with undo |
+| **Gestures** | Swipes, double tap, four two-finger gestures, the home button and swipes per icon<br>Assignable to 19 actions, an app or an app shortcut (e.g. a private browser window) |
+| **Dots** | Dot or number, four fills, three shapes, twelve colors<br>Corner, edge position and size adjustable, latest notifications in the icon's menu |
+| **Wallpaper** | Crop and dim a photo from the gallery, optionally moves along when changing pages<br>Gradients behind status bar, dock and navigation bar |
+| **Backup** | Daily (7 days, deletable), own folder, file including own pictures<br>Import from other launchers (backup, layout export, database) |
 | **Updates** | From GitHub, one tap, changelog in the app |
 
 ## What works, what doesn't
@@ -101,7 +103,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 ## License
 
-[GPL-3.0](LICENSE), without warranty: anyone who passes on a modified Gimbo Home must publish the source under the same license. Versions up to 1.3.0 are under MIT. Contains AndroidX and Jetpack Compose by Google (Apache-2.0), whose terms apply. Other launchers are named only because their icon packs and backups work; no affiliation. Use only on your own devices or with permission.
+[GPL-3.0](LICENSE), without warranty: anyone who passes on a modified Gimbo Home must publish the source under the same license. Versions up to 1.3.0 are under MIT. Contains AndroidX and Jetpack Compose by Google (Apache-2.0), whose terms apply. Icon packs and backups of other launchers work, there is no affiliation with their makers. Use only on your own devices or with permission.
 
 ## Building
 
