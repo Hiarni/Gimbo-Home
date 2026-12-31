@@ -217,6 +217,8 @@ private object BackupHold {
 private object RestoreHold {
     var data: Pair<Settings, List<Item>>? = null
     var images: Map<String, ByteArray> = emptyMap()
+    /** Wie [images] beim Bestätigen festgehalten: ein später fertiges Lesen darf die Liste nicht austauschen. */
+    var apps: Set<String> = emptySet()
     fun take() = (data to images).also { data = null; images = emptyMap() }
 }
 
@@ -2065,8 +2067,8 @@ private fun BackupPage() {
     }
     // Übernehmen ersetzt auch die ausgeblendeten Apps und ihren Schutz: bei geschützter Liste erst entsperren
     val restoreNow: () -> Unit = {
+        val known = RestoreHold.apps
         val (data, images) = RestoreHold.take()
-        val known = BackupHold.apps
         // Eigener Rahmen: wird die Seite währenddessen neu aufgebaut (Drehen beim Entsperren), läuft das Laden trotzdem
         if (data != null) RestoreScope.launch {
             // Vorher den jetzigen Stand aufheben: ein Fehlgriff lässt sich so zurücknehmen; geht das nicht, wird nichts ersetzt
@@ -2087,7 +2089,7 @@ private fun BackupPage() {
     // Beim Drehen bricht Android die Abfrage selbst ab: dann steht die Rückfrage in der neuen Oberfläche wieder da
     val unlockRestore = rememberUnlock(onCancel = {
         val (data, images) = RestoreHold.take()
-        if (data != null && turning()) { pendingImages = images; pending = data }
+        if (data != null && turning()) { pendingImages = images; pending = data; BackupHold.apps = RestoreHold.apps }
     }, onOk = restoreNow)
     pending?.let { data ->
         GimboDialog(
@@ -2098,7 +2100,7 @@ private fun BackupPage() {
                 "Home screen and settings will be replaced (${amount(data.second.size, "item", "items")}). Widgets reconnect where Android allows; otherwise they show “Set up widget”.")) },
             confirmButton = { DialogButton(t("Übernehmen", "Restore"), onClick = {
                 pending = null
-                RestoreHold.data = data; RestoreHold.images = pendingImages
+                RestoreHold.data = data; RestoreHold.images = pendingImages; RestoreHold.apps = BackupHold.apps
                 pendingImages = emptyMap()
                 if (Store.settings.value.protectHidden) unlockRestore() else restoreNow()
             }) },

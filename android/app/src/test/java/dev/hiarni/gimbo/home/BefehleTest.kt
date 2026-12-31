@@ -331,6 +331,9 @@ class BefehleTest {
     @Test fun appListeInDerSicherung() {
         fun app(pkg: String, serial: Long = 0) = AppInfo(pkg, "$pkg.Main", android.os.Process.myUserHandle(), serial, pkg, false)
         assertEquals(listOf("a.b/a.b.Main", "c.d/c.d.Main"), Store.ownApps(listOf(app("c.d"), app("a.b"), app("a.b"))))
+        // Noch ausstehende aus einer früheren Sicherung bleiben ausstehend, fremde Profile nicht
+        assertEquals(listOf("a/A", "b/b.Main"), Store.ownApps(listOf(app("b")), Store.pendingOwn(setOf("a/A#0", "w/W#10"), 0)))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().contains("val known = RestoreHold.apps"))
         assertEquals(setOf("a.b/X"), Store.appsFrom("""{"apps":["a.b/X","kaputt","a/b#7","a/b/c"]}"""))
         assertEquals(emptySet<String>(), Store.appsFrom("""{"app":"Gimbo Home"}""")); assertEquals(emptySet<String>(), Store.appsFrom("kein json"))
         // Fehlt noch auf dem neuen Handy: gemerkt, landet beim Installieren nicht auf dem Startbildschirm

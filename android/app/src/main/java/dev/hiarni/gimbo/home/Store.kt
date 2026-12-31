@@ -270,7 +270,7 @@ object Store {
         put("settings", s.toJson().apply { remove("backupFolder"); remove("onboarded") })
         put("items", Layout.toJson(list))
         // Auch Apps ohne eigene Einstellung: auf dem neuen Handy kommen sie nach und nach und gelten sonst als neu. Nie das vertrauliche Profil
-        ownApps(Apps.list.value.filter { it.serial == Apps.serial(Apps.myUser) }).takeIf { it.isNotEmpty() }?.let { put("apps", org.json.JSONArray(it)) }
+        ownApps(Apps.list.value.filter { it.serial == Apps.serial(Apps.myUser) }, restoredApps().takeIf { it.isNotEmpty() }?.let { pendingOwn(it, Apps.serial(Apps.myUser)) }.orEmpty()).takeIf { it.isNotEmpty() }?.let { put("apps", org.json.JSONArray(it)) }
         if (images) {
             val names = (s.icons.values + list.mapNotNull { it.icon }).filter { CustomIcon.valid(it) }.mapNotNull(CustomIcon::fileOf).toSet()
             val o = JSONObject()
@@ -290,7 +290,9 @@ object Store {
         }
     }
 
-    internal fun ownApps(list: List<AppInfo>): List<String> = list.map { "${it.pkg}/${it.cls}" }.distinct().sorted()
+    /** [pending]: aus einer früher geladenen Sicherung noch ausstehend; ein neuer Stand darf sie nicht vergessen. */
+    internal fun ownApps(list: List<AppInfo>, pending: List<String> = emptyList()): List<String> = (list.map { "${it.pkg}/${it.cls}" } + pending).distinct().sorted()
+    internal fun pendingOwn(keys: Set<String>, me: Long): List<String> = keys.filter { it.endsWith("#$me") }.map { it.removeSuffix("#$me") }
 
     /** Beim Sichern installierte Apps (Paket/Klasse, nur eigenes Profil); leer bei Sicherungen bis 1.12.0. */
     fun appsFrom(text: String): Set<String> = runCatching {

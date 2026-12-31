@@ -2173,7 +2173,7 @@ class AusbauTest {
         assertTrue(a.contains("val own = locked && info?.activity?.let { \"\$pkg/\${it.className}#\$serial\" in hidden } == true"))
         // Abgebrochene Entsperrung gibt die gelesene Sicherung frei
         val s = src("SettingsActivity.kt")
-        assertTrue(s.contains("if (data != null && turning()) { pendingImages = images; pending = data }"))
+        assertTrue(s.contains("if (data != null && turning()) { pendingImages = images; pending = data; BackupHold.apps = RestoreHold.apps }"))
         assertTrue(s.contains("override fun onAuthenticationError(code: Int, msg: CharSequence?) { runCatching { no.value() } }"))
         assertTrue(s.contains("{ BackupHold.clear(); RestoreHold.take() }"))
     }

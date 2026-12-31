@@ -239,7 +239,9 @@ object Apps {
             if (before != null && retargetChanged(before, nowKeys)) Usage.flush()
             // Bei jedem Scan: war Gimbo Home beendet oder die Liste nicht lesbar, holt sonst niemand das Aufräumen nach
             for (pkg in lost) dropPackage(pkg, me, sorted)
-            Recent.forget(old.filter { it.serial == me && it.pkg in lost })
+            // Deinstalliert, während Gimbo Home beendet war: die Namen sind nicht mehr bekannt. Ab Android 15 kann eine App ins vertrauliche
+            // Profil umgezogen sein, dann lieber den ganzen Verlauf vergessen
+            if (lost.isNotEmpty() && old.isEmpty() && android.os.Build.VERSION.SDK_INT >= 35) Recent.clear() else Recent.forget(old.filter { it.serial == me && it.pkg in lost })
             // Erster Scan dieses Prozesses: was sich änderte, während Gimbo Home beendet war, meldet kein Rückruf mehr
             if (first && before != null) catchUp(before, nowKeys, sorted)
             if (awayNow != awayBefore) Store.flush(onlyIfSaved = true) { writeSynced(awayFile, awayNow.joinToString("\n").toByteArray()) }
@@ -503,7 +505,8 @@ object Apps {
             Icons.forget(pkg)
             // Vom App-Einfrierer nur versteckt meldet Android genauso: dann wie beim Deaktivieren alles stehen lassen
             if (gone(pkg, user, false)) dropPackage(pkg, serial(user), new) else Widgets.packagesChanged(listOf(pkg))
-            if (new.none { it.pkg == pkg && it.serial == serial(user) }) Recent.forget(old.filter { it.pkg == pkg && it.serial == serial(user) })
+            // Nur wirklich deinstalliert: vom App-Einfrierer versteckte Apps behalten ihre Einträge
+            if (new.none { it.pkg == pkg && it.serial == serial(user) } && gone(pkg, user, false)) Recent.forget(old.filter { it.pkg == pkg && it.serial == serial(user) })
         }
 
         override fun onPackageChanged(pkg: String, user: UserHandle) = soon { _, _ -> Icons.forget(pkg); Widgets.packagesChanged(listOf(pkg)) }
