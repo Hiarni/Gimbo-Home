@@ -202,15 +202,20 @@ class HomeState {
     }
 
     fun closeOverlays() {
+        closeEdits()
+        menu = null
+        folder = null
+        overview = false
+        menuDragging = false
+    }
+
+    /** Alles, womit man etwas ändert; auch beim Sperren des Layouts zu. */
+    fun closeEdits() {
         edit = null
         addAction = null
         groupApp = null
-        menu = null
-        folder = null
         resize = null
         widgets = false
-        overview = false
-        menuDragging = false
         drawerEdit = false
         pickFolder = null
         pickGroup = null
@@ -225,7 +230,7 @@ class HomeState {
             Action.PAGES -> { closeOverlays(); if (drawer > 0f) closeDrawer(scope); overview = true }
             Action.WIDGETS -> {
                 closeOverlays(); if (drawer > 0f) closeDrawer(scope)
-                if (Store.settings.value.lockLayout) Apps.toast(Apps.context, t("Das Layout ist gesperrt", "The layout is locked")) else widgets = true
+                if (Store.settings.value.lockLayout) lockedNotice(Apps.context) else widgets = true
             }
             else -> openDrawer(scope, a == Action.SEARCH)
         }
@@ -244,6 +249,9 @@ class HomeState {
         else -> false
     }
 }
+
+/** Hinweis, warum gerade nichts zum Bearbeiten aufgeht. */
+fun lockedNotice(ctx: android.content.Context) = Apps.toast(ctx, t("Das Layout ist gesperrt", "The layout is locked"))
 
 /** Tippen, langes Drücken (Menü) und Ziehen danach; bewegt sich der Finger vorher, gibt das Symbol die Geste ab. Fenster-Koordinaten. */
 fun Modifier.itemGestures(

@@ -833,7 +833,7 @@ private fun HomePage() {
     }
     Group(t("Verhalten", "Behaviour")) {
         Toggle(t("Neue Apps hinzufügen", "Add new apps"), t("Frisch installierte Apps auf den Startbildschirm legen", "Put newly installed apps on the home screen"), s.autoAdd) { v -> set { it.copy(autoAdd = v) } }
-        Toggle(t("Layout sperren", "Lock layout"), t("Nichts versehentlich verschieben oder entfernen", "Prevent accidental moves and removals"), s.lockLayout) { v -> set { it.copy(lockLayout = v) } }
+        Toggle(t("Layout sperren", "Lock layout"), t("Langes Drücken zeigt nur App-Info, Kürzel und Deinstallieren, nichts zum Bearbeiten", "Long press only offers app info, shortcuts and uninstall, no editing"), s.lockLayout) { v -> set { it.copy(lockLayout = v) } }
         Toggle(t("Statusleiste anzeigen", "Show status bar"), value = s.statusBar) { v -> set { it.copy(statusBar = v) } }
         Toggle(t("Querformat erlauben", "Allow landscape"), t("Auf Tablets immer an", "Always on for tablets"), s.rotate) { v -> set { it.copy(rotate = v) } }
         Toggle(t("Apps aus dem Symbol öffnen", "Open apps from their icon"), t("Die App wächst aus dem angetippten Symbol", "The app grows out of the tapped icon"), s.launchAnim) { v -> set { it.copy(launchAnim = v) } }
@@ -918,7 +918,8 @@ private fun DrawerPage(go: (String) -> Unit) {
         Choice(t("Sortieren", "Sort"), s.drawerSort, SORT_NAMES) { v -> set { it.copy(drawerSort = v) } }
         val ctx = LocalContext.current
         Nav(Ic.Tune, t("Reihenfolge ändern", "Change order"), t("Apps per Ziehen anordnen, auch über App lange drücken", "Arrange apps by dragging, also via long-pressing an app")) {
-            ctx.startActivity(Intent(ctx, HomeActivity::class.java).putExtra(EXTRA_DRAWER_ORDER, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (s.lockLayout) lockedNotice(ctx)
+            else ctx.startActivity(Intent(ctx, HomeActivity::class.java).putExtra(EXTRA_DRAWER_ORDER, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         if (s.drawerSort == "custom") {
             Toggle(t("Neue Apps oben", "New apps on top"), t("Sonst kommen sie ans Ende", "Otherwise they go to the end"), s.drawerNewTop) { v -> set { it.copy(drawerNewTop = v) } }

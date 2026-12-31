@@ -32,7 +32,10 @@ class PinActivity : ComponentActivity() {
         // Gesperrt nichts von geschützten ausgeblendeten Apps annehmen (wie in der Widget-Auswahl); ein Widget heißt wie beim System
         // eingetragen, nicht wie in der Anfrage (die könnte eine fremde App gefälscht haben)
         val blocked = req != null && (runCatching { fromSpace(shortcut, provider) }.getOrDefault(true) || hiddenLocked() && runCatching { protectedTarget(shortcut, provider) }.getOrDefault(true))
-        if (req == null || name == null || blocked) {
+        // Gesperrtes Layout: auch von anderen Apps nichts ablegen lassen
+        val locked = Store.settings.value.lockLayout
+        if (req == null || name == null || blocked || locked) {
+            if (locked && req != null && !blocked) lockedNotice(this)
             // Anfrage inzwischen ungültig: eine schon belegte Widget-ID wieder freigeben
             if (resumed >= 0) { runCatching { Widgets.host.deleteAppWidgetId(resumed) }; Widgets.clearPin(resumed) }
             return finish()

@@ -147,6 +147,8 @@ class HomeActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(s.rotate) { orientation(s.rotate) }
+            // In den Einstellungen gesperrt, während hier noch ein Rahmen oder eine Auswahl offen war
+            LaunchedEffect(s.lockLayout) { if (s.lockLayout) state.closeEdits() }
             // Eigenes Bild gewählt, aber Android hat Gimbo Home währenddessen beendet: sagen, statt es still zu verlieren
             LaunchedEffect(Unit) {
                 if (ImagePick.lost(this@HomeActivity)) {
@@ -182,6 +184,7 @@ class HomeActivity : ComponentActivity() {
         // Der Startbildschirm ist für alle Apps erreichbar: unlesbare Extras (fremde Klassen) nicht abstürzen lassen
         if (runCatching { intent?.getBooleanExtra(EXTRA_DRAWER_ORDER, false) }.getOrNull() != true) return false
         runCatching { intent?.removeExtra(EXTRA_DRAWER_ORDER) }
+        if (Store.settings.value.lockLayout) { lockedNotice(this); return true }
         state.openDrawer(uiScope); state.focusHandled = state.focusSearch; state.drawerEdit = true
         return true
     }

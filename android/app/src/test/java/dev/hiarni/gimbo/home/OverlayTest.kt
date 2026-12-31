@@ -33,6 +33,24 @@ class OverlayTest {
         assertTrue(state.widgets)
     }
 
+    /** Gesperrtes Layout: ein Ordner hat nichts mehr anzubieten, sein Menü geht gleich wieder zu; das eines Symbols bleibt. */
+    @Test fun gesperrtesMenue() {
+        val folder = Item(1, Kind.FOLDER, DESKTOP, 0, 0, 0, 1, 1, label = "Ordner")
+        val app = Item(2, Kind.APP, DESKTOP, 0, 1, 0, 1, 1, pkg = "a.b", cls = "a.b.C")
+        Store.items.value = listOf(folder, app)
+        fun open(item: Item, locked: Boolean): Boolean {
+            Store.settings.value = Settings(onboarded = true, seeded = true, lockLayout = locked)
+            val state = HomeState().apply { menu = Menu(androidx.compose.ui.geometry.Rect(300f, 900f, 400f, 1000f), item = item) }
+            paparazzi.snapshot("menue-${item.id}-$locked") { HomeMenu(state, androidx.compose.runtime.rememberCoroutineScope()) }
+            return state.menu != null
+        }
+        try {
+            assertTrue(open(folder, false))
+            assertTrue(!open(folder, true))
+            assertTrue(open(app, true))
+        } finally { Store.items.value = emptyList(); Store.settings.value = Settings() }
+    }
+
     /** Ein angehängter Block an der Kopfzeile ist „Zurück“ und läuft nicht von selbst. */
     @Test fun kopfzeileZurueckNurAufTippen() {
         var back = 0

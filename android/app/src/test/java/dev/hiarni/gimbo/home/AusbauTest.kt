@@ -691,7 +691,8 @@ class AusbauTest {
     /** Home-Taste schließt jedes Fenster; fremde Extras lassen den Startbildschirm nicht abstürzen. */
     @Test fun homeTasteUndFremdeExtras() {
         val st = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeState.kt").readText()
-        val close = st.substringAfter("fun closeOverlays()").substringBefore("\n    }\n")
+        val close = st.substringAfter("fun closeEdits()").substringBefore("\n    }\n")
+        assertTrue(st.substringAfter("fun closeOverlays()").substringBefore("\n    }\n").contains("closeEdits()"))
         for (f in listOf("pickFolder", "pickGroup", "widgetPad")) assertTrue("$f bleibt offen", close.contains("$f = null"))
         val act = java.io.File("src/main/java/dev/hiarni/gimbo/home/HomeActivity.kt").readText()
         assertTrue(act.contains("runCatching { intent?.getBooleanExtra(EXTRA_DRAWER_ORDER"))
@@ -2104,14 +2105,14 @@ class AusbauTest {
         assertTrue(a.contains("val app = Apps.entryOf(pkg, serial)?.let(Apps::label)"))
         assertTrue(a.contains("Store.settings.value.hidden, hiddenLocked())"))
         val p = src("PinActivity.kt")
-        assertTrue(p.contains("if (req == null || name == null || blocked)"))
+        assertTrue(p.contains("if (req == null || name == null || blocked || locked)"))
         assertTrue(p.contains("Widgets.provider(i.provider.packageName, i.provider.className, Apps.serial(i.profile))"))
         assertFalse(p.contains("r.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)"))
     }
 
     @Test fun gruppenordnerZiehenUndUmzugGrenze() {
         val src = { n: String -> java.io.File("src/main/java/dev/hiarni/gimbo/home/$n").readText() }
-        assertTrue(src("Drawer.kt").contains("if (state.menu == null && state.drag == null) {"))
+        assertTrue(src("Drawer.kt").contains("if (state.menu == null && state.drag == null && !Store.settings.value.lockLayout) {"))
         val i = src("Import.kt")
         assertTrue(i.contains("PRAGMA table_info(workspaceScreens)"))
         assertTrue(i.contains("FROM workspaceScreens ORDER BY screenRank LIMIT \${Layout.MAX_ITEMS}"))
@@ -2969,5 +2970,33 @@ class AusbauTest {
         val pin = src("PinActivity.kt")
         assertEquals(1, pin.split("getAppWidgetProviderInfo(").size - 1); assertEquals(1, pin.split("?.shortcutInfo").size - 1)
         assertTrue(pin.contains("info.provider.flattenToString() != savedInstanceState?.getString(KEY_PROVIDER)"))
+    }
+
+    /** Gesperrtes Layout: im Menü bleibt nur, was ausdrücklich erlaubt ist; jeder andere Weg zum Bearbeiten ist zu. */
+    @Test fun gesperrtesLayoutOhneBearbeiten() {
+        fun text(f: String) = java.io.File("src/main/java/dev/hiarni/gimbo/home/$f").readText().replace("\r\n", "\n")
+        val menu = text("Overlays.kt").substringAfter("val entries = buildList {").substringBefore("// Nichts anzubieten")
+        assertTrue(menu.trimEnd().endsWith("}.filter { it.always || !s.lockLayout }"))
+        val allowed = menu.lines().filter { "always = true" in it }.map { Regex("""t\("([^"]+)"""").find(it)!!.groupValues[1] }.toSet()
+        assertEquals(setOf("App-Info", "Deinstallieren", "Seiten", "Layout entsperren", "Einstellungen"), allowed)
+        assertTrue(text("Overlays.kt").contains("m.group == null && !s.lockLayout) {"))
+        assertTrue(text("Overlays.kt").contains("if (s.lockLayout) Modifier else Modifier.combinedClickable(onLongClick = {}) { state.edit = Edit(item = folder) }"))
+        assertTrue(text("Drawer.kt").contains("!Store.settings.value.lockLayout) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickGroup = name }"))
+        assertTrue(text("Editing.kt").contains("t(\"Als Startseite\", \"Set as home page\"), !locked,"))
+        assertTrue(text("PinActivity.kt").contains("|| blocked || locked) {"))
+        val act = text("HomeActivity.kt")
+        assertTrue(act.contains("LaunchedEffect(s.lockLayout) { if (s.lockLayout) state.closeEdits() }"))
+        assertTrue(act.substringAfter("private fun openOrder(").substringBefore("state.drawerEdit = true").contains("if (Store.settings.value.lockLayout) { lockedNotice(this); return true }"))
+    }
+
+    /** Beim Sperren gehen offene Bearbeitungen zu, das Übrige bleibt. */
+    @Test fun sperrenSchliesstBearbeitungen() {
+        val st = HomeState()
+        st.resize = 3; st.widgets = true; st.drawerEdit = true; st.pickGroup = "a"; st.overview = true; st.folder = 5
+        st.closeEdits()
+        assertTrue(st.resize == null && !st.widgets && !st.drawerEdit && st.pickGroup == null)
+        assertTrue(st.overview && st.folder == 5L)
+        st.closeOverlays()
+        assertTrue(!st.overview && st.folder == null)
     }
 }

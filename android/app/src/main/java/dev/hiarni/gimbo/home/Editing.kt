@@ -749,7 +749,7 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
     }
 
     fun setPages(n: Int) = Store.update { it.copy(pages = n.coerceIn(1, Settings.MAX_PAGES)) }
-    // Gesperrtes Layout: nur ansehen, springen und die Startseite wählen
+    // Gesperrtes Layout: nur ansehen und springen
     val locked = s.lockLayout
 
     Box(
@@ -772,7 +772,7 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                         ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s, state.stackIndex) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
-                            MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
+                            MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), !locked, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
                             MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else remove(p) }
                             MiniButton(Modifier.weight(1f), Ic.Chevron, t("Seite nach rechts", "Move page right"), p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
                         }

@@ -92,7 +92,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private class Entry(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val run: () -> Unit)
+/** [always]: auch bei gesperrtem Layout. Alles andere gilt als Bearbeiten und fehlt dann im Menü. */
+private class Entry(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val always: Boolean = false, val run: () -> Unit)
 
 private class Shortcut(val info: ShortcutInfo, val icon: ImageBitmap?)
 
@@ -132,6 +133,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
     val shortcuts by produceState<List<Shortcut>>(emptyList(), target) {
         value = withContext(Dispatchers.IO) { target?.takeIf { !secret }?.let { (p, c, u) -> loadShortcuts(ctx, p, c, u, (28 * density.density).roundToInt()) } ?: emptyList() }
     }
+    // Gesperrtes Layout: nur Übliches wie App-Info, Kürzel und Meldungen, nichts zum Bearbeiten
     val entries = buildList {
         when {
             m.group != null -> {
@@ -143,12 +145,12 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 })
             }
             secret -> {
-                add(Entry(Ic.Info, t("App-Info", "App info")) { close(); Apps.details(ctx, app!!.pkg, app.cls, app.serial) })
-                if (!app!!.system) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, app.pkg, app.serial) })
+                add(Entry(Ic.Info, t("App-Info", "App info"), always = true) { close(); Apps.details(ctx, app!!.pkg, app.cls, app.serial) })
+                if (!app!!.system) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall"), always = true) { close(); Apps.uninstall(ctx, app.pkg, app.serial) })
             }
             item == null && app == null -> {
-                if (!s.lockLayout) add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
-                if (!s.lockLayout) add(Entry(Ic.Star, t("Aktion hinzufügen", "Add action")) {
+                add(Entry(Ic.Widgets, t("Widgets", "Widgets")) { close(); state.widgets = true })
+                add(Entry(Ic.Star, t("Aktion hinzufügen", "Add action")) {
                     close()
                     val g = state.geo
                     val gr = s.grid
@@ -156,29 +158,29 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     val cy = ((m.anchor.center.y - g.grid.top) / g.cellH).toInt().coerceIn(0, gr.rows - gr.unit)
                     state.addAction = Triple(m.page, cx, cy)
                 })
-                add(Entry(Ic.Pages, t("Seiten", "Pages")) { close(); state.overview = true })
+                add(Entry(Ic.Pages, t("Seiten", "Pages"), always = true) { close(); state.overview = true })
                 add(Entry(Ic.Wallpaper, t("Hintergrundbild", "Wallpaper")) {
                     close(); Actions.open(ctx, SettingsActivity.page(ctx, "wallpaper"))
                 })
                 // Abkürzung zu „Layout sperren“, damit nichts mehr versehentlich verrutscht
-                add(Entry(Ic.Lock, if (s.lockLayout) t("Layout entsperren", "Unlock layout") else t("Layout sperren", "Lock layout")) {
+                add(Entry(Ic.Lock, if (s.lockLayout) t("Layout entsperren", "Unlock layout") else t("Layout sperren", "Lock layout"), always = true) {
                     close()
                     val locked = !Store.settings.value.lockLayout
                     Store.update { it.copy(lockLayout = locked) }
                     Apps.toast(ctx, if (locked) t("Layout gesperrt", "Layout locked") else t("Layout entsperrt", "Layout unlocked"))
                 })
-                add(Entry(Ic.Settings, t("Einstellungen", "Settings")) { close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java)) })
+                add(Entry(Ic.Settings, t("Einstellungen", "Settings"), always = true) { close(); Actions.open(ctx, Intent(ctx, SettingsActivity::class.java)) })
             }
             item?.kind == Kind.ACTION -> {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
-                if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
+                add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
             item?.isSearchBar == true -> {
-                if (!s.lockLayout) add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
+                add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
                 add(Entry(Ic.Settings, t("Suchleiste anpassen", "Customize search bar")) {
                     close(); Actions.open(ctx, SettingsActivity.page(ctx, "search"))
                 })
-                if (!s.lockLayout) add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
+                add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item) })
             }
             item?.kind == Kind.WIDGET -> {
                 val all = Store.items.value
@@ -188,15 +190,15 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 // Systemabfragen: nicht bei jeder Neuzeichnung des Menüs (Verknüpfungen laden, Marken ändern sich)
                 val info = remember(item.widget, Widgets.generation.intValue) { Widgets.info(item.widget) }
                 val shownInfo = remember(shown.widget, Widgets.generation.intValue) { Widgets.info(shown.widget) }
-                if (!s.lockLayout && info != null && (s.widgetFree || info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE))
+                if (info != null && (s.widgetFree || info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE))
                     add(Entry(Ic.Resize, t("Größe ändern", "Resize")) { close(); state.resize = item.id })
-                if (!s.lockLayout) add(Entry(Ic.Edit, t("Rand", "Margin")) { close(); state.widgetPad = item })
+                add(Entry(Ic.Edit, t("Rand", "Margin")) { close(); state.widgetPad = item })
                 if (Build.VERSION.SDK_INT >= 28 && shownInfo?.configure != null && shownInfo.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
                     add(Entry(Ic.Settings, t("Widget einstellen", "Widget settings")) { close(); state.reconfigure(shown) })
-                if (!s.lockLayout && stack.size < Layout.MAX_STACK) add(Entry(Ic.Widgets, t("Widget darüberlegen", "Stack a widget")) {
+                if (stack.size < Layout.MAX_STACK) add(Entry(Ic.Widgets, t("Widget darüberlegen", "Stack a widget")) {
                     close(); state.stackOn = item.id; state.widgets = true
                 })
-                if (!s.lockLayout && stack.size > 1) add(Entry(Ic.Close, t("Aus dem Stapel nehmen", "Remove from stack")) {
+                if (stack.size > 1) add(Entry(Ic.Close, t("Aus dem Stapel nehmen", "Remove from stack")) {
                     close()
                     Store.edit { Layout.removeFromStack(it, item.id, shown.id) }
                     if (shown.widget >= 0) Widgets.delete(shown.widget)
@@ -205,14 +207,14 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     Store.items.value.firstOrNull { it.kind == Kind.WIDGET && it.onDesktop && it.page == item.page && it.x == item.x && it.y == item.y }
                         ?.let { state.stackIndex.remove(it.id) }
                 })
-                if (!s.lockLayout) add(Entry(Ic.Close, if (stack.size > 1) t("Stapel entfernen", "Remove stack") else t("Entfernen", "Remove")) {
+                add(Entry(Ic.Close, if (stack.size > 1) t("Stapel entfernen", "Remove stack") else t("Entfernen", "Remove")) {
                     close(); if (stack.size > 1) state.removeAsk = item else removeItem(item)
                 })
             }
             item?.kind == Kind.FOLDER -> {
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = Edit(item = item) })
-                if (!s.lockLayout) add(Entry(Ic.Plus, t("Apps auswählen", "Select apps")) { close(); state.pickFolder = item })
-                if (!s.lockLayout) add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
+                add(Entry(Ic.Plus, t("Apps auswählen", "Select apps")) { close(); state.pickFolder = item })
+                add(Entry(Ic.Apps, t("Ordner auflösen", "Ungroup folder")) {
                     close()
                     Store.edit { l ->
                         val out = Layout.unfold(l, item.id, s.grid, state.page)
@@ -223,9 +225,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
             else -> {
                 val (p, c, u) = target ?: Triple(item!!.pkg, item.cls, item.user)
                 add(Entry(Ic.Edit, t("Bearbeiten", "Edit")) { close(); state.edit = if (item != null) Edit(item = item) else Edit(app = app) })
-                add(Entry(Ic.Info, t("App-Info", "App info")) { close(); Apps.details(ctx, p, c, u) })
+                add(Entry(Ic.Info, t("App-Info", "App info"), always = true) { close(); Apps.details(ctx, p, c, u) })
                 if (app != null) {
-                    if (!s.lockLayout) add(Entry(Ic.Home, t("Zum Startbildschirm", "Add to home screen")) {
+                    add(Entry(Ic.Home, t("Zum Startbildschirm", "Add to home screen")) {
                         close()
                         if (Layout.freeSpot(Store.items.value, s.unit, s.unit, s.grid, state.page) == null) return@Entry Apps.toast(ctx, t("Kein Platz", "No room"))
                         Store.edit { list ->
@@ -239,18 +241,18 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                     // Schon ausgeblendet (sichtbar in ihrer Gruppe oder in der Suche): einblenden statt still aus der Gruppe nehmen
                     if (app.key in s.hidden) add(Entry(Ic.Show, t("Einblenden", "Unhide")) { close(); Store.update { it.copy(hidden = it.hidden - app.key) } })
                     else add(Entry(Ic.Hide, t("Ausblenden", "Hide")) { close(); Store.update { it.hide(app.key) } })
-                } else if (!s.lockLayout) {
+                } else {
                     add(Entry(Ic.Close, t("Entfernen", "Remove")) { close(); removeItem(item!!) })
                     // Lang drücken im offenen Ordner: auch von hier aus die Apps des Ordners wählen
                     if (item!!.inFolder) add(Entry(Ic.Plus, t("Apps im Ordner auswählen", "Select apps in folder")) { close(); state.pickFolder = Store.items.value.firstOrNull { it.id == item.container } })
                 }
-                if (item?.kind != Kind.SHORTCUT && !Apps.isSystem(p, u)) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall")) { close(); Apps.uninstall(ctx, p, u) })
+                if (item?.kind != Kind.SHORTCUT && !Apps.isSystem(p, u)) add(Entry(Ic.Trash, t("Deinstallieren", "Uninstall"), always = true) { close(); Apps.uninstall(ctx, p, u) })
             }
         }
-    }
+    }.filter { it.always || !s.lockLayout }
 
-    // Nichts anzubieten (gesperrtes Layout, Widget ohne Einstellungen): kein leeres Kästchen
-    if (entries.isEmpty() && target == null) { androidx.compose.runtime.LaunchedEffect(Unit) { close() }; return }
+    // Nichts anzubieten (gesperrtes Layout: Ordner, Gruppe, Widget): kein leeres Kästchen, sondern sagen, warum
+    if (entries.isEmpty() && target == null) { androidx.compose.runtime.LaunchedEffect(Unit) { close(); lockedNotice(ctx) }; return }
     if (!state.menuDragging) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } })
     HomeTheme {
         val c = MaterialTheme.colorScheme
@@ -327,7 +329,7 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                 }
                 if (shortcuts.isNotEmpty()) HorizontalDivider(color = c.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
                 // Freie Stelle: Symbolstil mit einem Tipp wechseln
-                if (item == null && app == null && m.group == null) {
+                if (item == null && app == null && m.group == null && !s.lockLayout) {
                     Text(t("Symbolstil", "Icon style"), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp))
                     // Wischbar, damit bei großer Schrift kein Chip abgeschnitten wird
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
@@ -575,7 +577,7 @@ private fun FolderViewBody(state: HomeState, scope: CoroutineScope) {
                     .then(if (sheet) Modifier.windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Bottom)) else Modifier).padding(18.dp),
             ) {
                 // Eigenes langes Drücken (leer): sonst ginge zusätzlich die App-Auswahl des Fensters auf
-                if (s.folderTitle) FolderTitle(itemLabel(folder), s, text, Modifier.combinedClickable(onLongClick = {}) { state.edit = Edit(item = folder) })
+                if (s.folderTitle) FolderTitle(itemLabel(folder), s, text, if (s.lockLayout) Modifier else Modifier.combinedClickable(onLongClick = {}) { state.edit = Edit(item = folder) })
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.then(if (full) Modifier.weight(1f) else if (sheet) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = 420.dp))) {
                     // Platz für einen Namen: die Spalte, nicht das (vielleicht kleine) Symbol
                     val cell = maxWidth.value / cols

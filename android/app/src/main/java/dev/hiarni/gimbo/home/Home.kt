@@ -178,8 +178,7 @@ internal fun tidiedPages(before: Collection<Int>, after: Collection<Int>, pages:
 
 /** Menü eines Widget-Platzhalters wie bei einem echten Widget, damit man ihn entfernen kann. */
 private fun placeholderMenu(state: HomeState, item: Item, haptic: androidx.compose.ui.hapticfeedback.HapticFeedback) {
-    // Gesperrt bliebe das Menü eines Platzhalters leer (Rand und Entfernen gibt es dann nicht)
-    if (state.busy || state.menu != null || Store.settings.value.lockLayout) return
+    if (state.busy || state.menu != null) return
     val g = state.geo
     // Aktuellen Stand nehmen: das Item im Gesten-Lambda kann nach einem Rasterwechsel veraltet sein
     val all = Store.items.value
