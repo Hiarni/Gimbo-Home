@@ -145,6 +145,8 @@ class PinActivity : ComponentActivity() {
         if (id !in Widgets.pinIds()) return finish()
         Widgets.clearPin(id)
         val s = Store.settings.value
+        // Während der Einrichtung gesperrt
+        if (s.lockLayout) { runCatching { Widgets.host.deleteAppWidgetId(id) }; lockedNotice(this); return finish() }
         // Zellmaße sind hier nicht gemessen: aus Bildschirm und Raster schätzen
         val (w, h) = Widgets.estimateSpan(this, info, s.grid)
         if (Layout.freeSpot(Store.items.value, w, h, s.grid) == null) {

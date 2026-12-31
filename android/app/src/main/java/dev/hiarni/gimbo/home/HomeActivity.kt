@@ -345,6 +345,8 @@ class HomeActivity : ComponentActivity() {
         val p = pending ?: return
         pending = null
         Widgets.clearPending()
+        // Während der Einrichtung gesperrt: nichts Neues mehr ablegen (ein Platzhalter darf sich weiter neu verbinden)
+        if ((p.replace < 0 || p.stale) && Store.settings.value.lockLayout) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return lockedNotice(this) }
         // Inzwischen eine Sicherung geladen: wie ein neues Widget ablegen
         if (p.replace >= 0 && !p.stale) {
             val old = Store.items.value.firstOrNull {

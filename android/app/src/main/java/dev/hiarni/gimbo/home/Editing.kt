@@ -736,6 +736,7 @@ private fun PickRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text:
 @Composable
 fun PageOverview(state: HomeState, scope: CoroutineScope) {
     if (!state.overview) return
+    val ctx = LocalContext.current
     val s = Store.settings.value
     val items = Store.items.value
     val pages = state.pages
@@ -751,6 +752,8 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
     fun setPages(n: Int) = Store.update { it.copy(pages = n.coerceIn(1, Settings.MAX_PAGES)) }
     // Gesperrtes Layout: nur ansehen und springen
     val locked = s.lockLayout
+    // Beim Sperren auch eine offene Rückfrage schließen: „Entfernen“ löschte die Seite sonst noch
+    LaunchedEffect(locked) { if (locked) confirm = null }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { close() } }
@@ -770,7 +773,8 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                                     contentDescription = t("Seite ${p + 1}", "Page ${p + 1}") + if (p == s.homePage.coerceIn(0, pages - 1)) t(", Startseite", ", home page") else ""
                                 },
                         ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s, state.stackIndex) }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        // Ein ausgegrauter Knopf nimmt die Berührung nicht an: sie schlösse sonst die ganze Übersicht
+                        Row(Modifier.fillMaxWidth().pointerInput(locked) { detectTapGestures { if (locked) lockedNotice(ctx) } }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
                             MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), !locked, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
                             MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else remove(p) }

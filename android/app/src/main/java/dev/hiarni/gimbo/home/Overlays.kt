@@ -309,8 +309,9 @@ fun HomeMenu(state: HomeState, scope: CoroutineScope) {
                         onDrag = { state.pointer.value = it },
                         onDragEnd = { cancelled -> drop(state, scope, ctx, cancelled); close(); state.query = "" },
                         onRelease = {
+                            // Gesperrt bleibt das Menü offen: antippen startet das Kürzel weiterhin
+                            if (Store.settings.value.lockLayout) return@itemGestures lockedNotice(ctx)
                             close()
-                            if (Store.settings.value.lockLayout) return@itemGestures
                             if (sc.info.id.length > Layout.MAX_SHORTCUT_ID) return@itemGestures Apps.toast(ctx, t("Diese Verknüpfung lässt sich nicht hinzufügen", "This shortcut can't be added"))
                             val u = Store.settings.value.unit
                             if (Layout.freeSpot(Store.items.value, u, u, Store.settings.value.grid, state.page) == null) return@itemGestures Apps.toast(ctx, t("Kein Platz", "No room"))

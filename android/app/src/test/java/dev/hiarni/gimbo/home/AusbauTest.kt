@@ -2984,7 +2984,13 @@ class AusbauTest {
         assertTrue(text("Drawer.kt").contains("!Store.settings.value.lockLayout) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickGroup = name }"))
         assertTrue(text("Editing.kt").contains("t(\"Als Startseite\", \"Set as home page\"), !locked,"))
         assertTrue(text("PinActivity.kt").contains("|| blocked || locked) {"))
+        // Mitten in einem Vorgang gesperrt: offene Rückfrage zu, fertig eingerichtetes Widget nicht mehr ablegen
+        assertTrue(text("Editing.kt").contains("LaunchedEffect(locked) { if (locked) confirm = null }"))
+        assertTrue(text("Editing.kt").contains("pointerInput(locked) { detectTapGestures { if (locked) lockedNotice(ctx) } }"))
+        assertTrue(text("Overlays.kt").contains("if (Store.settings.value.lockLayout) return@itemGestures lockedNotice(ctx)\n                            close()"))
+        assertTrue(text("PinActivity.kt").contains("if (s.lockLayout) { runCatching { Widgets.host.deleteAppWidgetId(id) }; lockedNotice(this); return finish() }"))
         val act = text("HomeActivity.kt")
+        assertTrue(act.contains("if ((p.replace < 0 || p.stale) && Store.settings.value.lockLayout) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return lockedNotice(this) }"))
         assertTrue(act.contains("LaunchedEffect(s.lockLayout) { if (s.lockLayout) state.closeEdits() }"))
         assertTrue(act.substringAfter("private fun openOrder(").substringBefore("state.drawerEdit = true").contains("if (Store.settings.value.lockLayout) { lockedNotice(this); return true }"))
     }
