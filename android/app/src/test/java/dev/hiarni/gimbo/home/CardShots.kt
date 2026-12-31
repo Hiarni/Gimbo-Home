@@ -105,6 +105,11 @@ class CardShots : ReadmeShots() {
             home(dusk) { menu = Menu(Rect(w(0.62f), h(0.60f), w(0.78f), h(0.67f)), item = mail) },
             home(base.copy(iconPack = IconStyle.FLOAT), looks[1].second) { menu = Menu(Rect(w(0.45f), h(0.60f), w(0.55f), h(0.61f))) },
         ), 0.12f, 0.85f, 1100))
+        // Dasselbe mit gesperrtem Layout: nichts zum Bearbeiten
+        save("sperre", card(listOf(
+            home(dusk.copy(lockLayout = true)) { menu = Menu(Rect(w(0.62f), h(0.60f), w(0.78f), h(0.67f)), item = mail) },
+            home(base.copy(iconPack = IconStyle.FLOAT, lockLayout = true), looks[1].second) { menu = Menu(Rect(w(0.45f), h(0.60f), w(0.55f), h(0.61f))) },
+        ), 0.12f, 0.85f, 1100))
         Badges.recent.value = emptyMap()
 
         // Einstellungen mit Vorschau und Tiefenmesser, hell und dunkel

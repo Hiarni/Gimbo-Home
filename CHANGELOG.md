@@ -12,6 +12,26 @@
 
 </div>
 
+## 1.14.0
+
+- „Layout sperren“ sperrt jetzt jedes Bearbeiten: gedrückt halten zeigt nur noch App-Info, Kürzel, letzte Meldungen und Deinstallieren
+- Das gilt überall: Symbole, Ordner, Gruppen, Widgets, Seiten, Dock und App-Übersicht; auch andere Apps legen dann nichts mehr ab
+- Auf freier Stelle bleiben Seiten, Einstellungen und „Layout entsperren“, gibt es nichts zu tun, sagt es ein kurzer Hinweis
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Sperrt man das Layout, während die Rückfrage zum Entfernen einer Seite offen ist, geht sie zu statt die Seite noch zu löschen |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ein Widget, dessen Einrichtung noch offen war, landet nach dem Sperren nicht mehr auf dem Startbildschirm |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Ein Tipp auf einen ausgegrauten Knopf in der Seitenübersicht schließt sie nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Langes Drücken auf ein App-Kürzel im Menü schließt es bei gesperrtem Layout nicht mehr wortlos |
+
+</details>
+
 ## 1.13.0
 
 - Suche nach einem Namen zeigt Nummer, Adresse und Geburtstag, mit Anrufen, Nachricht und Route; auch über Ort, Firma oder Nummer gefunden

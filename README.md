@@ -54,6 +54,8 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 </tr>
 </table>
 
+<p align="center"><img src="docs/karten/sperre.png" width="480" alt="Gesperrtes Layout: Menü einer App mit letzten Meldungen, App-Info und Deinstallieren, Menü einer freien Stelle mit Seiten, Entsperren und Einstellungen"><br><b>Layout gesperrt</b><br><sub>alles Übliche geht, bearbeiten lässt sich nichts</sub></p>
+
 <p align="center"><img src="docs/karten/tablet.png" width="960" alt="Tablet im Querformat: Startbildschirm und App-Übersicht"><br><b>Tablet und Querformat</b><br><sub>mehr Spalten, Dock und Suchleiste mittig</sub></p>
 
 ## Schnellstart
@@ -70,7 +72,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen<br>Bis 12 Seiten mit Übersicht, sechs Übergänge, endlos blättern<br>Namen in sechs Schriftarten, Layout sperren<br>Neue Apps auf Wunsch gleich ablegen, Statusleiste ausblendbar, Design hell, dunkel oder wie das System |
+| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen<br>Bis 12 Seiten mit Übersicht, sechs Übergänge, endlos blättern<br>Namen in sechs Schriftarten<br>Layout sperren: nichts lässt sich mehr verschieben, ändern oder entfernen, auch in Ordnern, Gruppen und App-Übersicht<br>Neue Apps auf Wunsch gleich ablegen, Statusleiste ausblendbar, Design hell, dunkel oder wie das System |
 | **Suchleiste** | Frei platzierbar, auch über dem Dock, Breite, Höhe und Deckkraft wählbar, auf Wunsch mit Datum<br>Bis zu vier Knöpfe mit eigenem Zeichen, auch als Filter für die Suche |
 | **Ordner** | Sieben Darstellungen, drei Öffnungsarten, eigene Farbe oder eigenes Symbol, auch im Dock<br>Apps per langem Druck auswählen (auch ausgeblendete), per Ziehen umsortieren<br>Auf Wunsch startet Antippen gleich die erste App<br>Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |
@@ -80,7 +82,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 | **Suche** | Apps auch nach Anfangsbuchstaben und mit Tippfehlern, Ordner, App-Verknüpfungen, Dateien, Android- und eigene Einstellungen<br>Kontakte auch über Ort, Firma oder Nummer: anrufen, schreiben, Route, Geburtstag; Adressen direkt auf Karte oder Route<br>Termine aus den Kalendern des Handys (in den Einstellungen einschalten), aus Gimbo Kalender ab der Version, die das unterstützt<br>Befehle: „timer 10 min“, „wecker 6:30“, „anna anrufen“, „navi graz“, „uhrzeit tokio“, „tage bis ostern“, „kw 12“<br>Kürzel: „yt katzen“, „wiki wien“, dazu Karten, App-Store, Spotify, Amazon, eBay und Übersetzer<br>Rechner, Prozent und Einheiten, Websuche und App-Store, letzte Suchen (abschaltbar)<br>Treffer in Abschnitten mit hervorgehobenem Suchwort, Filter-Knopf im Suchfeld |
 | **Symbole** | Fünf eingebaute Stile: Abendlicht, Schwebend, Einfarbig (sechs Farben), Pastell, Schwarz-Weiß (fünf Töne)<br>Bekannte Apps mit gezeichnetem Zeichen, alle anderen automatisch angepasst<br>Icon-Pakete anderer Launcher samt Kalendersymbol, elf Formen, eigener Stil für Dock und Ordner |
 | **Einzelne Symbole** | Je App Original, Stil, Icon-Paket, Symbol einer anderen App oder eigenes Bild<br>Dazu Form, Hintergrund, Größe und Name, überall oder nur an einer Stelle<br>Auch für mehrere Apps auf einmal, mit Rückgängig |
-| **Langer Druck** | App-Verknüpfungen (auch herausziehen), letzte Meldungen, Bearbeiten, App-Info, Ausblenden, Deinstallieren<br>Auf freier Stelle Widgets, Aktionen, Seiten, Hintergrund und Symbolstil |
+| **Langer Druck** | App-Verknüpfungen (auch herausziehen), letzte Meldungen, Bearbeiten, App-Info, Ausblenden, Deinstallieren<br>Auf freier Stelle Widgets, Aktionen, Seiten, Hintergrund und Symbolstil<br>Bei gesperrtem Layout nur App-Info, Kürzel, letzte Meldungen und Deinstallieren, auf freier Stelle Seiten, Einstellungen und Entsperren |
 | **Gesten** | Wischen, doppelt tippen, vier Gesten mit zwei Fingern, die Home-Taste und Wischen je Symbol<br>Belegbar mit 19 Aktionen, einer App oder einer App-Verknüpfung (z. B. privates Fenster im Browser) |
 | **Marken** | Punkt oder Zahl, vier Füllungen, drei Formen, zwölf Farben<br>Ecke, Lage am Rand und Größe einstellbar, letzte Meldungen im Menü des Symbols |
 | **Hintergrund** | Foto aus der Galerie zuschneiden und abdunkeln, bewegt sich auf Wunsch beim Blättern mit, auch Live-Hintergründe<br>Verläufe hinter Statusleiste, Dock und Navigationsleiste |
@@ -89,7 +91,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 ## Was geht, was nicht
 
-- **Geht:** alle Widgets und App-Verknüpfungen, Arbeitsprofil, „Zum Startbildschirm hinzufügen“ aus anderen Apps.
+- **Geht:** alle Widgets und App-Verknüpfungen, Arbeitsprofil, „Zum Startbildschirm hinzufügen“ aus anderen Apps (nur bei entsperrtem Layout).
 - **Vertrauliches Profil (ab Android 15):** steht unter der App-Liste, in der Darstellung „Seiten“ als Reiter. Gesperrt ist daraus nichts zu sehen. Auf Android 15, oder wenn Android den Zugang verbergen soll, öffnest du es über die Suche nach „Vertrauliches Profil“.
 - **Sperren, Letzte Apps, Screenshot und Ein/Aus-Menü per Geste** brauchen die Bedienungshilfe von Gimbo Home. Sie liest keine Bildschirminhalte.
 - **Xiaomi, Huawei & Co.:** Bleiben die Marken stehen, unter Einstellungen › Berechtigungen und Akku Autostart erlauben und die Akku-Optimierung ausschalten.

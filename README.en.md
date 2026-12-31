@@ -54,6 +54,8 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 </tr>
 </table>
 
+<p align="center"><img src="docs/en/karten/sperre.png" width="480" alt="Locked layout: app menu with latest notifications, app info and uninstall, menu of an empty spot with pages, unlock and settings"><br><b>Layout locked</b><br><sub>everything usual works, nothing can be edited</sub></p>
+
 <p align="center"><img src="docs/en/karten/tablet.png" width="960" alt="Tablet in landscape: home screen and app drawer"><br><b>Tablet and landscape</b><br><sub>more columns, dock and search bar centered</sub></p>
 
 ## Quick start
@@ -70,7 +72,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 | Area | What it does |
 |---|---|
-| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells<br>Up to 12 pages with overview, six transitions, endless scrolling<br>Labels in six fonts, lock layout<br>New apps placed automatically if you like, status bar can be hidden, theme light, dark or like the system |
+| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells<br>Up to 12 pages with overview, six transitions, endless scrolling<br>Labels in six fonts<br>Lock layout: nothing can be moved, changed or removed any more, including folders, groups and app drawer<br>New apps placed automatically if you like, status bar can be hidden, theme light, dark or like the system |
 | **Search bar** | Freely placed, also above the dock, adjustable width, height and opacity, optionally with date<br>Up to four buttons with their own symbols, also as a filter for search |
 | **Folders** | Seven styles, three ways to open, own color or own icon, also in the dock<br>Pick apps by long-pressing (hidden ones too), reorder by dragging<br>Optionally a tap starts the first app right away<br>Window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |
@@ -80,7 +82,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 | **Search** | Apps also by initials and with typos, folders, app shortcuts, files, Android and own settings<br>Contacts also by place, company or number: call, write, directions, birthday; addresses straight to map or directions<br>Events from the calendars on the phone (turn on in settings), from Gimbo Calendar once its version supports it<br>Commands: "timer 10 min", "alarm 6:30", "call anna", "navi graz", "time in tokyo", "days until easter", "calendar week 12"<br>Shortcuts: "yt cats", "wiki vienna", plus maps, app store, Spotify, Amazon, eBay and translator<br>Calculator, percent and units, web search and app store, recent searches (can be turned off)<br>Results in sections with the search term highlighted, filter button in the search field |
 | **Icons** | Five built-in styles: Dusk, Floating, Mono (six colors), Pastel, Black & White (five tones)<br>Well-known apps with a hand-drawn symbol, all others adapted automatically<br>Icon packs for other launchers incl. calendar icon, eleven shapes, own style for dock and folders |
 | **Single icons** | Per app the original, a style, an icon pack, another app's icon or your own picture<br>Plus shape, background, size and name, everywhere or in one place only<br>Also for several apps at once, with undo |
-| **Long press** | App shortcuts (drag them out too), latest notifications, edit, app info, hide, uninstall<br>On an empty spot widgets, actions, pages, wallpaper and icon style |
+| **Long press** | App shortcuts (drag them out too), latest notifications, edit, app info, hide, uninstall<br>On an empty spot widgets, actions, pages, wallpaper and icon style<br>With a locked layout only app info, shortcuts, latest notifications and uninstall, on an empty spot pages, settings and unlock |
 | **Gestures** | Swipes, double tap, four two-finger gestures, the home button and swipes per icon<br>Assignable to 19 actions, an app or an app shortcut (e.g. a private browser window) |
 | **Dots** | Dot or number, four fills, three shapes, twelve colors<br>Corner, edge position and size adjustable, latest notifications in the icon's menu |
 | **Wallpaper** | Crop and dim a photo from the gallery, optionally moves along when changing pages, live wallpapers too<br>Gradients behind status bar, dock and navigation bar |
@@ -89,7 +91,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 ## What works, what doesn't
 
-- **Works:** all widgets and app shortcuts, work profile, "Add to home screen" from other apps.
+- **Works:** all widgets and app shortcuts, work profile, "Add to home screen" from other apps (only with an unlocked layout).
 - **Private space (Android 15 and later):** sits below the app list, as a tab in the “Pages” layout. Nothing in it shows while it is locked. On Android 15, or when Android is set to hide the entry, open it by searching for “Private space”.
 - **Lock, recent apps, screenshot and power menu by gesture** need Gimbo Home's accessibility service. It reads no screen content.
 - **Xiaomi, Huawei & co.:** If the dots stop, allow autostart and turn off battery optimization under Settings › Permissions and battery.

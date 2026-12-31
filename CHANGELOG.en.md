@@ -12,6 +12,26 @@
 
 </div>
 
+## 1.14.0
+
+- "Lock layout" now blocks all editing: a long press only offers app info, shortcuts, latest notifications and uninstall
+- This applies everywhere: icons, folders, groups, widgets, pages, dock and app drawer; other apps can't add anything either
+- An empty spot keeps pages, settings and "Unlock layout"; when there is nothing to do, a short note says so
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Locking the layout while the prompt to remove a page is open now closes it instead of still deleting the page |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | A widget whose setup was still open is no longer placed on the home screen after locking |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Tapping a greyed-out button in the page overview no longer closes it |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | With a locked layout, a long press on an app shortcut in the menu no longer closes it without a word |
+
+</details>
+
 ## 1.13.0
 
 - Searching a name shows number, address and birthday, with call, message and directions; also found by place, company or number
