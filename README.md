@@ -54,7 +54,12 @@ Alles, was man von einem guten Launcher kennt · schnell, sparsam, 2 MB · koste
 </tr>
 </table>
 
-<p align="center"><img src="docs/karten/sperre.png" width="480" alt="Gesperrtes Layout: Menü einer App mit letzten Meldungen, App-Info und Deinstallieren, Menü einer freien Stelle mit Seiten, Entsperren und Einstellungen"><br><b>Layout gesperrt</b><br><sub>alles Übliche geht, bearbeiten lässt sich nichts</sub></p>
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/sperre.png" alt="Gesperrtes Layout: Menü einer App mit letzten Meldungen, App-Info und Deinstallieren, Menü einer freien Stelle mit Seiten, Entsperren und Einstellungen"><br><b>Layout gesperrt</b><br><sub>alles Übliche geht, bearbeiten lässt sich nichts</sub></td>
+<td width="50%" align="center"><img src="docs/karten/seiten.png" alt="Gesperrtes Layout: Seitenübersicht ohne Knöpfe zum Bearbeiten, Einstellungen für Seiten mit dem Hinweis auf die Sperre"><br><b>Seiten bleiben, wie sie sind</b><br><sub>gesperrt nur ansehen und hinspringen, auch die Einstellungen ändern nichts</sub></td>
+</tr>
+</table>
 
 <p align="center"><img src="docs/karten/tablet.png" width="960" alt="Tablet im Querformat: Startbildschirm und App-Übersicht"><br><b>Tablet und Querformat</b><br><sub>mehr Spalten, Dock und Suchleiste mittig</sub></p>
 

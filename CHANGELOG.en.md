@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.14.1
+
+- “Lock layout” now covers the settings too: page count, default page, empty pages, grid and dock slots stay as they are
+- When locked, the page overview only shows the pages, without buttons to move, remove or add them
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Turning off “Keep empty pages” no longer deletes pages while the layout is locked |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | When locked, a page no longer disappears after uninstalling its last app |
+
+</details>
+
 ## 1.14.0
 
 - "Lock layout" now blocks all editing: a long press only offers app info, shortcuts, latest notifications and uninstall

@@ -112,6 +112,15 @@ class CardShots : ReadmeShots() {
         ), 0.12f, 0.85f, 1100))
         Badges.recent.value = emptyMap()
 
+        // Gesperrt: Seitenübersicht ohne Knöpfe, Einstellungen „Seiten“ mit Hinweis
+        val single = Store.items.value
+        val some = single.filter { it.onDesktop && it.kind == Kind.APP && it.page == 0 }
+        Store.items.value = single + some.drop(2).take(6).mapIndexed { n, i -> i.copy(id = 500L + n, page = 1, y = i.y - 1) } +
+            some.takeLast(4).mapIndexed { n, i -> i.copy(id = 520L + n, page = 2) }
+        val fixed = dusk.copy(lockLayout = true, pages = 4, homePage = 0)
+        save("seiten", card(listOf(home(fixed) { overview = true }, page("pages", false, fixed)), 0f, 0.73f, 1100))
+        Store.items.value = single
+
         // Einstellungen mit Vorschau und Tiefenmesser, hell und dunkel
         save("einstellungen", card(listOf(page("dock", false), page("folders", true)), 0f, 0.6f, 1100))
 
@@ -159,7 +168,9 @@ class CardShots : ReadmeShots() {
                 // Aufgeklappte App-Übersicht: Platz für die Statusleiste, sonst regeln das die Systemränder
                 val open = state.drawer > 0f && size.first < size.second
                 if (open) Box(Modifier.fillMaxWidth().height(top).background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f)))
-                Box(Modifier.fillMaxSize().padding(top = if (open) top else 0.dp)) { HomeScreen(state) }
+                // Die Seitenübersicht ebenso, mit ihrer eigenen Abdunklung
+                if (state.overview) Box(Modifier.fillMaxWidth().height(top).background(Color.Black.copy(alpha = 0.6f)))
+                Box(Modifier.fillMaxSize().padding(top = if (open || state.overview) top else 0.dp)) { HomeScreen(state) }
                 StatusBar(Color.White)
             }
         }

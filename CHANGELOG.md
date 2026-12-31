@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.14.1
+
+- „Layout sperren“ gilt jetzt auch in den Einstellungen: Seitenzahl, Startseite, leere Seiten, Raster und Dock-Plätze bleiben, wie sie sind
+- Gesperrt zeigt die Seitenübersicht nur noch die Seiten, ohne Knöpfe zum Verschieben, Entfernen oder Hinzufügen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Home@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Leere Seiten behalten“ auszuschalten löscht bei gesperrtem Layout keine Seiten mehr |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-8B5CF6?style=flat-square" alt="Startbildschirm"></picture> | Gesperrt verschwindet keine Seite mehr, wenn man die letzte App darauf deinstalliert |
+
+</details>
+
 ## 1.14.0
 
 - „Layout sperren“ sperrt jetzt jedes Bearbeiten: gedrückt halten zeigt nur noch App-Info, Kürzel, letzte Meldungen und Deinstallieren

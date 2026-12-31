@@ -54,7 +54,12 @@ Everything you expect from a good launcher · fast, frugal, 2 MB · free, no ads
 </tr>
 </table>
 
-<p align="center"><img src="docs/en/karten/sperre.png" width="480" alt="Locked layout: app menu with latest notifications, app info and uninstall, menu of an empty spot with pages, unlock and settings"><br><b>Layout locked</b><br><sub>everything usual works, nothing can be edited</sub></p>
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/sperre.png" alt="Locked layout: app menu with latest notifications, app info and uninstall, menu of an empty spot with pages, unlock and settings"><br><b>Layout locked</b><br><sub>everything usual works, nothing can be edited</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/seiten.png" alt="Locked layout: page overview without edit buttons, settings for pages with a note about the lock"><br><b>Pages stay as they are</b><br><sub>when locked just look and jump there, the settings change nothing either</sub></td>
+</tr>
+</table>
 
 <p align="center"><img src="docs/en/karten/tablet.png" width="960" alt="Tablet in landscape: home screen and app drawer"><br><b>Tablet and landscape</b><br><sub>more columns, dock and search bar centered</sub></p>
 
