@@ -72,7 +72,7 @@ Settings open from the "Customize" icon, a long press on an empty spot, or sprea
 
 | Area | What it does |
 |---|---|
-| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells<br>Up to 12 pages with overview, six transitions, endless scrolling<br>Labels in six fonts<br>Lock layout: nothing can be moved, changed or removed any more, including folders, groups and app drawer<br>New apps placed automatically if you like, status bar can be hidden, theme light, dark or like the system |
+| **Home screen** | Grid 3 × 3 to 8 × 10, also in half cells<br>Up to 12 pages with overview, six transitions, endless scrolling<br>Labels in six fonts<br>Lock layout: nothing can be moved, changed or removed any more, including folders, groups and app drawer; pages, grid and dock stay locked in the settings too<br>New apps placed automatically if you like, status bar can be hidden, theme light, dark or like the system |
 | **Search bar** | Freely placed, also above the dock, adjustable width, height and opacity, optionally with date<br>Up to four buttons with their own symbols, also as a filter for search |
 | **Folders** | Seven styles, three ways to open, own color or own icon, also in the dock<br>Pick apps by long-pressing (hidden ones too), reorder by dragging<br>Optionally a tap starts the first app right away<br>Window placed freely (vertical, horizontal, width, margin) with border, corners, title and dimming |
 | **Dock** | Up to 7 slots, 3 rows and 3 pages, six designs, filled on first start, at the edge on a phone in landscape |

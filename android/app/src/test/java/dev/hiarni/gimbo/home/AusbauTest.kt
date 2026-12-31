@@ -1662,7 +1662,7 @@ class AusbauTest {
         assertTrue(h.contains("if (state.homePresses == state.homeHandled) return@LaunchedEffect"))
         assertTrue(h.contains("rememberPagerState(initialPage = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { state.dockPage })"))
         assertFalse(h.contains("val switchedOff = keepWas[0] && !cur.keepEmptyPages"))
-        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().contains("if (!v) Store.edit { tidyPages(it, all = true) }"))
+        assertTrue(java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText().contains("&& !v) Store.edit { tidyPages(it, all = true) }"))
         val u = src("Updater.kt")
         assertTrue(u.contains(".putLong(\"updateChecked\", System.currentTimeMillis()).putBoolean(\"updateFailed\", info.isFailure)"))
         assertTrue(u.contains("if (p.getBoolean(\"updateFailed\", false)) RETRY else EVERY"))
@@ -2157,7 +2157,7 @@ class AusbauTest {
         assertFalse(home.contains("(cur.pages < used || first)"))
         assertTrue(home.contains("if (used > cur.pages) Store.update { it.copy(pages = used.coerceAtMost(Settings.MAX_PAGES)) }"))
         // Ausschalten räumt dort auf, wo geschaltet wird
-        assertTrue(src("SettingsActivity.kt").contains("if (!v) Store.edit { tidyPages(it, all = true) }"))
+        assertTrue(src("SettingsActivity.kt").contains("&& !v) Store.edit { tidyPages(it, all = true) }"))
         // „Apps auswählen“ und „Rand“ hängen am ganzen Element, nicht nur an der Nummer
         val o = src("Overlays.kt")
         assertTrue(o.contains("stillThere(state.pickFolder) { state.pickFolder = null }?.let { f -> FolderAppsDialog(f.id)"))
@@ -2982,18 +2982,39 @@ class AusbauTest {
         assertTrue(text("Overlays.kt").contains("m.group == null && !s.lockLayout) {"))
         assertTrue(text("Overlays.kt").contains("if (s.lockLayout) Modifier else Modifier.combinedClickable(onLongClick = {}) { state.edit = Edit(item = folder) }"))
         assertTrue(text("Drawer.kt").contains("!Store.settings.value.lockLayout) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickGroup = name }"))
-        assertTrue(text("Editing.kt").contains("t(\"Als Startseite\", \"Set as home page\"), !locked,"))
+        assertTrue(text("Editing.kt").contains("if (locked) Box(Modifier.fillMaxWidth().height(48.dp)"))
         assertTrue(text("PinActivity.kt").contains("|| blocked || locked) {"))
         assertTrue(text("PinActivity.kt").substringAfter("private fun accept(").substringBefore("req.accept()").contains("if (s.lockLayout) { lockedNotice(this); return true }"))
         // Mitten in einem Vorgang gesperrt: offene Rückfrage zu, fertig eingerichtetes Widget nicht mehr ablegen
         assertTrue(text("Editing.kt").contains("LaunchedEffect(locked) { if (locked) confirm = null }"))
-        assertTrue(text("Editing.kt").contains("pointerInput(locked) { detectTapGestures { if (locked) lockedNotice(ctx) } }"))
         assertTrue(text("Overlays.kt").contains("if (Store.settings.value.lockLayout) return@itemGestures lockedNotice(ctx)\n                            close()"))
         assertTrue(text("PinActivity.kt").contains("if (s.lockLayout) { runCatching { Widgets.host.deleteAppWidgetId(id) }; lockedNotice(this); return finish() }"))
         val act = text("HomeActivity.kt")
         assertTrue(act.contains("if ((p.replace < 0 || p.stale) && Store.settings.value.lockLayout) { runCatching { Widgets.host.deleteAppWidgetId(p.id) }; return lockedNotice(this) }"))
         assertTrue(act.contains("LaunchedEffect(s.lockLayout) { if (s.lockLayout) state.closeEdits() }"))
         assertTrue(act.substringAfter("private fun openOrder(").substringBefore("state.drawerEdit = true").contains("if (Store.settings.value.lockLayout) { lockedNotice(this); return true }"))
+    }
+
+    /** 1.14.0: gesperrt ließen sich Seiten, Raster und Dock-Plätze über die Einstellungen weiter ändern, leere Seiten sogar löschen. */
+    @Test fun gesperrtAuchInDenEinstellungen() {
+        val src = java.io.File("src/main/java/dev/hiarni/gimbo/home/SettingsActivity.kt").readText()
+        for (f in listOf("pages", "homePage", "keepEmptyPages", "cols", "rows", "subgrid", "dock", "dockSlots", "dockRows", "dockPages")) {
+            assertTrue(f, Regex("""setLayout\(ctx\) \{ it\.copy\($f = """).containsMatchIn(src) || f == "homePage" && "setLayout(ctx) { it.copy(homePage = " in src)
+            assertTrue(f, !Regex("""[ (]set \{ it\.copy\($f = """).containsMatchIn(src))
+        }
+    }
+
+    /** Gesperrt verschwindet keine leer gewordene Seite (letzte App darauf deinstalliert). */
+    @Test fun gesperrtBleibenLeereSeiten() {
+        val a = Item(1, Kind.APP, DESKTOP, 0, 0, 0, 1, 1, pkg = "a", cls = "a.A")
+        val b = Item(2, Kind.APP, DESKTOP, 1, 0, 0, 1, 1, pkg = "b", cls = "b.B")
+        val c = Item(3, Kind.APP, DESKTOP, 2, 0, 0, 1, 1, pkg = "c", cls = "c.C")
+        try {
+            Store.items.value = listOf(a, b, c)
+            Store.settings.value = Settings(pages = 3, keepEmptyPages = false, lockLayout = true)
+            assertEquals(listOf(0, 2), tidyPages(listOf(a, c)).map { it.page })
+            assertEquals(3, Store.settings.value.pages)
+        } finally { Store.items.value = emptyList(); Store.settings.value = Settings() }
     }
 
     /** Beim Sperren gehen offene Bearbeitungen zu, das Übrige bleibt. */

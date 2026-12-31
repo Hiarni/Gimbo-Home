@@ -72,7 +72,7 @@ Die Einstellungen öffnet das Symbol „Anpassen“, ein langer Druck auf eine f
 
 | Bereich | Was es tut |
 |---|---|
-| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen<br>Bis 12 Seiten mit Übersicht, sechs Übergänge, endlos blättern<br>Namen in sechs Schriftarten<br>Layout sperren: nichts lässt sich mehr verschieben, ändern oder entfernen, auch in Ordnern, Gruppen und App-Übersicht<br>Neue Apps auf Wunsch gleich ablegen, Statusleiste ausblendbar, Design hell, dunkel oder wie das System |
+| **Startbildschirm** | Raster 3 × 3 bis 8 × 10, auch in halben Zellen<br>Bis 12 Seiten mit Übersicht, sechs Übergänge, endlos blättern<br>Namen in sechs Schriftarten<br>Layout sperren: nichts lässt sich mehr verschieben, ändern oder entfernen, auch in Ordnern, Gruppen und App-Übersicht; Seiten, Raster und Dock bleiben auch in den Einstellungen gesperrt<br>Neue Apps auf Wunsch gleich ablegen, Statusleiste ausblendbar, Design hell, dunkel oder wie das System |
 | **Suchleiste** | Frei platzierbar, auch über dem Dock, Breite, Höhe und Deckkraft wählbar, auf Wunsch mit Datum<br>Bis zu vier Knöpfe mit eigenem Zeichen, auch als Filter für die Suche |
 | **Ordner** | Sieben Darstellungen, drei Öffnungsarten, eigene Farbe oder eigenes Symbol, auch im Dock<br>Apps per langem Druck auswählen (auch ausgeblendete), per Ziehen umsortieren<br>Auf Wunsch startet Antippen gleich die erste App<br>Fenster frei platzierbar (senkrecht, waagrecht, Breite, Rand) mit Rahmen, Ecken, Titel und Abdunkeln |
 | **Dock** | Bis 7 Plätze, 3 Reihen und 3 Seiten, sechs Designs, beim ersten Start schon belegt, auf dem Handy quer am Rand |

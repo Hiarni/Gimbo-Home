@@ -736,7 +736,6 @@ private fun PickRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text:
 @Composable
 fun PageOverview(state: HomeState, scope: CoroutineScope) {
     if (!state.overview) return
-    val ctx = LocalContext.current
     val s = Store.settings.value
     val items = Store.items.value
     val pages = state.pages
@@ -773,12 +772,15 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                                     contentDescription = t("Seite ${p + 1}", "Page ${p + 1}") + if (p == s.homePage.coerceIn(0, pages - 1)) t(", Startseite", ", home page") else ""
                                 },
                         ) { MiniPage(items.filter { it.onDesktop && it.page == p }, s, state.stackIndex) }
-                        // Ein ausgegrauter Knopf nimmt die Berührung nicht an: sie schlösse sonst die ganze Übersicht
-                        Row(Modifier.fillMaxWidth().pointerInput(locked) { detectTapGestures { if (locked) lockedNotice(ctx) } }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0 && !locked) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
-                            MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), !locked, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
-                            MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1 && !locked) { if (items.any { it.onDesktop && it.page == p }) confirm = p else remove(p) }
-                            MiniButton(Modifier.weight(1f), Ic.Chevron, t("Seite nach rechts", "Move page right"), p < pages - 1 && !locked) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
+                        // Gesperrt gar keine Knöpfe zum Bearbeiten, nur das Zeichen der Startseite; gleiche Höhe, damit nichts springt
+                        if (locked) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                            if (p == s.homePage.coerceIn(0, pages - 1)) Icon(Ic.Home, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
+                            MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
+                            MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1) { if (items.any { it.onDesktop && it.page == p }) confirm = p else remove(p) }
+                            MiniButton(Modifier.weight(1f), Ic.Chevron, t("Seite nach rechts", "Move page right"), p < pages - 1) { Store.edit { Layout.swapPages(it, p, p + 1) }; followHome(p, p + 1) }
                         }
                     }
                 }

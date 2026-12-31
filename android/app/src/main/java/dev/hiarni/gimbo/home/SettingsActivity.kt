@@ -275,6 +275,13 @@ fun rememberUnlock(onCancel: () -> Unit = {}, onOk: () -> Unit): () -> Unit {
 
 private fun set(f: (Settings) -> Settings) = Store.update(f)
 
+/** Für alles, was Seiten, Raster oder Dock-Plätze ändert: bei gesperrtem Layout nur der Hinweis. */
+internal fun setLayout(ctx: Context, f: (Settings) -> Settings): Boolean {
+    if (Store.settings.value.lockLayout) { lockedNotice(ctx); return false }
+    Store.update(f)
+    return true
+}
+
 /** Fremde App öffnen (Bildauswahl, Dateien, Browser): fehlt sie oder ist sie deaktiviert, wirft Android; dann sagen statt abstürzen. */
 private inline fun opening(ctx: android.content.Context, open: () -> Unit) {
     runCatching(open).onFailure { noApp(ctx) }
@@ -430,10 +437,11 @@ internal fun Steps(title: String, value: Int, range: IntRange, step: Int = 1, fo
 }
 
 @Composable
-private fun Choice(title: String, value: String, options: List<Pair<String, String>>, extra: (@Composable (close: () -> Unit) -> Unit)? = null, missing: String? = null, onChange: (String) -> Unit) {
+private fun Choice(title: String, value: String, options: List<Pair<String, String>>, extra: (@Composable (close: () -> Unit) -> Unit)? = null, missing: String? = null, locked: Boolean = false, onChange: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    TitleValue(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 18.dp, vertical = 14.dp), { Text(title, color = c.onSurface, fontSize = 16.sp) }) {
+    TitleValue(Modifier.fillMaxWidth().clickable { if (locked) lockedNotice(ctx) else open = true }.padding(horizontal = 18.dp, vertical = 14.dp), { Text(title, color = c.onSurface, fontSize = 16.sp) }) {
         Text(options.firstOrNull { it.first == value }?.second ?: missing ?: Actions.label(value), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
             maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -453,6 +461,10 @@ private fun Choice(title: String, value: String, options: List<Pair<String, Stri
         scroll = false,
     )
 }
+
+@Composable
+private fun LockedNote() = Note(t("Das Layout ist gesperrt: Seiten, Raster und Dock bleiben, wie sie sind. Entsperren unter Raster und Namen › Verhalten.",
+    "The layout is locked: pages, grid and dock stay as they are. Unlock it under Grid and labels › Behaviour."))
 
 @Composable
 private fun Note(text: String) {
@@ -798,14 +810,14 @@ private fun HomePage() {
     val s = Store.settings.value
     val ctx = LocalContext.current
     Group(t("Raster", "Grid")) {
-        Steps(t("Spalten", "Columns"), s.cols, 3..8) { v -> set { it.copy(cols = v) } }
-        Steps(t("Reihen", "Rows"), s.rows, 3..10) { v -> set { it.copy(rows = v) } }
+        Steps(t("Spalten", "Columns"), s.cols, 3..8) { v -> setLayout(ctx) { it.copy(cols = v) } }
+        Steps(t("Reihen", "Rows"), s.rows, 3..10) { v -> setLayout(ctx) { it.copy(rows = v) } }
         Toggle(t("Feines Raster", "Fine grid"), t("Symbole und Widgets auch um halbe Zellen versetzen", "Place icons and widgets in half-cell steps too"), s.subgrid) { v ->
-            set { it.copy(subgrid = v) }
+            setLayout(ctx) { it.copy(subgrid = v) }
         }
         Steps(t("Rand links und rechts", "Side margin"), s.marginX, 0..48, 4, { "$it dp" }) { v -> set { it.copy(marginX = v) } }
         Steps(t("Rand oben und unten", "Top and bottom margin"), s.marginY, 0..64, 4, { "$it dp" }) { v -> set { it.copy(marginY = v) } }
-        Note(t("Was nicht mehr passt, rückt an den nächsten freien Platz.", "Whatever no longer fits moves to the next free spot."))
+        if (s.lockLayout) LockedNote() else Note(t("Was nicht mehr passt, rückt an den nächsten freien Platz.", "Whatever no longer fits moves to the next free spot."))
     }
     Group(t("Widgets", "Widgets")) {
         Steps(t("Rand um Widgets", "Widget margin"), s.widgetPad, 0..32, 2, { "$it dp" }) { v -> set { it.copy(widgetPad = v) } }
@@ -833,7 +845,7 @@ private fun HomePage() {
     }
     Group(t("Verhalten", "Behaviour")) {
         Toggle(t("Neue Apps hinzufügen", "Add new apps"), t("Frisch installierte Apps auf den Startbildschirm legen", "Put newly installed apps on the home screen"), s.autoAdd) { v -> set { it.copy(autoAdd = v) } }
-        Toggle(t("Layout sperren", "Lock layout"), t("Langes Drücken zeigt nur App-Info, Kürzel und Deinstallieren, nichts zum Bearbeiten", "Long press only offers app info, shortcuts and uninstall, no editing"), s.lockLayout) { v -> set { it.copy(lockLayout = v) } }
+        Toggle(t("Layout sperren", "Lock layout"), t("Langes Drücken zeigt nur App-Info, Kürzel und Deinstallieren; Seiten, Raster und Dock bleiben, wie sie sind", "Long press only offers app info, shortcuts and uninstall; pages, grid and dock stay as they are"), s.lockLayout) { v -> set { it.copy(lockLayout = v) } }
         Toggle(t("Statusleiste anzeigen", "Show status bar"), value = s.statusBar) { v -> set { it.copy(statusBar = v) } }
         Toggle(t("Querformat erlauben", "Allow landscape"), t("Auf Tablets immer an", "Always on for tablets"), s.rotate) { v -> set { it.copy(rotate = v) } }
         Toggle(t("Apps aus dem Symbol öffnen", "Open apps from their icon"), t("Die App wächst aus dem angetippten Symbol", "The app grows out of the tapped icon"), s.launchAnim) { v -> set { it.copy(launchAnim = v) } }
@@ -845,6 +857,7 @@ private fun HomePage() {
 @Composable
 private fun PagesPage() {
     val s = Store.settings.value
+    val ctx = LocalContext.current
     val used = Layout.pages(Store.items.value)
     val pages = maxOf(s.pages, used)
     Group(t("Startbildschirme", "Home screens")) {
@@ -852,19 +865,18 @@ private fun PagesPage() {
         if (s.keepEmptyPages) Steps(t("Anzahl", "Count"), pages, 1..Settings.MAX_PAGES) { v ->
             // Weniger Seiten nur, solange die wegfallenden leer sind
             val n = maxOf(v, Layout.pages(Store.items.value)).coerceAtMost(Settings.MAX_PAGES)
-            set { it.copy(pages = n, homePage = it.homePage.coerceAtMost(n - 1)) }
+            setLayout(ctx) { it.copy(pages = n, homePage = it.homePage.coerceAtMost(n - 1)) }
         }
-        Choice(t("Startseite", "Default page"), s.homePage.coerceIn(0, pages - 1).toString(), (0 until pages.coerceAtMost(Settings.MAX_PAGES)).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }) { v ->
-            set { it.copy(homePage = v.toInt()) }
+        Choice(t("Startseite", "Default page"), s.homePage.coerceIn(0, pages - 1).toString(), (0 until pages.coerceAtMost(Settings.MAX_PAGES)).map { it.toString() to t("Seite ${it + 1}", "Page ${it + 1}") }, locked = s.lockLayout) { v ->
+            setLayout(ctx) { it.copy(homePage = v.toInt()) }
         }
         Toggle(t("Leere Seiten behalten", "Keep empty pages"), t("Sonst verschwindet eine Seite, sobald sie leer ist", "Otherwise a page disappears once it's empty"), s.keepEmptyPages) { v ->
-            set { it.copy(keepEmptyPages = v) }
             // Ausgeschaltet: vorhandene leere Seiten gleich entfernen (auch wenn der Startbildschirm gerade nicht läuft)
-            if (!v) Store.edit { tidyPages(it, all = true) }
+            if (setLayout(ctx) { it.copy(keepEmptyPages = v) } && !v) Store.edit { tidyPages(it, all = true) }
         }
         Toggle(t("Endlos blättern", "Endless scrolling"), t("Nach der letzten Seite kommt wieder die erste", "After the last page comes the first again"), s.loopPages) { v -> set { it.copy(loopPages = v) } }
     }
-    Note(t("Seiten verschieben, entfernen oder neu anlegen: auf dem Startbildschirm zusammenziehen (Seitenübersicht) oder lange auf eine freie Stelle drücken › Seiten.",
+    if (s.lockLayout) LockedNote() else Note(t("Seiten verschieben, entfernen oder neu anlegen: auf dem Startbildschirm zusammenziehen (Seitenübersicht) oder lange auf eine freie Stelle drücken › Seiten.",
         "Move, remove or add pages: pinch on the home screen (page overview) or long press an empty spot › Pages."))
     Group(t("Übergang beim Blättern", "Page transition")) {
         StylePicker(TRANSITION_NAMES, s.transition, { k -> TransitionPreview(k) }) { v -> set { it.copy(transition = v) } }
@@ -877,8 +889,9 @@ private fun PagesPage() {
 @Composable
 private fun DockPage() {
     val s = Store.settings.value
+    val ctx = LocalContext.current
     Group {
-        Toggle(t("Dock anzeigen", "Show dock"), value = s.dock) { v -> set { it.copy(dock = v) } }
+        Toggle(t("Dock anzeigen", "Show dock"), value = s.dock) { v -> setLayout(ctx) { it.copy(dock = v) } }
     }
     if (s.dock) {
         Group(t("Design", "Design")) {
@@ -886,14 +899,14 @@ private fun DockPage() {
             if (s.dockStyle != "none" && s.dockStyle != "line") Steps(t("Deckkraft", "Opacity"), s.dockAlpha, 0..100, 5, { "$it %" }) { v -> set { it.copy(dockAlpha = v) } }
         }
         Group(t("Aufbau", "Layout")) {
-            Steps(t("Plätze je Reihe", "Slots per row"), s.dockSlots, 3..7) { v -> set { it.copy(dockSlots = v) } }
-            Steps(t("Reihen", "Rows"), s.dockRows, 1..3) { v -> set { it.copy(dockRows = v) } }
-            Steps(t("Seiten", "Pages"), s.dockPages, 1..3) { v -> set { it.copy(dockPages = v) } }
+            Steps(t("Plätze je Reihe", "Slots per row"), s.dockSlots, 3..7) { v -> setLayout(ctx) { it.copy(dockSlots = v) } }
+            Steps(t("Reihen", "Rows"), s.dockRows, 1..3) { v -> setLayout(ctx) { it.copy(dockRows = v) } }
+            Steps(t("Seiten", "Pages"), s.dockPages, 1..3) { v -> setLayout(ctx) { it.copy(dockPages = v) } }
             Steps(t("Symbolgröße", "Icon size"), s.dockIconScale, 60..150, 5, { "$it %" }) { v -> set { it.copy(dockIconScale = v) } }
             Toggle(t("Namen anzeigen", "Show labels"), value = s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
         }
     }
-    Note(t("Ordner und Aktionen (z. B. App-Übersicht) lassen sich auch ins Dock legen. Ohne Dock sind seine Einträge ausgeblendet und kommen beim Einschalten zurück.",
+    if (s.lockLayout) LockedNote() else Note(t("Ordner und Aktionen (z. B. App-Übersicht) lassen sich auch ins Dock legen. Ohne Dock sind seine Einträge ausgeblendet und kommen beim Einschalten zurück.",
         "Folders and actions (e.g. app drawer) can go into the dock too. Without a dock its entries are hidden and come back when you turn it on."))
 }
 

@@ -51,6 +51,16 @@ class OverlayTest {
         } finally { Store.items.value = emptyList(); Store.settings.value = Settings() }
     }
 
+    /** Gesperrtes Layout: Einstellungen ändern weder Seiten noch Raster oder Dock. */
+    @Test fun gesperrteEinstellungen() {
+        try {
+            val locked = Settings(pages = 4, homePage = 1, lockLayout = true)
+            Store.settings.value = locked
+            assertTrue(!setLayout(paparazzi.context) { it.copy(pages = 1, homePage = 0) })
+            assertTrue(Store.settings.value == locked)
+        } finally { Store.settings.value = Settings() }
+    }
+
     /** Ein angehängter Block an der Kopfzeile ist „Zurück“ und läuft nicht von selbst. */
     @Test fun kopfzeileZurueckNurAufTippen() {
         var back = 0

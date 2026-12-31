@@ -145,11 +145,12 @@ internal fun isLiveCopy(index: Int, center: Int, pages: Int, leftward: Boolean =
 /**
  * Leere Seiten nur aufräumen, wenn so eingestellt (sonst bleiben angelegte Startbildschirme stehen). Aufgeräumt wird, was durch diese
  * Änderung leer geworden ist; eine schon vorher leere Seite (eben mit „+“ angelegt) bleibt, bis etwas darauf lag. [all]: alle leeren.
+ * Gesperrtes Layout: keine Seite verschwindet, auch nicht nach dem Deinstallieren der letzten App darauf.
  * Läuft innerhalb von [Store.edit]: [Store.items] ist dort noch der Stand vor der Änderung.
  */
 fun tidyPages(items: List<Item>, all: Boolean = false): List<Item> {
     val s = Store.settings.value
-    if (s.keepEmptyPages) return items
+    if (s.keepEmptyPages || s.lockLayout) return items
     val before = Store.items.value
     // Nimmt Store.edit die Liste nicht an (voll), auch die Seitenzahl nicht ändern
     if (items.size > Layout.MAX_ITEMS && items.size > before.size) return items
