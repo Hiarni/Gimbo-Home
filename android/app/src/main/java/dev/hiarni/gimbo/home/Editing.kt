@@ -776,7 +776,8 @@ fun PageOverview(state: HomeState, scope: CoroutineScope) {
                         if (locked) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                             if (p == s.homePage.coerceIn(0, pages - 1)) Icon(Ic.Home, null, tint = Color.White, modifier = Modifier.size(20.dp))
                         }
-                        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        // Ein ausgegrauter Knopf (Rand, letzte Seite) nimmt die Berührung nicht an: sie schlösse sonst die ganze Übersicht
+                        else Row(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             MiniButton(Modifier.weight(1f), Ic.Left, t("Seite nach links", "Move page left"), p > 0) { Store.edit { Layout.swapPages(it, p, p - 1) }; followHome(p, p - 1) }
                             MiniButton(Modifier.weight(1f), Ic.Home, t("Als Startseite", "Set as home page"), true, active = p == s.homePage.coerceIn(0, pages - 1)) { Store.update { it.copy(homePage = p) } }
                             MiniButton(Modifier.weight(1f), Ic.Trash, t("Seite entfernen", "Remove page"), pages > 1) { if (items.any { it.onDesktop && it.page == p }) confirm = p else remove(p) }

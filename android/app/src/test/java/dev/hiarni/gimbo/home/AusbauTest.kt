@@ -2983,6 +2983,7 @@ class AusbauTest {
         assertTrue(text("Overlays.kt").contains("if (s.lockLayout) Modifier else Modifier.combinedClickable(onLongClick = {}) { state.edit = Edit(item = folder) }"))
         assertTrue(text("Drawer.kt").contains("!Store.settings.value.lockLayout) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.pickGroup = name }"))
         assertTrue(text("Editing.kt").contains("if (locked) Box(Modifier.fillMaxWidth().height(48.dp)"))
+        assertTrue(text("Editing.kt").contains("else Row(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }"))
         assertTrue(text("PinActivity.kt").contains("|| blocked || locked) {"))
         assertTrue(text("PinActivity.kt").substringAfter("private fun accept(").substringBefore("req.accept()").contains("if (s.lockLayout) { lockedNotice(this); return true }"))
         // Mitten in einem Vorgang gesperrt: offene Rückfrage zu, fertig eingerichtetes Widget nicht mehr ablegen
