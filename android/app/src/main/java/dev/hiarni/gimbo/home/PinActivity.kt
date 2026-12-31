@@ -84,6 +84,8 @@ class PinActivity : ComponentActivity() {
     private fun accept(req: LauncherApps.PinItemRequest, shortcut: ShortcutInfo?, provider: AppWidgetProviderInfo?): Boolean {
         if (!req.isValid) return true
         val s = Store.settings.value
+        // Während der Rückfrage gesperrt
+        if (s.lockLayout) { lockedNotice(this); return true }
         if (shortcut != null) {
             val info = shortcut
             // Längere IDs kürzt das Speichern: nach einem Neustart fände die Verknüpfung ihr Ziel nicht mehr
