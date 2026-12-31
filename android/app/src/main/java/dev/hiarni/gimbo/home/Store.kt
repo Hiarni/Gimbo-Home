@@ -270,7 +270,10 @@ object Store {
         put("settings", s.toJson().apply { remove("backupFolder"); remove("onboarded") })
         put("items", Layout.toJson(list))
         // Auch Apps ohne eigene Einstellung: auf dem neuen Handy kommen sie nach und nach und gelten sonst als neu. Nie das vertrauliche Profil
-        ownApps(Apps.list.value.filter { it.serial == Apps.serial(Apps.myUser) }, restoredApps().takeIf { it.isNotEmpty() }?.let { pendingOwn(it, Apps.serial(Apps.myUser)) }.orEmpty()).takeIf { it.isNotEmpty() }?.let { put("apps", org.json.JSONArray(it)) }
+        // Ist die Profilnummer nicht abfragbar, fehlt nur die Liste: die Sicherung selbst darf daran nicht scheitern
+        runCatching { Apps.serial(Apps.myUser) }.getOrNull()?.let { me ->
+            ownApps(Apps.list.value.filter { it.serial == me }, pendingOwn(restoredApps(), me)).takeIf { it.isNotEmpty() }?.let { put("apps", org.json.JSONArray(it)) }
+        }
         if (images) {
             val names = (s.icons.values + list.mapNotNull { it.icon }).filter { CustomIcon.valid(it) }.mapNotNull(CustomIcon::fileOf).toSet()
             val o = JSONObject()

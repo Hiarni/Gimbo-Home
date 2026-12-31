@@ -99,6 +99,16 @@ class SicherungTest {
         Store.loadState(dir) { emptyList() }.let { assertTrue(it.damaged); assertFalse(it.recovered); assertTrue(it.items.isEmpty()) }
     }
 
+    /** App-Liste schon da, Profilnummer noch nicht abfragbar: die Sicherung entsteht trotzdem, nur ohne App-Liste. */
+    @Test fun sicherungOhneProfilnummer() {
+        val before = Apps.list.value
+        try {
+            Apps.list.value = listOf(AppInfo("a.b", "a.b.M", android.os.Process.myUserHandle(), 0, "App", false))
+            val o = Store.backupJson(Settings(cols = 6), listOf(app(1, "a.b", 0, 5, 1)), id = "x")
+            assertEquals(1, o.getJSONArray("items").length()); assertFalse(o.has("apps"))
+        } finally { Apps.list.value = before }
+    }
+
     @Test fun umzugImZweitenBenutzer() {
         fun row(id: Long, x: Int, profile: Long?) = LauncherImport.Row(id, "App", "#Intent;component=com.a$id/.M;end", -101, x.toLong(), x, 0, 1, 1, 0, null, profile, 0)
         val rows = listOf(row(1, 0, 0), row(2, 1, 0))
